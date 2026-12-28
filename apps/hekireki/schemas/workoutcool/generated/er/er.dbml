@@ -294,7 +294,7 @@ Table workout_sets {
   setIndex Int [not null]
   type WorkoutSetType [not null]
   types WorkoutSetType[] [not null]
-  valuesInt Int[] [not null]
+  valuesInt Float[] [not null]
   valuesSec Int[] [not null]
   units WorkoutSetUnit[] [not null]
   completed Boolean [default: false, not null]
@@ -502,7 +502,7 @@ Table program_suggested_sets {
   programSessionExerciseId String [not null]
   setIndex Int [not null]
   types WorkoutSetType[] [not null]
-  valuesInt Int[] [not null]
+  valuesInt Float[] [not null]
   valuesSec Int[] [not null]
   units WorkoutSetUnit[] [not null]
 

@@ -9,6 +9,8 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     #[sea_orm(column_type = "Text")]
     pub id: String,
+    #[sea_orm(column_name = "refreshReservationId", column_type = "Text")]
+    pub refresh_reservation_id: Option<String>,
     #[sea_orm(
         column_name = "createdAt",
         column_type = "custom(\"timestamp(3)\")",

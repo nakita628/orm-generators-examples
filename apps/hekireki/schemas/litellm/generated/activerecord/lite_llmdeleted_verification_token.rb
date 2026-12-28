@@ -13,6 +13,7 @@ class LiteLLMDeletedVerificationToken < ApplicationRecord
   attribute :metadata, default: -> { JSON.parse("{}") }
   attribute :allowed_cache_controls, default: -> { [] }
   attribute :allowed_routes, default: -> { [] }
+  attribute :allowed_ips, default: -> { [] }
   attribute :policies, default: -> { [] }
   attribute :access_group_ids, default: -> { [] }
   attribute :model_spend, default: -> { JSON.parse("{}") }

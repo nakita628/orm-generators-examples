@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 
 namespace Plunk.Models;
 
@@ -13,6 +14,8 @@ public partial class Domain
     public bool Verified { get; set; } = false;
 
     public string? DkimTokens { get; set; }
+
+    public virtual ICollection<ApiKeyDomain> ApiKeys { get; set; } = new List<ApiKeyDomain>();
 
     public virtual Project Project { get; set; } = null!;
 

@@ -38,6 +38,7 @@ defmodule LangWatch.Organization do
           sso_provider: String.t() | nil,
           domain_join: String.t(),
           joiner_role: atom(),
+          directory_seat: String.t(),
           join_domains: [String.t()],
           presence_enabled: boolean(),
           trace_sharing_enabled: boolean(),
@@ -56,6 +57,8 @@ defmodule LangWatch.Organization do
           instant_evals_enabled_by_user_id: String.t() | nil,
           pii_redaction_model_accepted_at: DateTime.t() | nil,
           pii_redaction_model_accepted_by_user_id: String.t() | nil,
+          pii_checks_price_accepted_at: DateTime.t() | nil,
+          pii_checks_price_accepted_by_user_id: String.t() | nil,
           connect_last_sync_at: DateTime.t() | nil,
           connect_last_sync_error: String.t() | nil,
           inserted_at: DateTime.t(),
@@ -190,6 +193,11 @@ defmodule LangWatch.Organization do
     # organisation settings page only; the join flow never asks, and an
     # invitation always names its own role.
     field(:joiner_role, Ecto.Enum, values: [:ADMIN, :MEMBER, :EXTERNAL, :DEVELOPER], default: :MEMBER, source: :joinerRole)
+    # The seat a SCIM create or a first single sign-on lands on while one is
+    # free: `FULL` (default, a full member seat) or `LITE` (a Lite Member seat,
+    # an admin promotes later). A Developer joiner seat and a directory group
+    # asserting the admin role are unaffected.
+    field(:directory_seat, :string, default: "FULL", source: :directorySeat)
     # The domains an administrator NAMED when turning automatic joining on.
     # Empty means automatic joining admits nobody whatever `domainJoin` says -
     # which is what keeps a setting left on from admitting a domain nobody
@@ -248,6 +256,14 @@ defmodule LangWatch.Organization do
     field(:pii_redaction_model_accepted_at, LangWatch.PrismaDateTime, source: :piiRedactionModelAcceptedAt)
     # The admin who accepted it, so the record names a person.
     field(:pii_redaction_model_accepted_by_user_id, :string, source: :piiRedactionModelAcceptedByUserId)
+    # When an organization admin accepted the PII price for checks alone, or
+    # LangWatch staff set it: PII evaluators, guardrails and /v1/pii (ADR-201
+    # decision 15). Traces keep waiting for the acceptance above. Billing
+    # counts from the earlier one.
+    field(:pii_checks_price_accepted_at, LangWatch.PrismaDateTime, source: :piiChecksPriceAcceptedAt)
+    # The admin who accepted it. Null beside a date: LangWatch staff set the
+    # charge, and can take it away until an admin accepts.
+    field(:pii_checks_price_accepted_by_user_id, :string, source: :piiChecksPriceAcceptedByUserId)
     # When the last license sync succeeded.
     field(:connect_last_sync_at, LangWatch.PrismaDateTime, source: :connectLastSyncAt)
     # The code of the failure the last sync ended on, cleared on the next

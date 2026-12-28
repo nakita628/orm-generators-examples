@@ -110,6 +110,26 @@ class UtcAutoNowDateTimeField(UtcDateTimeField):
         return value
 
 
+class EnumArrayField(ArrayField):  # type: ignore[type-arg]
+    def __init__(self, base_field: Any, db_enum: str, **kwargs: Any) -> None:
+        self.db_enum = db_enum
+        super().__init__(base_field, **kwargs)
+
+    def deconstruct(self) -> Any:
+        name, path, args, kwargs = super().deconstruct()
+        kwargs["db_enum"] = self.db_enum
+        return name, path, args, kwargs
+
+    def db_type(self, connection: BaseDatabaseWrapper) -> str:
+        return f"{self.db_enum}[]"
+
+    def cast_db_type(self, connection: BaseDatabaseWrapper) -> str:
+        return self.db_type(connection)
+
+    def select_format(self, compiler: Any, sql: str, params: Any) -> Any:
+        return f"{sql}::text[]", params
+
+
 class PlainJSONField(models.JSONField):
     def db_type(self, connection: BaseDatabaseWrapper) -> str | None:
         return "json" if connection.vendor == "postgresql" else super().db_type(connection)
@@ -204,6 +224,10 @@ def blob_storage_integration_export_field_groups_default() -> list[str]:
     return ["core", "basic", "time", "io", "metadata", "model", "usage", "prompt", "metrics", "tools", "trace_context"]
 
 
+def report_version_layout_default() -> dict[str, Any]:
+    return {"kind": "default"}
+
+
 class ApiKeyScope(models.TextChoices):
     ORGANIZATION = "ORGANIZATION"
     PROJECT = "PROJECT"
@@ -295,6 +319,14 @@ class GatewayGuardrailScope(models.TextChoices):
     ENTIRE_INPUT_AND_OUTPUT = "ENTIRE_INPUT_AND_OUTPUT"
 
 
+class GatewayGuardrailTarget(models.TextChoices):
+    LAST_TURN = "LAST_TURN"
+    ENTIRE_INPUT = "ENTIRE_INPUT"
+    OUTPUT = "OUTPUT"
+    TOOL_CALL_ARGUMENTS = "TOOL_CALL_ARGUMENTS"
+    TOOL_CALL_RESULTS = "TOOL_CALL_RESULTS"
+
+
 class GatewayGuardrailAssignmentScope(models.TextChoices):
     ORGANIZATION = "ORGANIZATION"
     API_KEY = "API_KEY"
@@ -318,9 +350,45 @@ class GatewayReasoningLevel(models.TextChoices):
     MAX = "MAX"
 
 
+class GatewayPolicyType(models.TextChoices):
+    MODEL_ACCESS = "MODEL_ACCESS"
+    MODEL_RATE_LIMIT = "MODEL_RATE_LIMIT"
+    MCP_ACCESS = "MCP_ACCESS"
+
+
+class GatewayPolicyAssignmentScope(models.TextChoices):
+    ORGANIZATION = "ORGANIZATION"
+    GROUP = "GROUP"
+    USER = "USER"
+    API_KEY = "API_KEY"
+
+
+class GatewayMcpAuthType(models.TextChoices):
+    NONE = "NONE"
+    API_KEY_SHARED = "API_KEY_SHARED"
+    API_KEY_USER = "API_KEY_USER"
+    OAUTH_USER = "OAUTH_USER"
+    OAUTH_CLIENT_CREDENTIALS = "OAUTH_CLIENT_CREDENTIALS"
+
+
+class GatewayMcpCapability(models.TextChoices):
+    TOOLS = "TOOLS"
+    PROMPTS = "PROMPTS"
+    RESOURCES = "RESOURCES"
+
+
+class GatewayMcpServerType(models.TextChoices):
+    REMOTE = "REMOTE"
+    VIRTUAL = "VIRTUAL"
+
+
 class InAppAgentConversationVisibilityScope(models.TextChoices):
     PERSONAL = "PERSONAL"
     PROJECT = "PROJECT"
+
+
+class HaloAutomationTriggerType(models.TextChoices):
+    SCHEDULE = "SCHEDULE"
 
 
 class GroupSource(models.TextChoices):
@@ -455,6 +523,11 @@ class StorageIntegrationAuthType(models.TextChoices):
     ROLE_ARN = "ROLE_ARN"
 
 
+class BlobStorageIntegrationScope(models.TextChoices):
+    PROJECT = "PROJECT"
+    ORGANIZATION = "ORGANIZATION"
+
+
 class BlobStorageExportMode(models.TextChoices):
     FULL_HISTORY = "FULL_HISTORY"
     FROM_TODAY = "FROM_TODAY"
@@ -565,6 +638,11 @@ class SurveyName(models.TextChoices):
 class EncryptionKeyStatus(models.TextChoices):
     ACTIVE = "ACTIVE"
     DECRYPT_ONLY = "DECRYPT_ONLY"
+
+
+class ReportVisibility(models.TextChoices):
+    PRIVATE = "PRIVATE"
+    PROJECT = "PROJECT"
 
 
 class Account(models.Model):
@@ -852,6 +930,7 @@ class GatewayGuardrail(models.Model):
     type = models.TextField(choices=GatewayGuardrailType.choices, default=GatewayGuardrailType.REGEX, db_default=GatewayGuardrailType.REGEX)
     action = models.TextField(choices=GatewayGuardrailAction.choices)
     scope = models.TextField(choices=GatewayGuardrailScope.choices, default=GatewayGuardrailScope.LAST_TURN, db_default=GatewayGuardrailScope.LAST_TURN)
+    targets = EnumArrayField(models.TextField(choices=GatewayGuardrailTarget.choices), db_enum="\"GatewayGuardrailTarget\"", default=list)
     config = models.JSONField(default=dict)
     encrypted_credential = models.TextField(null=True, db_column="encrypted_credentials")
     external_id = models.TextField(null=True)
@@ -888,43 +967,175 @@ class GatewayGuardrailAssignment(models.Model):
         ]
 
 
-class GatewayModelAccessPolicy(models.Model):
+class GatewayPolicy(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="gateway_model_access_policies", db_index=False)
+    organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="gateway_policies", db_index=False)
+    type = models.TextField(choices=GatewayPolicyType.choices)
     name = models.TextField()
-    allowed_models = models.JSONField(default=list)
-    only_priced_models = models.BooleanField(default=False, db_default=False)
-    allow_fast_mode = models.BooleanField(default=True, db_default=True)
-    max_reasoning_level = models.TextField(choices=GatewayReasoningLevel.choices, null=True)
-    created_by_user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="gateway_model_access_policies_created", db_column="created_by", null=True, db_index=False)
+    config = models.JSONField(default=dict)
+    created_by_user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="gateway_policies_created", db_column="created_by", null=True, db_index=False)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
-        db_table = "gateway_model_access_policies"
+        db_table = "gateway_policies"
         constraints = [
-            models.UniqueConstraint(fields=["organization", "name"], name="gateway_model_access_policies_organization_id_name_key"),
+            models.UniqueConstraint(fields=["id", "type"], name="gateway_policies_id_type_key"),
+            models.UniqueConstraint(fields=["organization", "type", "name"], name="gateway_policies_organization_id_type_name_key"),
+        ]
+
+
+class GatewayPolicyAssignment(models.Model):
+    id = models.TextField(primary_key=True, default=cuid_str)
+    policy_id = models.TextField()
+    policy_type = models.TextField(choices=GatewayPolicyType.choices)
+    organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="gateway_policy_assignments", db_index=False)
+    scope = models.TextField(choices=GatewayPolicyAssignmentScope.choices)
+    api_key = models.ForeignKey("ApiKey", on_delete=models.CASCADE, related_name="gateway_policy_assignments", null=True, db_index=False)
+    user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="gateway_policy_assignments", null=True, db_index=False)
+    group = models.ForeignKey("Group", on_delete=models.CASCADE, related_name="gateway_policy_assignments", null=True, db_index=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+
+    class Meta:
+        db_table = "gateway_policy_assignments"
+        indexes = [
+            models.Index(fields=["organization"]),
+            models.Index(fields=["api_key"]),
+            models.Index(fields=["user"]),
+            models.Index(fields=["group"]),
+        ]
+
+
+class GatewayVirtualModel(models.Model):
+    id = models.TextField(primary_key=True, default=cuid_str)
+    organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="gateway_virtual_models", db_index=False)
+    slug = models.TextField()
+    steps = models.JSONField(default=list)
+    created_by_user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="gateway_virtual_models_created", db_column="created_by", null=True, db_index=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "gateway_virtual_models"
+        constraints = [
+            models.UniqueConstraint(fields=["organization", "slug"], name="gateway_virtual_models_organization_id_slug_key"),
         ]
         indexes = [
             models.Index(fields=["organization"]),
         ]
 
 
-class GatewayModelAccessPolicyAssignment(models.Model):
+class GatewayMcpServer(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    policy = models.ForeignKey("GatewayModelAccessPolicy", on_delete=models.CASCADE, related_name="assignments", db_index=False)
-    organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="gateway_model_access_policy_assignments", db_index=False)
-    scope = models.TextField(choices=GatewayModelAccessAssignmentScope.choices)
-    api_key = models.ForeignKey("ApiKey", on_delete=models.CASCADE, related_name="gateway_model_access_policy_assignments", null=True, db_index=False)
-    user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="gateway_model_access_policy_assignments", null=True, db_index=False)
-    group = models.ForeignKey("Group", on_delete=models.CASCADE, related_name="gateway_model_access_policy_assignments", null=True, db_index=False)
+    organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="gateway_mcp_servers", db_index=False)
+    type = models.TextField(choices=GatewayMcpServerType.choices, default=GatewayMcpServerType.REMOTE, db_default=GatewayMcpServerType.REMOTE)
+    name = models.TextField()
+    url = models.TextField(null=True)
+    auth_type = models.TextField(choices=GatewayMcpAuthType.choices, default=GatewayMcpAuthType.NONE, db_default=GatewayMcpAuthType.NONE)
+    auth_header_name = models.TextField(null=True)
+    auth_header_prefix = models.TextField(null=True)
+    oauth_config = models.JSONField(null=True)
+    encrypted_credential = models.TextField(null=True)
+    disabled_capabilities = EnumArrayField(models.TextField(choices=GatewayMcpCapability.choices), db_enum="\"GatewayMcpCapability\"", default=list)
+    instructions = models.TextField(null=True)
+    virtual_sources = models.JSONField(null=True)
+    created_by_user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="gateway_mcp_servers_created", db_column="created_by", null=True, db_index=False)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
 
     class Meta:
-        db_table = "gateway_model_access_policy_assignments"
+        db_table = "gateway_mcp_servers"
+        constraints = [
+            models.UniqueConstraint(fields=["organization", "name"], name="gateway_mcp_servers_organization_id_name_key"),
+        ]
         indexes = [
-            models.Index(fields=["organization", "policy"]),
+            models.Index(fields=["organization", "created_at", "id"]),
+        ]
+
+
+class GatewayMcpUserCredential(models.Model):
+    id = models.TextField(primary_key=True, default=cuid_str)
+    organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="gateway_mcp_user_credentials", db_index=False)
+    server = models.ForeignKey("GatewayMcpServer", on_delete=models.CASCADE, related_name="user_credentials", db_index=False)
+    user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="gateway_mcp_user_credentials", db_index=False)
+    encrypted_credential = models.TextField()
+    display_secret_key = models.TextField(null=True)
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "gateway_mcp_user_credentials"
+        constraints = [
+            models.UniqueConstraint(fields=["organization", "server", "user"], name="gateway_mcp_user_credentials_org_server_user_key"),
+        ]
+        indexes = [
+            models.Index(fields=["organization", "user"]),
+            models.Index(fields=["server"]),
+        ]
+
+
+class HaloAutomation(models.Model):
+    id = models.TextField(primary_key=True, default=cuid_str)
+    project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="halo_automations", db_index=False)
+    creator = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="halo_automations", db_column="created_by_user_id", null=True, db_index=False)
+    name = models.TextField()
+    instruction = models.TextField()
+    schedule_cursor = UtcDateTimeField(db_column_type="timestamp(3)")
+    paused_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    deleted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "halo_automations"
+        indexes = [
+            models.Index(fields=["project", "creator", "deleted_at"]),
+        ]
+
+
+class HaloAutomationTrigger(models.Model):
+    id = models.TextField(primary_key=True, default=cuid_str)
+    automation = models.ForeignKey("HaloAutomation", on_delete=models.CASCADE, related_name="triggers", db_index=False)
+    type = models.TextField(choices=HaloAutomationTriggerType.choices)
+    position = models.IntegerField()
+    cron = models.TextField()
+    time_zone = models.TextField()
+
+    class Meta:
+        db_table = "halo_automation_triggers"
+        constraints = [
+            models.UniqueConstraint(fields=["automation", "type", "position"], name="halo_automation_triggers_automation_id_type_position_key"),
+        ]
+
+
+class HaloAutomationRun(models.Model):
+    id = models.TextField(primary_key=True, default=cuid_str)
+    automation = models.ForeignKey("HaloAutomation", on_delete=models.CASCADE, related_name="runs", db_index=False)
+    occurrence_key = models.TextField(null=True)
+    scheduled_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    manually_triggered_by_user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="manually_triggered_halo_automation_runs", null=True, db_index=False)
+    instruction = models.TextField()
+    status = models.TextField()
+    reason = models.TextField(null=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    agent_run_id = models.TextField(null=True)
+    agent_run_project_id = models.TextField(null=True)
+
+    class Meta:
+        db_table = "halo_automation_runs"
+        constraints = [
+            models.UniqueConstraint(fields=["automation", "occurrence_key"], name="halo_automation_runs_automation_id_occurrence_key_key"),
+            models.UniqueConstraint(fields=["agent_run_id", "agent_run_project_id"], name="halo_automation_runs_agent_run_id_agent_run_project_id_key"),
+        ]
+        indexes = [
+            models.Index(fields=["automation", "created_at", "id"]),
+            models.Index(fields=["status", "scheduled_at"]),
         ]
 
 
@@ -992,6 +1203,7 @@ class InAppAgentRun(models.Model):
         db_table = "in_app_agent_runs"
         indexes = [
             models.Index(fields=["project", "conversation_id", "created_at"]),
+            models.Index(fields=["project", "mcp_api_key_id"]),
         ]
 
 
@@ -1701,6 +1913,22 @@ class Evaluator(models.Model):
         ]
 
 
+class FacetEvaluatorOutputConfig(models.Model):
+    evaluator = models.OneToOneField("Evaluator", on_delete=models.CASCADE, related_name="facet_output_config", primary_key=True)
+    project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="facet_evaluator_output_configs", db_index=False)
+    clustering = models.JSONField(default=dict)
+    display = models.JSONField(default=dict)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "facet_evaluator_output_configs"
+        indexes = [
+            models.Index(fields=["project"]),
+        ]
+
+
 class EvaluatorVersion(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
@@ -1784,6 +2012,7 @@ class TracingReadinessSettings(models.Model):
     created_by_user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="tracing_readiness_created", db_column="created_by", null=True, db_index=False)
     updated_by_user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="tracing_readiness_updated", db_column="updated_by", null=True, db_index=False)
     trace_idle_ms = models.IntegerField(null=True)
+    session_idle_ms = models.IntegerField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1865,18 +2094,22 @@ class TopicConfig(models.Model):
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     created_by_user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="topic_configs_created", db_column="created_by", null=True, db_index=False)
     updated_by_user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="topic_configs_updated", db_column="updated_by", null=True, db_index=False)
-    project = models.OneToOneField("Project", on_delete=models.CASCADE, related_name="topic_config")
+    project = models.OneToOneField("Project", on_delete=models.CASCADE, related_name="topic_config", null=True)
+    organization = models.OneToOneField("Organization", on_delete=models.CASCADE, related_name="topic_config", null=True)
+    max_sampling_rate = models.FloatField(null=True)
     enabled = models.BooleanField(default=False, db_default=False)
     blocked_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     block_reason = models.TextField(choices=EvaluatorBlockReason.choices, null=True)
     block_message = models.TextField(null=True)
     summary_llm_api_key = models.ForeignKey("LlmApiKeys", on_delete=models.SET_NULL, related_name="topic_summary_configs", null=True, db_index=False)
     summary_model = models.TextField(null=True)
+    summary_model_params = models.JSONField(null=True)
     embedding_llm_api_key = models.ForeignKey("LlmApiKeys", on_delete=models.SET_NULL, related_name="topic_embedding_configs", null=True, db_index=False)
     embedding_model = models.TextField(null=True)
     embedding_dimensions = models.IntegerField(default=1024, db_default=1024)
     clustering_llm_api_key = models.ForeignKey("LlmApiKeys", on_delete=models.SET_NULL, related_name="topic_clustering_configs", null=True, db_index=False)
     clustering_model = models.TextField(null=True)
+    clustering_model_params = models.JSONField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1946,13 +2179,18 @@ class MixpanelIntegration(models.Model):
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     export_source = models.TextField(choices=AnalyticsIntegrationExportSource.choices, default=AnalyticsIntegrationExportSource.TRACES_OBSERVATIONS, db_default=AnalyticsIntegrationExportSource.TRACES_OBSERVATIONS)
     backfill = models.BooleanField(default=True, db_default=True)
+    last_error = models.TextField(null=True)
+    last_error_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
 
     class Meta:
         db_table = "mixpanel_integrations"
 
 
 class BlobStorageIntegration(models.Model):
-    project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="blob_storage_integration", primary_key=True, db_index=False)
+    id = models.TextField(primary_key=True, db_default=RawSQL("(gen_random_uuid())::text", []))
+    scope = models.TextField(choices=BlobStorageIntegrationScope.choices, default=BlobStorageIntegrationScope.PROJECT, db_default=BlobStorageIntegrationScope.PROJECT)
+    project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="blob_storage_integration", null=True, db_index=False)
+    org = models.OneToOneField("Organization", on_delete=models.CASCADE, related_name="blob_storage_integration", null=True)
     type = models.TextField(choices=BlobStorageIntegrationType.choices)
     bucket_name = models.TextField()
     prefix = models.TextField()
@@ -1971,7 +2209,7 @@ class BlobStorageIntegration(models.Model):
     file_type = models.TextField(choices=BlobStorageIntegrationFileType.choices, default=BlobStorageIntegrationFileType.CSV, db_default=BlobStorageIntegrationFileType.CSV)
     export_mode = models.TextField(choices=BlobStorageExportMode.choices, default=BlobStorageExportMode.FULL_HISTORY, db_default=BlobStorageExportMode.FULL_HISTORY)
     export_start_date = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
-    export_source = models.TextField(choices=AnalyticsIntegrationExportSource.choices, default=AnalyticsIntegrationExportSource.TRACES_OBSERVATIONS, db_default=AnalyticsIntegrationExportSource.TRACES_OBSERVATIONS)
+    export_source = models.TextField(choices=AnalyticsIntegrationExportSource.choices, null=True)
     export_field_groups = ArrayField(models.TextField(), default=blob_storage_integration_export_field_groups_default)
     compressed = models.BooleanField(default=True, db_default=True)
     export_tuning = models.JSONField(null=True)
@@ -2245,6 +2483,7 @@ class Dashboard(models.Model):
     description = models.TextField()
     definition = models.JSONField()
     filters = models.JSONField(default=list)
+    default_date_range = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -2451,6 +2690,7 @@ class Monitor(models.Model):
     severity_changed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     no_data = models.JSONField()
     renotify = models.JSONField()
+    notify_on_recovery = models.BooleanField(default=True, db_default=True)
     status = models.TextField(choices=MonitorStatus.choices, default=MonitorStatus.ACTIVE, db_default=MonitorStatus.ACTIVE)
     scheduler_batch_id = models.BigIntegerField()
     next_run_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
@@ -2577,3 +2817,52 @@ class EncryptionKey(models.Model):
 
     class Meta:
         db_table = "encryption_keys"
+
+
+class Report(models.Model):
+    id = models.TextField(primary_key=True, default=cuid_str)
+    project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="reports", db_index=False)
+    owner = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="reports", null=True, db_index=False)
+    visibility = models.TextField(choices=ReportVisibility.choices, default=ReportVisibility.PRIVATE, db_default=ReportVisibility.PRIVATE)
+    title = models.TextField()
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "reports"
+        indexes = [
+            models.Index(fields=["project", "owner"]),
+        ]
+
+
+class ReportVersion(models.Model):
+    pk = models.CompositePrimaryKey("report_id", "version")
+    report = models.ForeignKey("Report", on_delete=models.CASCADE, related_name="versions", db_index=False)
+    version = models.IntegerField()
+    author_id = models.TextField(null=True)
+    edited_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    layout = models.JSONField(default=report_version_layout_default)
+
+    class Meta:
+        db_table = "report_versions"
+
+
+class ReportVersionDocument(models.Model):
+    pk = models.CompositePrimaryKey("report_id", "version", "document_id")
+    report_id = models.TextField()
+    document_id = models.TextField()
+    version = models.IntegerField(db_column="report_version")
+    title = models.TextField()
+    properties = models.JSONField(default=dict)
+    blocks = models.JSONField()
+    deleted = models.BooleanField(default=False, db_default=False)
+    """Tombstone: if this is the latest row at or before the requested revision,
+    omit the document rather than falling back to an older row.
+    """
+
+    class Meta:
+        db_table = "report_version_documents"
+        indexes = [
+            models.Index(fields=["report_id", "document_id", "-version"]),
+        ]

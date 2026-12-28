@@ -19,6 +19,7 @@ defmodule Langfuse.Project do
           external_media_storage_integration: Langfuse.ExternalMediaStorageIntegration.t() | nil,
           topic_config: Langfuse.TopicConfig.t() | nil,
           slack_integration: Langfuse.SlackIntegration.t() | nil,
+          reports: [Langfuse.Report.t()],
           project_members: [Langfuse.ProjectMembership.t()],
           api_keys: [Langfuse.ApiKey.t()],
           role_assignments: [Langfuse.RoleAssignment.t()],
@@ -36,6 +37,7 @@ defmodule Langfuse.Project do
           evaluator: [Langfuse.Evaluator.t()],
           evaluation_rule: [Langfuse.EvaluationRule.t()],
           evaluation_rule_evaluator_assignment: [Langfuse.EvaluationRuleEvaluatorAssignment.t()],
+          facet_evaluator_output_configs: [Langfuse.FacetEvaluatorOutputConfig.t()],
           llm_api_keys: [Langfuse.LlmApiKeys.t()],
           posthog_integration: [Langfuse.PosthogIntegration.t()],
           mixpanel_integration: [Langfuse.MixpanelIntegration.t()],
@@ -72,6 +74,7 @@ defmodule Langfuse.Project do
           in_app_agent_conversation: [Langfuse.InAppAgentConversation.t()],
           in_app_agent_event: [Langfuse.InAppAgentEvent.t()],
           in_app_agent_run: [Langfuse.InAppAgentRun.t()],
+          halo_automations: [Langfuse.HaloAutomation.t()],
           in_app_agent_pending_tool_approval: [Langfuse.InAppAgentPendingToolApproval.t()],
           topic_clustering_runs: [Langfuse.TopicClusteringRun.t()],
           gateway_configs: [Langfuse.GatewayConfig.t()]
@@ -90,6 +93,7 @@ defmodule Langfuse.Project do
     has_one(:external_media_storage_integration, Langfuse.ExternalMediaStorageIntegration, foreign_key: :project_id, references: :id)
     has_one(:topic_config, Langfuse.TopicConfig, foreign_key: :project_id, references: :id)
     has_one(:slack_integration, Langfuse.SlackIntegration, foreign_key: :project_id, references: :id)
+    has_many(:reports, Langfuse.Report, foreign_key: :project_id, references: :id)
     has_many(:project_members, Langfuse.ProjectMembership, foreign_key: :project_id, references: :id)
     has_many(:api_keys, Langfuse.ApiKey, foreign_key: :project_id, references: :id)
     has_many(:role_assignments, Langfuse.RoleAssignment, foreign_key: :project_id, references: :id)
@@ -107,6 +111,7 @@ defmodule Langfuse.Project do
     has_many(:evaluator, Langfuse.Evaluator, foreign_key: :project_id, references: :id)
     has_many(:evaluation_rule, Langfuse.EvaluationRule, foreign_key: :project_id, references: :id)
     has_many(:evaluation_rule_evaluator_assignment, Langfuse.EvaluationRuleEvaluatorAssignment, foreign_key: :project_id, references: :id)
+    has_many(:facet_evaluator_output_configs, Langfuse.FacetEvaluatorOutputConfig, foreign_key: :project_id, references: :id)
     has_many(:llm_api_keys, Langfuse.LlmApiKeys, foreign_key: :project_id, references: :id)
     has_many(:posthog_integration, Langfuse.PosthogIntegration, foreign_key: :project_id, references: :id)
     has_many(:mixpanel_integration, Langfuse.MixpanelIntegration, foreign_key: :project_id, references: :id)
@@ -143,6 +148,7 @@ defmodule Langfuse.Project do
     has_many(:in_app_agent_conversation, Langfuse.InAppAgentConversation, foreign_key: :project_id, references: :id)
     has_many(:in_app_agent_event, Langfuse.InAppAgentEvent, foreign_key: :project_id, references: :id)
     has_many(:in_app_agent_run, Langfuse.InAppAgentRun, foreign_key: :project_id, references: :id)
+    has_many(:halo_automations, Langfuse.HaloAutomation, foreign_key: :project_id, references: :id)
     has_many(:in_app_agent_pending_tool_approval, Langfuse.InAppAgentPendingToolApproval, foreign_key: :project_id, references: :id)
     has_many(:topic_clustering_runs, Langfuse.TopicClusteringRun, foreign_key: :project_id, references: :id)
     has_many(:gateway_configs, Langfuse.GatewayConfig, foreign_key: :default_ingestion_project_id, references: :id)

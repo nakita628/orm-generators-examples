@@ -25,7 +25,7 @@ defmodule Langfuse.ApiKey do
           api_keys_created: [Langfuse.ApiKey.t()],
           gateway_spend_limits: [Langfuse.GatewaySpendLimit.t()],
           gateway_guardrail_assignments: [Langfuse.GatewayGuardrailAssignment.t()],
-          gateway_model_access_policy_assignments: [Langfuse.GatewayModelAccessPolicyAssignment.t()],
+          gateway_policy_assignments: [Langfuse.GatewayPolicyAssignment.t()],
           role_assignments: [Langfuse.RoleAssignment.t()]
         }
 
@@ -50,7 +50,7 @@ defmodule Langfuse.ApiKey do
     has_many(:api_keys_created, Langfuse.ApiKey, foreign_key: :created_by_api_key_id, references: :id)
     has_many(:gateway_spend_limits, Langfuse.GatewaySpendLimit, foreign_key: :api_key_id, references: :id)
     has_many(:gateway_guardrail_assignments, Langfuse.GatewayGuardrailAssignment, foreign_key: :api_key_id, references: :id)
-    has_many(:gateway_model_access_policy_assignments, Langfuse.GatewayModelAccessPolicyAssignment, foreign_key: :api_key_id, references: :id)
+    has_many(:gateway_policy_assignments, Langfuse.GatewayPolicyAssignment, foreign_key: :api_key_id, references: :id)
     has_many(:role_assignments, Langfuse.RoleAssignment, foreign_key: :api_key_id, references: :id)
     timestamps(inserted_at_source: :created_at, updated_at: false)
   end

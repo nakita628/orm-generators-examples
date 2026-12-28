@@ -21,10 +21,12 @@ class TracingReadinessSettings extends \Illuminate\Database\Eloquent\Model
         'created_by',
         'updated_by',
         'trace_idle_ms',
+        'session_idle_ms',
     ];
 
     protected $casts = [
         'trace_idle_ms' => 'integer',
+        'session_idle_ms' => 'integer',
     ];
 
     public function project(): BelongsTo

@@ -6,6 +6,10 @@
 # origin:: Who started the conversation: `interactive` for the person in the panel, `run` for a
 #   module acting for them with nobody at the keyboard. A row folded before the column
 #   existed reads as interactive.
+# scopeType:: The kind of project the conversation belongs to (ADR-232): llm_ops_project,
+#   gateway_project, governance_project or personal_project. Null when none was recorded,
+#   so the project decides it.
+# visibility:: team or private (ADR-232). Null on a row folded before the column, which reads as private.
 # currentTurnId:: The turn in flight, or null when idle (busy guard reads this).
 # lastModel:: The model the latest accepted turn ran on; reopening seeds the picker from it.
 # pendingHandoffToken:: ADR-048 shutdown-handoff resume token (opaque, worker-authored).

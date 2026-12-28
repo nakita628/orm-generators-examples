@@ -9,6 +9,8 @@ defmodule Trigger.EnvironmentVariableValue do
           is_secret: boolean(),
           is_proxy_only: boolean(),
           proxy_config: map() | list() | String.t() | number() | boolean() | nil,
+          available_in_runs: boolean(),
+          available_in_builds: boolean(),
           version: integer(),
           last_updated_by: map() | list() | String.t() | number() | boolean() | nil,
           inserted_at: DateTime.t(),
@@ -24,6 +26,9 @@ defmodule Trigger.EnvironmentVariableValue do
     field(:is_secret, :boolean, default: false, source: :isSecret)
     field(:is_proxy_only, :boolean, default: false, source: :isProxyOnly)
     field(:proxy_config, Trigger.PrismaJson, source: :proxyConfig)
+    # Read through `effectiveAvailability`, which applies Agent Vault and Development.
+    field(:available_in_runs, :boolean, default: true, source: :availableInRuns)
+    field(:available_in_builds, :boolean, default: true, source: :availableInBuilds)
     field(:version, :integer, default: 1)
     field(:last_updated_by, Trigger.PrismaJson, source: :lastUpdatedBy)
     field(:value_reference_id, :string, source: :valueReferenceId)

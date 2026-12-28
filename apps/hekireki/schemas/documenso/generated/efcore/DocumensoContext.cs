@@ -537,7 +537,15 @@ public partial class DocumensoContext : DbContext
                 .HasValueGenerator<CuidGenerator>()
                 .HasColumnName("id");
             entity.Property(e => e.WebhookUrl).HasColumnName("webhookUrl");
+            entity.Property(e => e.Version)
+                .ValueGeneratedNever()
+                .HasDefaultValue(1)
+                .HasColumnName("version");
             entity.Property(e => e.EventTriggers).HasColumnName("eventTriggers");
+            entity.Property(e => e.Events)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("events");
             entity.Property(e => e.Secret).HasColumnName("secret");
             entity.Property(e => e.Enabled)
                 .ValueGeneratedNever()
@@ -581,6 +589,8 @@ public partial class DocumensoContext : DbContext
             entity.Property(e => e.Status).HasColumnName("status");
             entity.Property(e => e.Url).HasColumnName("url");
             entity.Property(e => e.Event).HasColumnName("event");
+            entity.Property(e => e.EventType).HasColumnName("eventType");
+            entity.Property(e => e.EventId).HasColumnName("eventId");
             entity.Property(e => e.RequestBody)
                 .HasColumnType("jsonb")
                 .HasColumnName("requestBody");
@@ -1248,6 +1258,10 @@ public partial class DocumensoContext : DbContext
             entity.Property(e => e.ReminderSettings)
                 .HasColumnType("jsonb")
                 .HasColumnName("reminderSettings");
+            entity.Property(e => e.AllowDocumentRejection)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("allowDocumentRejection");
         });
 
         modelBuilder.Entity<EnvelopeAttachment>(entity =>
@@ -1903,6 +1917,10 @@ public partial class DocumensoContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(false)
                 .HasColumnName("delegateDocumentOwnership");
+            entity.Property(e => e.AllowDocumentRejection)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("allowDocumentRejection");
             entity.Property(e => e.TypedSignatureEnabled)
                 .ValueGeneratedNever()
                 .HasDefaultValue(true)
@@ -1975,6 +1993,7 @@ public partial class DocumensoContext : DbContext
             entity.Property(e => e.DocumentTimezone).HasColumnName("documentTimezone");
             entity.Property(e => e.DocumentDateFormat).HasColumnName("documentDateFormat");
             entity.Property(e => e.DelegateDocumentOwnership).HasColumnName("delegateDocumentOwnership");
+            entity.Property(e => e.AllowDocumentRejection).HasColumnName("allowDocumentRejection");
             entity.Property(e => e.IncludeSenderDetails).HasColumnName("includeSenderDetails");
             entity.Property(e => e.IncludeSigningCertificate).HasColumnName("includeSigningCertificate");
             entity.Property(e => e.IncludeAuditLog).HasColumnName("includeAuditLog");

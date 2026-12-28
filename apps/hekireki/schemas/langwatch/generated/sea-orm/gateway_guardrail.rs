@@ -19,6 +19,15 @@ pub struct Model {
     pub description: Option<String>,
     #[sea_orm(column_name = "evaluatorId", column_type = "Text")]
     pub evaluator_id: String,
+    /// The deploy label the evaluator runs at; null runs its latest version (ADR-285).
+    #[sea_orm(column_name = "evaluatorLabel", column_type = "Text")]
+    pub evaluator_label: Option<String>,
+    /// Which part of the call each evaluator variable reads: { name: "input" | "output" }.
+    #[sea_orm(column_type = "JsonBinary")]
+    pub variables: Option<Json>,
+    /// Whether the evaluator's AS_GUARDRAIL monitor says what runs, as for every row before ADR-285.
+    #[sea_orm(column_name = "usesMonitor", default_value = true)]
+    pub uses_monitor: bool,
     pub direction: GatewayGuardrailDirection,
     #[sea_orm(column_name = "failureMode", default_value = "FAIL_CLOSED")]
     pub failure_mode: GatewayGuardrailFailureMode,

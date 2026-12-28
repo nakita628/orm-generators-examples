@@ -21,6 +21,9 @@ class UserEntity(
     val memberships by MembershipEntity referrersOn MembershipTable.userId
     val mfaFactors by MfaFactorEntity referrersOn MfaFactorTable.userId
     val mfaRecoveryCodes by MfaRecoveryCodeEntity referrersOn MfaRecoveryCodeTable.userId
+    val apiKeysCreated by ApiKeyEntity optionalReferrersOn ApiKeyTable.createdById
+    val apiKeysRevoked by ApiKeyEntity optionalReferrersOn ApiKeyTable.revokedById
+    val mcpConnections by McpConnectionEntity referrersOn McpConnectionTable.userId
     var createdAt by UserTable.createdAt
     var updatedAt by UserTable.updatedAt
 

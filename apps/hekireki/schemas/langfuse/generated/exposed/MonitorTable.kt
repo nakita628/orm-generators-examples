@@ -50,6 +50,7 @@ object MonitorTable : IdTable<String>("monitors") {
     val severityChangedAt = pgTimestamp("severity_changed_at", 3).nullable()
     val noData = jsonb<String>("no_data", { it }, { it })
     val renotify = jsonb<String>("renotify", { it }, { it })
+    val notifyOnRecovery = bool("notify_on_recovery").default(true)
     val status = pgEnum("status", "\"MonitorStatus\"", MonitorStatus.entries, MonitorStatus::dbName).default(MonitorStatus.ACTIVE)
     val schedulerBatchId = long("scheduler_batch_id")
     val nextRunAt = pgTimestamp("next_run_at", 3).nullable()

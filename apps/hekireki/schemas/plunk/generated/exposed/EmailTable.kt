@@ -59,6 +59,19 @@ object EmailTable : IdTable<String>("emails") {
             onUpdate = ReferenceOption.CASCADE,
             fkName = "\"emails_workflowStepExecutionId_fkey\"",
         )
+
+    /**
+     * The `tracking` field of the `POST /v1/send` call that created this email. Null leaves the
+     * decision to the template (or campaign), then the project's TrackingMode.
+     */
+    val trackingOverride = bool("trackingOverride").nullable()
+
+    /**
+     * Whether this email went out with open and click tracking, stamped when SES accepts it, so
+     * later setting changes do not rewrite history. Null until it is sent, and for emails sent
+     * before this was recorded; reports count those as tracked.
+     */
+    val tracked = bool("tracked").nullable()
     val status = pgEnum("status", "\"EmailStatus\"", EmailStatus.entries, EmailStatus::dbName).default(EmailStatus.PENDING)
 
     /**
@@ -97,6 +110,12 @@ object EmailTable : IdTable<String>("emails") {
      */
     val simulated = bool("simulated").default(false)
     val error = text("error").nullable()
+
+    /**
+     * The API key behind a transactional send (`/v1/send` or SMTP). No foreign key: key rows are
+     * never deleted. Not indexed yet.
+     */
+    val apiKeyId = text("apiKeyId").nullable()
     val projectId =
         reference(
             "projectId",

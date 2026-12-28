@@ -168,6 +168,11 @@ class User extends Model
         return $this->hasMany(CalendarConnection::class, 'user_id');
     }
 
+    public function calendarEntries(): HasMany
+    {
+        return $this->hasMany(CalendarEntry::class, 'user_id');
+    }
+
     public function conferencingConnections(): HasMany
     {
         return $this->hasMany(ConferencingConnection::class, 'user_id');

@@ -4,6 +4,8 @@ pub mod capture_grant;
 pub mod capture_item;
 pub mod capture_key;
 pub mod connect_request;
+pub mod install_owner;
+pub mod invite;
 pub mod operation;
 pub mod passkey;
 pub mod pending_passkey_registration;

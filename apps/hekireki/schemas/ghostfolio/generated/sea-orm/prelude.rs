@@ -11,6 +11,7 @@ pub use super::market_data::Entity as MarketData;
 pub use super::order::Entity as Order;
 pub use super::platform::Entity as Platform;
 pub use super::property::Entity as Property;
+pub use super::scratchpad::Entity as Scratchpad;
 pub use super::settings::Entity as Settings;
 pub use super::subscription::Entity as Subscription;
 pub use super::symbol_profile::Entity as SymbolProfile;

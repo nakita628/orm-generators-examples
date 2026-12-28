@@ -61,6 +61,12 @@ public partial class BrandKit
     public BrandKitLogoPlacement LogoPlacement { get; set; } = BrandKitLogoPlacement.TopLeft;
 
     /// <summary>
+    /// The kit's email style (ADR 0099), as `ZBrandKitEmailStyle` in apps/web: only the fields an owner set
+    /// (logo, six colors, footer HTML). null or an absent field = follow the kit's survey style.
+    /// </summary>
+    public string? Email { get; set; }
+
+    /// <summary>
     /// All workspaces, or only the workspaces in `workspaces` (the `McpGrant` pattern).
     /// </summary>
     public BrandKitAvailability Availability { get; set; } = BrandKitAvailability.All;
@@ -68,6 +74,8 @@ public partial class BrandKit
     public virtual ICollection<BrandKitWorkspace> Workspaces { get; set; } = new List<BrandKitWorkspace>();
 
     public virtual ICollection<Survey> Surveys { get; set; } = new List<Survey>();
+
+    public virtual ICollection<Creative> Creatives { get; set; } = new List<Creative>();
 
     public virtual ICollection<Workspace> DefaultForWorkspaces { get; set; } = new List<Workspace>();
 

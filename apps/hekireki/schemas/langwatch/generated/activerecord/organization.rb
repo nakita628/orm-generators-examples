@@ -67,6 +67,10 @@
 #   `MEMBER` (default, a Full seat) or `DEVELOPER` (ADR-171). Set on the
 #   organisation settings page only; the join flow never asks, and an
 #   invitation always names its own role.
+# directorySeat:: The seat a SCIM create or a first single sign-on lands on while one is
+#   free: `FULL` (default, a full member seat) or `LITE` (a Lite Member seat,
+#   an admin promotes later). A Developer joiner seat and a directory group
+#   asserting the admin role are unaffected.
 # joinDomains:: The domains an administrator NAMED when turning automatic joining on.
 #   Empty means automatic joining admits nobody whatever `domainJoin` says -
 #   which is what keeps a setting left on from admitting a domain nobody
@@ -107,6 +111,12 @@
 #   decision 15). Null until then: Strict stays on the rule-based detector,
 #   unbilled, and billing counts no PII redaction spend from before it.
 # piiRedactionModelAcceptedByUserId:: The admin who accepted it, so the record names a person.
+# piiChecksPriceAcceptedAt:: When an organization admin accepted the PII price for checks alone, or
+#   LangWatch staff set it: PII evaluators, guardrails and /v1/pii (ADR-201
+#   decision 15). Traces keep waiting for the acceptance above. Billing
+#   counts from the earlier one.
+# piiChecksPriceAcceptedByUserId:: The admin who accepted it. Null beside a date: LangWatch staff set the
+#   charge, and can take it away until an admin accepts.
 # connectLastSyncAt:: When the last license sync succeeded.
 # connectLastSyncError:: The code of the failure the last sync ended on, cleared on the next
 #   success. Settings, Connect renders the copy for it.
@@ -127,6 +137,7 @@ class Organization < ApplicationRecord
   attribute :useCustomElasticsearch, default: false
   attribute :useCustomS3, default: false
   attribute :domainJoin, default: "request"
+  attribute :directorySeat, default: "FULL"
   attribute :joinDomains, default: -> { [] }
   attribute :presenceEnabled, default: true
   attribute :traceSharingEnabled, default: true

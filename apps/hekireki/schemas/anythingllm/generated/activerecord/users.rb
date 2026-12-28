@@ -36,4 +36,6 @@ class Users < ApplicationRecord
   has_many :workspace_parsed_files, class_name: "WorkspaceParsedFiles", foreign_key: "userId", inverse_of: :user,
                                     dependent: :destroy
   has_many :memories, class_name: "Memories", foreign_key: "user_id", inverse_of: :user, dependent: :destroy
+  has_many :workspace_chat_summaries, class_name: "WorkspaceChatSummaries", foreign_key: "user_id", inverse_of: :user,
+                                      dependent: :destroy
 end

@@ -306,6 +306,16 @@ class Property(Base):
     key: Mapped[str] = mapped_column(primary_key=True)
     value: Mapped[str]
 
+class Scratchpad(Base):
+    __tablename__ = "Scratchpad"
+
+    content: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
+    user_id: Mapped[str] = mapped_column("userId", ForeignKey("User.id", ondelete="CASCADE", onupdate="CASCADE", name="Scratchpad_userId_fkey"), primary_key=True)
+
+    user: Mapped["User"] = relationship(back_populates="scratchpad")
+
 class Settings(Base):
     __tablename__ = "Settings"
 
@@ -443,5 +453,6 @@ class User(Base):
     tags: Mapped[list["Tag"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     symbol_profile: Mapped[list["SymbolProfile"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     analytics: Mapped[Optional["Analytics"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
+    scratchpad: Mapped[Optional["Scratchpad"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     settings: Mapped[Optional["Settings"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     watchlist: Mapped[list["SymbolProfile"]] = relationship(secondary=user_watchlist, back_populates="watched_by")

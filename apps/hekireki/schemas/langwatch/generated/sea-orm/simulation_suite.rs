@@ -36,6 +36,8 @@ pub struct Model {
     pub trace_quiet_period_ms: Option<i32>,
     #[sea_orm(column_name = "traceWaitTimeoutMs")]
     pub trace_wait_timeout_ms: Option<i32>,
+    #[sea_orm(column_name = "maxParallel")]
+    pub max_parallel: Option<i32>,
     #[sea_orm(column_type = "Text", default_value = "run_plan")]
     pub kind: String,
     #[sea_orm(column_type = "JsonBinary")]

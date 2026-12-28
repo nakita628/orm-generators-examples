@@ -41,9 +41,11 @@ type User struct {
 	CaptureItems                  []CaptureItem                `gorm:"foreignKey:UserID;constraint:capture_items_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	CaptureAuthorizations         []CaptureAuth                `gorm:"foreignKey:UserID;constraint:capture_auth_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	ConnectRequests               []ConnectRequest             `gorm:"foreignKey:UserID;constraint:connect_requests_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Invites                       []Invite                     `gorm:"foreignKey:CreatedBy;constraint:invites_created_by_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	SyncState                     *UserSyncState               `gorm:"foreignKey:UserID;constraint:user_sync_state_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	CaptureKey                    *CaptureKey                  `gorm:"foreignKey:UserID;constraint:capture_keys_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	CaptureConnectCode            *CaptureConnectCode          `gorm:"foreignKey:UserID;constraint:capture_connect_codes_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	InstallOwner                  *InstallOwner                `gorm:"foreignKey:UserID;constraint:install_owner_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (User) TableName() string {
@@ -281,6 +283,34 @@ type ConnectRequest struct {
 
 func (ConnectRequest) TableName() string {
 	return "connect_requests"
+}
+
+// Sign-up link the owner of a server without SMTP creates; see
+// src/private-install/private-install.store.ts. Redeeming deletes the row.
+type Invite struct {
+	ID        string `gorm:"column:id;primaryKey" json:"id"`
+	TokenHash string `gorm:"column:token_hash;uniqueIndex:invites_token_hash_key;not null" json:"token_hash"`
+	CreatedBy int    `gorm:"column:created_by;index:invites_created_by_idx;size:32;not null" json:"created_by"`
+	CreatedAt int64  `gorm:"column:created_at;autoCreateTime:false;not null" json:"created_at"`
+	ExpiresAt int64  `gorm:"column:expires_at;not null" json:"expires_at"`
+	User      *User  `gorm:"foreignKey:CreatedBy;belongsTo"`
+}
+
+func (Invite) TableName() string {
+	return "invites"
+}
+
+// The owner of a server without SMTP: at most one row (the CHECK on
+// `singleton` lives in the migration). Set at owner setup or by
+// scripts/set-owner.ts; deleting the owner's account empties it.
+type InstallOwner struct {
+	Singleton bool  `gorm:"column:singleton;primaryKey" json:"singleton"`
+	UserID    int   `gorm:"column:user_id;uniqueIndex:install_owner_user_id_key;size:32;not null" json:"user_id"`
+	User      *User `gorm:"belongsTo"`
+}
+
+func (InstallOwner) TableName() string {
+	return "install_owner"
 }
 
 type DateTime struct{ time.Time }

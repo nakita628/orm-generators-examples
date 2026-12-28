@@ -62,7 +62,7 @@ object PrismaSchema {
             "CREATE TYPE \"GithubRepositorySelection\" AS ENUM ('ALL', 'SELECTED')",
             "CREATE TYPE \"TrustedDeployScope\" AS ENUM ('ANY', 'BRANCH', 'TAG', 'ENVIRONMENT')",
             "CREATE TYPE \"ImpersonationAuditLogAction\" AS ENUM ('START', 'STOP')",
-            "CREATE TYPE \"SupportAccessMode\" AS ENUM ('ALLOW', 'REQUIRES_REQUEST')",
+            "CREATE TYPE \"SupportAccessMode\" AS ENUM ('ALLOW', 'REQUIRES_REQUEST', 'DISALLOW')",
             "CREATE TYPE \"SupportAccessRequestStatus\" AS ENUM ('PENDING', 'APPROVED', 'CANCELLED')",
             "CREATE TYPE \"CustomerQuerySource\" AS ENUM ('DASHBOARD', 'API')",
             "CREATE TYPE \"CustomerQueryScope\" AS ENUM ('ORGANIZATION', 'PROJECT', 'ENVIRONMENT')",
@@ -70,6 +70,8 @@ object PrismaSchema {
             "CREATE TYPE \"PlatformNotificationScope\" AS ENUM ('USER', 'PROJECT', 'ORGANIZATION', 'GLOBAL')",
             "CREATE TYPE \"ErrorGroupStatus\" AS ENUM ('UNRESOLVED', 'RESOLVED', 'IGNORED')",
             "CREATE TYPE \"DataStoreKind\" AS ENUM ('CLICKHOUSE')",
+            "CREATE TYPE \"RunQueuePlacementState\" AS ENUM ('PLACING', 'STABLE', 'MOVING', 'RETIRED')",
+            "CREATE TYPE \"RunQueuePlacementReason\" AS ENUM ('ENV_PIN', 'ORG_PIN', 'REBALANCE', 'DEFAULT_RULE')",
         )
     val tables: List<Table> =
         listOf(
@@ -171,6 +173,7 @@ object PrismaSchema {
             ErrorGroupStateTable,
             TaskIdentifierTable,
             OrganizationDataStoreTable,
+            RunQueuePlacementTable,
             BackgroundWorkerToBackgroundWorkerFileTable,
             BackgroundWorkerToTaskQueueTable,
             WaitpointRunConnectionsTable,

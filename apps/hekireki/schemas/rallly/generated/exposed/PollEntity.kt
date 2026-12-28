@@ -27,6 +27,12 @@ class PollEntity(
     var conferencing by PollTable.conferencing
     var userId by PollTable.userId
 
+    /**
+     * Unverified address a guest gave when creating the poll. Whoever logs in
+     * with it can add the poll to their account; never shown or emailed.
+     */
+    var recoveryEmail by PollTable.recoveryEmail
+
     /** Zone the times were entered in. Null for date polls and legacy floating polls. */
     var timeZone by PollTable.timeZone
 
@@ -46,7 +52,14 @@ class PollEntity(
     var eventId by PollTable.eventId
     var scheduledEventId by PollTable.scheduledEventId
     var hideParticipants by PollTable.hideParticipants
+
+    /**
+     * Superseded by resultsVisibility and written alongside it until the code
+     * that reads only this column is gone. Always true unless results are
+     * always visible, so read the pair through getResultsVisibility.
+     */
     var hideScores by PollTable.hideScores
+    var resultsVisibility by PollTable.resultsVisibility
     var disableComments by PollTable.disableComments
     var requireParticipantEmail by PollTable.requireParticipantEmail
 

@@ -5,7 +5,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** @property bool $isSecret If true, the value is secret and cannot be revealed */
+/**
+ * @property bool $isSecret If true, the value is secret and cannot be revealed
+ * @property bool $availableInRuns Read through `effectiveAvailability`, which applies Agent Vault and Development.
+ */
 class EnvironmentVariableValue extends Model
 {
     use PrismaDates;
@@ -27,6 +30,8 @@ class EnvironmentVariableValue extends Model
         'isSecret',
         'isProxyOnly',
         'proxyConfig',
+        'availableInRuns',
+        'availableInBuilds',
         'version',
         'lastUpdatedBy',
     ];
@@ -34,6 +39,8 @@ class EnvironmentVariableValue extends Model
     protected $attributes = [
         'isSecret' => false,
         'isProxyOnly' => false,
+        'availableInRuns' => true,
+        'availableInBuilds' => true,
         'version' => 1,
     ];
 
@@ -41,6 +48,8 @@ class EnvironmentVariableValue extends Model
         'isSecret' => 'boolean',
         'isProxyOnly' => 'boolean',
         'proxyConfig' => 'array',
+        'availableInRuns' => 'boolean',
+        'availableInBuilds' => 'boolean',
         'version' => 'integer',
         'lastUpdatedBy' => 'array',
     ];

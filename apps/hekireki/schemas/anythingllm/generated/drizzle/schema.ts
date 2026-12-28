@@ -39,6 +39,8 @@ export const apiKeys = sqliteTable(
     id: integer('id').primaryKey({ autoIncrement: true }),
     name: text('name'),
     secret: text('secret'),
+    scope: text('scope'),
+    scopeConfig: text('scopeConfig'),
     createdBy: integer('createdBy'),
     createdAt: utcDateTime('createdAt').notNull().$defaultFn(utcNow),
     lastUpdatedAt: utcDateTime('lastUpdatedAt').notNull().$defaultFn(utcNow),
@@ -82,11 +84,25 @@ export const invites = sqliteTable(
     status: text('status').notNull().default('pending'),
     claimedBy: integer('claimedBy'),
     workspaceIds: text('workspaceIds'),
+    role: text('role'),
     createdAt: utcDateTime('createdAt').notNull().$defaultFn(utcNow),
     createdBy: integer('createdBy').notNull(),
     lastUpdatedAt: utcDateTime('lastUpdatedAt').notNull().$defaultFn(utcNow),
   },
   (table) => [uniqueIndex('invites_code_key').on(table.code)],
+)
+
+export const roles = sqliteTable(
+  'roles',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    name: text('name').notNull(),
+    label: text('label').notNull(),
+    permissions: text('permissions').notNull().default('[]'),
+    createdAt: utcDateTime('createdAt').notNull().$defaultFn(utcNow),
+    lastUpdatedAt: utcDateTime('lastUpdatedAt').notNull().$defaultFn(utcNow),
+  },
+  (table) => [uniqueIndex('roles_name_key').on(table.name)],
 )
 
 export const systemSettings = sqliteTable(
@@ -183,7 +199,7 @@ export const workspaces = sqliteTable(
     vectorTag: text('vectorTag'),
     createdAt: utcDateTime('createdAt').notNull().$defaultFn(utcNow),
     openAiTemp: real('openAiTemp'),
-    openAiHistory: integer('openAiHistory').notNull().default(20),
+    messageHistoryOverflow: text('messageHistoryOverflow'),
     lastUpdatedAt: utcDateTime('lastUpdatedAt').notNull().$defaultFn(utcNow),
     openAiPrompt: text('openAiPrompt'),
     similarityThreshold: real('similarityThreshold').default(0.25),
@@ -282,6 +298,51 @@ export const workspaceChats = sqliteTable(
     foreignKey({
       name: 'workspace_chats_user_id_fkey',
       columns: [table.user_id],
+      foreignColumns: [users.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+export const workspaceChatSummaries = sqliteTable(
+  'workspace_chat_summaries',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    workspaceId: integer('workspace_id').notNull(),
+    threadId: integer('thread_id'),
+    userId: integer('user_id'),
+    summary: text('summary').notNull(),
+    lastChatId: integer('last_chat_id').notNull(),
+    markerChatId: integer('marker_chat_id'),
+    chatCount: integer('chat_count').notNull().default(0),
+    originalTokens: integer('original_tokens').notNull().default(0),
+    summaryTokens: integer('summary_tokens').notNull().default(0),
+    createdAt: utcDateTime('created_at').notNull().$defaultFn(utcNow),
+  },
+  (table) => [
+    index('workspace_chat_summaries_workspace_id_thread_id_user_id_idx').on(
+      table.workspaceId,
+      table.threadId,
+      table.userId,
+    ),
+    foreignKey({
+      name: 'workspace_chat_summaries_workspace_id_fkey',
+      columns: [table.workspaceId],
+      foreignColumns: [workspaces.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'workspace_chat_summaries_thread_id_fkey',
+      columns: [table.threadId],
+      foreignColumns: [workspaceThreads.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'workspace_chat_summaries_user_id_fkey',
+      columns: [table.userId],
       foreignColumns: [users.id],
     })
       .onDelete('cascade')
@@ -417,6 +478,7 @@ export const embedChats = sqliteTable(
     connection_information: text('connection_information'),
     embed_id: integer('embed_id').notNull(),
     usersId: integer('usersId'),
+    feedbackScore: integer('feedbackScore', { mode: 'boolean' }),
     createdAt: utcDateTime('createdAt').notNull().$defaultFn(utcNow),
   },
   (table) => [
@@ -822,6 +884,7 @@ export const relations = defineRelations(
     apiKeys,
     workspaceDocuments,
     invites,
+    roles,
     systemSettings,
     users,
     recoveryCodes,
@@ -831,6 +894,7 @@ export const relations = defineRelations(
     workspaceThreads,
     workspaceSuggestedMessages,
     workspaceChats,
+    workspaceChatSummaries,
     workspaceAgentInvocations,
     workspaceUsers,
     cacheData,
@@ -882,6 +946,7 @@ export const relations = defineRelations(
       desktop_mobile_devices: r.many.desktopMobileDevices(),
       workspace_parsed_files: r.many.workspaceParsedFiles(),
       memories: r.many.memories(),
+      workspace_chat_summaries: r.many.workspaceChatSummaries(),
     },
     recoveryCodes: {
       user: r.one.users({ from: r.recoveryCodes.user_id, to: r.users.id, optional: false }),
@@ -899,6 +964,7 @@ export const relations = defineRelations(
       prompt_history: r.many.promptHistory(),
       workspace_parsed_files: r.many.workspaceParsedFiles(),
       memories: r.many.memories(),
+      workspace_chat_summaries: r.many.workspaceChatSummaries(),
     },
     workspaceThreads: {
       workspace: r.one.workspaces({
@@ -908,6 +974,7 @@ export const relations = defineRelations(
       }),
       user: r.one.users({ from: r.workspaceThreads.user_id, to: r.users.id }),
       workspace_parsed_files: r.many.workspaceParsedFiles(),
+      workspace_chat_summaries: r.many.workspaceChatSummaries(),
     },
     workspaceSuggestedMessages: {
       workspace: r.one.workspaces({
@@ -917,6 +984,18 @@ export const relations = defineRelations(
       }),
     },
     workspaceChats: { users: r.one.users({ from: r.workspaceChats.user_id, to: r.users.id }) },
+    workspaceChatSummaries: {
+      workspace: r.one.workspaces({
+        from: r.workspaceChatSummaries.workspaceId,
+        to: r.workspaces.id,
+        optional: false,
+      }),
+      thread: r.one.workspaceThreads({
+        from: r.workspaceChatSummaries.threadId,
+        to: r.workspaceThreads.id,
+      }),
+      user: r.one.users({ from: r.workspaceChatSummaries.userId, to: r.users.id }),
+    },
     workspaceAgentInvocations: {
       user: r.one.users({ from: r.workspaceAgentInvocations.user_id, to: r.users.id }),
       workspace: r.one.workspaces({

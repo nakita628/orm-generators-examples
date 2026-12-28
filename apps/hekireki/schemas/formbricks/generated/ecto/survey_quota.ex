@@ -25,6 +25,7 @@ defmodule Formbricks.SurveyQuota do
           action: atom(),
           ending_card_id: String.t() | nil,
           count_partial_submissions: boolean(),
+          screened_in_count: integer(),
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           survey: Formbricks.Survey.t() | nil,
@@ -40,6 +41,9 @@ defmodule Formbricks.SurveyQuota do
     field(:action, Ecto.Enum, values: [:endSurvey, :continueSurvey])
     field(:ending_card_id, :string, source: :endingCardId)
     field(:count_partial_submissions, :boolean, default: false, source: :countPartialSubmissions)
+    # The quota's screened-in links whose response counts (`countPartialSubmissions`, or a finished response),
+    # maintained on screening and setting changes. Enforcement still counts live links (ENG-3784).
+    field(:screened_in_count, :integer, default: 0, source: :screenedInCount)
     field(:survey_id, :string, source: :surveyId)
     belongs_to(:survey, Formbricks.Survey, foreign_key: :survey_id, define_field: false, type: :string)
     has_many(:quota_links, Formbricks.ResponseQuotaLink, foreign_key: :quota_id, references: :id)

@@ -42,5 +42,6 @@ object ContactTable : IdTable<String>("\"Contact\"") {
     init {
         index("\"Contact_workspaceId_idx\"", false, workspaceId)
         index("\"Contact_directoryId_idx\"", false, directoryId)
+        index("\"Contact_directoryId_created_at_id_idx\"", false, directoryId, createdAt, id)
     }
 }

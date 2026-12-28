@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasVersion4Uuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Domain extends Model
 {
@@ -39,5 +40,10 @@ class Domain extends Model
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class, 'projectId');
+    }
+
+    public function apiKeys(): HasMany
+    {
+        return $this->hasMany(ApiKeyDomain::class, 'domainId');
     }
 }

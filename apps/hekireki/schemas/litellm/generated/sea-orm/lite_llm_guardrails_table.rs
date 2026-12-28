@@ -12,6 +12,8 @@ pub struct Model {
     #[sea_orm(unique)]
     #[sea_orm(column_type = "Text")]
     pub guardrail_name: String,
+    #[sea_orm(column_type = "Text")]
+    pub activated_mounted_class: Option<String>,
     #[sea_orm(column_type = "JsonBinary")]
     pub litellm_params: Json,
     #[sea_orm(column_type = "JsonBinary")]

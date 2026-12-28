@@ -113,4 +113,25 @@ public partial class Response
     public virtual Display? Display { get; set; }
 
     public virtual ICollection<WorkflowRun> WorkflowRuns { get; set; } = new List<WorkflowRun>();
+
+    /// <summary>
+    /// The survey invite whose link created this response (ADR 0094). Set only by the server, never from
+    /// API or browser input. Unique, so an invite is answered once; the response goes when its invite
+    /// does. Omitted from reads without a `select` (PRISMA_GLOBAL_OMIT): no response payload carries it yet.
+    /// Its unique index is built concurrently in a migration of its own.
+    /// </summary>
+    public string? InviteId { get; set; }
+
+    public virtual SurveyInvite? Invite { get; set; }
+
+    /// <summary>
+    /// The distribution whose link the response came through (ADR 0113). Set by the server after it checks
+    /// the distribution; null on app surveys, and on a link survey's responses from before the backfill,
+    /// which count under its Survey link. `NoAction` blocks deleting a distribution that has responses,
+    /// but, checked at the end of the statement, lets a survey or workspace delete remove both. Omitted
+    /// from reads without a `select` (PRISMA_GLOBAL_OMIT). Its index is in ONLINE_INDEXES.
+    /// </summary>
+    public string? DistributionId { get; set; }
+
+    public virtual Distribution? Distribution { get; set; }
 }

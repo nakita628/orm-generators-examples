@@ -13,6 +13,10 @@ pub struct Model {
     #[sea_orm(unique)]
     #[sea_orm(column_type = "Text")]
     pub uid: String,
+    /// Per registration link: grants access to this registration without a session. App minted at creation, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet), never a DB default so a code path that forgets to mint is caught. Rows that predate minting were backfilled with gen_random_uuid() hex
+    #[sea_orm(unique)]
+    #[sea_orm(column_type = "Text")]
+    pub token: String,
     #[sea_orm(column_type = "Text")]
     pub scheduled_event_id: String,
     #[sea_orm(column_type = "Text")]
@@ -25,6 +29,9 @@ pub struct Model {
     pub invitee_time_zone: Option<String>,
     #[sea_orm(column_type = "Text")]
     pub invitee_locale: Option<String>,
+    /// The host chose to invite this person when booking. An event has an invite for every participant with an email, including those the host left out, so only these may be named to other guests or added to a calendar event
+    #[sea_orm(default_value = false)]
+    pub on_guest_list: bool,
     #[sea_orm(default_value = "pending")]
     pub status: ScheduledEventInviteStatus,
     #[sea_orm(

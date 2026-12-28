@@ -27,6 +27,14 @@ export type ScheduledEventStatus = 'confirmed' | 'canceled' | 'unconfirmed'
 
 export type ScheduledEventInviteStatus = 'pending' | 'accepted' | 'declined' | 'tentative'
 
+export type CalendarEntryStatus =
+  | 'pending'
+  | 'created'
+  | 'failed'
+  | 'removing'
+  | 'removed'
+  | 'remove_failed'
+
 export type CredentialType = 'OAUTH'
 
 export type LicenseType = 'PLUS' | 'ORGANIZATION' | 'ENTERPRISE'
@@ -38,6 +46,9 @@ export type PollStatus = 'open' | 'closed' | 'scheduled' | 'canceled'
 export type PollKind = 'date' | 'time'
 
 export type PollClosedReason = 'auto' | 'manual'
+
+/** When participants can see how many votes each option has. */
+export type ResultsVisibility = 'always' | 'afterResponse' | 'never'
 
 export type VoteType = 'yes' | 'no' | 'ifNeedBe'
 
@@ -79,6 +90,7 @@ export interface Subscription {
   api_addon_tier: string | null
   api_poll_retained_tier: string | null
   api_poll_retained_until: Timestamp | null
+  synced_at: Timestamp | null
 }
 
 export interface PaymentMethod {
@@ -113,7 +125,7 @@ export interface Contact {
   space_id: string
   email: string
   name: string
-  /** How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations */
+  /** How the contact came to exist (`manual`, `import`, `response`); typed by the feature, not a DB enum, so the vocabulary grows without migrations */
   source: string
   /** The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them */
   created_by_id: string | null
@@ -211,6 +223,40 @@ export interface ScheduledEvent {
   sequence: Generated<number>
   uid: string
   hide_attendees: Generated<boolean>
+  /** Whether anyone with the link can register. Closed unless a host opens it, so an event made by finalizing a poll never opens to strangers */
+  registration_open: Generated<boolean>
+}
+
+/**
+ * The copy of an event in its host's own calendar. The calendar provider
+ * invites the guests from it.
+ */
+export interface CalendarEntry {
+  id: string
+  scheduled_event_id: string
+  /** Whose calendar it is in: the poll owner at booking, not whoever booked */
+  user_id: string
+  provider: string
+  /** The account rather than the connection, so an account that is disconnected and connected again can still remove the event */
+  provider_account_id: string
+  provider_calendar_id: string
+  /** Chosen by Rallly before the request, so a repeated create cannot make a second event */
+  provider_event_id: string
+  /** Anchors a floating time, fixed at booking so the event matches the meeting */
+  time_zone: string | null
+  /** Where the host opens it. Set once the provider confirmed the event */
+  url: string | null
+  status: Generated<CalendarEntryStatus>
+  /** Why it could not be created. Set means the guests got Rallly's invites */
+  failure_reason: string | null
+  /** Whether the provider tells the guests when the event is removed */
+  notify_guests: Generated<boolean>
+  /** Tries at removing it */
+  attempts: Generated<number>
+  next_attempt_at: Timestamp | null
+  claimed_at: Timestamp | null
+  created_at: Generated<Timestamp>
+  updated_at: Timestamp
 }
 
 export interface RescheduledEventDate {
@@ -225,12 +271,16 @@ export interface RescheduledEventDate {
 export interface ScheduledEventInvite {
   id: string
   uid: string
+  /** Per registration link: grants access to this registration without a session. App minted at creation, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet), never a DB default so a code path that forgets to mint is caught. Rows that predate minting were backfilled with gen_random_uuid() hex */
+  token: string
   scheduled_event_id: string
   invitee_name: string
   invitee_email: string
   invitee_id: string | null
   invitee_time_zone: string | null
   invitee_locale: string | null
+  /** The host chose to invite this person when booking. An event has an invite for every participant with an email, including those the host left out, so only these may be named to other guests or added to a calendar event */
+  on_guest_list: Generated<boolean>
   status: Generated<ScheduledEventInviteStatus>
   created_at: Generated<Timestamp>
   updated_at: Timestamp
@@ -368,6 +418,11 @@ export interface Poll {
    */
   conferencing: unknown
   user_id: string | null
+  /**
+   * Unverified address a guest gave when creating the poll. Whoever logs in
+   * with it can add the poll to their account; never shown or emailed.
+   */
+  recovery_email: string | null
   /** Zone the times were entered in. Null for date polls and legacy floating polls. */
   time_zone: string | null
   /** set: every viewer starts in this zone; null: each viewer's own zone. */
@@ -385,7 +440,13 @@ export interface Poll {
   event_id: string | null
   scheduled_event_id: string | null
   hide_participants: Generated<boolean>
+  /**
+   * Superseded by resultsVisibility and written alongside it until the code
+   * that reads only this column is gone. Always true unless results are
+   * always visible, so read the pair through getResultsVisibility.
+   */
   hide_scores: Generated<boolean>
+  results_visibility: Generated<ResultsVisibility>
   disable_comments: Generated<boolean>
   require_participant_email: Generated<boolean>
   /**
@@ -684,6 +745,7 @@ export interface DB {
   queued_emails: QueuedEmail
   event_types: EventType
   scheduled_events: ScheduledEvent
+  calendar_entries: CalendarEntry
   rescheduled_event_dates: RescheduledEventDate
   scheduled_event_invites: ScheduledEventInvite
   instance_settings: InstanceSettings

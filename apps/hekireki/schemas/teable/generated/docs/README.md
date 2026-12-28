@@ -205,6 +205,7 @@ CREATE TABLE "table_query_observation_shard" (
 CREATE TABLE "schema_operation" (
     "id" TEXT NOT NULL,
     "type" TEXT NOT NULL,
+    "worker_lane" TEXT NOT NULL DEFAULT 'production',
     "status" TEXT NOT NULL,
     "phase" TEXT NOT NULL,
     "resource_type" TEXT NOT NULL,
@@ -226,6 +227,18 @@ CREATE TABLE "schema_operation" (
     "last_modified_by" TEXT,
 
     CONSTRAINT "schema_operation_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "provision_attempt" (
+    "resource_type" TEXT NOT NULL,
+    "resource_id" TEXT NOT NULL,
+    "base_id" TEXT,
+    "attempt_id" TEXT NOT NULL,
+    "owner" TEXT NOT NULL,
+    "started_time" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "heartbeat_time" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "provision_attempt_pkey" PRIMARY KEY ("resource_type","resource_id")
 );
 
 CREATE TABLE "field" (
@@ -830,6 +843,42 @@ CREATE TABLE "table_trash" (
     CONSTRAINT "table_trash_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE "record_trash_member" (
+    "operation_id" TEXT NOT NULL,
+    "record_id" TEXT NOT NULL,
+    "table_id" TEXT NOT NULL,
+    "created_time" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "record_trash_member_pkey" PRIMARY KEY ("operation_id","record_id")
+);
+
+CREATE TABLE "record_trash_action" (
+    "table_id" TEXT NOT NULL,
+    "id" TEXT NOT NULL,
+    "sequence" BIGSERIAL NOT NULL,
+    "kind" TEXT NOT NULL,
+    "actor_id" TEXT NOT NULL,
+    "window_id" TEXT,
+    "state" TEXT NOT NULL,
+    "fence" TEXT,
+    "lease_until" TIMESTAMP(3),
+    "finished_at" TIMESTAMP(3),
+    "result" JSONB,
+
+    CONSTRAINT "record_trash_action_pkey" PRIMARY KEY ("table_id","id")
+);
+
+CREATE TABLE "record_trash_receipt" (
+    "table_id" TEXT NOT NULL,
+    "action_id" TEXT NOT NULL,
+    "deletion_id" TEXT NOT NULL,
+    "record_id" TEXT NOT NULL,
+    "outcome" TEXT NOT NULL,
+    "created_time" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "record_trash_receipt_pkey" PRIMARY KEY ("table_id","action_id","record_id","deletion_id")
+);
+
 CREATE TABLE "record_trash" (
     "id" TEXT NOT NULL,
     "table_id" TEXT NOT NULL,
@@ -1190,11 +1239,15 @@ CREATE UNIQUE INDEX "schema_operation_idempotency_key_key" ON "schema_operation"
 
 CREATE INDEX "schema_operation_status_next_run_at_idx" ON "schema_operation"("status", "next_run_at");
 
+CREATE INDEX "schema_operation_worker_lane_status_next_run_at_idx" ON "schema_operation"("worker_lane", "status", "next_run_at");
+
 CREATE INDEX "schema_operation_resource_status_idx" ON "schema_operation"("resource_type", "resource_id", "status");
 
 CREATE INDEX "schema_operation_base_status_idx" ON "schema_operation"("base_id", "status");
 
 CREATE INDEX "schema_operation_table_status_idx" ON "schema_operation"("table_id", "status");
+
+CREATE INDEX "provision_attempt_started_time_idx" ON "provision_attempt"("started_time");
 
 CREATE INDEX "field_lookup_linked_field_id_idx" ON "field"("lookup_linked_field_id");
 
@@ -1330,6 +1383,12 @@ CREATE UNIQUE INDEX "trash_resource_type_resource_id_key" ON "trash"("resource_t
 
 CREATE INDEX "table_trash_table_id_idx" ON "table_trash"("table_id");
 
+CREATE INDEX "record_trash_member_table_id_record_id_idx" ON "record_trash_member"("table_id", "record_id");
+
+CREATE INDEX "record_trash_action_table_id_state_sequence_idx" ON "record_trash_action"("table_id", "state", "sequence");
+
+CREATE INDEX "record_trash_receipt_record_id_idx" ON "record_trash_receipt" USING HASH ("record_id");
+
 CREATE INDEX "record_trash_table_id_record_id_idx" ON "record_trash"("table_id", "record_id");
 
 CREATE INDEX "record_removal_tombstone_table_id_record_id_idx" ON "record_removal_tombstone"("table_id", "record_id");
@@ -1446,6 +1505,8 @@ ALTER TABLE "oauth_app_token" ADD CONSTRAINT "oauth_app_token_app_secret_id_fkey
 
 ALTER TABLE "oauth_app_token" ADD CONSTRAINT "oauth_app_token_client_id_fkey" FOREIGN KEY ("client_id") REFERENCES "oauth_app"("client_id") ON DELETE CASCADE ON UPDATE CASCADE;
 
+ALTER TABLE "record_trash_member" ADD CONSTRAINT "record_trash_member_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "table_trash"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
 ALTER TABLE "plugin_install" ADD CONSTRAINT "plugin_install_plugin_id_fkey" FOREIGN KEY ("plugin_id") REFERENCES "plugin"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "plugin_panel" ADD CONSTRAINT "plugin_panel_table_id_fkey" FOREIGN KEY ("table_id") REFERENCES "table_meta"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -1477,6 +1538,7 @@ ALTER TABLE "base_node" ADD CONSTRAINT "base_node_parent_id_fkey" FOREIGN KEY ("
 | [TableMeta](#model-TableMeta)                                       | `table_meta`                       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [TableQueryObservationShard](#model-TableQueryObservationShard)     | `table_query_observation_shard`    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [SchemaOperation](#model-SchemaOperation)                           | `schema_operation`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| [ProvisionAttempt](#model-ProvisionAttempt)                         | `provision_attempt`                | Durable ownership evidence for one in-flight v1 provisioning attempt. A stale row is the only proof the reconciler accepts that the writer which left a resource `pending` is gone; a `pending` resource without one has an unknown owner and is never converged automatically.                                                                                                                                                                                                                                                                                                                                                                   |
 | [Field](#model-Field)                                               | `field`                            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [DomainEventOutbox](#model-DomainEventOutbox)                       | `domain_event_outbox`              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [DomainEventDelivery](#model-DomainEventDelivery)                   | `domain_event_delivery`            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -1513,6 +1575,9 @@ ALTER TABLE "base_node" ADD CONSTRAINT "base_node_parent_id_fkey" FOREIGN KEY ("
 | [RecordHistory](#model-RecordHistory)                               | `record_history`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [Trash](#model-Trash)                                               | `trash`                            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [TableTrash](#model-TableTrash)                                     | `table_trash`                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| [RecordTrashMember](#model-RecordTrashMember)                       | `record_trash_member`              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| [RecordTrashAction](#model-RecordTrashAction)                       | `record_trash_action`              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| [RecordTrashReceipt](#model-RecordTrashReceipt)                     | `record_trash_receipt`             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [RecordTrash](#model-RecordTrash)                                   | `record_trash`                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [RecordRemovalTombstone](#model-RecordRemovalTombstone)             | `record_removal_tombstone`         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [Plugin](#model-Plugin)                                             | `plugin`                           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -5003,33 +5068,35 @@ RETURNING
 
 Table `schema_operation`.
 
-| Field                                     | Type                            | Constraints     | Default      | Description |
-| ----------------------------------------- | ------------------------------- | --------------- | ------------ | ----------- |
-| `id`                                      | `String`                        | PK NOT NULL     |              |             |
-| `type`                                    | `String`                        | NOT NULL        |              |             |
-| `status`                                  | `String`                        | NOT NULL        |              |             |
-| `phase`                                   | `String`                        | NOT NULL        |              |             |
-| `resourceType` (`resource_type`)          | `String`                        | NOT NULL        |              |             |
-| `resourceId` (`resource_id`)              | `String`                        | NOT NULL        |              |             |
-| `baseId` (`base_id`)                      | `String`                        | NULL            |              |             |
-| `tableId` (`table_id`)                    | `String`                        | NULL            |              |             |
-| `idempotencyKey` (`idempotency_key`)      | `String`                        | UNIQUE NOT NULL |              |             |
-| `payload`                                 | `Json`                          | NULL            |              |             |
-| `result`                                  | `Json`                          | NULL            |              |             |
-| `attempts`                                | `Int`                           | NOT NULL        | `0`          |             |
-| `maxAttempts` (`max_attempts`)            | `Int`                           | NOT NULL        | `8`          |             |
-| `nextRunAt` (`next_run_at`)               | `DateTime` `@db.Timestamptz(6)` | NOT NULL        | `now()`      |             |
-| `lockedAt` (`locked_at`)                  | `DateTime` `@db.Timestamptz(6)` | NULL            |              |             |
-| `lockedBy` (`locked_by`)                  | `String`                        | NULL            |              |             |
-| `lastError` (`last_error`)                | `String`                        | NULL            |              |             |
-| `createdTime` (`created_time`)            | `DateTime` `@db.Timestamptz(6)` | NOT NULL        | `now()`      |             |
-| `createdBy` (`created_by`)                | `String`                        | NOT NULL        |              |             |
-| `lastModifiedTime` (`last_modified_time`) | `DateTime` `@db.Timestamptz(6)` | NULL            | `@updatedAt` |             |
-| `lastModifiedBy` (`last_modified_by`)     | `String`                        | NULL            |              |             |
+| Field                                     | Type                            | Constraints     | Default        | Description |
+| ----------------------------------------- | ------------------------------- | --------------- | -------------- | ----------- |
+| `id`                                      | `String`                        | PK NOT NULL     |                |             |
+| `type`                                    | `String`                        | NOT NULL        |                |             |
+| `workerLane` (`worker_lane`)              | `String`                        | NOT NULL        | `"production"` |             |
+| `status`                                  | `String`                        | NOT NULL        |                |             |
+| `phase`                                   | `String`                        | NOT NULL        |                |             |
+| `resourceType` (`resource_type`)          | `String`                        | NOT NULL        |                |             |
+| `resourceId` (`resource_id`)              | `String`                        | NOT NULL        |                |             |
+| `baseId` (`base_id`)                      | `String`                        | NULL            |                |             |
+| `tableId` (`table_id`)                    | `String`                        | NULL            |                |             |
+| `idempotencyKey` (`idempotency_key`)      | `String`                        | UNIQUE NOT NULL |                |             |
+| `payload`                                 | `Json`                          | NULL            |                |             |
+| `result`                                  | `Json`                          | NULL            |                |             |
+| `attempts`                                | `Int`                           | NOT NULL        | `0`            |             |
+| `maxAttempts` (`max_attempts`)            | `Int`                           | NOT NULL        | `8`            |             |
+| `nextRunAt` (`next_run_at`)               | `DateTime` `@db.Timestamptz(6)` | NOT NULL        | `now()`        |             |
+| `lockedAt` (`locked_at`)                  | `DateTime` `@db.Timestamptz(6)` | NULL            |                |             |
+| `lockedBy` (`locked_by`)                  | `String`                        | NULL            |                |             |
+| `lastError` (`last_error`)                | `String`                        | NULL            |                |             |
+| `createdTime` (`created_time`)            | `DateTime` `@db.Timestamptz(6)` | NOT NULL        | `now()`        |             |
+| `createdBy` (`created_by`)                | `String`                        | NOT NULL        |                |             |
+| `lastModifiedTime` (`last_modified_time`) | `DateTime` `@db.Timestamptz(6)` | NULL            | `@updatedAt`   |             |
+| `lastModifiedBy` (`last_modified_by`)     | `String`                        | NULL            |                |             |
 
 #### Indexes
 
 - `@@index([status, nextRunAt])`
+- `@@index([workerLane, status, nextRunAt], map: "schema_operation_worker_lane_status_next_run_at_idx")`
 - `@@index([resourceType, resourceId, status], map: "schema_operation_resource_status_idx")`
 - `@@index([baseId, status], map: "schema_operation_base_status_idx")`
 - `@@index([tableId, status], map: "schema_operation_table_status_idx")`
@@ -5040,6 +5107,7 @@ Table `schema_operation`.
 CREATE TABLE "schema_operation" (
     "id" TEXT NOT NULL,
     "type" TEXT NOT NULL,
+    "worker_lane" TEXT NOT NULL DEFAULT 'production',
     "status" TEXT NOT NULL,
     "phase" TEXT NOT NULL,
     "resource_type" TEXT NOT NULL,
@@ -5067,6 +5135,8 @@ CREATE UNIQUE INDEX "schema_operation_idempotency_key_key" ON "schema_operation"
 
 CREATE INDEX "schema_operation_status_next_run_at_idx" ON "schema_operation"("status", "next_run_at");
 
+CREATE INDEX "schema_operation_worker_lane_status_next_run_at_idx" ON "schema_operation"("worker_lane", "status", "next_run_at");
+
 CREATE INDEX "schema_operation_resource_status_idx" ON "schema_operation"("resource_type", "resource_id", "status");
 
 CREATE INDEX "schema_operation_base_status_idx" ON "schema_operation"("base_id", "status");
@@ -5087,6 +5157,7 @@ await prisma.schemaOperation.findMany();
 SELECT
   "public"."schema_operation"."id",
   "public"."schema_operation"."type",
+  "public"."schema_operation"."worker_lane",
   "public"."schema_operation"."status",
   "public"."schema_operation"."phase",
   "public"."schema_operation"."resource_type",
@@ -5148,6 +5219,7 @@ await prisma.schemaOperation.findUnique({ where: { id: "example" } });
 SELECT
   "public"."schema_operation"."id",
   "public"."schema_operation"."type",
+  "public"."schema_operation"."worker_lane",
   "public"."schema_operation"."status",
   "public"."schema_operation"."phase",
   "public"."schema_operation"."resource_type",
@@ -5203,6 +5275,7 @@ INSERT INTO
   "public"."schema_operation" (
     "id",
     "type",
+    "worker_lane",
     "status",
     "phase",
     "resource_type",
@@ -5229,11 +5302,13 @@ VALUES
     $10,
     $11,
     $12,
-    $13
+    $13,
+    $14
   )
 RETURNING
   "public"."schema_operation"."id",
   "public"."schema_operation"."type",
+  "public"."schema_operation"."worker_lane",
   "public"."schema_operation"."status",
   "public"."schema_operation"."phase",
   "public"."schema_operation"."resource_type",
@@ -5253,7 +5328,7 @@ RETURNING
   "public"."schema_operation"."created_by",
   "public"."schema_operation"."last_modified_time",
   "public"."schema_operation"."last_modified_by"
--- params: ["example","example","example","example","example","example","example","0","8","<now()>","<now()>","example","<now()>"]
+-- params: ["example","example","production","example","example","example","example","example","0","8","<now()>","<now()>","example","<now()>"]
 ```
 
 **update**: Update a row
@@ -5275,6 +5350,7 @@ WHERE
 RETURNING
   "public"."schema_operation"."id",
   "public"."schema_operation"."type",
+  "public"."schema_operation"."worker_lane",
   "public"."schema_operation"."status",
   "public"."schema_operation"."phase",
   "public"."schema_operation"."resource_type",
@@ -5313,6 +5389,7 @@ WHERE
 RETURNING
   "public"."schema_operation"."id",
   "public"."schema_operation"."type",
+  "public"."schema_operation"."worker_lane",
   "public"."schema_operation"."status",
   "public"."schema_operation"."phase",
   "public"."schema_operation"."resource_type",
@@ -5333,6 +5410,227 @@ RETURNING
   "public"."schema_operation"."last_modified_time",
   "public"."schema_operation"."last_modified_by"
 -- params: ["example"]
+```
+
+</details>
+
+<a id="model-ProvisionAttempt"></a>
+
+### ProvisionAttempt
+
+Table `provision_attempt`. Durable ownership evidence for one in-flight v1 provisioning attempt.
+A stale row is the only proof the reconciler accepts that the writer which
+left a resource `pending` is gone; a `pending` resource without one has an
+unknown owner and is never converged automatically.
+
+| Field                              | Type                            | Constraints | Default | Description |
+| ---------------------------------- | ------------------------------- | ----------- | ------- | ----------- |
+| `resourceType` (`resource_type`)   | `String`                        | PK NOT NULL |         |             |
+| `resourceId` (`resource_id`)       | `String`                        | PK NOT NULL |         |             |
+| `baseId` (`base_id`)               | `String`                        | NULL        |         |             |
+| `attemptId` (`attempt_id`)         | `String`                        | NOT NULL    |         |             |
+| `owner`                            | `String`                        | NOT NULL    |         |             |
+| `startedTime` (`started_time`)     | `DateTime` `@db.Timestamptz(6)` | NOT NULL    | `now()` |             |
+| `heartbeatTime` (`heartbeat_time`) | `DateTime` `@db.Timestamptz(6)` | NOT NULL    | `now()` |             |
+
+#### Indexes
+
+- `@@id([resourceType, resourceId])`
+- `@@index([startedTime])`
+
+#### Definition
+
+```sql
+CREATE TABLE "provision_attempt" (
+    "resource_type" TEXT NOT NULL,
+    "resource_id" TEXT NOT NULL,
+    "base_id" TEXT,
+    "attempt_id" TEXT NOT NULL,
+    "owner" TEXT NOT NULL,
+    "started_time" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "heartbeat_time" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "provision_attempt_pkey" PRIMARY KEY ("resource_type","resource_id")
+);
+
+CREATE INDEX "provision_attempt_started_time_idx" ON "provision_attempt"("started_time");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.provisionAttempt.findMany();
+```
+
+```sql
+SELECT
+  "public"."provision_attempt"."resource_type",
+  "public"."provision_attempt"."resource_id",
+  "public"."provision_attempt"."base_id",
+  "public"."provision_attempt"."attempt_id",
+  "public"."provision_attempt"."owner",
+  "public"."provision_attempt"."started_time",
+  "public"."provision_attempt"."heartbeat_time"
+FROM
+  "public"."provision_attempt"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.provisionAttempt.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."provision_attempt"."resource_type",
+      "public"."provision_attempt"."resource_id"
+    FROM
+      "public"."provision_attempt"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.provisionAttempt.findUnique({
+  where: { resourceType_resourceId: { resourceType: "example", resourceId: "example" } },
+});
+```
+
+```sql
+SELECT
+  "public"."provision_attempt"."resource_type",
+  "public"."provision_attempt"."resource_id",
+  "public"."provision_attempt"."base_id",
+  "public"."provision_attempt"."attempt_id",
+  "public"."provision_attempt"."owner",
+  "public"."provision_attempt"."started_time",
+  "public"."provision_attempt"."heartbeat_time"
+FROM
+  "public"."provision_attempt"
+WHERE
+  (
+    (
+      "public"."provision_attempt"."resource_type" = $1
+      AND "public"."provision_attempt"."resource_id" = $2
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $3
+OFFSET
+  $4
+-- params: ["example","example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.provisionAttempt.create({
+  data: { resourceType: "example", resourceId: "example", attemptId: "example", owner: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."provision_attempt" (
+    "resource_type",
+    "resource_id",
+    "attempt_id",
+    "owner",
+    "started_time",
+    "heartbeat_time"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6)
+RETURNING
+  "public"."provision_attempt"."resource_type",
+  "public"."provision_attempt"."resource_id",
+  "public"."provision_attempt"."base_id",
+  "public"."provision_attempt"."attempt_id",
+  "public"."provision_attempt"."owner",
+  "public"."provision_attempt"."started_time",
+  "public"."provision_attempt"."heartbeat_time"
+-- params: ["example","example","example","example","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.provisionAttempt.update({
+  where: { resourceType_resourceId: { resourceType: "example", resourceId: "example" } },
+  data: { baseId: "example" },
+});
+```
+
+```sql
+UPDATE "public"."provision_attempt"
+SET
+  "base_id" = $1
+WHERE
+  (
+    (
+      "public"."provision_attempt"."resource_type" = $2
+      AND "public"."provision_attempt"."resource_id" = $3
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."provision_attempt"."resource_type",
+  "public"."provision_attempt"."resource_id",
+  "public"."provision_attempt"."base_id",
+  "public"."provision_attempt"."attempt_id",
+  "public"."provision_attempt"."owner",
+  "public"."provision_attempt"."started_time",
+  "public"."provision_attempt"."heartbeat_time"
+-- params: ["example","example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.provisionAttempt.delete({
+  where: { resourceType_resourceId: { resourceType: "example", resourceId: "example" } },
+});
+```
+
+```sql
+DELETE FROM "public"."provision_attempt"
+WHERE
+  (
+    (
+      "public"."provision_attempt"."resource_type" = $1
+      AND "public"."provision_attempt"."resource_id" = $2
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."provision_attempt"."resource_type",
+  "public"."provision_attempt"."resource_id",
+  "public"."provision_attempt"."base_id",
+  "public"."provision_attempt"."attempt_id",
+  "public"."provision_attempt"."owner",
+  "public"."provision_attempt"."started_time",
+  "public"."provision_attempt"."heartbeat_time"
+-- params: ["example","example"]
 ```
 
 </details>
@@ -14981,6 +15279,8 @@ RETURNING
 
 Table `table_trash`.
 
+![TableTrash and the models it relates to](tables/TableTrash.svg)
+
 | Field                            | Type       | Constraints | Default   | Description |
 | -------------------------------- | ---------- | ----------- | --------- | ----------- |
 | `id`                             | `String`   | PK NOT NULL | `cuid(1)` |             |
@@ -14993,6 +15293,10 @@ Table `table_trash`.
 #### Indexes
 
 - `@@index([tableId])`
+
+#### Referenced by
+
+- `id` ← [RecordTrashMember.operationId](#model-RecordTrashMember) (one-to-many, on delete Cascade, on update Cascade)
 
 #### Definition
 
@@ -15058,6 +15362,42 @@ FROM
       $1
   ) AS "sub"
 -- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.tableTrash.findMany({ include: { members: true } });
+```
+
+```sql
+SELECT
+  "public"."table_trash"."id",
+  "public"."table_trash"."table_id",
+  "public"."table_trash"."resource_type",
+  "public"."table_trash"."snapshot",
+  "public"."table_trash"."created_time",
+  "public"."table_trash"."created_by"
+FROM
+  "public"."table_trash"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."record_trash_member"."operation_id",
+  "public"."record_trash_member"."record_id",
+  "public"."record_trash_member"."table_id",
+  "public"."record_trash_member"."created_time"
+FROM
+  "public"."record_trash_member"
+WHERE
+  "public"."record_trash_member"."operation_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
 ```
 
 **findUnique**: One row by what is unique to it
@@ -15164,6 +15504,736 @@ RETURNING
   "public"."table_trash"."created_time",
   "public"."table_trash"."created_by"
 -- params: ["example"]
+```
+
+</details>
+
+<a id="model-RecordTrashMember"></a>
+
+### RecordTrashMember
+
+Table `record_trash_member`.
+
+![RecordTrashMember and the models it relates to](tables/RecordTrashMember.svg)
+
+| Field                          | Type       | Constraints                                      | Default | Description |
+| ------------------------------ | ---------- | ------------------------------------------------ | ------- | ----------- |
+| `operationId` (`operation_id`) | `String`   | PK NOT NULL → [TableTrash.id](#model-TableTrash) |         |             |
+| `recordId` (`record_id`)       | `String`   | PK NOT NULL                                      |         |             |
+| `tableId` (`table_id`)         | `String`   | NOT NULL                                         |         |             |
+| `createdTime` (`created_time`) | `DateTime` | NOT NULL                                         | `now()` |             |
+
+#### Indexes
+
+- `@@id([operationId, recordId])`
+- `@@index([tableId, recordId])`
+
+#### References
+
+- `operationId` → [TableTrash.id](#model-TableTrash) (many-to-one, on delete Cascade, on update Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "record_trash_member" (
+    "operation_id" TEXT NOT NULL,
+    "record_id" TEXT NOT NULL,
+    "table_id" TEXT NOT NULL,
+    "created_time" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "record_trash_member_pkey" PRIMARY KEY ("operation_id","record_id")
+);
+
+CREATE INDEX "record_trash_member_table_id_record_id_idx" ON "record_trash_member"("table_id", "record_id");
+
+ALTER TABLE "record_trash_member" ADD CONSTRAINT "record_trash_member_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "table_trash"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.recordTrashMember.findMany();
+```
+
+```sql
+SELECT
+  "public"."record_trash_member"."operation_id",
+  "public"."record_trash_member"."record_id",
+  "public"."record_trash_member"."table_id",
+  "public"."record_trash_member"."created_time"
+FROM
+  "public"."record_trash_member"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.recordTrashMember.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."record_trash_member"."operation_id",
+      "public"."record_trash_member"."record_id"
+    FROM
+      "public"."record_trash_member"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.recordTrashMember.findMany({ include: { operation: true } });
+```
+
+```sql
+SELECT
+  "public"."record_trash_member"."operation_id",
+  "public"."record_trash_member"."record_id",
+  "public"."record_trash_member"."table_id",
+  "public"."record_trash_member"."created_time"
+FROM
+  "public"."record_trash_member"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."table_trash"."id",
+  "public"."table_trash"."table_id",
+  "public"."table_trash"."resource_type",
+  "public"."table_trash"."snapshot",
+  "public"."table_trash"."created_time",
+  "public"."table_trash"."created_by"
+FROM
+  "public"."table_trash"
+WHERE
+  "public"."table_trash"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<operationId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.recordTrashMember.findUnique({
+  where: { operationId_recordId: { operationId: "example", recordId: "example" } },
+});
+```
+
+```sql
+SELECT
+  "public"."record_trash_member"."operation_id",
+  "public"."record_trash_member"."record_id",
+  "public"."record_trash_member"."table_id",
+  "public"."record_trash_member"."created_time"
+FROM
+  "public"."record_trash_member"
+WHERE
+  (
+    (
+      "public"."record_trash_member"."operation_id" = $1
+      AND "public"."record_trash_member"."record_id" = $2
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $3
+OFFSET
+  $4
+-- params: ["example","example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.recordTrashMember.create({
+  data: { operationId: "example", recordId: "example", tableId: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."record_trash_member" (
+    "operation_id",
+    "record_id",
+    "table_id",
+    "created_time"
+  )
+VALUES
+  ($1, $2, $3, $4)
+RETURNING
+  "public"."record_trash_member"."operation_id",
+  "public"."record_trash_member"."record_id",
+  "public"."record_trash_member"."table_id",
+  "public"."record_trash_member"."created_time"
+-- params: ["example","example","example","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.recordTrashMember.update({
+  where: { operationId_recordId: { operationId: "example", recordId: "example" } },
+  data: { tableId: "example" },
+});
+```
+
+```sql
+UPDATE "public"."record_trash_member"
+SET
+  "table_id" = $1
+WHERE
+  (
+    (
+      "public"."record_trash_member"."operation_id" = $2
+      AND "public"."record_trash_member"."record_id" = $3
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."record_trash_member"."operation_id",
+  "public"."record_trash_member"."record_id",
+  "public"."record_trash_member"."table_id",
+  "public"."record_trash_member"."created_time"
+-- params: ["example","example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.recordTrashMember.delete({
+  where: { operationId_recordId: { operationId: "example", recordId: "example" } },
+});
+```
+
+```sql
+DELETE FROM "public"."record_trash_member"
+WHERE
+  (
+    (
+      "public"."record_trash_member"."operation_id" = $1
+      AND "public"."record_trash_member"."record_id" = $2
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."record_trash_member"."operation_id",
+  "public"."record_trash_member"."record_id",
+  "public"."record_trash_member"."table_id",
+  "public"."record_trash_member"."created_time"
+-- params: ["example","example"]
+```
+
+</details>
+
+<a id="model-RecordTrashAction"></a>
+
+### RecordTrashAction
+
+Table `record_trash_action`.
+
+| Field                        | Type       | Constraints | Default           | Description |
+| ---------------------------- | ---------- | ----------- | ----------------- | ----------- |
+| `tableId` (`table_id`)       | `String`   | PK NOT NULL |                   |             |
+| `id`                         | `String`   | PK NOT NULL |                   |             |
+| `sequence`                   | `BigInt`   | NOT NULL    | `autoincrement()` |             |
+| `kind`                       | `String`   | NOT NULL    |                   |             |
+| `actorId` (`actor_id`)       | `String`   | NOT NULL    |                   |             |
+| `windowId` (`window_id`)     | `String`   | NULL        |                   |             |
+| `state`                      | `String`   | NOT NULL    |                   |             |
+| `fence`                      | `String`   | NULL        |                   |             |
+| `leaseUntil` (`lease_until`) | `DateTime` | NULL        |                   |             |
+| `finishedAt` (`finished_at`) | `DateTime` | NULL        |                   |             |
+| `result`                     | `Json`     | NULL        |                   |             |
+
+#### Indexes
+
+- `@@id([tableId, id])`
+- `@@index([tableId, state, sequence])`
+
+#### Definition
+
+```sql
+CREATE TABLE "record_trash_action" (
+    "table_id" TEXT NOT NULL,
+    "id" TEXT NOT NULL,
+    "sequence" BIGSERIAL NOT NULL,
+    "kind" TEXT NOT NULL,
+    "actor_id" TEXT NOT NULL,
+    "window_id" TEXT,
+    "state" TEXT NOT NULL,
+    "fence" TEXT,
+    "lease_until" TIMESTAMP(3),
+    "finished_at" TIMESTAMP(3),
+    "result" JSONB,
+
+    CONSTRAINT "record_trash_action_pkey" PRIMARY KEY ("table_id","id")
+);
+
+CREATE INDEX "record_trash_action_table_id_state_sequence_idx" ON "record_trash_action"("table_id", "state", "sequence");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.recordTrashAction.findMany();
+```
+
+```sql
+SELECT
+  "public"."record_trash_action"."table_id",
+  "public"."record_trash_action"."id",
+  "public"."record_trash_action"."sequence",
+  "public"."record_trash_action"."kind",
+  "public"."record_trash_action"."actor_id",
+  "public"."record_trash_action"."window_id",
+  "public"."record_trash_action"."state",
+  "public"."record_trash_action"."fence",
+  "public"."record_trash_action"."lease_until",
+  "public"."record_trash_action"."finished_at",
+  "public"."record_trash_action"."result"
+FROM
+  "public"."record_trash_action"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.recordTrashAction.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."record_trash_action"."table_id",
+      "public"."record_trash_action"."id"
+    FROM
+      "public"."record_trash_action"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.recordTrashAction.findUnique({
+  where: { tableId_id: { tableId: "example", id: "example" } },
+});
+```
+
+```sql
+SELECT
+  "public"."record_trash_action"."table_id",
+  "public"."record_trash_action"."id",
+  "public"."record_trash_action"."sequence",
+  "public"."record_trash_action"."kind",
+  "public"."record_trash_action"."actor_id",
+  "public"."record_trash_action"."window_id",
+  "public"."record_trash_action"."state",
+  "public"."record_trash_action"."fence",
+  "public"."record_trash_action"."lease_until",
+  "public"."record_trash_action"."finished_at",
+  "public"."record_trash_action"."result"
+FROM
+  "public"."record_trash_action"
+WHERE
+  (
+    (
+      "public"."record_trash_action"."table_id" = $1
+      AND "public"."record_trash_action"."id" = $2
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $3
+OFFSET
+  $4
+-- params: ["example","example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.recordTrashAction.create({
+  data: {
+    tableId: "example",
+    id: "example",
+    kind: "example",
+    actorId: "example",
+    state: "example",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."record_trash_action" ("table_id", "id", "kind", "actor_id", "state")
+VALUES
+  ($1, $2, $3, $4, $5)
+RETURNING
+  "public"."record_trash_action"."table_id",
+  "public"."record_trash_action"."id",
+  "public"."record_trash_action"."sequence",
+  "public"."record_trash_action"."kind",
+  "public"."record_trash_action"."actor_id",
+  "public"."record_trash_action"."window_id",
+  "public"."record_trash_action"."state",
+  "public"."record_trash_action"."fence",
+  "public"."record_trash_action"."lease_until",
+  "public"."record_trash_action"."finished_at",
+  "public"."record_trash_action"."result"
+-- params: ["example","example","example","example","example"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.recordTrashAction.update({
+  where: { tableId_id: { tableId: "example", id: "example" } },
+  data: { sequence: 1n },
+});
+```
+
+```sql
+UPDATE "public"."record_trash_action"
+SET
+  "sequence" = $1
+WHERE
+  (
+    (
+      "public"."record_trash_action"."table_id" = $2
+      AND "public"."record_trash_action"."id" = $3
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."record_trash_action"."table_id",
+  "public"."record_trash_action"."id",
+  "public"."record_trash_action"."sequence",
+  "public"."record_trash_action"."kind",
+  "public"."record_trash_action"."actor_id",
+  "public"."record_trash_action"."window_id",
+  "public"."record_trash_action"."state",
+  "public"."record_trash_action"."fence",
+  "public"."record_trash_action"."lease_until",
+  "public"."record_trash_action"."finished_at",
+  "public"."record_trash_action"."result"
+-- params: ["1","example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.recordTrashAction.delete({
+  where: { tableId_id: { tableId: "example", id: "example" } },
+});
+```
+
+```sql
+DELETE FROM "public"."record_trash_action"
+WHERE
+  (
+    (
+      "public"."record_trash_action"."table_id" = $1
+      AND "public"."record_trash_action"."id" = $2
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."record_trash_action"."table_id",
+  "public"."record_trash_action"."id",
+  "public"."record_trash_action"."sequence",
+  "public"."record_trash_action"."kind",
+  "public"."record_trash_action"."actor_id",
+  "public"."record_trash_action"."window_id",
+  "public"."record_trash_action"."state",
+  "public"."record_trash_action"."fence",
+  "public"."record_trash_action"."lease_until",
+  "public"."record_trash_action"."finished_at",
+  "public"."record_trash_action"."result"
+-- params: ["example","example"]
+```
+
+</details>
+
+<a id="model-RecordTrashReceipt"></a>
+
+### RecordTrashReceipt
+
+Table `record_trash_receipt`.
+
+| Field                          | Type       | Constraints | Default | Description |
+| ------------------------------ | ---------- | ----------- | ------- | ----------- |
+| `tableId` (`table_id`)         | `String`   | PK NOT NULL |         |             |
+| `actionId` (`action_id`)       | `String`   | PK NOT NULL |         |             |
+| `deletionId` (`deletion_id`)   | `String`   | PK NOT NULL |         |             |
+| `recordId` (`record_id`)       | `String`   | PK NOT NULL |         |             |
+| `outcome`                      | `String`   | NOT NULL    |         |             |
+| `createdTime` (`created_time`) | `DateTime` | NOT NULL    | `now()` |             |
+
+#### Indexes
+
+- `@@id([tableId, actionId, recordId, deletionId], name: "tableId_actionId_deletionId_recordId")`
+- `@@index([recordId])`
+
+#### Definition
+
+```sql
+CREATE TABLE "record_trash_receipt" (
+    "table_id" TEXT NOT NULL,
+    "action_id" TEXT NOT NULL,
+    "deletion_id" TEXT NOT NULL,
+    "record_id" TEXT NOT NULL,
+    "outcome" TEXT NOT NULL,
+    "created_time" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "record_trash_receipt_pkey" PRIMARY KEY ("table_id","action_id","record_id","deletion_id")
+);
+
+CREATE INDEX "record_trash_receipt_record_id_idx" ON "record_trash_receipt" USING HASH ("record_id");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.recordTrashReceipt.findMany();
+```
+
+```sql
+SELECT
+  "public"."record_trash_receipt"."table_id",
+  "public"."record_trash_receipt"."action_id",
+  "public"."record_trash_receipt"."record_id",
+  "public"."record_trash_receipt"."deletion_id",
+  "public"."record_trash_receipt"."outcome",
+  "public"."record_trash_receipt"."created_time"
+FROM
+  "public"."record_trash_receipt"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.recordTrashReceipt.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."record_trash_receipt"."table_id",
+      "public"."record_trash_receipt"."action_id",
+      "public"."record_trash_receipt"."record_id",
+      "public"."record_trash_receipt"."deletion_id"
+    FROM
+      "public"."record_trash_receipt"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.recordTrashReceipt.findUnique({
+  where: {
+    tableId_actionId_deletionId_recordId: {
+      tableId: "example",
+      actionId: "example",
+      recordId: "example",
+      deletionId: "example",
+    },
+  },
+});
+```
+
+```sql
+SELECT
+  "public"."record_trash_receipt"."table_id",
+  "public"."record_trash_receipt"."action_id",
+  "public"."record_trash_receipt"."record_id",
+  "public"."record_trash_receipt"."deletion_id",
+  "public"."record_trash_receipt"."outcome",
+  "public"."record_trash_receipt"."created_time"
+FROM
+  "public"."record_trash_receipt"
+WHERE
+  (
+    (
+      "public"."record_trash_receipt"."table_id" = $1
+      AND "public"."record_trash_receipt"."action_id" = $2
+      AND "public"."record_trash_receipt"."record_id" = $3
+      AND "public"."record_trash_receipt"."deletion_id" = $4
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $5
+OFFSET
+  $6
+-- params: ["example","example","example","example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.recordTrashReceipt.create({
+  data: {
+    tableId: "example",
+    actionId: "example",
+    deletionId: "example",
+    recordId: "example",
+    outcome: "example",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."record_trash_receipt" (
+    "table_id",
+    "action_id",
+    "deletion_id",
+    "record_id",
+    "outcome",
+    "created_time"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6)
+RETURNING
+  "public"."record_trash_receipt"."table_id",
+  "public"."record_trash_receipt"."action_id",
+  "public"."record_trash_receipt"."record_id",
+  "public"."record_trash_receipt"."deletion_id",
+  "public"."record_trash_receipt"."outcome",
+  "public"."record_trash_receipt"."created_time"
+-- params: ["example","example","example","example","example","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.recordTrashReceipt.update({
+  where: {
+    tableId_actionId_deletionId_recordId: {
+      tableId: "example",
+      actionId: "example",
+      recordId: "example",
+      deletionId: "example",
+    },
+  },
+  data: { outcome: "example" },
+});
+```
+
+```sql
+UPDATE "public"."record_trash_receipt"
+SET
+  "outcome" = $1
+WHERE
+  (
+    (
+      "public"."record_trash_receipt"."table_id" = $2
+      AND "public"."record_trash_receipt"."action_id" = $3
+      AND "public"."record_trash_receipt"."record_id" = $4
+      AND "public"."record_trash_receipt"."deletion_id" = $5
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."record_trash_receipt"."table_id",
+  "public"."record_trash_receipt"."action_id",
+  "public"."record_trash_receipt"."record_id",
+  "public"."record_trash_receipt"."deletion_id",
+  "public"."record_trash_receipt"."outcome",
+  "public"."record_trash_receipt"."created_time"
+-- params: ["example","example","example","example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.recordTrashReceipt.delete({
+  where: {
+    tableId_actionId_deletionId_recordId: {
+      tableId: "example",
+      actionId: "example",
+      recordId: "example",
+      deletionId: "example",
+    },
+  },
+});
+```
+
+```sql
+DELETE FROM "public"."record_trash_receipt"
+WHERE
+  (
+    (
+      "public"."record_trash_receipt"."table_id" = $1
+      AND "public"."record_trash_receipt"."action_id" = $2
+      AND "public"."record_trash_receipt"."record_id" = $3
+      AND "public"."record_trash_receipt"."deletion_id" = $4
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."record_trash_receipt"."table_id",
+  "public"."record_trash_receipt"."action_id",
+  "public"."record_trash_receipt"."record_id",
+  "public"."record_trash_receipt"."deletion_id",
+  "public"."record_trash_receipt"."outcome",
+  "public"."record_trash_receipt"."created_time"
+-- params: ["example","example","example","example"]
 ```
 
 </details>

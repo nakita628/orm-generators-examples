@@ -10,6 +10,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /**
  * @property \Carbon\CarbonInterface|null $rootApiKeyHiddenAt Non-null prevents the root API key from being returned to users.
  * @property \Carbon\CarbonInterface|null $rootKeyInjectionDisabledAt Non-null disables automatic root key injection into new deployed attempts.
+ * @property mixed $publicJwtVerificationKey Public ES256 JWK that verifies the environment's server-signed public JWTs.
+ * @property mixed $serverSigningSecrets The matching private key and the waitpoint callback secret, encrypted with the environment
+ * key. Created on first use together with `publicJwtVerificationKey`.
  * @property string $pkApiKey @deprecated was for v2
  * @property bool $isBranchableEnvironment If true, this environment has branches and is treated differently in the dashboard/API
  * NB: this flag is NOT used for Development branches, instead (type, parentEnvironmentId) = (DEVELOPMENT, NULL) is used
@@ -42,6 +45,8 @@ class RuntimeEnvironment extends Model
         'apiKey',
         'rootApiKeyHiddenAt',
         'rootKeyInjectionDisabledAt',
+        'publicJwtVerificationKey',
+        'serverSigningSecrets',
         'pkApiKey',
         'type',
         'isBranchableEnvironment',
@@ -81,6 +86,8 @@ class RuntimeEnvironment extends Model
     protected $casts = [
         'rootApiKeyHiddenAt' => 'datetime',
         'rootKeyInjectionDisabledAt' => 'datetime',
+        'publicJwtVerificationKey' => 'array',
+        'serverSigningSecrets' => 'array',
         'type' => RuntimeEnvironmentType::class,
         'isBranchableEnvironment' => 'boolean',
         'previewAutoArchiveAfterDays' => 'integer',

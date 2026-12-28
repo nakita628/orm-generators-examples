@@ -194,6 +194,15 @@ CREATE TABLE "Property" (
     CONSTRAINT "Property_pkey" PRIMARY KEY ("key")
 );
 
+CREATE TABLE "Scratchpad" (
+    "content" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "userId" TEXT NOT NULL,
+
+    CONSTRAINT "Scratchpad_pkey" PRIMARY KEY ("userId")
+);
+
 CREATE TABLE "Settings" (
     "settings" JSONB,
     "updatedAt" TIMESTAMP(3) NOT NULL,
@@ -418,6 +427,8 @@ ALTER TABLE "Order" ADD CONSTRAINT "Order_userId_fkey" FOREIGN KEY ("userId") RE
 
 ALTER TABLE "Order" ADD CONSTRAINT "Order_symbolProfileId_fkey" FOREIGN KEY ("symbolProfileId") REFERENCES "SymbolProfile"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
+ALTER TABLE "Scratchpad" ADD CONSTRAINT "Scratchpad_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
 ALTER TABLE "Settings" ADD CONSTRAINT "Settings_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "SymbolProfile" ADD CONSTRAINT "SymbolProfile_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -458,6 +469,7 @@ ALTER TABLE "_UserWatchlist" ADD CONSTRAINT "_UserWatchlist_B_fkey" FOREIGN KEY 
 | [Order](#model-Order)                                   | `Order`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | [Platform](#model-Platform)                             | `Platform`               |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | [Property](#model-Property)                             | `Property`               |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| [Scratchpad](#model-Scratchpad)                         | `Scratchpad`             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | [Settings](#model-Settings)                             | `Settings`               |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | [SymbolProfile](#model-SymbolProfile)                   | `SymbolProfile`          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | [Subscription](#model-Subscription)                     | `Subscription`           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -3978,6 +3990,215 @@ RETURNING
 
 </details>
 
+<a id="model-Scratchpad"></a>
+
+### Scratchpad
+
+![Scratchpad and the models it relates to](tables/Scratchpad.svg)
+
+| Field       | Type       | Constraints                          | Default      | Description |
+| ----------- | ---------- | ------------------------------------ | ------------ | ----------- |
+| `content`   | `String`   | NOT NULL                             |              |             |
+| `createdAt` | `DateTime` | NOT NULL                             | `now()`      |             |
+| `updatedAt` | `DateTime` | NOT NULL                             | `@updatedAt` |             |
+| `userId`    | `String`   | PK NOT NULL → [User.id](#model-User) |              |             |
+
+#### References
+
+- `userId` → [User.id](#model-User) (one-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "Scratchpad" (
+    "content" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "userId" TEXT NOT NULL,
+
+    CONSTRAINT "Scratchpad_pkey" PRIMARY KEY ("userId")
+);
+
+ALTER TABLE "Scratchpad" ADD CONSTRAINT "Scratchpad_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.scratchpad.findMany();
+```
+
+```sql
+SELECT
+  "public"."Scratchpad"."userId",
+  "public"."Scratchpad"."content",
+  "public"."Scratchpad"."createdAt",
+  "public"."Scratchpad"."updatedAt"
+FROM
+  "public"."Scratchpad"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.scratchpad.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."Scratchpad"."userId"
+    FROM
+      "public"."Scratchpad"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.scratchpad.findMany({ include: { user: true } });
+```
+
+```sql
+SELECT
+  "public"."Scratchpad"."userId",
+  "public"."Scratchpad"."content",
+  "public"."Scratchpad"."createdAt",
+  "public"."Scratchpad"."updatedAt"
+FROM
+  "public"."Scratchpad"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."User"."id",
+  "public"."User"."accessToken",
+  "public"."User"."authChallenge",
+  "public"."User"."createdAt",
+  "public"."User"."provider"::text,
+  "public"."User"."role"::text,
+  "public"."User"."thirdPartyId",
+  "public"."User"."updatedAt"
+FROM
+  "public"."User"
+WHERE
+  "public"."User"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<userId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.scratchpad.findUnique({ where: { userId: "example" } });
+```
+
+```sql
+SELECT
+  "public"."Scratchpad"."userId",
+  "public"."Scratchpad"."content",
+  "public"."Scratchpad"."createdAt",
+  "public"."Scratchpad"."updatedAt"
+FROM
+  "public"."Scratchpad"
+WHERE
+  (
+    "public"."Scratchpad"."userId" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.scratchpad.create({ data: { content: "example", userId: "example" } });
+```
+
+```sql
+INSERT INTO
+  "public"."Scratchpad" ("content", "createdAt", "updatedAt", "userId")
+VALUES
+  ($1, $2, $3, $4)
+RETURNING
+  "public"."Scratchpad"."userId",
+  "public"."Scratchpad"."content",
+  "public"."Scratchpad"."createdAt",
+  "public"."Scratchpad"."updatedAt"
+-- params: ["example","<now()>","<now()>","example"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.scratchpad.update({ where: { userId: "example" }, data: { content: "example" } });
+```
+
+```sql
+UPDATE "public"."Scratchpad"
+SET
+  "content" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."Scratchpad"."userId" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."Scratchpad"."userId",
+  "public"."Scratchpad"."content",
+  "public"."Scratchpad"."createdAt",
+  "public"."Scratchpad"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.scratchpad.delete({ where: { userId: "example" } });
+```
+
+```sql
+DELETE FROM "public"."Scratchpad"
+WHERE
+  (
+    "public"."Scratchpad"."userId" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."Scratchpad"."userId",
+  "public"."Scratchpad"."content",
+  "public"."Scratchpad"."createdAt",
+  "public"."Scratchpad"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
 <a id="model-Settings"></a>
 
 ### Settings
@@ -5519,6 +5740,7 @@ RETURNING
 - `id` ← [ApiKey.userId](#model-ApiKey) (one-to-many, on delete Cascade)
 - `id` ← [AuthDevice.userId](#model-AuthDevice) (one-to-many, on delete Cascade)
 - `id` ← [Order.userId](#model-Order) (one-to-many, on delete Cascade)
+- `id` ← [Scratchpad.userId](#model-Scratchpad) (one-to-one, on delete Cascade)
 - `id` ← [Settings.userId](#model-Settings) (one-to-one, on delete Cascade)
 - `id` ← [SymbolProfile.userId](#model-SymbolProfile) (one-to-many, on delete Cascade)
 - `id` ← [Subscription.userId](#model-Subscription) (one-to-many, on delete Cascade)
@@ -5618,6 +5840,7 @@ await prisma.user.findMany({
     analytics: true,
     apiKeys: true,
     authDevices: true,
+    scratchpad: true,
     settings: true,
     subscriptions: true,
     tags: true,
@@ -5769,6 +5992,19 @@ FROM
   "public"."AuthDevice"
 WHERE
   "public"."AuthDevice"."userId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."Scratchpad"."userId",
+  "public"."Scratchpad"."content",
+  "public"."Scratchpad"."createdAt",
+  "public"."Scratchpad"."updatedAt"
+FROM
+  "public"."Scratchpad"
+WHERE
+  "public"."Scratchpad"."userId" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]

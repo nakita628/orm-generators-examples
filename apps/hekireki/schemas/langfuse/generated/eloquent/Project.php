@@ -68,6 +68,11 @@ class Project extends \Illuminate\Database\Eloquent\Model
         return $this->hasOne(SlackIntegration::class, 'project_id');
     }
 
+    public function reports(): HasMany
+    {
+        return $this->hasMany(Report::class, 'project_id');
+    }
+
     public function projectMembers(): HasMany
     {
         return $this->hasMany(ProjectMembership::class, 'project_id');
@@ -151,6 +156,11 @@ class Project extends \Illuminate\Database\Eloquent\Model
     public function EvaluationRuleEvaluatorAssignment(): HasMany
     {
         return $this->hasMany(EvaluationRuleEvaluatorAssignment::class, 'project_id');
+    }
+
+    public function facetEvaluatorOutputConfigs(): HasMany
+    {
+        return $this->hasMany(FacetEvaluatorOutputConfig::class, 'project_id');
     }
 
     public function LlmApiKeys(): HasMany
@@ -331,6 +341,11 @@ class Project extends \Illuminate\Database\Eloquent\Model
     public function InAppAgentRun(): HasMany
     {
         return $this->hasMany(InAppAgentRun::class, 'project_id');
+    }
+
+    public function haloAutomations(): HasMany
+    {
+        return $this->hasMany(HaloAutomation::class, 'project_id');
     }
 
     public function InAppAgentPendingToolApproval(): HasMany

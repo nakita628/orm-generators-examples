@@ -8,7 +8,7 @@ defmodule WorkoutCool.WorkoutSet do
           set_index: integer(),
           type: atom(),
           types: atom(),
-          values_int: [integer()],
+          values_int: [float()],
           values_sec: [integer()],
           units: atom(),
           completed: boolean(),
@@ -20,7 +20,7 @@ defmodule WorkoutCool.WorkoutSet do
     field(:set_index, :integer, source: :setIndex)
     field(:type, Ecto.Enum, values: [:TIME, :WEIGHT, :REPS, :BODYWEIGHT, :NA])
     field(:types, {:array, Ecto.Enum}, values: [:TIME, :WEIGHT, :REPS, :BODYWEIGHT, :NA])
-    field(:values_int, {:array, :integer}, source: :valuesInt)
+    field(:values_int, {:array, :float}, source: :valuesInt)
     field(:values_sec, {:array, :integer}, source: :valuesSec)
     field(:units, {:array, Ecto.Enum}, values: [:kg, :lbs])
     field(:completed, :boolean, default: false)

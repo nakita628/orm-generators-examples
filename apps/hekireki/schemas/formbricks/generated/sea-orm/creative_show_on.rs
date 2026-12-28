@@ -10,4 +10,6 @@ pub enum CreativeShowOn {
     Pageview,
     #[sea_orm(string_value = "action")]
     Action,
+    #[sea_orm(string_value = "creative")]
+    Creative,
 }

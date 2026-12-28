@@ -38,6 +38,8 @@ defmodule Formbricks.Response do
           survey: Formbricks.Survey.t() | nil,
           contact: Formbricks.Contact.t() | nil,
           display: Formbricks.Display.t() | nil,
+          invite: Formbricks.SurveyInvite.t() | nil,
+          distribution: Formbricks.Distribution.t() | nil,
           tags: [Formbricks.TagsOnResponses.t()],
           quota_links: [Formbricks.ResponseQuotaLink.t()],
           workflow_runs: [Formbricks.WorkflowRun.t()]
@@ -87,9 +89,22 @@ defmodule Formbricks.Response do
     field(:survey_id, :string, source: :surveyId)
     field(:contact_id, :string, source: :contactId)
     field(:display_id, :string, source: :displayId)
+    # The survey invite whose link created this response (ADR 0094). Set only by the server, never from
+    # API or browser input. Unique, so an invite is answered once; the response goes when its invite
+    # does. Omitted from reads without a `select` (PRISMA_GLOBAL_OMIT): no response payload carries it yet.
+    # Its unique index is built concurrently in a migration of its own.
+    field(:invite_id, :string, source: :inviteId)
+    # The distribution whose link the response came through (ADR 0113). Set by the server after it checks
+    # the distribution; null on app surveys, and on a link survey's responses from before the backfill,
+    # which count under its Survey link. `NoAction` blocks deleting a distribution that has responses,
+    # but, checked at the end of the statement, lets a survey or workspace delete remove both. Omitted
+    # from reads without a `select` (PRISMA_GLOBAL_OMIT). Its index is in ONLINE_INDEXES.
+    field(:distribution_id, :string, source: :distributionId)
     belongs_to(:survey, Formbricks.Survey, foreign_key: :survey_id, define_field: false, type: :string)
     belongs_to(:contact, Formbricks.Contact, foreign_key: :contact_id, define_field: false, type: :string)
     belongs_to(:display, Formbricks.Display, foreign_key: :display_id, define_field: false, type: :string)
+    belongs_to(:invite, Formbricks.SurveyInvite, foreign_key: :invite_id, define_field: false, type: :string)
+    belongs_to(:distribution, Formbricks.Distribution, foreign_key: :distribution_id, define_field: false, type: :string)
     has_many(:tags, Formbricks.TagsOnResponses, foreign_key: :response_id, references: :id)
     has_many(:quota_links, Formbricks.ResponseQuotaLink, foreign_key: :response_id, references: :id)
     has_many(:workflow_runs, Formbricks.WorkflowRun, foreign_key: :response_id, references: :id)

@@ -35,6 +35,17 @@ pub struct Model {
     pub sequential_id: Option<String>,
     #[sea_orm(column_name = "archivedAt", column_type = "custom(\"timestamptz(3)\")")]
     pub archived_at: Option<DateTimeWithTimeZone>,
+    #[sea_orm(
+        column_name = "outOfServiceAt",
+        column_type = "custom(\"timestamptz(3)\")"
+    )]
+    pub out_of_service_at: Option<DateTimeWithTimeZone>,
+    #[sea_orm(column_name = "outOfServiceReason", column_type = "Text")]
+    pub out_of_service_reason: Option<String>,
+    #[sea_orm(column_name = "outOfServiceUntil", column_type = "Date")]
+    pub out_of_service_until: Option<Date>,
+    #[sea_orm(column_name = "outOfServiceById", column_type = "Text")]
+    pub out_of_service_by_id: Option<String>,
     #[sea_orm(default_value = "INDIVIDUAL")]
     pub r#type: AssetType,
     #[sea_orm(column_name = "assetModelId", column_type = "Text")]
@@ -77,6 +88,15 @@ pub struct Model {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
+    #[sea_orm(
+        belongs_to = "super::user::Entity",
+        from = "Column::OutOfServiceById",
+        to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
+        fk_name = "Asset_outOfServiceById_fkey"
+    )]
+    OutOfServiceBy,
     #[sea_orm(
         belongs_to = "super::asset_model::Entity",
         from = "Column::AssetModelId",
@@ -158,15 +178,15 @@ pub enum Relation {
     AssetLocations,
 }
 
-impl Related<super::asset_model::Entity> for Entity {
+impl Related<super::user::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::AssetModel.def()
+        Relation::OutOfServiceBy.def()
     }
 }
 
-impl Related<super::user::Entity> for Entity {
+impl Related<super::asset_model::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::User.def()
+        Relation::AssetModel.def()
     }
 }
 

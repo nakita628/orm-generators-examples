@@ -30,6 +30,7 @@ class Template extends Model
         'fromName',
         'replyTo',
         'type',
+        'tracking',
         'projectId',
     ];
 
@@ -39,6 +40,7 @@ class Template extends Model
 
     protected $casts = [
         'type' => TemplateType::class,
+        'tracking' => 'boolean',
     ];
 
     public function project(): BelongsTo

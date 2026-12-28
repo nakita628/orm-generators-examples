@@ -57,6 +57,8 @@ public partial class Post
 
     public string? Error { get; set; }
 
+    public string? Note { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }

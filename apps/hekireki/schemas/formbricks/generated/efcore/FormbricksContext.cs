@@ -26,70 +26,6 @@ public partial class FormbricksContext : DbContext
     {
     }
 
-    public virtual DbSet<Creative> Creatives { get; set; }
-
-    public virtual DbSet<CreativeDailyStat> CreativeDailyStats { get; set; }
-
-    public virtual DbSet<CreativeDailyPageStat> CreativeDailyPageStats { get; set; }
-
-    public virtual DbSet<CreativeTrigger> CreativeTriggers { get; set; }
-
-    public virtual DbSet<CreativeLanguage> CreativeLanguages { get; set; }
-
-    public virtual DbSet<OutboundEmailAudit> OutboundEmailAudits { get; set; }
-
-    public virtual DbSet<OutboundEmailAuditErasureIntent> OutboundEmailAuditErasureIntents { get; set; }
-
-    public virtual DbSet<Webhook> Webhooks { get; set; }
-
-    public virtual DbSet<ContactAttribute> ContactAttributes { get; set; }
-
-    public virtual DbSet<ContactAttributeKey> ContactAttributeKeys { get; set; }
-
-    public virtual DbSet<Contact> Contacts { get; set; }
-
-    public virtual DbSet<Response> Responses { get; set; }
-
-    public virtual DbSet<Tag> Tags { get; set; }
-
-    public virtual DbSet<TagsOnResponses> TagsOnResponses { get; set; }
-
-    public virtual DbSet<Display> Displays { get; set; }
-
-    public virtual DbSet<SurveyTrigger> SurveyTriggers { get; set; }
-
-    public virtual DbSet<SurveyAttributeFilter> SurveyAttributeFilters { get; set; }
-
-    public virtual DbSet<Survey> Surveys { get; set; }
-
-    public virtual DbSet<SurveyQuota> SurveyQuota { get; set; }
-
-    public virtual DbSet<ResponseQuotaLink> ResponseQuotaLinks { get; set; }
-
-    public virtual DbSet<SurveyFollowUp> SurveyFollowUps { get; set; }
-
-    public virtual DbSet<ActionClass> ActionClasses { get; set; }
-
-    public virtual DbSet<Integration> Integrations { get; set; }
-
-    public virtual DbSet<DataMigration> DataMigrations { get; set; }
-
-    public virtual DbSet<Workspace> Workspaces { get; set; }
-
-    public virtual DbSet<Organization> Organizations { get; set; }
-
-    public virtual DbSet<OrganizationBilling> OrganizationBillings { get; set; }
-
-    public virtual DbSet<Membership> Memberships { get; set; }
-
-    public virtual DbSet<MemberAttributeKey> MemberAttributeKeys { get; set; }
-
-    public virtual DbSet<MemberAttributeValue> MemberAttributeValues { get; set; }
-
-    public virtual DbSet<InviteAttributeValue> InviteAttributeValues { get; set; }
-
-    public virtual DbSet<Invite> Invites { get; set; }
-
     public virtual DbSet<ApiKey> ApiKeys { get; set; }
 
     public virtual DbSet<ApiKeyWorkspace> ApiKeyWorkspaces { get; set; }
@@ -104,51 +40,45 @@ public partial class FormbricksContext : DbContext
 
     public virtual DbSet<Jwks> Jwks { get; set; }
 
-    public virtual DbSet<OauthClient> OauthClients { get; set; }
-
-    public virtual DbSet<OauthAccessToken> OauthAccessTokens { get; set; }
-
-    public virtual DbSet<OauthRefreshToken> OauthRefreshTokens { get; set; }
-
-    public virtual DbSet<OauthConsent> OauthConsents { get; set; }
-
-    public virtual DbSet<McpGrant> McpGrants { get; set; }
-
-    public virtual DbSet<McpGrantOrganization> McpGrantOrganizations { get; set; }
-
-    public virtual DbSet<McpGrantWorkspace> McpGrantWorkspaces { get; set; }
-
-    public virtual DbSet<OauthResource> OauthResources { get; set; }
-
-    public virtual DbSet<OauthClientResource> OauthClientResources { get; set; }
-
-    public virtual DbSet<OauthClientAssertion> OauthClientAssertions { get; set; }
-
     public virtual DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
 
     public virtual DbSet<User> Users { get; set; }
 
     public virtual DbSet<InstanceSetup> InstanceSetups { get; set; }
 
-    public virtual DbSet<Segment> Segments { get; set; }
+    public virtual DbSet<InstanceSetupToken> InstanceSetupTokens { get; set; }
 
-    public virtual DbSet<Language> Languages { get; set; }
+    public virtual DbSet<AuthzedProjectionScopeState> AuthzedProjectionScopeStates { get; set; }
 
-    public virtual DbSet<SurveyLanguage> SurveyLanguages { get; set; }
+    public virtual DbSet<AuthzedProjectionOutbox> AuthzedProjectionOutboxes { get; set; }
 
-    public virtual DbSet<EmbeddedData> EmbeddedData { get; set; }
+    public virtual DbSet<BrandKit> BrandKits { get; set; }
 
-    public virtual DbSet<SurveyEmbeddedData> SurveyEmbeddedData { get; set; }
+    public virtual DbSet<BrandKitWorkspace> BrandKitWorkspaces { get; set; }
 
-    public virtual DbSet<Team> Teams { get; set; }
-
-    public virtual DbSet<TeamDashboard> TeamDashboards { get; set; }
-
-    public virtual DbSet<TeamUser> TeamUsers { get; set; }
-
-    public virtual DbSet<WorkspaceTeam> WorkspaceTeams { get; set; }
+    public virtual DbSet<BrandKitRetainedFile> BrandKitRetainedFiles { get; set; }
 
     public virtual DbSet<Chart> Charts { get; set; }
+
+    public virtual DbSet<ContactAttribute> ContactAttributes { get; set; }
+
+    public virtual DbSet<ContactAttributeKey> ContactAttributeKeys { get; set; }
+
+    public virtual DbSet<Contact> Contacts { get; set; }
+
+    public virtual DbSet<Segment> Segments { get; set; }
+
+    public virtual DbSet<ContactDirectory> ContactDirectories { get; set; }
+
+    public virtual DbSet<Creative> Creatives { get; set; }
+
+    public virtual DbSet<CreativeDailyStat> CreativeDailyStats { get; set; }
+
+    public virtual DbSet<CreativeDailyPageStat> CreativeDailyPageStats { get; set; }
+
+    public virtual DbSet<CreativeTrigger> CreativeTriggers { get; set; }
+
+    public virtual DbSet<CreativeLanguage> CreativeLanguages { get; set; }
 
     public virtual DbSet<EmbeddedFieldLabel> EmbeddedFieldLabels { get; set; }
 
@@ -160,17 +90,17 @@ public partial class FormbricksContext : DbContext
 
     public virtual DbSet<DashboardWidget> DashboardWidgets { get; set; }
 
+    public virtual DbSet<DataMigration> DataMigrations { get; set; }
+
+    public virtual DbSet<OnlineUpgradeState> OnlineUpgradeStates { get; set; }
+
     public virtual DbSet<DeletionCleanup> DeletionCleanups { get; set; }
 
-    public virtual DbSet<AttachmentExport> AttachmentExports { get; set; }
+    public virtual DbSet<Distribution> Distributions { get; set; }
 
-    public virtual DbSet<FeedbackSource> FeedbackSources { get; set; }
+    public virtual DbSet<EmbeddedData> EmbeddedData { get; set; }
 
-    public virtual DbSet<FeedbackSourceFormbricksMapping> FeedbackSourceFormbricksMappings { get; set; }
-
-    public virtual DbSet<FeedbackSourceFieldMapping> FeedbackSourceFieldMappings { get; set; }
-
-    public virtual DbSet<ContactDirectory> ContactDirectories { get; set; }
+    public virtual DbSet<SurveyEmbeddedData> SurveyEmbeddedData { get; set; }
 
     public virtual DbSet<FeedbackDirectory> FeedbackDirectories { get; set; }
 
@@ -178,17 +108,67 @@ public partial class FormbricksContext : DbContext
 
     public virtual DbSet<FeedbackDirectoryWorkspace> FeedbackDirectoryWorkspaces { get; set; }
 
-    public virtual DbSet<AuthzedProjectionScopeState> AuthzedProjectionScopeStates { get; set; }
+    public virtual DbSet<FeedbackSource> FeedbackSources { get; set; }
 
-    public virtual DbSet<AuthzedProjectionOutbox> AuthzedProjectionOutboxes { get; set; }
+    public virtual DbSet<FeedbackSourceSurveyScope> FeedbackSourceSurveyScopes { get; set; }
 
-    public virtual DbSet<OnlineUpgradeState> OnlineUpgradeStates { get; set; }
+    public virtual DbSet<FeedbackSourceFormbricksMapping> FeedbackSourceFormbricksMappings { get; set; }
 
-    public virtual DbSet<BrandKit> BrandKits { get; set; }
+    public virtual DbSet<FeedbackSourceFieldMapping> FeedbackSourceFieldMappings { get; set; }
 
-    public virtual DbSet<BrandKitWorkspace> BrandKitWorkspaces { get; set; }
+    public virtual DbSet<Integration> Integrations { get; set; }
 
-    public virtual DbSet<BrandKitRetainedFile> BrandKitRetainedFiles { get; set; }
+    public virtual DbSet<KnowledgeGraph> KnowledgeGraphs { get; set; }
+
+    public virtual DbSet<KnowledgeGraphRevision> KnowledgeGraphRevisions { get; set; }
+
+    public virtual DbSet<McpGrant> McpGrants { get; set; }
+
+    public virtual DbSet<McpGrantOrganization> McpGrantOrganizations { get; set; }
+
+    public virtual DbSet<McpGrantWorkspace> McpGrantWorkspaces { get; set; }
+
+    public virtual DbSet<OauthClient> OauthClients { get; set; }
+
+    public virtual DbSet<OauthAccessToken> OauthAccessTokens { get; set; }
+
+    public virtual DbSet<OauthRefreshToken> OauthRefreshTokens { get; set; }
+
+    public virtual DbSet<OauthConsent> OauthConsents { get; set; }
+
+    public virtual DbSet<OauthResource> OauthResources { get; set; }
+
+    public virtual DbSet<OauthClientResource> OauthClientResources { get; set; }
+
+    public virtual DbSet<OauthClientAssertion> OauthClientAssertions { get; set; }
+
+    public virtual DbSet<Organization> Organizations { get; set; }
+
+    public virtual DbSet<OrganizationBilling> OrganizationBillings { get; set; }
+
+    public virtual DbSet<OrganizationSetupCheckout> OrganizationSetupCheckouts { get; set; }
+
+    public virtual DbSet<Membership> Memberships { get; set; }
+
+    public virtual DbSet<MemberAttributeKey> MemberAttributeKeys { get; set; }
+
+    public virtual DbSet<MemberAttributeValue> MemberAttributeValues { get; set; }
+
+    public virtual DbSet<InviteAttributeValue> InviteAttributeValues { get; set; }
+
+    public virtual DbSet<Invite> Invites { get; set; }
+
+    public virtual DbSet<OutboundEmailAudit> OutboundEmailAudits { get; set; }
+
+    public virtual DbSet<OutboundEmailAuditErasureIntent> OutboundEmailAuditErasureIntents { get; set; }
+
+    public virtual DbSet<Response> Responses { get; set; }
+
+    public virtual DbSet<Tag> Tags { get; set; }
+
+    public virtual DbSet<TagsOnResponses> TagsOnResponses { get; set; }
+
+    public virtual DbSet<AttachmentExport> AttachmentExports { get; set; }
 
     public virtual DbSet<RetentionPolicy> RetentionPolicies { get; set; }
 
@@ -202,11 +182,47 @@ public partial class FormbricksContext : DbContext
 
     public virtual DbSet<RetentionSurveyRestore> RetentionSurveyRestores { get; set; }
 
+    public virtual DbSet<SurveyInvite> SurveyInvites { get; set; }
+
+    public virtual DbSet<SurveyPreviewLink> SurveyPreviewLinks { get; set; }
+
+    public virtual DbSet<Display> Displays { get; set; }
+
+    public virtual DbSet<SurveyTrigger> SurveyTriggers { get; set; }
+
+    public virtual DbSet<SurveyAttributeFilter> SurveyAttributeFilters { get; set; }
+
+    public virtual DbSet<SurveyFollowUp> SurveyFollowUps { get; set; }
+
+    public virtual DbSet<ActionClass> ActionClasses { get; set; }
+
+    public virtual DbSet<Language> Languages { get; set; }
+
+    public virtual DbSet<SurveyLanguage> SurveyLanguages { get; set; }
+
+    public virtual DbSet<Survey> Surveys { get; set; }
+
+    public virtual DbSet<SurveyTeamCollaborator> SurveyTeamCollaborators { get; set; }
+
+    public virtual DbSet<SurveyUserCollaborator> SurveyUserCollaborators { get; set; }
+
+    public virtual DbSet<SurveyQuota> SurveyQuota { get; set; }
+
+    public virtual DbSet<ResponseQuotaLink> ResponseQuotaLinks { get; set; }
+
+    public virtual DbSet<TaxonomyContextDelivery> TaxonomyContextDeliveries { get; set; }
+
+    public virtual DbSet<TaxonomyContextDeliveryCursor> TaxonomyContextDeliveryCursors { get; set; }
+
+    public virtual DbSet<Webhook> Webhooks { get; set; }
+
     public virtual DbSet<Workflow> Workflows { get; set; }
 
     public virtual DbSet<WorkflowVersion> WorkflowVersions { get; set; }
 
     public virtual DbSet<WorkflowRun> WorkflowRuns { get; set; }
+
+    public virtual DbSet<WorkflowSchedule> WorkflowSchedules { get; set; }
 
     public virtual DbSet<WorkflowSample> WorkflowSamples { get; set; }
 
@@ -214,52 +230,50 @@ public partial class FormbricksContext : DbContext
 
     public virtual DbSet<WorkflowSecret> WorkflowSecrets { get; set; }
 
+    public virtual DbSet<Workspace> Workspaces { get; set; }
+
+    public virtual DbSet<Team> Teams { get; set; }
+
+    public virtual DbSet<TeamDashboard> TeamDashboards { get; set; }
+
+    public virtual DbSet<TeamUser> TeamUsers { get; set; }
+
+    public virtual DbSet<WorkspaceTeam> WorkspaceTeams { get; set; }
+
     public static void MapEnums(NpgsqlDbContextOptionsBuilder npgsql)
     {
+        npgsql.MapEnum<ApiKeyPermission>("ApiKeyPermission");
+        npgsql.MapEnum<IdentityProvider>("IdentityProvider");
+        npgsql.MapEnum<BrandKitAvailability>("BrandKitAvailability");
+        npgsql.MapEnum<BrandKitLogoPlacement>("BrandKitLogoPlacement");
+        npgsql.MapEnum<ContactAttributeType>("ContactAttributeType");
+        npgsql.MapEnum<ContactAttributeDataType>("ContactAttributeDataType");
+        npgsql.MapEnum<ContactDirectoryMatchingKey>("ContactDirectoryMatchingKey");
         npgsql.MapEnum<CreativeType>("CreativeType");
         npgsql.MapEnum<CreativeStatus>("CreativeStatus");
         npgsql.MapEnum<CreativeShowOn>("CreativeShowOn");
         npgsql.MapEnum<CreativeDeviceType>("CreativeDeviceType");
-        npgsql.MapEnum<PipelineTriggers>("PipelineTriggers");
-        npgsql.MapEnum<WebhookSource>("WebhookSource");
-        npgsql.MapEnum<ContactAttributeType>("ContactAttributeType");
-        npgsql.MapEnum<ContactAttributeDataType>("ContactAttributeDataType");
-        npgsql.MapEnum<ResponseOutcome>("ResponseOutcome");
-        npgsql.MapEnum<SurveyStatus>("SurveyStatus");
-        npgsql.MapEnum<SurveyAttributeFilterCondition>("SurveyAttributeFilterCondition");
-        npgsql.MapEnum<SurveyQuotaAction>("SurveyQuotaAction");
-        npgsql.MapEnum<ResponseQuotaLinkStatus>("ResponseQuotaLinkStatus");
-        npgsql.MapEnum<SurveyType>("SurveyType");
-        npgsql.MapEnum<DisplayOptions>("displayOptions");
-        npgsql.MapEnum<SurveyVisibility>("SurveyVisibility");
-        npgsql.MapEnum<SurveyScriptMode>("SurveyScriptMode");
-        npgsql.MapEnum<ActionType>("ActionType");
-        npgsql.MapEnum<IntegrationType>("IntegrationType");
-        npgsql.MapEnum<DataMigrationStatus>("DataMigrationStatus");
-        npgsql.MapEnum<WidgetPlacement>("WidgetPlacement");
-        npgsql.MapEnum<SurveyOverlay>("SurveyOverlay");
-        npgsql.MapEnum<BootstrapAdminMarker>("BootstrapAdminMarker");
-        npgsql.MapEnum<OrganizationRole>("OrganizationRole");
-        npgsql.MapEnum<ApiKeyPermission>("ApiKeyPermission");
-        npgsql.MapEnum<IdentityProvider>("IdentityProvider");
-        npgsql.MapEnum<McpGrantAccess>("McpGrantAccess");
-        npgsql.MapEnum<EmbeddedDataSource>("EmbeddedDataSource");
-        npgsql.MapEnum<EmbeddedDataType>("EmbeddedDataType");
-        npgsql.MapEnum<TeamUserRole>("TeamUserRole");
-        npgsql.MapEnum<WorkspaceTeamPermission>("WorkspaceTeamPermission");
         npgsql.MapEnum<ChartType>("ChartType");
         npgsql.MapEnum<DashboardWidgetKind>("DashboardWidgetKind");
+        npgsql.MapEnum<DataMigrationStatus>("DataMigrationStatus");
+        npgsql.MapEnum<DeletionCleanupKind>("DeletionCleanupKind");
+        npgsql.MapEnum<DistributionType>("DistributionType");
+        npgsql.MapEnum<DistributionStatus>("DistributionStatus");
+        npgsql.MapEnum<DistributionAccess>("DistributionAccess");
+        npgsql.MapEnum<EmbeddedDataSource>("EmbeddedDataSource");
+        npgsql.MapEnum<EmbeddedDataType>("EmbeddedDataType");
+        npgsql.MapEnum<DashboardViewerAccessJoin>("DashboardViewerAccessJoin");
         npgsql.MapEnum<FeedbackSourceType>("FeedbackSourceType");
         npgsql.MapEnum<FeedbackSourceStatus>("FeedbackSourceStatus");
         npgsql.MapEnum<FeedbackSourceImportMode>("FeedbackSourceImportMode");
         npgsql.MapEnum<FeedbackSourceElementScope>("FeedbackSourceElementScope");
         npgsql.MapEnum<HubFieldType>("HubFieldType");
-        npgsql.MapEnum<DeletionCleanupKind>("DeletionCleanupKind");
+        npgsql.MapEnum<IntegrationType>("IntegrationType");
+        npgsql.MapEnum<McpGrantAccess>("McpGrantAccess");
+        npgsql.MapEnum<BootstrapAdminMarker>("BootstrapAdminMarker");
+        npgsql.MapEnum<OrganizationRole>("OrganizationRole");
+        npgsql.MapEnum<ResponseOutcome>("ResponseOutcome");
         npgsql.MapEnum<AttachmentExportStatus>("AttachmentExportStatus");
-        npgsql.MapEnum<ContactDirectoryMatchingKey>("ContactDirectoryMatchingKey");
-        npgsql.MapEnum<DashboardViewerAccessJoin>("DashboardViewerAccessJoin");
-        npgsql.MapEnum<BrandKitAvailability>("BrandKitAvailability");
-        npgsql.MapEnum<BrandKitLogoPlacement>("BrandKitLogoPlacement");
         npgsql.MapEnum<RetentionEntity>("RetentionEntity");
         npgsql.MapEnum<RetentionSurveyCondition>("RetentionSurveyCondition");
         npgsql.MapEnum<RetentionRunKind>("RetentionRunKind");
@@ -267,9 +281,27 @@ public partial class FormbricksContext : DbContext
         npgsql.MapEnum<RetentionTargetType>("RetentionTargetType");
         npgsql.MapEnum<RetentionRunItemAction>("RetentionRunItemAction");
         npgsql.MapEnum<RetentionSkipReason>("RetentionSkipReason");
+        npgsql.MapEnum<SurveyInviteSource>("SurveyInviteSource");
+        npgsql.MapEnum<SurveyInviteStatus>("SurveyInviteStatus");
+        npgsql.MapEnum<SurveyAttributeFilterCondition>("SurveyAttributeFilterCondition");
+        npgsql.MapEnum<ActionType>("ActionType");
+        npgsql.MapEnum<SurveyStatus>("SurveyStatus");
+        npgsql.MapEnum<SurveyQuotaAction>("SurveyQuotaAction");
+        npgsql.MapEnum<ResponseQuotaLinkStatus>("ResponseQuotaLinkStatus");
+        npgsql.MapEnum<SurveyType>("SurveyType");
+        npgsql.MapEnum<DisplayOptions>("displayOptions");
+        npgsql.MapEnum<SurveyVisibility>("SurveyVisibility");
+        npgsql.MapEnum<SurveyCollaboratorPermission>("SurveyCollaboratorPermission");
+        npgsql.MapEnum<SurveyScriptMode>("SurveyScriptMode");
+        npgsql.MapEnum<WidgetPlacement>("WidgetPlacement");
+        npgsql.MapEnum<SurveyOverlay>("SurveyOverlay");
+        npgsql.MapEnum<PipelineTriggers>("PipelineTriggers");
+        npgsql.MapEnum<WebhookSource>("WebhookSource");
         npgsql.MapEnum<WorkflowStatus>("WorkflowStatus");
         npgsql.MapEnum<WorkflowRunStatus>("WorkflowRunStatus");
         npgsql.MapEnum<WorkflowRunLogStatus>("WorkflowRunLogStatus");
+        npgsql.MapEnum<TeamUserRole>("TeamUserRole");
+        npgsql.MapEnum<WorkspaceTeamPermission>("WorkspaceTeamPermission");
         // Reads a numeric of more than 28 decimal places, such as numeric(65,30), into a decimal.
         // An NpgsqlDataSource passed to UseNpgsql is given the converter by the other MapEnums.
         foreach (var extension in ((IRelationalDbContextOptionsBuilderInfrastructure)npgsql).OptionsBuilder.Options.Extensions)
@@ -288,50 +320,38 @@ public partial class FormbricksContext : DbContext
 
     public static void MapEnums(NpgsqlDataSourceBuilder dataSource)
     {
+        dataSource.MapEnum<ApiKeyPermission>("ApiKeyPermission");
+        dataSource.MapEnum<IdentityProvider>("IdentityProvider");
+        dataSource.MapEnum<BrandKitAvailability>("BrandKitAvailability");
+        dataSource.MapEnum<BrandKitLogoPlacement>("BrandKitLogoPlacement");
+        dataSource.MapEnum<ContactAttributeType>("ContactAttributeType");
+        dataSource.MapEnum<ContactAttributeDataType>("ContactAttributeDataType");
+        dataSource.MapEnum<ContactDirectoryMatchingKey>("ContactDirectoryMatchingKey");
         dataSource.MapEnum<CreativeType>("CreativeType");
         dataSource.MapEnum<CreativeStatus>("CreativeStatus");
         dataSource.MapEnum<CreativeShowOn>("CreativeShowOn");
         dataSource.MapEnum<CreativeDeviceType>("CreativeDeviceType");
-        dataSource.MapEnum<PipelineTriggers>("PipelineTriggers");
-        dataSource.MapEnum<WebhookSource>("WebhookSource");
-        dataSource.MapEnum<ContactAttributeType>("ContactAttributeType");
-        dataSource.MapEnum<ContactAttributeDataType>("ContactAttributeDataType");
-        dataSource.MapEnum<ResponseOutcome>("ResponseOutcome");
-        dataSource.MapEnum<SurveyStatus>("SurveyStatus");
-        dataSource.MapEnum<SurveyAttributeFilterCondition>("SurveyAttributeFilterCondition");
-        dataSource.MapEnum<SurveyQuotaAction>("SurveyQuotaAction");
-        dataSource.MapEnum<ResponseQuotaLinkStatus>("ResponseQuotaLinkStatus");
-        dataSource.MapEnum<SurveyType>("SurveyType");
-        dataSource.MapEnum<DisplayOptions>("displayOptions");
-        dataSource.MapEnum<SurveyVisibility>("SurveyVisibility");
-        dataSource.MapEnum<SurveyScriptMode>("SurveyScriptMode");
-        dataSource.MapEnum<ActionType>("ActionType");
-        dataSource.MapEnum<IntegrationType>("IntegrationType");
-        dataSource.MapEnum<DataMigrationStatus>("DataMigrationStatus");
-        dataSource.MapEnum<WidgetPlacement>("WidgetPlacement");
-        dataSource.MapEnum<SurveyOverlay>("SurveyOverlay");
-        dataSource.MapEnum<BootstrapAdminMarker>("BootstrapAdminMarker");
-        dataSource.MapEnum<OrganizationRole>("OrganizationRole");
-        dataSource.MapEnum<ApiKeyPermission>("ApiKeyPermission");
-        dataSource.MapEnum<IdentityProvider>("IdentityProvider");
-        dataSource.MapEnum<McpGrantAccess>("McpGrantAccess");
-        dataSource.MapEnum<EmbeddedDataSource>("EmbeddedDataSource");
-        dataSource.MapEnum<EmbeddedDataType>("EmbeddedDataType");
-        dataSource.MapEnum<TeamUserRole>("TeamUserRole");
-        dataSource.MapEnum<WorkspaceTeamPermission>("WorkspaceTeamPermission");
         dataSource.MapEnum<ChartType>("ChartType");
         dataSource.MapEnum<DashboardWidgetKind>("DashboardWidgetKind");
+        dataSource.MapEnum<DataMigrationStatus>("DataMigrationStatus");
+        dataSource.MapEnum<DeletionCleanupKind>("DeletionCleanupKind");
+        dataSource.MapEnum<DistributionType>("DistributionType");
+        dataSource.MapEnum<DistributionStatus>("DistributionStatus");
+        dataSource.MapEnum<DistributionAccess>("DistributionAccess");
+        dataSource.MapEnum<EmbeddedDataSource>("EmbeddedDataSource");
+        dataSource.MapEnum<EmbeddedDataType>("EmbeddedDataType");
+        dataSource.MapEnum<DashboardViewerAccessJoin>("DashboardViewerAccessJoin");
         dataSource.MapEnum<FeedbackSourceType>("FeedbackSourceType");
         dataSource.MapEnum<FeedbackSourceStatus>("FeedbackSourceStatus");
         dataSource.MapEnum<FeedbackSourceImportMode>("FeedbackSourceImportMode");
         dataSource.MapEnum<FeedbackSourceElementScope>("FeedbackSourceElementScope");
         dataSource.MapEnum<HubFieldType>("HubFieldType");
-        dataSource.MapEnum<DeletionCleanupKind>("DeletionCleanupKind");
+        dataSource.MapEnum<IntegrationType>("IntegrationType");
+        dataSource.MapEnum<McpGrantAccess>("McpGrantAccess");
+        dataSource.MapEnum<BootstrapAdminMarker>("BootstrapAdminMarker");
+        dataSource.MapEnum<OrganizationRole>("OrganizationRole");
+        dataSource.MapEnum<ResponseOutcome>("ResponseOutcome");
         dataSource.MapEnum<AttachmentExportStatus>("AttachmentExportStatus");
-        dataSource.MapEnum<ContactDirectoryMatchingKey>("ContactDirectoryMatchingKey");
-        dataSource.MapEnum<DashboardViewerAccessJoin>("DashboardViewerAccessJoin");
-        dataSource.MapEnum<BrandKitAvailability>("BrandKitAvailability");
-        dataSource.MapEnum<BrandKitLogoPlacement>("BrandKitLogoPlacement");
         dataSource.MapEnum<RetentionEntity>("RetentionEntity");
         dataSource.MapEnum<RetentionSurveyCondition>("RetentionSurveyCondition");
         dataSource.MapEnum<RetentionRunKind>("RetentionRunKind");
@@ -339,9 +359,27 @@ public partial class FormbricksContext : DbContext
         dataSource.MapEnum<RetentionTargetType>("RetentionTargetType");
         dataSource.MapEnum<RetentionRunItemAction>("RetentionRunItemAction");
         dataSource.MapEnum<RetentionSkipReason>("RetentionSkipReason");
+        dataSource.MapEnum<SurveyInviteSource>("SurveyInviteSource");
+        dataSource.MapEnum<SurveyInviteStatus>("SurveyInviteStatus");
+        dataSource.MapEnum<SurveyAttributeFilterCondition>("SurveyAttributeFilterCondition");
+        dataSource.MapEnum<ActionType>("ActionType");
+        dataSource.MapEnum<SurveyStatus>("SurveyStatus");
+        dataSource.MapEnum<SurveyQuotaAction>("SurveyQuotaAction");
+        dataSource.MapEnum<ResponseQuotaLinkStatus>("ResponseQuotaLinkStatus");
+        dataSource.MapEnum<SurveyType>("SurveyType");
+        dataSource.MapEnum<DisplayOptions>("displayOptions");
+        dataSource.MapEnum<SurveyVisibility>("SurveyVisibility");
+        dataSource.MapEnum<SurveyCollaboratorPermission>("SurveyCollaboratorPermission");
+        dataSource.MapEnum<SurveyScriptMode>("SurveyScriptMode");
+        dataSource.MapEnum<WidgetPlacement>("WidgetPlacement");
+        dataSource.MapEnum<SurveyOverlay>("SurveyOverlay");
+        dataSource.MapEnum<PipelineTriggers>("PipelineTriggers");
+        dataSource.MapEnum<WebhookSource>("WebhookSource");
         dataSource.MapEnum<WorkflowStatus>("WorkflowStatus");
         dataSource.MapEnum<WorkflowRunStatus>("WorkflowRunStatus");
         dataSource.MapEnum<WorkflowRunLogStatus>("WorkflowRunLogStatus");
+        dataSource.MapEnum<TeamUserRole>("TeamUserRole");
+        dataSource.MapEnum<WorkspaceTeamPermission>("WorkspaceTeamPermission");
         // Reads a numeric of more than 28 decimal places, such as numeric(65,30), into a decimal.
 #pragma warning disable NPG9001
         dataSource.AddTypeInfoResolverFactory(new WideNumericResolverFactory());
@@ -358,50 +396,38 @@ public partial class FormbricksContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.HasPostgresEnum<ApiKeyPermission>(name: "ApiKeyPermission");
+        modelBuilder.HasPostgresEnum<IdentityProvider>(name: "IdentityProvider");
+        modelBuilder.HasPostgresEnum<BrandKitAvailability>(name: "BrandKitAvailability");
+        modelBuilder.HasPostgresEnum<BrandKitLogoPlacement>(name: "BrandKitLogoPlacement");
+        modelBuilder.HasPostgresEnum<ContactAttributeType>(name: "ContactAttributeType");
+        modelBuilder.HasPostgresEnum<ContactAttributeDataType>(name: "ContactAttributeDataType");
+        modelBuilder.HasPostgresEnum<ContactDirectoryMatchingKey>(name: "ContactDirectoryMatchingKey");
         modelBuilder.HasPostgresEnum<CreativeType>(name: "CreativeType");
         modelBuilder.HasPostgresEnum<CreativeStatus>(name: "CreativeStatus");
         modelBuilder.HasPostgresEnum<CreativeShowOn>(name: "CreativeShowOn");
         modelBuilder.HasPostgresEnum<CreativeDeviceType>(name: "CreativeDeviceType");
-        modelBuilder.HasPostgresEnum<PipelineTriggers>(name: "PipelineTriggers");
-        modelBuilder.HasPostgresEnum<WebhookSource>(name: "WebhookSource");
-        modelBuilder.HasPostgresEnum<ContactAttributeType>(name: "ContactAttributeType");
-        modelBuilder.HasPostgresEnum<ContactAttributeDataType>(name: "ContactAttributeDataType");
-        modelBuilder.HasPostgresEnum<ResponseOutcome>(name: "ResponseOutcome");
-        modelBuilder.HasPostgresEnum<SurveyStatus>(name: "SurveyStatus");
-        modelBuilder.HasPostgresEnum<SurveyAttributeFilterCondition>(name: "SurveyAttributeFilterCondition");
-        modelBuilder.HasPostgresEnum<SurveyQuotaAction>(name: "SurveyQuotaAction");
-        modelBuilder.HasPostgresEnum<ResponseQuotaLinkStatus>(name: "ResponseQuotaLinkStatus");
-        modelBuilder.HasPostgresEnum<SurveyType>(name: "SurveyType");
-        modelBuilder.HasPostgresEnum<DisplayOptions>(name: "displayOptions");
-        modelBuilder.HasPostgresEnum<SurveyVisibility>(name: "SurveyVisibility");
-        modelBuilder.HasPostgresEnum<SurveyScriptMode>(name: "SurveyScriptMode");
-        modelBuilder.HasPostgresEnum<ActionType>(name: "ActionType");
-        modelBuilder.HasPostgresEnum<IntegrationType>(name: "IntegrationType");
-        modelBuilder.HasPostgresEnum<DataMigrationStatus>(name: "DataMigrationStatus");
-        modelBuilder.HasPostgresEnum<WidgetPlacement>(name: "WidgetPlacement");
-        modelBuilder.HasPostgresEnum<SurveyOverlay>(name: "SurveyOverlay");
-        modelBuilder.HasPostgresEnum<BootstrapAdminMarker>(name: "BootstrapAdminMarker");
-        modelBuilder.HasPostgresEnum<OrganizationRole>(name: "OrganizationRole");
-        modelBuilder.HasPostgresEnum<ApiKeyPermission>(name: "ApiKeyPermission");
-        modelBuilder.HasPostgresEnum<IdentityProvider>(name: "IdentityProvider");
-        modelBuilder.HasPostgresEnum<McpGrantAccess>(name: "McpGrantAccess");
-        modelBuilder.HasPostgresEnum<EmbeddedDataSource>(name: "EmbeddedDataSource");
-        modelBuilder.HasPostgresEnum<EmbeddedDataType>(name: "EmbeddedDataType");
-        modelBuilder.HasPostgresEnum<TeamUserRole>(name: "TeamUserRole");
-        modelBuilder.HasPostgresEnum<WorkspaceTeamPermission>(name: "WorkspaceTeamPermission");
         modelBuilder.HasPostgresEnum<ChartType>(name: "ChartType");
         modelBuilder.HasPostgresEnum<DashboardWidgetKind>(name: "DashboardWidgetKind");
+        modelBuilder.HasPostgresEnum<DataMigrationStatus>(name: "DataMigrationStatus");
+        modelBuilder.HasPostgresEnum<DeletionCleanupKind>(name: "DeletionCleanupKind");
+        modelBuilder.HasPostgresEnum<DistributionType>(name: "DistributionType");
+        modelBuilder.HasPostgresEnum<DistributionStatus>(name: "DistributionStatus");
+        modelBuilder.HasPostgresEnum<DistributionAccess>(name: "DistributionAccess");
+        modelBuilder.HasPostgresEnum<EmbeddedDataSource>(name: "EmbeddedDataSource");
+        modelBuilder.HasPostgresEnum<EmbeddedDataType>(name: "EmbeddedDataType");
+        modelBuilder.HasPostgresEnum<DashboardViewerAccessJoin>(name: "DashboardViewerAccessJoin");
         modelBuilder.HasPostgresEnum<FeedbackSourceType>(name: "FeedbackSourceType");
         modelBuilder.HasPostgresEnum<FeedbackSourceStatus>(name: "FeedbackSourceStatus");
         modelBuilder.HasPostgresEnum<FeedbackSourceImportMode>(name: "FeedbackSourceImportMode");
         modelBuilder.HasPostgresEnum<FeedbackSourceElementScope>(name: "FeedbackSourceElementScope");
         modelBuilder.HasPostgresEnum<HubFieldType>(name: "HubFieldType");
-        modelBuilder.HasPostgresEnum<DeletionCleanupKind>(name: "DeletionCleanupKind");
+        modelBuilder.HasPostgresEnum<IntegrationType>(name: "IntegrationType");
+        modelBuilder.HasPostgresEnum<McpGrantAccess>(name: "McpGrantAccess");
+        modelBuilder.HasPostgresEnum<BootstrapAdminMarker>(name: "BootstrapAdminMarker");
+        modelBuilder.HasPostgresEnum<OrganizationRole>(name: "OrganizationRole");
+        modelBuilder.HasPostgresEnum<ResponseOutcome>(name: "ResponseOutcome");
         modelBuilder.HasPostgresEnum<AttachmentExportStatus>(name: "AttachmentExportStatus");
-        modelBuilder.HasPostgresEnum<ContactDirectoryMatchingKey>(name: "ContactDirectoryMatchingKey");
-        modelBuilder.HasPostgresEnum<DashboardViewerAccessJoin>(name: "DashboardViewerAccessJoin");
-        modelBuilder.HasPostgresEnum<BrandKitAvailability>(name: "BrandKitAvailability");
-        modelBuilder.HasPostgresEnum<BrandKitLogoPlacement>(name: "BrandKitLogoPlacement");
         modelBuilder.HasPostgresEnum<RetentionEntity>(name: "RetentionEntity");
         modelBuilder.HasPostgresEnum<RetentionSurveyCondition>(name: "RetentionSurveyCondition");
         modelBuilder.HasPostgresEnum<RetentionRunKind>(name: "RetentionRunKind");
@@ -409,1574 +435,27 @@ public partial class FormbricksContext : DbContext
         modelBuilder.HasPostgresEnum<RetentionTargetType>(name: "RetentionTargetType");
         modelBuilder.HasPostgresEnum<RetentionRunItemAction>(name: "RetentionRunItemAction");
         modelBuilder.HasPostgresEnum<RetentionSkipReason>(name: "RetentionSkipReason");
+        modelBuilder.HasPostgresEnum<SurveyInviteSource>(name: "SurveyInviteSource");
+        modelBuilder.HasPostgresEnum<SurveyInviteStatus>(name: "SurveyInviteStatus");
+        modelBuilder.HasPostgresEnum<SurveyAttributeFilterCondition>(name: "SurveyAttributeFilterCondition");
+        modelBuilder.HasPostgresEnum<ActionType>(name: "ActionType");
+        modelBuilder.HasPostgresEnum<SurveyStatus>(name: "SurveyStatus");
+        modelBuilder.HasPostgresEnum<SurveyQuotaAction>(name: "SurveyQuotaAction");
+        modelBuilder.HasPostgresEnum<ResponseQuotaLinkStatus>(name: "ResponseQuotaLinkStatus");
+        modelBuilder.HasPostgresEnum<SurveyType>(name: "SurveyType");
+        modelBuilder.HasPostgresEnum<DisplayOptions>(name: "displayOptions");
+        modelBuilder.HasPostgresEnum<SurveyVisibility>(name: "SurveyVisibility");
+        modelBuilder.HasPostgresEnum<SurveyCollaboratorPermission>(name: "SurveyCollaboratorPermission");
+        modelBuilder.HasPostgresEnum<SurveyScriptMode>(name: "SurveyScriptMode");
+        modelBuilder.HasPostgresEnum<WidgetPlacement>(name: "WidgetPlacement");
+        modelBuilder.HasPostgresEnum<SurveyOverlay>(name: "SurveyOverlay");
+        modelBuilder.HasPostgresEnum<PipelineTriggers>(name: "PipelineTriggers");
+        modelBuilder.HasPostgresEnum<WebhookSource>(name: "WebhookSource");
         modelBuilder.HasPostgresEnum<WorkflowStatus>(name: "WorkflowStatus");
         modelBuilder.HasPostgresEnum<WorkflowRunStatus>(name: "WorkflowRunStatus");
         modelBuilder.HasPostgresEnum<WorkflowRunLogStatus>(name: "WorkflowRunLogStatus");
-
-        modelBuilder.Entity<Creative>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("Creative_pkey");
-
-            entity.ToTable("Creative");
-
-            entity.HasIndex(e => new { e.WorkspaceId, e.UpdatedAt }, "Creative_workspaceId_updated_at_idx");
-
-            entity.HasIndex(e => new { e.WorkspaceId, e.CreatedAt }, "Creative_workspaceId_created_at_idx");
-
-            entity.HasIndex(e => new { e.WorkspaceId, e.Name }, "Creative_workspaceId_name_idx");
-
-            entity.HasIndex(e => e.SurveyId, "Creative_surveyId_idx");
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.Type).HasColumnName("type");
-            entity.Property(e => e.Status)
-                .ValueGeneratedNever()
-                .HasDefaultValue(CreativeStatus.Draft)
-                .HasColumnName("status");
-            entity.Property(e => e.PublishedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("publishedAt");
-            entity.Property(e => e.ArchivedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("archivedAt");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-            entity.Property(e => e.CreatedBy).HasColumnName("createdBy");
-            entity.Property(e => e.Content)
-                .HasColumnType("jsonb")
-                .HasColumnName("content");
-            entity.Property(e => e.Styling)
-                .HasColumnType("jsonb")
-                .HasColumnName("styling");
-            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
-            entity.Property(e => e.LinkUrl).HasColumnName("linkUrl");
-            entity.Property(e => e.ShowOn)
-                .ValueGeneratedNever()
-                .HasDefaultValue(CreativeShowOn.PageView)
-                .HasColumnName("showOn");
-            entity.Property(e => e.ShowConditions)
-                .HasColumnType("jsonb")
-                .HasColumnName("showConditions");
-            entity.Property(e => e.DisplayPercentage).HasColumnName("displayPercentage");
-            entity.Property(e => e.StartAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("startAt");
-            entity.Property(e => e.EndAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("endAt");
-            entity.Property(e => e.AutoSelectLanguage).HasColumnName("autoSelectLanguage");
-
-            entity.HasOne(d => d.Workspace).WithMany(p => p.Creatives)
-                .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("Creative_workspaceId_fkey");
-
-            entity.HasOne(d => d.Creator).WithMany(p => p.Creatives)
-                .HasForeignKey(d => d.CreatedBy)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("Creative_createdBy_fkey");
-
-            entity.HasOne(d => d.Survey).WithMany(p => p.Creatives)
-                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
-                .HasForeignKey(d => new { d.SurveyId, d.WorkspaceId })
-                .OnDelete(DeleteBehavior.ClientNoAction)
-                .HasConstraintName("Creative_surveyId_workspaceId_fkey");
-        });
-
-        modelBuilder.Entity<CreativeDailyStat>(entity =>
-        {
-            entity.HasKey(e => new { e.CreativeId, e.Date, e.DeviceType }).HasName("CreativeDailyStat_pkey");
-
-            entity.ToTable("CreativeDailyStat");
-
-            entity.Property(e => e.CreativeId).HasColumnName("creativeId");
-            entity.Property(e => e.Date).HasColumnName("date");
-            entity.Property(e => e.DeviceType).HasColumnName("deviceType");
-            entity.Property(e => e.Impressions)
-                .ValueGeneratedNever()
-                .HasDefaultValue(0)
-                .HasColumnName("impressions");
-            entity.Property(e => e.Clicks)
-                .ValueGeneratedNever()
-                .HasDefaultValue(0)
-                .HasColumnName("clicks");
-
-            entity.HasOne(d => d.Creative).WithMany(p => p.DailyStats)
-                .HasForeignKey(d => d.CreativeId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("CreativeDailyStat_creativeId_fkey");
-        });
-
-        modelBuilder.Entity<CreativeDailyPageStat>(entity =>
-        {
-            entity.HasKey(e => new { e.CreativeId, e.Date, e.Page }).HasName("CreativeDailyPageStat_pkey");
-
-            entity.ToTable("CreativeDailyPageStat");
-
-            entity.Property(e => e.CreativeId).HasColumnName("creativeId");
-            entity.Property(e => e.Date).HasColumnName("date");
-            entity.Property(e => e.Page).HasColumnName("page");
-            entity.Property(e => e.Impressions)
-                .ValueGeneratedNever()
-                .HasDefaultValue(0)
-                .HasColumnName("impressions");
-            entity.Property(e => e.Clicks)
-                .ValueGeneratedNever()
-                .HasDefaultValue(0)
-                .HasColumnName("clicks");
-
-            entity.HasOne(d => d.Creative).WithMany(p => p.DailyPageStats)
-                .HasForeignKey(d => d.CreativeId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("CreativeDailyPageStat_creativeId_fkey");
-        });
-
-        modelBuilder.Entity<CreativeTrigger>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("CreativeTrigger_pkey");
-
-            entity.ToTable("CreativeTrigger");
-
-            entity.HasIndex(e => e.ActionClassId, "CreativeTrigger_actionClassId_idx");
-
-            entity.HasIndex(e => new { e.CreativeId, e.ActionClassId }, "CreativeTrigger_creativeId_actionClassId_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.CreativeId).HasColumnName("creativeId");
-            entity.Property(e => e.ActionClassId).HasColumnName("actionClassId");
-
-            entity.HasOne(d => d.Creative).WithMany(p => p.Triggers)
-                .HasForeignKey(d => d.CreativeId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("CreativeTrigger_creativeId_fkey");
-
-            entity.HasOne(d => d.ActionClass).WithMany(p => p.CreativeTriggers)
-                .HasForeignKey(d => d.ActionClassId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("CreativeTrigger_actionClassId_fkey");
-        });
-
-        modelBuilder.Entity<CreativeLanguage>(entity =>
-        {
-            entity.HasKey(e => new { e.LanguageId, e.CreativeId }).HasName("CreativeLanguage_pkey");
-
-            entity.ToTable("CreativeLanguage");
-
-            entity.HasIndex(e => e.CreativeId, "CreativeLanguage_creativeId_idx");
-
-            entity.Property(e => e.LanguageId).HasColumnName("languageId");
-            entity.Property(e => e.CreativeId).HasColumnName("creativeId");
-            entity.Property(e => e.Default)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("default");
-            entity.Property(e => e.Enabled)
-                .ValueGeneratedNever()
-                .HasDefaultValue(true)
-                .HasColumnName("enabled");
-
-            entity.HasOne(d => d.Language).WithMany(p => p.CreativeLanguages)
-                .HasForeignKey(d => d.LanguageId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("CreativeLanguage_languageId_fkey");
-
-            entity.HasOne(d => d.Creative).WithMany(p => p.Languages)
-                .HasForeignKey(d => d.CreativeId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("CreativeLanguage_creativeId_fkey");
-        });
-
-        modelBuilder.Entity<OutboundEmailAudit>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("OutboundEmailAudit_pkey");
-
-            entity.ToTable("OutboundEmailAudit");
-
-            entity.HasIndex(e => new { e.Environment, e.CreatedAt, e.Id }, "OutboundEmailAudit_environment_createdAt_id_idx");
-
-            entity.HasIndex(e => new { e.OrganizationId, e.CreatedAt, e.Id }, "OutboundEmailAudit_organizationId_createdAt_id_idx");
-
-            entity.HasIndex(e => new { e.SurveyId, e.CreatedAt, e.Id }, "OutboundEmailAudit_surveyId_createdAt_id_idx");
-
-            entity.HasIndex(e => new { e.ResponseId, e.CreatedAt, e.Id }, "OutboundEmailAudit_responseId_createdAt_id_idx");
-
-            entity.HasIndex(e => new { e.ActorUserId, e.CreatedAt, e.Id }, "OutboundEmailAudit_actorUserId_createdAt_id_idx");
-
-            entity.HasIndex(e => new { e.ConfiguredByUserId, e.CreatedAt, e.Id }, "OutboundEmailAudit_configuredByUserId_createdAt_id_idx");
-
-            entity.HasIndex(e => new { e.ActorUserHash, e.CreatedAt, e.Id }, "OutboundEmailAudit_actorUserHash_createdAt_id_idx");
-
-            entity.HasIndex(e => new { e.ConfiguredByUserHash, e.CreatedAt, e.Id }, "OutboundEmailAudit_configuredByUserHash_createdAt_id_idx");
-
-            entity.HasIndex(e => new { e.RecipientMac, e.CreatedAt, e.Id }, "OutboundEmailAudit_recipientMac_createdAt_id_idx");
-
-            entity.HasIndex(e => e.SesMessageHash, "OutboundEmailAudit_sesMessageHash_idx");
-
-            entity.HasIndex(e => new { e.Status, e.CreatedAt, e.Id }, "OutboundEmailAudit_status_createdAt_id_idx");
-
-            entity.HasIndex(e => new { e.ContentExpiresAt, e.Id }, "OutboundEmailAudit_contentExpiresAt_id_idx");
-
-            entity.HasIndex(e => new { e.ExpiresAt, e.Id }, "OutboundEmailAudit_expiresAt_id_idx");
-
-            entity.HasIndex(e => new { e.ErasureRequestedAt, e.Id }, "OutboundEmailAudit_erasureRequestedAt_id_idx");
-
-            entity.HasIndex(e => new { e.ContentDeleteRetryAt, e.Id }, "OutboundEmailAudit_contentDeleteRetryAt_id_idx");
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<UuidV4StringGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("createdAt");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updatedAt");
-            entity.Property(e => e.ExpiresAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("expiresAt");
-            entity.Property(e => e.ContentExpiresAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("contentExpiresAt");
-            entity.Property(e => e.Environment).HasColumnName("environment");
-            entity.Property(e => e.EmailType).HasColumnName("emailType");
-            entity.Property(e => e.Trigger).HasColumnName("trigger");
-            entity.Property(e => e.ActorKind).HasColumnName("actorKind");
-            entity.Property(e => e.ActorUserId).HasColumnName("actorUserId");
-            entity.Property(e => e.ConfiguredByUserId).HasColumnName("configuredByUserId");
-            entity.Property(e => e.ActorUserHash).HasColumnName("actorUserHash");
-            entity.Property(e => e.ConfiguredByUserHash).HasColumnName("configuredByUserHash");
-            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
-            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
-            entity.Property(e => e.ResponseId).HasColumnName("responseId");
-            entity.Property(e => e.FollowUpId).HasColumnName("followUpId");
-            entity.Property(e => e.WorkflowId).HasColumnName("workflowId");
-            entity.Property(e => e.WorkflowRunId).HasColumnName("workflowRunId");
-            entity.Property(e => e.InviteId).HasColumnName("inviteId");
-            entity.Property(e => e.RecipientMac).HasColumnName("recipientMac");
-            entity.Property(e => e.SesMessageHash).HasColumnName("sesMessageHash");
-            entity.Property(e => e.SnapshotKey).HasColumnName("snapshotKey");
-            entity.Property(e => e.SnapshotSha256).HasColumnName("snapshotSha256");
-            entity.Property(e => e.Status)
-                .ValueGeneratedNever()
-                .HasDefaultValue("prepared")
-                .HasColumnName("status");
-            entity.Property(e => e.StatusRecordedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("statusRecordedAt");
-            entity.Property(e => e.AuditGap)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("auditGap");
-            entity.Property(e => e.ErasureRequestedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("erasureRequestedAt");
-            entity.Property(e => e.ErasedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("erasedAt");
-            entity.Property(e => e.ContentDeleteRetryAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("contentDeleteRetryAt");
-            entity.Property(e => e.ContentDeleteFailures)
-                .ValueGeneratedNever()
-                .HasDefaultValue(0)
-                .HasColumnName("contentDeleteFailures");
-        });
-
-        modelBuilder.Entity<OutboundEmailAuditErasureIntent>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("OutboundEmailAuditErasureIntent_pkey");
-
-            entity.ToTable("OutboundEmailAuditErasureIntent");
-
-            entity.HasIndex(e => e.UserId, "OutboundEmailAuditErasureIntent_userId_idx");
-
-            entity.HasIndex(e => new { e.RecipientMac, e.ActivatedAt }, "OutboundEmailAuditErasureIntent_recipientMac_activatedAt_idx");
-
-            entity.HasIndex(e => new { e.UserHash, e.ActivatedAt }, "OutboundEmailAuditErasureIntent_userHash_activatedAt_idx");
-
-            entity.HasIndex(e => new { e.CheckedAt, e.Id }, "OutboundEmailAuditErasureIntent_checkedAt_id_idx");
-
-            entity.HasIndex(e => e.ExpiresAt, "OutboundEmailAuditErasureIntent_expiresAt_idx");
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<UuidV4StringGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.UserId).HasColumnName("userId");
-            entity.Property(e => e.UserHash).HasColumnName("userHash");
-            entity.Property(e => e.RecipientMac).HasColumnName("recipientMac");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("createdAt");
-            entity.Property(e => e.ActivatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("activatedAt");
-            entity.Property(e => e.CheckedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("checkedAt");
-            entity.Property(e => e.ExpiresAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("expiresAt");
-        });
-
-        modelBuilder.Entity<Webhook>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("Webhook_pkey");
-
-            entity.ToTable("Webhook");
-
-            entity.HasIndex(e => e.WorkspaceId, "Webhook_workspaceId_idx");
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.Url).HasColumnName("url");
-            entity.Property(e => e.Source)
-                .ValueGeneratedNever()
-                .HasDefaultValue(WebhookSource.User)
-                .HasColumnName("source");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-            entity.Property(e => e.Triggers).HasColumnName("triggers");
-            entity.Property(e => e.SurveyIds).HasColumnName("surveyIds");
-            entity.Property(e => e.Secret).HasColumnName("secret");
-
-            entity.HasOne(d => d.Workspace).WithMany(p => p.Webhooks)
-                .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("Webhook_workspaceId_fkey");
-        });
-
-        modelBuilder.Entity<ContactAttribute>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("ContactAttribute_pkey");
-
-            entity.ToTable("ContactAttribute");
-
-            entity.HasIndex(e => new { e.AttributeKeyId, e.Value }, "ContactAttribute_attributeKeyId_value_idx");
-
-            entity.HasIndex(e => new { e.AttributeKeyId, e.ValueNumber }, "ContactAttribute_attributeKeyId_valueNumber_idx");
-
-            entity.HasIndex(e => new { e.AttributeKeyId, e.ValueDate }, "ContactAttribute_attributeKeyId_valueDate_idx");
-
-            entity.HasIndex(e => new { e.ContactId, e.AttributeKeyId }, "ContactAttribute_contactId_attributeKeyId_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.AttributeKeyId).HasColumnName("attributeKeyId");
-            entity.Property(e => e.ContactId).HasColumnName("contactId");
-            entity.Property(e => e.Value).HasColumnName("value");
-            entity.Property(e => e.ValueNumber).HasColumnName("valueNumber");
-            entity.Property(e => e.ValueDate)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("valueDate");
-
-            entity.HasOne(d => d.AttributeKey).WithMany(p => p.Attributes)
-                .HasForeignKey(d => d.AttributeKeyId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("ContactAttribute_attributeKeyId_fkey");
-
-            entity.HasOne(d => d.Contact).WithMany(p => p.Attributes)
-                .HasForeignKey(d => d.ContactId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("ContactAttribute_contactId_fkey");
-        });
-
-        modelBuilder.Entity<ContactAttributeKey>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("ContactAttributeKey_pkey");
-
-            entity.ToTable("ContactAttributeKey");
-
-            entity.HasIndex(e => new { e.WorkspaceId, e.CreatedAt }, "ContactAttributeKey_workspaceId_created_at_idx");
-
-            entity.HasIndex(e => new { e.Key, e.WorkspaceId }, "ContactAttributeKey_key_workspaceId_key").IsUnique();
-
-            entity.HasIndex(e => new { e.DirectoryId, e.Key }, "ContactAttributeKey_directoryId_key_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.IsUnique)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("isUnique");
-            entity.Property(e => e.Key).HasColumnName("key");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.Description).HasColumnName("description");
-            entity.Property(e => e.Type)
-                .ValueGeneratedNever()
-                .HasDefaultValue(ContactAttributeType.Custom)
-                .HasColumnName("type");
-            entity.Property(e => e.DataType)
-                .ValueGeneratedNever()
-                .HasDefaultValue(ContactAttributeDataType.String)
-                .HasColumnName("dataType");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-            entity.Property(e => e.DirectoryId).HasColumnName("directoryId");
-
-            entity.HasOne(d => d.Workspace).WithMany(p => p.ContactAttributeKeys)
-                .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("ContactAttributeKey_workspaceId_fkey");
-
-            entity.HasOne(d => d.Directory).WithMany(p => p.AttributeKeys)
-                .HasForeignKey(d => d.DirectoryId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("ContactAttributeKey_directoryId_fkey");
-        });
-
-        modelBuilder.Entity<Contact>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("Contact_pkey");
-
-            entity.ToTable("Contact");
-
-            entity.HasIndex(e => e.WorkspaceId, "Contact_workspaceId_idx");
-
-            entity.HasIndex(e => e.DirectoryId, "Contact_directoryId_idx");
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-            entity.Property(e => e.DirectoryId).HasColumnName("directoryId");
-
-            entity.HasOne(d => d.Workspace).WithMany(p => p.Contacts)
-                .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("Contact_workspaceId_fkey");
-
-            entity.HasOne(d => d.Directory).WithMany(p => p.Contacts)
-                .HasForeignKey(d => d.DirectoryId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("Contact_directoryId_fkey");
-        });
-
-        modelBuilder.Entity<Response>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("Response_pkey");
-
-            entity.ToTable("Response");
-
-            entity.HasIndex(e => e.DisplayId, "Response_displayId_key").IsUnique();
-
-            entity.HasIndex(e => e.CreatedAt, "Response_created_at_idx");
-
-            entity.HasIndex(e => new { e.CreatedAt, e.Id }, "Response_created_at_id_idx");
-
-            entity.HasIndex(e => new { e.SurveyId, e.CreatedAt }, "Response_surveyId_created_at_idx");
-
-            entity.HasIndex(e => new { e.SurveyId, e.CreatedAt, e.Id }, "Response_surveyId_created_at_id_idx");
-
-            entity.HasIndex(e => new { e.ContactId, e.CreatedAt }, "Response_contactId_created_at_idx");
-
-            entity.HasIndex(e => new { e.ContactId, e.CreatedAt, e.Id }, "Response_contactId_created_at_id_idx");
-
-            entity.HasIndex(e => new { e.SurveyId, e.Finished }, "Response_surveyId_finished_idx");
-
-            entity.HasIndex(e => new { e.SurveyId, e.SingleUseId }, "Response_surveyId_singleUseId_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.Finished)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("finished");
-            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
-            entity.Property(e => e.ContactId).HasColumnName("contactId");
-            entity.Property(e => e.EndingId).HasColumnName("endingId");
-            entity.Property(e => e.Data)
-                .ValueGeneratedNever()
-                .HasDefaultValue("{}")
-                .HasColumnType("jsonb")
-                .HasColumnName("data");
-            entity.Property(e => e.Variables)
-                .ValueGeneratedNever()
-                .HasDefaultValue("{}")
-                .HasColumnType("jsonb")
-                .HasColumnName("variables");
-            entity.Property(e => e.Ttc)
-                .ValueGeneratedNever()
-                .HasDefaultValue("{}")
-                .HasColumnType("jsonb")
-                .HasColumnName("ttc");
-            entity.Property(e => e.Meta)
-                .ValueGeneratedNever()
-                .HasDefaultValue("{}")
-                .HasColumnType("jsonb")
-                .HasColumnName("meta");
-            entity.Property(e => e.IngestFlags)
-                .HasColumnType("jsonb")
-                .HasColumnName("ingest_flags");
-            entity.Property(e => e.CalBookings)
-                .HasColumnType("jsonb")
-                .HasColumnName("cal_bookings_by_question_id");
-            entity.Property(e => e.Outcome).HasColumnName("outcome");
-            entity.Property(e => e.NotShown)
-                .HasColumnType("jsonb")
-                .HasColumnName("not_shown");
-            entity.Property(e => e.ContactAttributes)
-                .HasColumnType("jsonb")
-                .HasColumnName("contactAttributes");
-            entity.Property(e => e.SingleUseId).HasColumnName("singleUseId");
-            entity.Property(e => e.Language).HasColumnName("language");
-            entity.Property(e => e.DisplayId).HasColumnName("displayId");
-
-            entity.HasOne(d => d.Survey).WithMany(p => p.Responses)
-                .HasForeignKey(d => d.SurveyId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("Response_surveyId_fkey");
-
-            entity.HasOne(d => d.Contact).WithMany(p => p.Responses)
-                .HasForeignKey(d => d.ContactId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("Response_contactId_fkey");
-
-            entity.HasOne(d => d.Display).WithOne(p => p.Response)
-                .HasForeignKey<Response>(d => d.DisplayId)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("Response_displayId_fkey");
-        });
-
-        modelBuilder.Entity<Tag>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("Tag_pkey");
-
-            entity.ToTable("Tag");
-
-            entity.HasIndex(e => e.WorkspaceId, "Tag_workspaceId_idx");
-
-            entity.HasIndex(e => new { e.WorkspaceId, e.Name }, "Tag_workspaceId_name_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-
-            entity.HasOne(d => d.Workspace).WithMany(p => p.Tags)
-                .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("Tag_workspaceId_fkey");
-        });
-
-        modelBuilder.Entity<TagsOnResponses>(entity =>
-        {
-            entity.HasKey(e => new { e.ResponseId, e.TagId }).HasName("TagsOnResponses_pkey");
-
-            entity.ToTable("TagsOnResponses");
-
-            entity.Property(e => e.ResponseId).HasColumnName("responseId");
-            entity.Property(e => e.TagId).HasColumnName("tagId");
-
-            entity.HasOne(d => d.Response).WithMany(p => p.Tags)
-                .HasForeignKey(d => d.ResponseId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("TagsOnResponses_responseId_fkey");
-
-            entity.HasOne(d => d.Tag).WithMany(p => p.Responses)
-                .HasForeignKey(d => d.TagId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("TagsOnResponses_tagId_fkey");
-        });
-
-        modelBuilder.Entity<Display>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("Display_pkey");
-
-            entity.ToTable("Display");
-
-            entity.HasIndex(e => e.SurveyId, "Display_surveyId_idx");
-
-            entity.HasIndex(e => new { e.ContactId, e.CreatedAt }, "Display_contactId_created_at_idx");
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
-            entity.Property(e => e.ContactId).HasColumnName("contactId");
-            entity.Property(e => e.CreativeId).HasColumnName("creativeId");
-
-            entity.HasOne(d => d.Survey).WithMany(p => p.Displays)
-                .HasForeignKey(d => d.SurveyId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("Display_surveyId_fkey");
-
-            entity.HasOne(d => d.Contact).WithMany(p => p.Displays)
-                .HasForeignKey(d => d.ContactId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("Display_contactId_fkey");
-        });
-
-        modelBuilder.Entity<SurveyTrigger>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("SurveyTrigger_pkey");
-
-            entity.ToTable("SurveyTrigger");
-
-            entity.HasIndex(e => new { e.SurveyId, e.ActionClassId }, "SurveyTrigger_surveyId_actionClassId_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
-            entity.Property(e => e.ActionClassId).HasColumnName("actionClassId");
-
-            entity.HasOne(d => d.Survey).WithMany(p => p.Triggers)
-                .HasForeignKey(d => d.SurveyId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("SurveyTrigger_surveyId_fkey");
-
-            entity.HasOne(d => d.ActionClass).WithMany(p => p.SurveyTriggers)
-                .HasForeignKey(d => d.ActionClassId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("SurveyTrigger_actionClassId_fkey");
-        });
-
-        modelBuilder.Entity<SurveyAttributeFilter>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("SurveyAttributeFilter_pkey");
-
-            entity.ToTable("SurveyAttributeFilter");
-
-            entity.HasIndex(e => e.AttributeKeyId, "SurveyAttributeFilter_attributeKeyId_idx");
-
-            entity.HasIndex(e => new { e.SurveyId, e.AttributeKeyId }, "SurveyAttributeFilter_surveyId_attributeKeyId_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.AttributeKeyId).HasColumnName("attributeKeyId");
-            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
-            entity.Property(e => e.Condition).HasColumnName("condition");
-            entity.Property(e => e.Value).HasColumnName("value");
-
-            entity.HasOne(d => d.AttributeKey).WithMany(p => p.AttributeFilters)
-                .HasForeignKey(d => d.AttributeKeyId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("SurveyAttributeFilter_attributeKeyId_fkey");
-
-            entity.HasOne(d => d.Survey).WithMany(p => p.AttributeFilters)
-                .HasForeignKey(d => d.SurveyId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("SurveyAttributeFilter_surveyId_fkey");
-        });
-
-        modelBuilder.Entity<Survey>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("Survey_pkey");
-
-            entity.ToTable("Survey");
-
-            entity.HasIndex(e => e.Slug, "Survey_slug_key").IsUnique();
-
-            entity.HasIndex(e => new { e.WorkspaceId, e.UpdatedAt }, "Survey_workspaceId_updated_at_idx");
-
-            entity.HasIndex(e => new { e.WorkspaceId, e.OwnerId }, "Survey_workspaceId_ownerId_idx");
-
-            entity.HasIndex(e => e.SegmentId, "Survey_segmentId_idx");
-
-            entity.HasIndex(e => new { e.Status, e.PublishOn }, "Survey_status_publishOn_idx");
-
-            entity.HasIndex(e => new { e.Status, e.CloseOn }, "Survey_status_closeOn_idx");
-
-            entity.HasIndex(e => e.ArchivedAt, "Survey_archivedAt_idx");
-
-            entity.HasIndex(e => e.BrandKitId, "Survey_brandKitId_idx");
-
-            entity.HasAlternateKey(e => new { e.Id, e.WorkspaceId }).HasName("Survey_id_workspaceId_key");
-
-            entity.Property(e => e.HiddenFields)
-                .ValueGeneratedNever()
-                .HasDefaultValue("{\"enabled\": false}")
-                .HasColumnType("jsonb")
-                .HasColumnName("hiddenFields");
-            entity.Property(e => e.Variables)
-                .ValueGeneratedNever()
-                .HasDefaultValue("[]")
-                .HasColumnType("jsonb")
-                .HasColumnName("variables");
-            entity.Property(e => e.OwnershipInitialized)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("ownershipInitialized");
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.RedirectUrl).HasColumnName("redirectUrl");
-            entity.Property(e => e.Type)
-                .ValueGeneratedNever()
-                .HasDefaultValue(SurveyType.App)
-                .HasColumnName("type");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-            entity.Property(e => e.CreatedBy).HasColumnName("createdBy");
-            entity.Property(e => e.Visibility)
-                .ValueGeneratedNever()
-                .HasDefaultValue(SurveyVisibility.Workspace)
-                .HasColumnName("visibility");
-            entity.Property(e => e.OwnerId).HasColumnName("ownerId");
-            entity.Property(e => e.VisibilityVersion)
-                .ValueGeneratedNever()
-                .HasDefaultValue(0)
-                .HasColumnName("visibilityVersion");
-            entity.Property(e => e.VisibilityProjectedVersion)
-                .ValueGeneratedNever()
-                .HasDefaultValue(0)
-                .HasColumnName("visibilityProjectedVersion");
-            entity.Property(e => e.VisibilityPending)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("visibilityPending");
-            entity.Property(e => e.VisibilityChangedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("visibilityChangedAt");
-            entity.Property(e => e.VisibilityChangedById).HasColumnName("visibilityChangedById");
-            entity.Property(e => e.Status)
-                .ValueGeneratedNever()
-                .HasDefaultValue(SurveyStatus.Draft)
-                .HasColumnName("status");
-            entity.Property(e => e.WelcomeCard)
-                .ValueGeneratedNever()
-                .HasDefaultValue("{\"enabled\": false}")
-                .HasColumnType("jsonb")
-                .HasColumnName("welcomeCard");
-            entity.Property(e => e.Questions)
-                .ValueGeneratedNever()
-                .HasDefaultValue("[]")
-                .HasColumnType("jsonb")
-                .HasColumnName("questions");
-            entity.Property(e => e.Blocks)
-                .ValueGeneratedNever()
-                .HasDefaultValue(new List<string>())
-                .HasColumnType("jsonb[]")
-                .HasColumnName("blocks");
-            entity.Property(e => e.Endings)
-                .ValueGeneratedNever()
-                .HasDefaultValue(new List<string>())
-                .HasColumnType("jsonb[]")
-                .HasColumnName("endings");
-            entity.Property(e => e.DisplayOption)
-                .ValueGeneratedNever()
-                .HasDefaultValue(DisplayOptions.DisplayOnce)
-                .HasColumnName("displayOption");
-            entity.Property(e => e.RecontactDays).HasColumnName("recontactDays");
-            entity.Property(e => e.DisplayLimit).HasColumnName("displayLimit");
-            entity.Property(e => e.InlineTriggers)
-                .HasColumnType("jsonb")
-                .HasColumnName("inlineTriggers");
-            entity.Property(e => e.AutoClose).HasColumnName("autoClose");
-            entity.Property(e => e.KeepEndingCardOpen)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("keepEndingCardOpen");
-            entity.Property(e => e.AutoComplete).HasColumnName("autoComplete");
-            entity.Property(e => e.Delay)
-                .ValueGeneratedNever()
-                .HasDefaultValue(0)
-                .HasColumnName("delay");
-            entity.Property(e => e.PublishOn)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("publishOn");
-            entity.Property(e => e.CloseOn)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("closeOn");
-            entity.Property(e => e.ArchivedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("archivedAt");
-            entity.Property(e => e.SurveyClosedMessage)
-                .HasColumnType("jsonb")
-                .HasColumnName("surveyClosedMessage");
-            entity.Property(e => e.SegmentId).HasColumnName("segmentId");
-            entity.Property(e => e.WorkspaceOverwrites)
-                .HasColumnType("jsonb")
-                .HasColumnName("workspaceOverwrites");
-            entity.Property(e => e.Styling)
-                .HasColumnType("jsonb")
-                .HasColumnName("styling");
-            entity.Property(e => e.BrandKitId)
-                .ValueGeneratedOnAdd()
-                .HasColumnName("brandKitId");
-            entity.Property(e => e.SingleUse)
-                .ValueGeneratedNever()
-                .HasDefaultValue("{\"enabled\": false, \"isEncrypted\": true}")
-                .HasColumnType("jsonb")
-                .HasColumnName("singleUse");
-            entity.Property(e => e.IsVerifyEmailEnabled)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("isVerifyEmailEnabled");
-            entity.Property(e => e.IsBackButtonHidden)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("isBackButtonHidden");
-            entity.Property(e => e.IsAutoProgressingEnabled)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("isAutoProgressingEnabled");
-            entity.Property(e => e.IsCaptureIpEnabled)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("isCaptureIpEnabled");
-            entity.Property(e => e.IsAnonymizeResponsesEnabled)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("is_anonymize_responses_enabled");
-            entity.Property(e => e.Pin).HasColumnName("pin");
-            entity.Property(e => e.DisplayPercentage)
-                .HasPrecision(65, 30)
-                .HasColumnName("displayPercentage");
-            entity.Property(e => e.ShowLanguageSwitch).HasColumnName("showLanguageSwitch");
-            entity.Property(e => e.AutoSelectLanguage).HasColumnName("autoSelectLanguage");
-            entity.Property(e => e.Recaptcha)
-                .ValueGeneratedNever()
-                .HasDefaultValue("{\"enabled\": false, \"threshold\":0.1}")
-                .HasColumnType("jsonb")
-                .HasColumnName("recaptcha");
-            entity.Property(e => e.Metadata)
-                .ValueGeneratedNever()
-                .HasDefaultValue("{}")
-                .HasColumnType("jsonb")
-                .HasColumnName("metadata");
-            entity.Property(e => e.Slug).HasColumnName("slug");
-            entity.Property(e => e.CustomHeadScripts).HasColumnName("customHeadScripts");
-            entity.Property(e => e.CustomHeadScriptsMode)
-                .ValueGeneratedNever()
-                .HasDefaultValue(SurveyScriptMode.Add)
-                .HasColumnName("customHeadScriptsMode");
-            entity.Property(e => e.CustomCss)
-                .HasColumnType("jsonb")
-                .HasColumnName("customCss");
-            entity.Property(e => e.ShowConditions)
-                .HasColumnType("jsonb")
-                .HasColumnName("showConditions");
-            entity.Property(e => e.StartLogic)
-                .HasColumnType("jsonb")
-                .HasColumnName("startLogic");
-
-            entity.HasOne(d => d.Workspace).WithMany(p => p.Surveys)
-                .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("Survey_workspaceId_fkey");
-
-            entity.HasOne(d => d.Creator).WithMany(p => p.Surveys)
-                .HasForeignKey(d => d.CreatedBy)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("Survey_createdBy_fkey");
-
-            entity.HasOne(d => d.Owner).WithMany(p => p.OwnedSurveys)
-                .HasForeignKey(d => d.OwnerId)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("Survey_ownerId_fkey");
-
-            entity.HasOne(d => d.Segment).WithMany(p => p.Surveys)
-                .HasForeignKey(d => d.SegmentId)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("Survey_segmentId_fkey");
-
-            entity.HasOne(d => d.BrandKit).WithMany(p => p.Surveys)
-                .HasForeignKey(d => d.BrandKitId)
-                .OnDelete(DeleteBehavior.NoAction)
-                .HasConstraintName("Survey_brandKitId_fkey");
-        });
-
-        modelBuilder.Entity<SurveyQuota>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("SurveyQuota_pkey");
-
-            entity.ToTable("SurveyQuota");
-
-            entity.HasIndex(e => new { e.SurveyId, e.Name }, "SurveyQuota_surveyId_name_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.Limit).HasColumnName("limit");
-            entity.Property(e => e.Logic)
-                .ValueGeneratedNever()
-                .HasDefaultValue("{}")
-                .HasColumnType("jsonb")
-                .HasColumnName("logic");
-            entity.Property(e => e.Action).HasColumnName("action");
-            entity.Property(e => e.EndingCardId).HasColumnName("endingCardId");
-            entity.Property(e => e.CountPartialSubmissions)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("countPartialSubmissions");
-
-            entity.HasOne(d => d.Survey).WithMany(p => p.Quotas)
-                .HasForeignKey(d => d.SurveyId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("SurveyQuota_surveyId_fkey");
-        });
-
-        modelBuilder.Entity<ResponseQuotaLink>(entity =>
-        {
-            entity.HasKey(e => new { e.ResponseId, e.QuotaId }).HasName("ResponseQuotaLink_pkey");
-
-            entity.ToTable("ResponseQuotaLink");
-
-            entity.HasIndex(e => new { e.QuotaId, e.Status }, "ResponseQuotaLink_quotaId_status_idx");
-
-            entity.Property(e => e.ResponseId).HasColumnName("responseId");
-            entity.Property(e => e.QuotaId).HasColumnName("quotaId");
-            entity.Property(e => e.Status).HasColumnName("status");
-
-            entity.HasOne(d => d.Response).WithMany(p => p.QuotaLinks)
-                .HasForeignKey(d => d.ResponseId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("ResponseQuotaLink_responseId_fkey");
-
-            entity.HasOne(d => d.Quota).WithMany(p => p.QuotaLinks)
-                .HasForeignKey(d => d.QuotaId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("ResponseQuotaLink_quotaId_fkey");
-        });
-
-        modelBuilder.Entity<SurveyFollowUp>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("SurveyFollowUp_pkey");
-
-            entity.ToTable("SurveyFollowUp");
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.Trigger)
-                .HasColumnType("jsonb")
-                .HasColumnName("trigger");
-            entity.Property(e => e.Action)
-                .HasColumnType("jsonb")
-                .HasColumnName("action");
-
-            entity.HasOne(d => d.Survey).WithMany(p => p.FollowUps)
-                .HasForeignKey(d => d.SurveyId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("SurveyFollowUp_surveyId_fkey");
-        });
-
-        modelBuilder.Entity<ActionClass>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("ActionClass_pkey");
-
-            entity.ToTable("ActionClass");
-
-            entity.HasIndex(e => new { e.WorkspaceId, e.CreatedAt }, "ActionClass_workspaceId_created_at_idx");
-
-            entity.HasIndex(e => new { e.Key, e.WorkspaceId }, "ActionClass_key_workspaceId_key").IsUnique();
-
-            entity.HasIndex(e => new { e.Name, e.WorkspaceId }, "ActionClass_name_workspaceId_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.Description).HasColumnName("description");
-            entity.Property(e => e.Type).HasColumnName("type");
-            entity.Property(e => e.Key).HasColumnName("key");
-            entity.Property(e => e.NoCodeConfig)
-                .HasColumnType("jsonb")
-                .HasColumnName("noCodeConfig");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-
-            entity.HasOne(d => d.Workspace).WithMany(p => p.ActionClasses)
-                .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("ActionClass_workspaceId_fkey");
-        });
-
-        modelBuilder.Entity<Integration>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("Integration_pkey");
-
-            entity.ToTable("Integration");
-
-            entity.HasIndex(e => e.WorkspaceId, "Integration_workspaceId_idx");
-
-            entity.HasIndex(e => new { e.Type, e.WorkspaceId }, "Integration_type_workspaceId_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.Type).HasColumnName("type");
-            entity.Property(e => e.Config)
-                .HasColumnType("jsonb")
-                .HasColumnName("config");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-
-            entity.HasOne(d => d.Workspace).WithMany(p => p.Integrations)
-                .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("Integration_workspaceId_fkey");
-        });
-
-        modelBuilder.Entity<DataMigration>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("DataMigration_pkey");
-
-            entity.ToTable("DataMigration");
-
-            entity.HasIndex(e => e.Name, "DataMigration_name_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.StartedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("started_at");
-            entity.Property(e => e.FinishedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("finished_at");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.Status).HasColumnName("status");
-        });
-
-        modelBuilder.Entity<Workspace>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("Workspace_pkey");
-
-            entity.ToTable("Workspace");
-
-            entity.HasIndex(e => e.LegacyEnvironmentId, "Workspace_legacyEnvironmentId_key").IsUnique();
-
-            entity.HasIndex(e => e.ContactDirectoryId, "Workspace_contactDirectoryId_idx");
-
-            entity.HasIndex(e => e.DefaultBrandKitId, "Workspace_defaultBrandKitId_idx");
-
-            entity.HasIndex(e => new { e.OrganizationId, e.Name }, "Workspace_organizationId_name_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.LegacyEnvironmentId).HasColumnName("legacyEnvironmentId");
-            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
-            entity.Property(e => e.Config)
-                .ValueGeneratedNever()
-                .HasDefaultValue("{}")
-                .HasColumnType("jsonb")
-                .HasColumnName("config");
-            entity.Property(e => e.RecontactDays)
-                .ValueGeneratedNever()
-                .HasDefaultValue(7)
-                .HasColumnName("recontactDays");
-            entity.Property(e => e.Placement)
-                .ValueGeneratedNever()
-                .HasDefaultValue(WidgetPlacement.BottomRight)
-                .HasColumnName("placement");
-            entity.Property(e => e.ClickOutsideClose)
-                .ValueGeneratedNever()
-                .HasDefaultValue(true)
-                .HasColumnName("clickOutsideClose");
-            entity.Property(e => e.Overlay)
-                .ValueGeneratedNever()
-                .HasDefaultValue(SurveyOverlay.None)
-                .HasColumnName("overlay");
-            entity.Property(e => e.OverlayColor).HasColumnName("overlayColor");
-            entity.Property(e => e.OverlayOpacity).HasColumnName("overlayOpacity");
-            entity.Property(e => e.AppSetupCompleted)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("appSetupCompleted");
-            entity.Property(e => e.CustomHeadScripts).HasColumnName("customHeadScripts");
-            entity.Property(e => e.ContactDirectoryId).HasColumnName("contactDirectoryId");
-            entity.Property(e => e.DefaultBrandKitId)
-                .ValueGeneratedOnAdd()
-                .HasColumnName("defaultBrandKitId");
-
-            entity.HasOne(d => d.Organization).WithMany(p => p.Workspaces)
-                .HasForeignKey(d => d.OrganizationId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("Workspace_organizationId_fkey");
-
-            entity.HasOne(d => d.ContactDirectory).WithMany(p => p.Workspaces)
-                .HasForeignKey(d => d.ContactDirectoryId)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("Workspace_contactDirectoryId_fkey");
-
-            entity.HasOne(d => d.DefaultBrandKit).WithMany(p => p.DefaultForWorkspaces)
-                .HasForeignKey(d => d.DefaultBrandKitId)
-                .OnDelete(DeleteBehavior.NoAction)
-                .HasConstraintName("Workspace_defaultBrandKitId_fkey");
-        });
-
-        modelBuilder.Entity<Organization>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("Organization_pkey");
-
-            entity.ToTable("Organization");
-
-            entity.HasIndex(e => e.DefaultBrandKitId, "Organization_defaultBrandKitId_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.Whitelabel)
-                .ValueGeneratedNever()
-                .HasDefaultValue("{}")
-                .HasColumnType("jsonb")
-                .HasColumnName("whitelabel");
-            entity.Property(e => e.IsAISmartToolsEnabled)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("isAISmartToolsEnabled");
-            entity.Property(e => e.DisplayTimeZone).HasColumnName("displayTimeZone");
-            entity.Property(e => e.LinkSurveyBranding)
-                .ValueGeneratedNever()
-                .HasDefaultValue(true)
-                .HasColumnName("linkSurveyBranding");
-            entity.Property(e => e.InAppSurveyBranding)
-                .ValueGeneratedNever()
-                .HasDefaultValue(true)
-                .HasColumnName("inAppSurveyBranding");
-            entity.Property(e => e.DefaultBrandKitId).HasColumnName("defaultBrandKitId");
-
-            entity.HasOne(d => d.DefaultBrandKit).WithOne(p => p.DefaultForOrganization)
-                .HasForeignKey<Organization>(d => d.DefaultBrandKitId)
-                .OnDelete(DeleteBehavior.ClientNoAction)
-                .HasConstraintName("Organization_defaultBrandKitId_fkey");
-        });
-
-        modelBuilder.Entity<OrganizationBilling>(entity =>
-        {
-            entity.HasKey(e => e.OrganizationId).HasName("OrganizationBilling_pkey");
-
-            entity.ToTable("OrganizationBilling");
-
-            entity.HasIndex(e => e.StripeCustomerId, "OrganizationBilling_stripe_customer_id_key").IsUnique();
-
-            entity.Property(e => e.OrganizationId).HasColumnName("organization_id");
-            entity.Property(e => e.StripeCustomerId).HasColumnName("stripe_customer_id");
-            entity.Property(e => e.Limits)
-                .HasColumnType("jsonb")
-                .HasColumnName("limits");
-            entity.Property(e => e.UsageCycleAnchor)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("usage_cycle_anchor");
-            entity.Property(e => e.Stripe)
-                .HasColumnType("jsonb")
-                .HasColumnName("stripe");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-
-            entity.HasOne(d => d.Organization).WithOne(p => p.Billing)
-                .HasForeignKey<OrganizationBilling>(d => d.OrganizationId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("OrganizationBilling_organization_id_fkey");
-        });
-
-        modelBuilder.Entity<Membership>(entity =>
-        {
-            entity.HasKey(e => new { e.UserId, e.OrganizationId }).HasName("Membership_pkey");
-
-            entity.ToTable("Membership");
-
-            entity.HasIndex(e => e.OrganizationId, "Membership_organizationId_idx");
-
-            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
-            entity.Property(e => e.UserId).HasColumnName("userId");
-            entity.Property(e => e.Accepted)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("accepted");
-            entity.Property(e => e.Role)
-                .ValueGeneratedNever()
-                .HasDefaultValue(OrganizationRole.Member)
-                .HasColumnName("role");
-
-            entity.HasOne(d => d.Organization).WithMany(p => p.Memberships)
-                .HasForeignKey(d => d.OrganizationId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("Membership_organizationId_fkey");
-
-            entity.HasOne(d => d.User).WithMany(p => p.Memberships)
-                .HasForeignKey(d => d.UserId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("Membership_userId_fkey");
-        });
-
-        modelBuilder.Entity<MemberAttributeKey>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("MemberAttributeKey_pkey");
-
-            entity.ToTable("MemberAttributeKey");
-
-            entity.HasIndex(e => new { e.OrganizationId, e.CreatedAt }, "MemberAttributeKey_organizationId_created_at_idx");
-
-            entity.HasIndex(e => new { e.OrganizationId, e.Key }, "MemberAttributeKey_organizationId_key_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
-            entity.Property(e => e.Key).HasColumnName("key");
-            entity.Property(e => e.Label).HasColumnName("label");
-            entity.Property(e => e.Description).HasColumnName("description");
-
-            entity.HasOne(d => d.Organization).WithMany(p => p.MemberAttributeKeys)
-                .HasForeignKey(d => d.OrganizationId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("MemberAttributeKey_organizationId_fkey");
-        });
-
-        modelBuilder.Entity<MemberAttributeValue>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("MemberAttributeValue_pkey");
-
-            entity.ToTable("MemberAttributeValue");
-
-            entity.HasIndex(e => new { e.UserId, e.OrganizationId }, "MemberAttributeValue_userId_organizationId_idx");
-
-            entity.HasIndex(e => new { e.AttributeKeyId, e.NormalizedValue }, "MemberAttributeValue_attributeKeyId_normalizedValue_idx");
-
-            entity.HasIndex(e => new { e.AttributeKeyId, e.UserId, e.NormalizedValue }, "MemberAttributeValue_attributeKeyId_userId_normalizedValue_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.AttributeKeyId).HasColumnName("attributeKeyId");
-            entity.Property(e => e.UserId).HasColumnName("userId");
-            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
-            entity.Property(e => e.Value).HasColumnName("value");
-            entity.Property(e => e.NormalizedValue).HasColumnName("normalizedValue");
-
-            entity.HasOne(d => d.AttributeKey).WithMany(p => p.Values)
-                .HasForeignKey(d => d.AttributeKeyId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("MemberAttributeValue_attributeKeyId_fkey");
-
-            entity.HasOne(d => d.Membership).WithMany(p => p.AttributeValues)
-                .HasForeignKey(d => new { d.UserId, d.OrganizationId })
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("MemberAttributeValue_userId_organizationId_fkey");
-        });
-
-        modelBuilder.Entity<InviteAttributeValue>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("InviteAttributeValue_pkey");
-
-            entity.ToTable("InviteAttributeValue");
-
-            entity.HasIndex(e => e.AttributeKeyId, "InviteAttributeValue_attributeKeyId_idx");
-
-            entity.HasIndex(e => new { e.InviteId, e.AttributeKeyId, e.NormalizedValue }, "InviteAttributeValue_inviteId_attributeKeyId_normalizedValu_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.InviteId).HasColumnName("inviteId");
-            entity.Property(e => e.AttributeKeyId).HasColumnName("attributeKeyId");
-            entity.Property(e => e.Value).HasColumnName("value");
-            entity.Property(e => e.NormalizedValue).HasColumnName("normalizedValue");
-
-            entity.HasOne(d => d.Invite).WithMany(p => p.AttributeValues)
-                .HasForeignKey(d => d.InviteId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("InviteAttributeValue_inviteId_fkey");
-
-            entity.HasOne(d => d.AttributeKey).WithMany(p => p.InviteValues)
-                .HasForeignKey(d => d.AttributeKeyId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("InviteAttributeValue_attributeKeyId_fkey");
-        });
-
-        modelBuilder.Entity<Invite>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("Invite_pkey");
-
-            entity.ToTable("Invite");
-
-            entity.HasIndex(e => new { e.Email, e.OrganizationId }, "Invite_email_organizationId_idx");
-
-            entity.HasIndex(e => e.OrganizationId, "Invite_organizationId_idx");
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<UuidV4StringGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.Email).HasColumnName("email");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
-            entity.Property(e => e.CreatorId).HasColumnName("creatorId");
-            entity.Property(e => e.AcceptorId).HasColumnName("acceptorId");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("createdAt");
-            entity.Property(e => e.ExpiresAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("expiresAt");
-            entity.Property(e => e.Role)
-                .ValueGeneratedNever()
-                .HasDefaultValue(OrganizationRole.Member)
-                .HasColumnName("role");
-            entity.Property(e => e.TeamIds)
-                .ValueGeneratedNever()
-                .HasDefaultValue(new List<string>())
-                .HasColumnName("teamIds");
-
-            entity.HasOne(d => d.Organization).WithMany(p => p.Invites)
-                .HasForeignKey(d => d.OrganizationId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("Invite_organizationId_fkey");
-
-            entity.HasOne(d => d.Creator).WithMany(p => p.InvitesCreated)
-                .HasForeignKey(d => d.CreatorId)
-                .OnDelete(DeleteBehavior.Restrict)
-                .HasConstraintName("Invite_creatorId_fkey");
-
-            entity.HasOne(d => d.Acceptor).WithMany(p => p.InvitesAccepted)
-                .HasForeignKey(d => d.AcceptorId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("Invite_acceptorId_fkey");
-        });
+        modelBuilder.HasPostgresEnum<TeamUserRole>(name: "TeamUserRole");
+        modelBuilder.HasPostgresEnum<WorkspaceTeamPermission>(name: "WorkspaceTeamPermission");
 
         modelBuilder.Entity<ApiKey>(entity =>
         {
@@ -1987,6 +466,8 @@ public partial class FormbricksContext : DbContext
             entity.HasIndex(e => e.LookupHash, "ApiKey_lookupHash_key").IsUnique();
 
             entity.HasIndex(e => e.OrganizationId, "ApiKey_organizationId_idx");
+
+            entity.HasIndex(e => e.CreatedBy, "ApiKey_createdBy_idx");
 
             entity.Property(e => e.Id)
                 .HasValueGenerator<CuidGenerator>()
@@ -2011,6 +492,11 @@ public partial class FormbricksContext : DbContext
                 .HasDefaultValue("{}")
                 .HasColumnType("jsonb")
                 .HasColumnName("organizationAccess");
+
+            entity.HasOne(d => d.Creator).WithMany(p => p.ApiKeysCreated)
+                .HasForeignKey(d => d.CreatedBy)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("ApiKey_createdBy_fkey");
 
             entity.HasOne(d => d.Organization).WithMany(p => p.ApiKeys)
                 .HasForeignKey(d => d.OrganizationId)
@@ -2217,6 +703,1810 @@ public partial class FormbricksContext : DbContext
                 .HasColumnName("expiresAt");
             entity.Property(e => e.Alg).HasColumnName("alg");
             entity.Property(e => e.Crv).HasColumnName("crv");
+        });
+
+        modelBuilder.Entity<PasswordResetToken>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PasswordResetToken_pkey");
+
+            entity.ToTable("PasswordResetToken");
+
+            entity.HasIndex(e => e.TokenHash, "PasswordResetToken_token_hash_key").IsUnique();
+
+            entity.HasIndex(e => e.UserId, "PasswordResetToken_userId_key").IsUnique();
+
+            entity.HasIndex(e => e.ExpiresAt, "PasswordResetToken_expires_at_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.TokenHash).HasColumnName("token_hash");
+            entity.Property(e => e.ExpiresAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("expires_at");
+            entity.Property(e => e.UserId).HasColumnName("userId");
+
+            entity.HasOne(d => d.User).WithOne(p => p.PasswordResetToken)
+                .HasForeignKey<PasswordResetToken>(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("PasswordResetToken_userId_fkey");
+        });
+
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("User_pkey");
+
+            entity.ToTable("User");
+
+            entity.HasIndex(e => e.Email, "User_email_key").IsUnique();
+
+            entity.HasIndex(e => e.IsBootstrapAdmin, "User_isBootstrapAdmin_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.Email).HasColumnName("email");
+            entity.Property(e => e.EmailVerified)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("email_verified");
+            entity.Property(e => e.TwoFactorSecret).HasColumnName("twoFactorSecret");
+            entity.Property(e => e.TwoFactorEnabled)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("twoFactorEnabled");
+            entity.Property(e => e.BackupCodes).HasColumnName("backupCodes");
+            entity.Property(e => e.Password).HasColumnName("password");
+            entity.Property(e => e.IdentityProvider)
+                .ValueGeneratedNever()
+                .HasDefaultValue(IdentityProvider.Email)
+                .HasColumnName("identityProvider");
+            entity.Property(e => e.IdentityProviderAccountId).HasColumnName("identityProviderAccountId");
+            entity.Property(e => e.GroupId).HasColumnName("groupId");
+            entity.Property(e => e.NotificationSettings)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{}")
+                .HasColumnType("jsonb")
+                .HasColumnName("notificationSettings");
+            entity.Property(e => e.Locale)
+                .ValueGeneratedNever()
+                .HasDefaultValue("en-US")
+                .HasColumnName("locale");
+            entity.Property(e => e.LastLoginAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("lastLoginAt");
+            entity.Property(e => e.IsActive)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("isActive");
+            entity.Property(e => e.ReactivatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("reactivatedAt");
+            entity.Property(e => e.LastActiveAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("lastActiveAt");
+            entity.Property(e => e.IsBootstrapAdmin).HasColumnName("isBootstrapAdmin");
+        });
+
+        modelBuilder.Entity<InstanceSetup>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("InstanceSetup_pkey");
+
+            entity.ToTable("InstanceSetup");
+
+            entity.Property(e => e.Id)
+                .ValueGeneratedNever()
+                .HasDefaultValue("instance")
+                .HasColumnName("id");
+            entity.Property(e => e.CompletedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("completedAt");
+        });
+
+        modelBuilder.Entity<InstanceSetupToken>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("InstanceSetupToken_pkey");
+
+            entity.ToTable("InstanceSetupToken");
+
+            entity.Property(e => e.Id)
+                .ValueGeneratedNever()
+                .HasDefaultValue("instance")
+                .HasColumnName("id");
+            entity.Property(e => e.EncryptedToken).HasColumnName("encryptedToken");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+        });
+
+        modelBuilder.Entity<AuthzedProjectionScopeState>(entity =>
+        {
+            entity.HasKey(e => e.Scope).HasName("AuthzedProjectionScopeState_pkey");
+
+            entity.ToTable("AuthzedProjectionScopeState");
+
+            entity.Property(e => e.Scope).HasColumnName("scope");
+            entity.Property(e => e.ReadyAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("readyAt");
+            entity.Property(e => e.ReadyBy).HasColumnName("readyBy");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
+        });
+
+        modelBuilder.Entity<AuthzedProjectionOutbox>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("AuthzedProjectionOutbox_pkey");
+
+            entity.ToTable("AuthzedProjectionOutbox");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<UuidV4StringGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.TargetType).HasColumnName("targetType");
+            entity.Property(e => e.PrimaryId).HasColumnName("primaryId");
+            entity.Property(e => e.SecondaryId).HasColumnName("secondaryId");
+            entity.Property(e => e.IsRevocation)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("isRevocation");
+            entity.Property(e => e.Attempts)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("attempts");
+            entity.Property(e => e.PermanentFailures)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("permanentFailures");
+            entity.Property(e => e.AvailableAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("availableAt");
+            entity.Property(e => e.LeasedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("leasedAt");
+            entity.Property(e => e.LeaseExpiresAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("leaseExpiresAt");
+            entity.Property(e => e.LeaseOwner).HasColumnName("leaseOwner");
+            entity.Property(e => e.ProcessedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("processedAt");
+            entity.Property(e => e.DeadLetteredAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("deadLetteredAt");
+            entity.Property(e => e.LastAttemptAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("lastAttemptAt");
+            entity.Property(e => e.LastErrorCode).HasColumnName("lastErrorCode");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
+        });
+
+        modelBuilder.Entity<BrandKit>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("BrandKit_pkey");
+
+            entity.ToTable("BrandKit");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.Name }, "BrandKit_organizationId_name_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.Styling)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{\"allowStyleOverwrite\":true}")
+                .HasColumnType("jsonb")
+                .HasColumnName("styling");
+            entity.Property(e => e.Logo)
+                .HasColumnType("jsonb")
+                .HasColumnName("logo");
+            entity.Property(e => e.CustomCss)
+                .HasColumnType("jsonb")
+                .HasColumnName("customCss");
+            entity.Property(e => e.CustomCssPrevious)
+                .HasColumnType("jsonb")
+                .HasColumnName("customCssPrevious");
+            entity.Property(e => e.FaviconUrl).HasColumnName("faviconUrl");
+            entity.Property(e => e.LinkPreviewImageUrl).HasColumnName("linkPreviewImageUrl");
+            entity.Property(e => e.LogoPlacement)
+                .ValueGeneratedNever()
+                .HasDefaultValue(BrandKitLogoPlacement.TopLeft)
+                .HasColumnName("logoPlacement");
+            entity.Property(e => e.Email)
+                .HasColumnType("jsonb")
+                .HasColumnName("email");
+            entity.Property(e => e.Availability)
+                .ValueGeneratedNever()
+                .HasDefaultValue(BrandKitAvailability.All)
+                .HasColumnName("availability");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.BrandKits)
+                .HasForeignKey(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("BrandKit_organizationId_fkey");
+        });
+
+        modelBuilder.Entity<BrandKitWorkspace>(entity =>
+        {
+            entity.HasKey(e => new { e.BrandKitId, e.WorkspaceId }).HasName("BrandKitWorkspace_pkey");
+
+            entity.ToTable("BrandKitWorkspace");
+
+            entity.HasIndex(e => e.WorkspaceId, "BrandKitWorkspace_workspaceId_idx");
+
+            entity.Property(e => e.BrandKitId).HasColumnName("brandKitId");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+
+            entity.HasOne(d => d.BrandKit).WithMany(p => p.Workspaces)
+                .HasForeignKey(d => d.BrandKitId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("BrandKitWorkspace_brandKitId_fkey");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.BrandKits)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("BrandKitWorkspace_workspaceId_fkey");
+        });
+
+        modelBuilder.Entity<BrandKitRetainedFile>(entity =>
+        {
+            entity.HasKey(e => new { e.StorageKey, e.BrandKitId }).HasName("BrandKitRetainedFile_pkey");
+
+            entity.ToTable("BrandKitRetainedFile");
+
+            entity.HasIndex(e => e.BrandKitId, "BrandKitRetainedFile_brandKitId_idx");
+
+            entity.Property(e => e.StorageKey).HasColumnName("storageKey");
+            entity.Property(e => e.BrandKitId).HasColumnName("brandKitId");
+
+            entity.HasOne(d => d.BrandKit).WithMany(p => p.RetainedFiles)
+                .HasForeignKey(d => d.BrandKitId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("BrandKitRetainedFile_brandKitId_fkey");
+        });
+
+        modelBuilder.Entity<Chart>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("Chart_pkey");
+
+            entity.ToTable("Chart");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.CreatedAt }, "Chart_workspaceId_created_at_idx");
+
+            entity.HasIndex(e => e.FeedbackDirectoryId, "Chart_feedbackDirectoryId_idx");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.Name }, "Chart_workspaceId_name_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.Type).HasColumnName("type");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.Query)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{}")
+                .HasColumnType("jsonb")
+                .HasColumnName("query");
+            entity.Property(e => e.Config)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{}")
+                .HasColumnType("jsonb")
+                .HasColumnName("config");
+            entity.Property(e => e.CreatedBy).HasColumnName("createdBy");
+            entity.Property(e => e.FeedbackDirectoryId).HasColumnName("feedbackDirectoryId");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.Charts)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Chart_workspaceId_fkey");
+
+            entity.HasOne(d => d.Creator).WithMany(p => p.Charts)
+                .HasForeignKey(d => d.CreatedBy)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("Chart_createdBy_fkey");
+
+            entity.HasOne(d => d.FeedbackDirectory).WithMany(p => p.Charts)
+                .HasForeignKey(d => d.FeedbackDirectoryId)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("Chart_feedbackDirectoryId_fkey");
+        });
+
+        modelBuilder.Entity<ContactAttribute>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("ContactAttribute_pkey");
+
+            entity.ToTable("ContactAttribute");
+
+            entity.HasIndex(e => new { e.AttributeKeyId, e.Value }, "ContactAttribute_attributeKeyId_value_idx");
+
+            entity.HasIndex(e => new { e.AttributeKeyId, e.ValueNumber }, "ContactAttribute_attributeKeyId_valueNumber_idx");
+
+            entity.HasIndex(e => new { e.AttributeKeyId, e.ValueDate }, "ContactAttribute_attributeKeyId_valueDate_idx");
+
+            entity.HasIndex(e => new { e.ContactId, e.AttributeKeyId }, "ContactAttribute_contactId_attributeKeyId_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.AttributeKeyId).HasColumnName("attributeKeyId");
+            entity.Property(e => e.ContactId).HasColumnName("contactId");
+            entity.Property(e => e.Value).HasColumnName("value");
+            entity.Property(e => e.ValueNumber).HasColumnName("valueNumber");
+            entity.Property(e => e.ValueDate)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("valueDate");
+
+            entity.HasOne(d => d.AttributeKey).WithMany(p => p.Attributes)
+                .HasForeignKey(d => d.AttributeKeyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("ContactAttribute_attributeKeyId_fkey");
+
+            entity.HasOne(d => d.Contact).WithMany(p => p.Attributes)
+                .HasForeignKey(d => d.ContactId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("ContactAttribute_contactId_fkey");
+        });
+
+        modelBuilder.Entity<ContactAttributeKey>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("ContactAttributeKey_pkey");
+
+            entity.ToTable("ContactAttributeKey");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.CreatedAt }, "ContactAttributeKey_workspaceId_created_at_idx");
+
+            entity.HasIndex(e => new { e.Key, e.WorkspaceId }, "ContactAttributeKey_key_workspaceId_key").IsUnique();
+
+            entity.HasIndex(e => new { e.DirectoryId, e.Key }, "ContactAttributeKey_directoryId_key_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.IsUnique)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("isUnique");
+            entity.Property(e => e.Key).HasColumnName("key");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.Description).HasColumnName("description");
+            entity.Property(e => e.Type)
+                .ValueGeneratedNever()
+                .HasDefaultValue(ContactAttributeType.Custom)
+                .HasColumnName("type");
+            entity.Property(e => e.DataType)
+                .ValueGeneratedNever()
+                .HasDefaultValue(ContactAttributeDataType.String)
+                .HasColumnName("dataType");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.DirectoryId).HasColumnName("directoryId");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.ContactAttributeKeys)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("ContactAttributeKey_workspaceId_fkey");
+
+            entity.HasOne(d => d.Directory).WithMany(p => p.AttributeKeys)
+                .HasForeignKey(d => d.DirectoryId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("ContactAttributeKey_directoryId_fkey");
+        });
+
+        modelBuilder.Entity<Contact>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("Contact_pkey");
+
+            entity.ToTable("Contact");
+
+            entity.HasIndex(e => e.WorkspaceId, "Contact_workspaceId_idx");
+
+            entity.HasIndex(e => e.DirectoryId, "Contact_directoryId_idx");
+
+            entity.HasIndex(e => new { e.DirectoryId, e.CreatedAt, e.Id }, "Contact_directoryId_created_at_id_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.DirectoryId).HasColumnName("directoryId");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.Contacts)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("Contact_workspaceId_fkey");
+
+            entity.HasOne(d => d.Directory).WithMany(p => p.Contacts)
+                .HasForeignKey(d => d.DirectoryId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Contact_directoryId_fkey");
+        });
+
+        modelBuilder.Entity<Segment>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("Segment_pkey");
+
+            entity.ToTable("Segment");
+
+            entity.HasIndex(e => e.WorkspaceId, "Segment_workspaceId_idx");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.Title }, "Segment_workspaceId_title_key").IsUnique();
+
+            entity.HasIndex(e => new { e.DirectoryId, e.Title }, "Segment_directoryId_title_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Title).HasColumnName("title");
+            entity.Property(e => e.Description).HasColumnName("description");
+            entity.Property(e => e.IsPrivate)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("isPrivate");
+            entity.Property(e => e.Filters)
+                .ValueGeneratedNever()
+                .HasDefaultValue("[]")
+                .HasColumnType("jsonb")
+                .HasColumnName("filters");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.DirectoryId).HasColumnName("directoryId");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.Segments)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("Segment_workspaceId_fkey");
+
+            entity.HasOne(d => d.Directory).WithMany(p => p.Segments)
+                .HasForeignKey(d => d.DirectoryId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Segment_directoryId_fkey");
+        });
+
+        modelBuilder.Entity<ContactDirectory>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("ContactDirectory_pkey");
+
+            entity.ToTable("ContactDirectory");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.Name }, "ContactDirectory_organizationId_name_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.MatchingKey).HasColumnName("matchingKey");
+            entity.Property(e => e.IsArchived)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("isArchived");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.ContactDirectories)
+                .HasForeignKey(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("ContactDirectory_organizationId_fkey");
+        });
+
+        modelBuilder.Entity<Creative>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("Creative_pkey");
+
+            entity.ToTable("Creative");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.UpdatedAt }, "Creative_workspaceId_updated_at_idx");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.CreatedAt }, "Creative_workspaceId_created_at_idx");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.Name }, "Creative_workspaceId_name_idx");
+
+            entity.HasIndex(e => e.SurveyId, "Creative_surveyId_idx");
+
+            entity.HasIndex(e => e.BrandKitId, "Creative_brandKitId_idx");
+
+            entity.HasIndex(e => e.PopupId, "Creative_popupId_idx");
+
+            entity.HasAlternateKey(e => new { e.Id, e.WorkspaceId }).HasName("Creative_id_workspaceId_key");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.Type).HasColumnName("type");
+            entity.Property(e => e.Status)
+                .ValueGeneratedNever()
+                .HasDefaultValue(CreativeStatus.Draft)
+                .HasColumnName("status");
+            entity.Property(e => e.PublishedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("publishedAt");
+            entity.Property(e => e.ArchivedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("archivedAt");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.CreatedBy).HasColumnName("createdBy");
+            entity.Property(e => e.Content)
+                .HasColumnType("jsonb")
+                .HasColumnName("content");
+            entity.Property(e => e.Styling)
+                .HasColumnType("jsonb")
+                .HasColumnName("styling");
+            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
+            entity.Property(e => e.LinkUrl).HasColumnName("linkUrl");
+            entity.Property(e => e.BrandKitId).HasColumnName("brandKitId");
+            entity.Property(e => e.PopupId).HasColumnName("popupId");
+            entity.Property(e => e.DelaySeconds).HasColumnName("delaySeconds");
+            entity.Property(e => e.ShowOn)
+                .ValueGeneratedNever()
+                .HasDefaultValue(CreativeShowOn.PageView)
+                .HasColumnName("showOn");
+            entity.Property(e => e.ShowConditions)
+                .HasColumnType("jsonb")
+                .HasColumnName("showConditions");
+            entity.Property(e => e.DisplayPercentage).HasColumnName("displayPercentage");
+            entity.Property(e => e.StartAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("startAt");
+            entity.Property(e => e.EndAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("endAt");
+            entity.Property(e => e.AutoSelectLanguage).HasColumnName("autoSelectLanguage");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.Creatives)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Creative_workspaceId_fkey");
+
+            entity.HasOne(d => d.Creator).WithMany(p => p.Creatives)
+                .HasForeignKey(d => d.CreatedBy)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("Creative_createdBy_fkey");
+
+            entity.HasOne(d => d.Survey).WithMany(p => p.Creatives)
+                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
+                .HasForeignKey(d => new { d.SurveyId, d.WorkspaceId })
+                .OnDelete(DeleteBehavior.ClientNoAction)
+                .HasConstraintName("Creative_surveyId_workspaceId_fkey");
+
+            entity.HasOne(d => d.BrandKit).WithMany(p => p.Creatives)
+                .HasForeignKey(d => d.BrandKitId)
+                .OnDelete(DeleteBehavior.ClientNoAction)
+                .HasConstraintName("Creative_brandKitId_fkey");
+
+            entity.HasOne(d => d.Popup).WithMany(p => p.Openers)
+                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
+                .HasForeignKey(d => new { d.PopupId, d.WorkspaceId })
+                .OnDelete(DeleteBehavior.ClientNoAction)
+                .HasConstraintName("Creative_popupId_workspaceId_fkey");
+        });
+
+        modelBuilder.Entity<CreativeDailyStat>(entity =>
+        {
+            entity.HasKey(e => new { e.CreativeId, e.Date, e.DeviceType }).HasName("CreativeDailyStat_pkey");
+
+            entity.ToTable("CreativeDailyStat");
+
+            entity.Property(e => e.CreativeId).HasColumnName("creativeId");
+            entity.Property(e => e.Date).HasColumnName("date");
+            entity.Property(e => e.DeviceType).HasColumnName("deviceType");
+            entity.Property(e => e.Impressions)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("impressions");
+            entity.Property(e => e.Clicks)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("clicks");
+
+            entity.HasOne(d => d.Creative).WithMany(p => p.DailyStats)
+                .HasForeignKey(d => d.CreativeId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("CreativeDailyStat_creativeId_fkey");
+        });
+
+        modelBuilder.Entity<CreativeDailyPageStat>(entity =>
+        {
+            entity.HasKey(e => new { e.CreativeId, e.Date, e.Page }).HasName("CreativeDailyPageStat_pkey");
+
+            entity.ToTable("CreativeDailyPageStat");
+
+            entity.Property(e => e.CreativeId).HasColumnName("creativeId");
+            entity.Property(e => e.Date).HasColumnName("date");
+            entity.Property(e => e.Page).HasColumnName("page");
+            entity.Property(e => e.Impressions)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("impressions");
+            entity.Property(e => e.Clicks)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("clicks");
+
+            entity.HasOne(d => d.Creative).WithMany(p => p.DailyPageStats)
+                .HasForeignKey(d => d.CreativeId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("CreativeDailyPageStat_creativeId_fkey");
+        });
+
+        modelBuilder.Entity<CreativeTrigger>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("CreativeTrigger_pkey");
+
+            entity.ToTable("CreativeTrigger");
+
+            entity.HasIndex(e => e.ActionClassId, "CreativeTrigger_actionClassId_idx");
+
+            entity.HasIndex(e => new { e.CreativeId, e.ActionClassId }, "CreativeTrigger_creativeId_actionClassId_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.CreativeId).HasColumnName("creativeId");
+            entity.Property(e => e.ActionClassId).HasColumnName("actionClassId");
+
+            entity.HasOne(d => d.Creative).WithMany(p => p.Triggers)
+                .HasForeignKey(d => d.CreativeId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("CreativeTrigger_creativeId_fkey");
+
+            entity.HasOne(d => d.ActionClass).WithMany(p => p.CreativeTriggers)
+                .HasForeignKey(d => d.ActionClassId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("CreativeTrigger_actionClassId_fkey");
+        });
+
+        modelBuilder.Entity<CreativeLanguage>(entity =>
+        {
+            entity.HasKey(e => new { e.LanguageId, e.CreativeId }).HasName("CreativeLanguage_pkey");
+
+            entity.ToTable("CreativeLanguage");
+
+            entity.HasIndex(e => e.CreativeId, "CreativeLanguage_creativeId_idx");
+
+            entity.Property(e => e.LanguageId).HasColumnName("languageId");
+            entity.Property(e => e.CreativeId).HasColumnName("creativeId");
+            entity.Property(e => e.Default)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("default");
+            entity.Property(e => e.Enabled)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("enabled");
+
+            entity.HasOne(d => d.Language).WithMany(p => p.CreativeLanguages)
+                .HasForeignKey(d => d.LanguageId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("CreativeLanguage_languageId_fkey");
+
+            entity.HasOne(d => d.Creative).WithMany(p => p.Languages)
+                .HasForeignKey(d => d.CreativeId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("CreativeLanguage_creativeId_fkey");
+        });
+
+        modelBuilder.Entity<EmbeddedFieldLabel>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("EmbeddedFieldLabel_pkey");
+
+            entity.ToTable("EmbeddedFieldLabel");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.Key }, "EmbeddedFieldLabel_workspaceId_key_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.Key).HasColumnName("key");
+            entity.Property(e => e.Label).HasColumnName("label");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.EmbeddedFieldLabels)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("EmbeddedFieldLabel_workspaceId_fkey");
+        });
+
+        modelBuilder.Entity<Dashboard>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("Dashboard_pkey");
+
+            entity.ToTable("Dashboard");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.CreatedAt }, "Dashboard_workspaceId_created_at_idx");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.Name }, "Dashboard_workspaceId_name_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.CreatedBy).HasColumnName("createdBy");
+            entity.Property(e => e.Filters)
+                .ValueGeneratedNever()
+                .HasDefaultValue("[]")
+                .HasColumnType("jsonb")
+                .HasColumnName("filters");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.Dashboards)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Dashboard_workspaceId_fkey");
+
+            entity.HasOne(d => d.Creator).WithMany(p => p.Dashboards)
+                .HasForeignKey(d => d.CreatedBy)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("Dashboard_createdBy_fkey");
+        });
+
+        modelBuilder.Entity<DashboardPage>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("DashboardPage_pkey");
+
+            entity.ToTable("DashboardPage");
+
+            entity.HasIndex(e => new { e.DashboardId, e.Order }, "DashboardPage_dashboardId_order_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.DashboardId).HasColumnName("dashboardId");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.Order)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("order");
+            entity.Property(e => e.TeamLimited)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("teamLimited");
+
+            entity.HasOne(d => d.Dashboard).WithMany(p => p.Pages)
+                .HasForeignKey(d => d.DashboardId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("DashboardPage_dashboardId_fkey");
+        });
+
+        modelBuilder.Entity<DashboardPageTeam>(entity =>
+        {
+            entity.HasKey(e => new { e.PageId, e.TeamId }).HasName("DashboardPageTeam_pkey");
+
+            entity.ToTable("DashboardPageTeam");
+
+            entity.HasIndex(e => e.TeamId, "DashboardPageTeam_teamId_idx");
+
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.PageId).HasColumnName("pageId");
+            entity.Property(e => e.TeamId).HasColumnName("teamId");
+
+            entity.HasOne(d => d.Page).WithMany(p => p.TeamLimits)
+                .HasForeignKey(d => d.PageId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("DashboardPageTeam_pageId_fkey");
+
+            entity.HasOne(d => d.Team).WithMany(p => p.PageLimits)
+                .HasForeignKey(d => d.TeamId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("DashboardPageTeam_teamId_fkey");
+        });
+
+        modelBuilder.Entity<DashboardWidget>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("DashboardWidget_pkey");
+
+            entity.ToTable("DashboardWidget");
+
+            entity.HasIndex(e => new { e.DashboardId, e.Order }, "DashboardWidget_dashboardId_order_idx");
+
+            entity.HasIndex(e => e.ChartId, "DashboardWidget_chartId_idx");
+
+            entity.HasIndex(e => new { e.PageId, e.ChartId }, "DashboardWidget_pageId_chartId_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.DashboardId).HasColumnName("dashboardId");
+            entity.Property(e => e.PageId).HasColumnName("pageId");
+            entity.Property(e => e.Kind)
+                .ValueGeneratedNever()
+                .HasDefaultValue(DashboardWidgetKind.Chart)
+                .HasColumnName("kind");
+            entity.Property(e => e.ChartId).HasColumnName("chartId");
+            entity.Property(e => e.Content)
+                .HasColumnType("jsonb")
+                .HasColumnName("content");
+            entity.Property(e => e.Layout)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{\"x\":0,\"y\":0,\"w\":4,\"h\":12}")
+                .HasColumnType("jsonb")
+                .HasColumnName("layout");
+            entity.Property(e => e.Order)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("order");
+
+            entity.HasOne(d => d.Dashboard).WithMany(p => p.Widgets)
+                .HasForeignKey(d => d.DashboardId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("DashboardWidget_dashboardId_fkey");
+
+            entity.HasOne(d => d.Page).WithMany(p => p.Widgets)
+                .HasForeignKey(d => d.PageId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("DashboardWidget_pageId_fkey");
+
+            entity.HasOne(d => d.Chart).WithMany(p => p.Widgets)
+                .HasForeignKey(d => d.ChartId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("DashboardWidget_chartId_fkey");
+        });
+
+        modelBuilder.Entity<DataMigration>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("DataMigration_pkey");
+
+            entity.ToTable("DataMigration");
+
+            entity.HasIndex(e => e.Name, "DataMigration_name_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.StartedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("started_at");
+            entity.Property(e => e.FinishedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("finished_at");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.Status).HasColumnName("status");
+        });
+
+        modelBuilder.Entity<OnlineUpgradeState>(entity =>
+        {
+            entity.HasKey(e => e.Release).HasName("OnlineUpgradeState_pkey");
+
+            entity.ToTable("OnlineUpgradeState");
+
+            entity.Property(e => e.Release).HasColumnName("release");
+            entity.Property(e => e.TargetImage).HasColumnName("targetImage");
+            entity.Property(e => e.Phase).HasColumnName("phase");
+            entity.Property(e => e.CompletedPhases)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("completedPhases");
+            entity.Property(e => e.SurveyCursor).HasColumnName("surveyCursor");
+            entity.Property(e => e.SurveyCount)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0L)
+                .HasColumnName("surveyCount");
+            entity.Property(e => e.BaselineCompletedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("baselineCompletedAt");
+            entity.Property(e => e.ForwardOnlyAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("forwardOnlyAt");
+            entity.Property(e => e.QueuePausedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("queuePausedAt");
+            entity.Property(e => e.QueuePauseDeadlineAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("queuePauseDeadlineAt");
+            entity.Property(e => e.QueueResumedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("queueResumedAt");
+            entity.Property(e => e.ActivatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("activatedAt");
+            entity.Property(e => e.UpdatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
+        });
+
+        modelBuilder.Entity<DeletionCleanup>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("DeletionCleanup_pkey");
+
+            entity.ToTable("DeletionCleanup");
+
+            entity.HasIndex(e => e.NextAttemptAt, "DeletionCleanup_nextAttemptAt_idx");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.CreatedAt }, "DeletionCleanup_organizationId_created_at_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<Cuid2Generator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Kind).HasColumnName("kind");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
+            entity.Property(e => e.TenantIds)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("tenantIds");
+            entity.Property(e => e.ResponseIds)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("responseIds");
+            entity.Property(e => e.FileKeys)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("fileKeys");
+            entity.Property(e => e.Attempts)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("attempts");
+            entity.Property(e => e.NextAttemptAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("nextAttemptAt");
+            entity.Property(e => e.LastError).HasColumnName("lastError");
+        });
+
+        modelBuilder.Entity<Distribution>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("Distribution_pkey");
+
+            entity.ToTable("Distribution");
+
+            entity.HasIndex(e => e.Slug, "Distribution_slug_key").IsUnique();
+
+            entity.HasIndex(e => new { e.SurveyId, e.CreatedAt }, "Distribution_surveyId_created_at_idx");
+
+            entity.HasIndex(e => e.WorkspaceId, "Distribution_workspaceId_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<Cuid2Generator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.Type).HasColumnName("type");
+            entity.Property(e => e.Status)
+                .ValueGeneratedNever()
+                .HasDefaultValue(DistributionStatus.Draft)
+                .HasColumnName("status");
+            entity.Property(e => e.IsSurveyLink)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("isSurveyLink");
+            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.Access)
+                .ValueGeneratedNever()
+                .HasDefaultValue(DistributionAccess.Anyone)
+                .HasColumnName("access");
+            entity.Property(e => e.Pin).HasColumnName("pin");
+            entity.Property(e => e.IsVerifyEmailEnabled)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("isVerifyEmailEnabled");
+            entity.Property(e => e.Recaptcha)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{\"enabled\": false, \"threshold\":0.1}")
+                .HasColumnType("jsonb")
+                .HasColumnName("recaptcha");
+            entity.Property(e => e.Metadata)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{}")
+                .HasColumnType("jsonb")
+                .HasColumnName("metadata");
+            entity.Property(e => e.Slug).HasColumnName("slug");
+            entity.Property(e => e.Config)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{}")
+                .HasColumnType("jsonb")
+                .HasColumnName("config");
+
+            entity.HasOne(d => d.Survey).WithMany(p => p.Distributions)
+                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
+                .HasForeignKey(d => new { d.SurveyId, d.WorkspaceId })
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Distribution_surveyId_workspaceId_fkey");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.Distributions)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Distribution_workspaceId_fkey");
+        });
+
+        modelBuilder.Entity<EmbeddedData>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("EmbeddedData_pkey");
+
+            entity.ToTable("EmbeddedData");
+
+            entity.HasIndex(e => e.SurveyId, "EmbeddedData_surveyId_idx");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.Key }, "EmbeddedData_workspaceId_key_key").IsUnique();
+
+            entity.HasAlternateKey(e => new { e.Id, e.WorkspaceId }).HasName("EmbeddedData_id_workspaceId_key");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Key).HasColumnName("key");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.Description).HasColumnName("description");
+            entity.Property(e => e.Source).HasColumnName("source");
+            entity.Property(e => e.DataType)
+                .ValueGeneratedNever()
+                .HasDefaultValue(EmbeddedDataType.String)
+                .HasColumnName("dataType");
+            entity.Property(e => e.DefaultValue)
+                .HasColumnType("jsonb")
+                .HasColumnName("defaultValue");
+            entity.Property(e => e.Locked)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("locked");
+            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+
+            entity.HasOne(d => d.Survey).WithMany(p => p.EmbeddedData)
+                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
+                .HasForeignKey(d => new { d.SurveyId, d.WorkspaceId })
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("EmbeddedData_surveyId_workspaceId_fkey");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.EmbeddedData)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("EmbeddedData_workspaceId_fkey");
+        });
+
+        modelBuilder.Entity<SurveyEmbeddedData>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("SurveyEmbeddedData_pkey");
+
+            entity.ToTable("SurveyEmbeddedData");
+
+            entity.HasIndex(e => e.EmbeddedDataId, "SurveyEmbeddedData_embeddedDataId_idx");
+
+            entity.HasIndex(e => new { e.SurveyId, e.Order }, "SurveyEmbeddedData_surveyId_order_idx");
+
+            entity.HasIndex(e => new { e.SurveyId, e.EmbeddedDataId }, "SurveyEmbeddedData_surveyId_embeddedDataId_key").IsUnique();
+
+            entity.HasIndex(e => new { e.SurveyId, e.StorageKey }, "SurveyEmbeddedData_surveyId_storageKey_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
+            entity.Property(e => e.EmbeddedDataId).HasColumnName("embeddedDataId");
+            entity.Property(e => e.StorageKey).HasColumnName("storageKey");
+            entity.Property(e => e.Order).HasColumnName("order");
+
+            entity.HasOne(d => d.Survey).WithMany(p => p.EmbeddedDataLinks)
+                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
+                .HasForeignKey(d => new { d.SurveyId, d.WorkspaceId })
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("SurveyEmbeddedData_surveyId_workspaceId_fkey");
+
+            entity.HasOne(d => d.EmbeddedData).WithMany(p => p.SurveyLinks)
+                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
+                .HasForeignKey(d => new { d.EmbeddedDataId, d.WorkspaceId })
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("SurveyEmbeddedData_embeddedDataId_workspaceId_fkey");
+        });
+
+        modelBuilder.Entity<FeedbackDirectory>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("FeedbackDirectory_pkey");
+
+            entity.ToTable("FeedbackDirectory");
+
+            entity.HasIndex(e => new { e.KnowledgeGraphId, e.OrganizationId }, "FeedbackDirectory_knowledgeGraphId_organizationId_idx");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.Name }, "FeedbackDirectory_organizationId_name_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.IsArchived)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("isArchived");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.KnowledgeGraphId)
+                .ValueGeneratedOnAdd()
+                .HasColumnName("knowledgeGraphId");
+            entity.Property(e => e.ViewerAccessJoin)
+                .ValueGeneratedNever()
+                .HasDefaultValue(DashboardViewerAccessJoin.All)
+                .HasColumnName("viewerAccessJoin");
+
+            entity.HasOne(d => d.KnowledgeGraph).WithMany(p => p.Datasets)
+                .HasPrincipalKey(p => new { p.Id, p.OrganizationId })
+                .HasForeignKey(d => new { d.KnowledgeGraphId, d.OrganizationId })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("FeedbackDirectory_knowledgeGraphId_organizationId_fkey");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.FeedbackDirectories)
+                .HasForeignKey(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FeedbackDirectory_organizationId_fkey");
+        });
+
+        modelBuilder.Entity<FeedbackDirectoryViewerCondition>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("FeedbackDirectoryViewerCondition_pkey");
+
+            entity.ToTable("FeedbackDirectoryViewerCondition");
+
+            entity.HasIndex(e => new { e.FeedbackDirectoryId, e.Order }, "FeedbackDirectoryViewerCondition_feedbackDirectoryId_order_idx");
+
+            entity.HasIndex(e => e.AttributeKeyId, "FeedbackDirectoryViewerCondition_attributeKeyId_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.FeedbackDirectoryId).HasColumnName("feedbackDirectoryId");
+            entity.Property(e => e.Field).HasColumnName("field");
+            entity.Property(e => e.AttributeKeyId).HasColumnName("attributeKeyId");
+            entity.Property(e => e.Order)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("order");
+
+            entity.HasOne(d => d.FeedbackDirectory).WithMany(p => p.ViewerAccessConditions)
+                .HasForeignKey(d => d.FeedbackDirectoryId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FeedbackDirectoryViewerCondition_feedbackDirectoryId_fkey");
+
+            entity.HasOne(d => d.AttributeKey).WithMany(p => p.DashboardViewerAccess)
+                .HasForeignKey(d => d.AttributeKeyId)
+                .OnDelete(DeleteBehavior.ClientNoAction)
+                .HasConstraintName("FeedbackDirectoryViewerCondition_attributeKeyId_fkey");
+        });
+
+        modelBuilder.Entity<FeedbackDirectoryWorkspace>(entity =>
+        {
+            entity.HasKey(e => new { e.FeedbackDirectoryId, e.WorkspaceId }).HasName("FeedbackDirectoryWorkspace_pkey");
+
+            entity.ToTable("FeedbackDirectoryWorkspace");
+
+            entity.HasIndex(e => e.WorkspaceId, "FeedbackDirectoryWorkspace_workspaceId_idx");
+
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.FeedbackDirectoryId).HasColumnName("feedbackDirectoryId");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+
+            entity.HasOne(d => d.FeedbackDirectory).WithMany(p => p.Workspaces)
+                .HasForeignKey(d => d.FeedbackDirectoryId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FeedbackDirectoryWorkspace_feedbackDirectoryId_fkey");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.FeedbackDirectoryWorkspaces)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FeedbackDirectoryWorkspace_workspaceId_fkey");
+        });
+
+        modelBuilder.Entity<FeedbackSource>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("FeedbackSource_pkey");
+
+            entity.ToTable("FeedbackSource");
+
+            entity.HasIndex(e => e.Type, "FeedbackSource_type_idx");
+
+            entity.HasIndex(e => new { e.FeedbackDirectoryId, e.WorkspaceId }, "FeedbackSource_feedbackDirectoryId_workspaceId_idx");
+
+            entity.HasAlternateKey(e => new { e.Id, e.WorkspaceId }).HasName("FeedbackSource_id_workspaceId_key");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.Name }, "FeedbackSource_workspaceId_name_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.Type).HasColumnName("type");
+            entity.Property(e => e.Status)
+                .ValueGeneratedNever()
+                .HasDefaultValue(FeedbackSourceStatus.Active)
+                .HasColumnName("status");
+            entity.Property(e => e.ImportMode)
+                .ValueGeneratedNever()
+                .HasDefaultValue(FeedbackSourceImportMode.CompletedOnly)
+                .HasColumnName("import_mode");
+            entity.Property(e => e.ElementScope)
+                .ValueGeneratedNever()
+                .HasDefaultValue(FeedbackSourceElementScope.Specific)
+                .HasColumnName("elementScope");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.FeedbackDirectoryId).HasColumnName("feedbackDirectoryId");
+            entity.Property(e => e.LastSyncAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("last_sync_at");
+            entity.Property(e => e.CreatedBy).HasColumnName("created_by");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.FeedbackSources)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FeedbackSource_workspaceId_fkey");
+
+            entity.HasOne(d => d.FeedbackDirectory).WithMany(p => p.FeedbackSources)
+                .HasForeignKey(d => d.FeedbackDirectoryId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FeedbackSource_feedbackDirectoryId_fkey");
+
+            entity.HasOne(d => d.Creator).WithMany(p => p.FeedbackSources)
+                .HasForeignKey(d => d.CreatedBy)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("FeedbackSource_created_by_fkey");
+
+            entity.HasOne(d => d.FeedbackDirectoryWorkspace).WithMany(p => p.FeedbackSources)
+                .HasForeignKey(d => new { d.FeedbackDirectoryId, d.WorkspaceId })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("FeedbackSource_feedbackDirectoryId_workspaceId_fkey");
+        });
+
+        modelBuilder.Entity<FeedbackSourceSurveyScope>(entity =>
+        {
+            entity.HasKey(e => new { e.WorkspaceId, e.FeedbackSourceId, e.SurveyId }).HasName("FeedbackSourceSurveyScope_pkey");
+
+            entity.ToTable("FeedbackSourceSurveyScope");
+
+            entity.HasIndex(e => new { e.SurveyId, e.WorkspaceId }, "FeedbackSourceSurveyScope_surveyId_workspaceId_idx");
+
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.FeedbackSourceId).HasColumnName("feedback_source_id");
+            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
+            entity.Property(e => e.ElementScope)
+                .ValueGeneratedNever()
+                .HasDefaultValue(FeedbackSourceElementScope.Specific)
+                .HasColumnName("elementScope");
+
+            entity.HasOne(d => d.FeedbackSource).WithMany(p => p.SurveyScopes)
+                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
+                .HasForeignKey(d => new { d.FeedbackSourceId, d.WorkspaceId })
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FeedbackSourceSurveyScope_feedback_source_id_workspaceId_fkey");
+
+            entity.HasOne(d => d.Survey).WithMany(p => p.FeedbackSourceScopes)
+                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
+                .HasForeignKey(d => new { d.SurveyId, d.WorkspaceId })
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FeedbackSourceSurveyScope_surveyId_workspaceId_fkey");
+        });
+
+        modelBuilder.Entity<FeedbackSourceFormbricksMapping>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("FeedbackSourceFormbricksMapping_pkey");
+
+            entity.ToTable("FeedbackSourceFormbricksMapping");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.SurveyId }, "FeedbackSourceFormbricksMapping_workspaceId_surveyId_idx");
+
+            entity.HasIndex(e => e.SurveyId, "FeedbackSourceFormbricksMapping_surveyId_idx");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.FeedbackSourceId, e.SurveyId, e.ElementId }, "FeedbackSourceFormbricksMapping_workspaceId_feedbackSourceId_su").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.FeedbackSourceId).HasColumnName("feedback_source_id");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
+            entity.Property(e => e.ElementId).HasColumnName("elementId");
+            entity.Property(e => e.HubFieldType).HasColumnName("hubFieldType");
+            entity.Property(e => e.CustomFieldLabel).HasColumnName("custom_field_label");
+
+            entity.HasOne(d => d.FeedbackSource).WithMany(p => p.FormbricksMappings)
+                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
+                .HasForeignKey(d => new { d.FeedbackSourceId, d.WorkspaceId })
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FeedbackSourceFormbricksMapping_feedbackSourceId_workspaceId_fk");
+
+            entity.HasOne(d => d.Survey).WithMany(p => p.FeedbackSourceMappings)
+                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
+                .HasForeignKey(d => new { d.SurveyId, d.WorkspaceId })
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FeedbackSourceFormbricksMapping_surveyId_workspaceId_fkey");
+        });
+
+        modelBuilder.Entity<FeedbackSourceFieldMapping>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("FeedbackSourceFieldMapping_pkey");
+
+            entity.ToTable("FeedbackSourceFieldMapping");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.FeedbackSourceId, e.SourceFieldId, e.TargetFieldId }, "FeedbackSourceFieldMapping_workspaceId_feedbackSourceId_sourceF").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.FeedbackSourceId).HasColumnName("feedback_source_id");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.SourceFieldId).HasColumnName("source_field_id");
+            entity.Property(e => e.TargetFieldId).HasColumnName("target_field_id");
+            entity.Property(e => e.StaticValue).HasColumnName("static_value");
+
+            entity.HasOne(d => d.FeedbackSource).WithMany(p => p.FieldMappings)
+                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
+                .HasForeignKey(d => new { d.FeedbackSourceId, d.WorkspaceId })
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FeedbackSourceFieldMapping_feedbackSourceId_workspaceId_fkey");
+        });
+
+        modelBuilder.Entity<Integration>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("Integration_pkey");
+
+            entity.ToTable("Integration");
+
+            entity.HasIndex(e => e.WorkspaceId, "Integration_workspaceId_idx");
+
+            entity.HasIndex(e => new { e.Type, e.WorkspaceId }, "Integration_type_workspaceId_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.Type).HasColumnName("type");
+            entity.Property(e => e.Config)
+                .HasColumnType("jsonb")
+                .HasColumnName("config");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.Integrations)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Integration_workspaceId_fkey");
+        });
+
+        modelBuilder.Entity<KnowledgeGraph>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("KnowledgeGraph_pkey");
+
+            entity.ToTable("KnowledgeGraph");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.ArchivedAt }, "KnowledgeGraph_organizationId_archivedAt_idx");
+
+            entity.HasAlternateKey(e => new { e.Id, e.OrganizationId }).HasName("KnowledgeGraph_id_organizationId_key");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.Name }, "KnowledgeGraph_organizationId_name_key").IsUnique();
+
+            entity.HasIndex(e => new { e.OrganizationId, e.CreationKey }, "KnowledgeGraph_organizationId_creationKey_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.Revision)
+                .ValueGeneratedNever()
+                .HasDefaultValue(1)
+                .HasColumnName("revision");
+            entity.Property(e => e.Document)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{\"schemaVersion\":1,\"sections\":[]}")
+                .HasColumnType("jsonb")
+                .HasColumnName("document");
+            entity.Property(e => e.IsDefault)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("isDefault");
+            entity.Property(e => e.CreationKey).HasColumnName("creationKey");
+            entity.Property(e => e.CreationHash).HasColumnName("creationHash");
+            entity.Property(e => e.ArchivedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("archivedAt");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.KnowledgeGraphs)
+                .HasForeignKey(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("KnowledgeGraph_organizationId_fkey");
+        });
+
+        modelBuilder.Entity<KnowledgeGraphRevision>(entity =>
+        {
+            entity.HasKey(e => new { e.GraphId, e.Revision }).HasName("KnowledgeGraphRevision_pkey");
+
+            entity.ToTable("KnowledgeGraphRevision");
+
+            entity.Property(e => e.GraphId).HasColumnName("graphId");
+            entity.Property(e => e.Revision).HasColumnName("revision");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.Document)
+                .HasColumnType("jsonb")
+                .HasColumnName("document");
+
+            entity.HasOne(d => d.Graph).WithMany(p => p.Revisions)
+                .HasForeignKey(d => d.GraphId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("KnowledgeGraphRevision_graphId_fkey");
+        });
+
+        modelBuilder.Entity<McpGrant>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("McpGrant_pkey");
+
+            entity.ToTable("McpGrant");
+
+            entity.HasIndex(e => e.ClientId, "McpGrant_clientId_idx");
+
+            entity.HasIndex(e => new { e.UserId, e.ClientId }, "McpGrant_userId_clientId_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.UserId).HasColumnName("userId");
+            entity.Property(e => e.ClientId).HasColumnName("clientId");
+            entity.Property(e => e.Access)
+                .ValueGeneratedNever()
+                .HasDefaultValue(McpGrantAccess.All)
+                .HasColumnName("access");
+            entity.Property(e => e.Permissions)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{}")
+                .HasColumnType("jsonb")
+                .HasColumnName("permissions");
+
+            entity.HasOne(d => d.User).WithMany(p => p.McpGrants)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("McpGrant_userId_fkey");
+
+            entity.HasOne(d => d.Client).WithMany(p => p.McpGrants)
+                .HasPrincipalKey(p => p.ClientId)
+                .HasForeignKey(d => d.ClientId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("McpGrant_clientId_fkey");
+        });
+
+        modelBuilder.Entity<McpGrantOrganization>(entity =>
+        {
+            entity.HasKey(e => new { e.GrantId, e.OrganizationId }).HasName("McpGrantOrganization_pkey");
+
+            entity.ToTable("McpGrantOrganization");
+
+            entity.HasIndex(e => e.OrganizationId, "McpGrantOrganization_organizationId_idx");
+
+            entity.Property(e => e.GrantId).HasColumnName("grantId");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+
+            entity.HasOne(d => d.Grant).WithMany(p => p.Organizations)
+                .HasForeignKey(d => d.GrantId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("McpGrantOrganization_grantId_fkey");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.McpGrants)
+                .HasForeignKey(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("McpGrantOrganization_organizationId_fkey");
+        });
+
+        modelBuilder.Entity<McpGrantWorkspace>(entity =>
+        {
+            entity.HasKey(e => new { e.GrantId, e.WorkspaceId }).HasName("McpGrantWorkspace_pkey");
+
+            entity.ToTable("McpGrantWorkspace");
+
+            entity.HasIndex(e => e.WorkspaceId, "McpGrantWorkspace_workspaceId_idx");
+
+            entity.Property(e => e.GrantId).HasColumnName("grantId");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+
+            entity.HasOne(d => d.Grant).WithMany(p => p.Workspaces)
+                .HasForeignKey(d => d.GrantId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("McpGrantWorkspace_grantId_fkey");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.McpGrants)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("McpGrantWorkspace_workspaceId_fkey");
         });
 
         modelBuilder.Entity<OauthClient>(entity =>
@@ -2509,97 +2799,6 @@ public partial class FormbricksContext : DbContext
                 .HasConstraintName("oauthConsent_userId_fkey");
         });
 
-        modelBuilder.Entity<McpGrant>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("McpGrant_pkey");
-
-            entity.ToTable("McpGrant");
-
-            entity.HasIndex(e => e.ClientId, "McpGrant_clientId_idx");
-
-            entity.HasIndex(e => new { e.UserId, e.ClientId }, "McpGrant_userId_clientId_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.UserId).HasColumnName("userId");
-            entity.Property(e => e.ClientId).HasColumnName("clientId");
-            entity.Property(e => e.Access)
-                .ValueGeneratedNever()
-                .HasDefaultValue(McpGrantAccess.All)
-                .HasColumnName("access");
-            entity.Property(e => e.Permissions)
-                .ValueGeneratedNever()
-                .HasDefaultValue("{}")
-                .HasColumnType("jsonb")
-                .HasColumnName("permissions");
-
-            entity.HasOne(d => d.User).WithMany(p => p.McpGrants)
-                .HasForeignKey(d => d.UserId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("McpGrant_userId_fkey");
-
-            entity.HasOne(d => d.Client).WithMany(p => p.McpGrants)
-                .HasPrincipalKey(p => p.ClientId)
-                .HasForeignKey(d => d.ClientId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("McpGrant_clientId_fkey");
-        });
-
-        modelBuilder.Entity<McpGrantOrganization>(entity =>
-        {
-            entity.HasKey(e => new { e.GrantId, e.OrganizationId }).HasName("McpGrantOrganization_pkey");
-
-            entity.ToTable("McpGrantOrganization");
-
-            entity.HasIndex(e => e.OrganizationId, "McpGrantOrganization_organizationId_idx");
-
-            entity.Property(e => e.GrantId).HasColumnName("grantId");
-            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
-
-            entity.HasOne(d => d.Grant).WithMany(p => p.Organizations)
-                .HasForeignKey(d => d.GrantId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("McpGrantOrganization_grantId_fkey");
-
-            entity.HasOne(d => d.Organization).WithMany(p => p.McpGrants)
-                .HasForeignKey(d => d.OrganizationId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("McpGrantOrganization_organizationId_fkey");
-        });
-
-        modelBuilder.Entity<McpGrantWorkspace>(entity =>
-        {
-            entity.HasKey(e => new { e.GrantId, e.WorkspaceId }).HasName("McpGrantWorkspace_pkey");
-
-            entity.ToTable("McpGrantWorkspace");
-
-            entity.HasIndex(e => e.WorkspaceId, "McpGrantWorkspace_workspaceId_idx");
-
-            entity.Property(e => e.GrantId).HasColumnName("grantId");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-
-            entity.HasOne(d => d.Grant).WithMany(p => p.Workspaces)
-                .HasForeignKey(d => d.GrantId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("McpGrantWorkspace_grantId_fkey");
-
-            entity.HasOne(d => d.Workspace).WithMany(p => p.McpGrants)
-                .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("McpGrantWorkspace_workspaceId_fkey");
-        });
-
         modelBuilder.Entity<OauthResource>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("oauthResource_pkey");
@@ -2702,17 +2901,13 @@ public partial class FormbricksContext : DbContext
                 .HasColumnName("expiresAt");
         });
 
-        modelBuilder.Entity<PasswordResetToken>(entity =>
+        modelBuilder.Entity<Organization>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PasswordResetToken_pkey");
+            entity.HasKey(e => e.Id).HasName("Organization_pkey");
 
-            entity.ToTable("PasswordResetToken");
+            entity.ToTable("Organization");
 
-            entity.HasIndex(e => e.TokenHash, "PasswordResetToken_token_hash_key").IsUnique();
-
-            entity.HasIndex(e => e.UserId, "PasswordResetToken_userId_key").IsUnique();
-
-            entity.HasIndex(e => e.ExpiresAt, "PasswordResetToken_expires_at_idx");
+            entity.HasIndex(e => e.DefaultBrandKitId, "Organization_defaultBrandKitId_key").IsUnique();
 
             entity.Property(e => e.Id)
                 .HasValueGenerator<CuidGenerator>()
@@ -2727,648 +2922,560 @@ public partial class FormbricksContext : DbContext
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("updated_at");
-            entity.Property(e => e.TokenHash).HasColumnName("token_hash");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.Whitelabel)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{}")
+                .HasColumnType("jsonb")
+                .HasColumnName("whitelabel");
+            entity.Property(e => e.IsAISmartToolsEnabled)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("isAISmartToolsEnabled");
+            entity.Property(e => e.DisplayTimeZone).HasColumnName("displayTimeZone");
+            entity.Property(e => e.LinkSurveyBranding)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("linkSurveyBranding");
+            entity.Property(e => e.InAppSurveyBranding)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("inAppSurveyBranding");
+            entity.Property(e => e.EmailBranding)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("emailBranding");
+            entity.Property(e => e.DefaultBrandKitId).HasColumnName("defaultBrandKitId");
+
+            entity.HasOne(d => d.DefaultBrandKit).WithOne(p => p.DefaultForOrganization)
+                .HasForeignKey<Organization>(d => d.DefaultBrandKitId)
+                .OnDelete(DeleteBehavior.ClientNoAction)
+                .HasConstraintName("Organization_defaultBrandKitId_fkey");
+        });
+
+        modelBuilder.Entity<OrganizationBilling>(entity =>
+        {
+            entity.HasKey(e => e.OrganizationId).HasName("OrganizationBilling_pkey");
+
+            entity.ToTable("OrganizationBilling");
+
+            entity.HasIndex(e => e.StripeCustomerId, "OrganizationBilling_stripe_customer_id_key").IsUnique();
+
+            entity.Property(e => e.OrganizationId).HasColumnName("organization_id");
+            entity.Property(e => e.StripeCustomerId).HasColumnName("stripe_customer_id");
+            entity.Property(e => e.Limits)
+                .HasColumnType("jsonb")
+                .HasColumnName("limits");
+            entity.Property(e => e.UsageCycleAnchor)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("usage_cycle_anchor");
+            entity.Property(e => e.Stripe)
+                .HasColumnType("jsonb")
+                .HasColumnName("stripe");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+
+            entity.HasOne(d => d.Organization).WithOne(p => p.Billing)
+                .HasForeignKey<OrganizationBilling>(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("OrganizationBilling_organization_id_fkey");
+        });
+
+        modelBuilder.Entity<OrganizationSetupCheckout>(entity =>
+        {
+            entity.HasKey(e => e.CheckoutSessionId).HasName("OrganizationSetupCheckout_pkey");
+
+            entity.ToTable("OrganizationSetupCheckout");
+
+            entity.HasIndex(e => e.OrganizationId, "OrganizationSetupCheckout_organization_id_idx");
+
+            entity.Property(e => e.CheckoutSessionId).HasColumnName("checkout_session_id");
+            entity.Property(e => e.OrganizationId).HasColumnName("organization_id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.PendingPaymentIntentId).HasColumnName("pending_payment_intent_id");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.SetupCheckouts)
+                .HasForeignKey(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("OrganizationSetupCheckout_organization_id_fkey");
+        });
+
+        modelBuilder.Entity<Membership>(entity =>
+        {
+            entity.HasKey(e => new { e.UserId, e.OrganizationId }).HasName("Membership_pkey");
+
+            entity.ToTable("Membership");
+
+            entity.HasIndex(e => e.OrganizationId, "Membership_organizationId_idx");
+
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.UserId).HasColumnName("userId");
+            entity.Property(e => e.Accepted)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("accepted");
+            entity.Property(e => e.Role)
+                .ValueGeneratedNever()
+                .HasDefaultValue(OrganizationRole.Member)
+                .HasColumnName("role");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.Memberships)
+                .HasForeignKey(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Membership_organizationId_fkey");
+
+            entity.HasOne(d => d.User).WithMany(p => p.Memberships)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Membership_userId_fkey");
+        });
+
+        modelBuilder.Entity<MemberAttributeKey>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("MemberAttributeKey_pkey");
+
+            entity.ToTable("MemberAttributeKey");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.CreatedAt }, "MemberAttributeKey_organizationId_created_at_idx");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.Key }, "MemberAttributeKey_organizationId_key_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.Key).HasColumnName("key");
+            entity.Property(e => e.Label).HasColumnName("label");
+            entity.Property(e => e.Description).HasColumnName("description");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.MemberAttributeKeys)
+                .HasForeignKey(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("MemberAttributeKey_organizationId_fkey");
+        });
+
+        modelBuilder.Entity<MemberAttributeValue>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("MemberAttributeValue_pkey");
+
+            entity.ToTable("MemberAttributeValue");
+
+            entity.HasIndex(e => new { e.UserId, e.OrganizationId }, "MemberAttributeValue_userId_organizationId_idx");
+
+            entity.HasIndex(e => new { e.AttributeKeyId, e.NormalizedValue }, "MemberAttributeValue_attributeKeyId_normalizedValue_idx");
+
+            entity.HasIndex(e => new { e.AttributeKeyId, e.UserId, e.NormalizedValue }, "MemberAttributeValue_attributeKeyId_userId_normalizedValue_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.AttributeKeyId).HasColumnName("attributeKeyId");
+            entity.Property(e => e.UserId).HasColumnName("userId");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.Value).HasColumnName("value");
+            entity.Property(e => e.NormalizedValue).HasColumnName("normalizedValue");
+
+            entity.HasOne(d => d.AttributeKey).WithMany(p => p.Values)
+                .HasForeignKey(d => d.AttributeKeyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("MemberAttributeValue_attributeKeyId_fkey");
+
+            entity.HasOne(d => d.Membership).WithMany(p => p.AttributeValues)
+                .HasForeignKey(d => new { d.UserId, d.OrganizationId })
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("MemberAttributeValue_userId_organizationId_fkey");
+        });
+
+        modelBuilder.Entity<InviteAttributeValue>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("InviteAttributeValue_pkey");
+
+            entity.ToTable("InviteAttributeValue");
+
+            entity.HasIndex(e => e.AttributeKeyId, "InviteAttributeValue_attributeKeyId_idx");
+
+            entity.HasIndex(e => new { e.InviteId, e.AttributeKeyId, e.NormalizedValue }, "InviteAttributeValue_inviteId_attributeKeyId_normalizedValu_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.InviteId).HasColumnName("inviteId");
+            entity.Property(e => e.AttributeKeyId).HasColumnName("attributeKeyId");
+            entity.Property(e => e.Value).HasColumnName("value");
+            entity.Property(e => e.NormalizedValue).HasColumnName("normalizedValue");
+
+            entity.HasOne(d => d.Invite).WithMany(p => p.AttributeValues)
+                .HasForeignKey(d => d.InviteId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("InviteAttributeValue_inviteId_fkey");
+
+            entity.HasOne(d => d.AttributeKey).WithMany(p => p.InviteValues)
+                .HasForeignKey(d => d.AttributeKeyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("InviteAttributeValue_attributeKeyId_fkey");
+        });
+
+        modelBuilder.Entity<Invite>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("Invite_pkey");
+
+            entity.ToTable("Invite");
+
+            entity.HasIndex(e => new { e.Email, e.OrganizationId }, "Invite_email_organizationId_idx");
+
+            entity.HasIndex(e => e.OrganizationId, "Invite_organizationId_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<UuidV4StringGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.Email).HasColumnName("email");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.CreatorId).HasColumnName("creatorId");
+            entity.Property(e => e.AcceptorId).HasColumnName("acceptorId");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
             entity.Property(e => e.ExpiresAt)
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("expires_at");
-            entity.Property(e => e.UserId).HasColumnName("userId");
-
-            entity.HasOne(d => d.User).WithOne(p => p.PasswordResetToken)
-                .HasForeignKey<PasswordResetToken>(d => d.UserId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("PasswordResetToken_userId_fkey");
-        });
-
-        modelBuilder.Entity<User>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("User_pkey");
-
-            entity.ToTable("User");
-
-            entity.HasIndex(e => e.Email, "User_email_key").IsUnique();
-
-            entity.HasIndex(e => e.IsBootstrapAdmin, "User_isBootstrapAdmin_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.Email).HasColumnName("email");
-            entity.Property(e => e.EmailVerified)
+                .HasColumnName("expiresAt");
+            entity.Property(e => e.Role)
                 .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("email_verified");
-            entity.Property(e => e.TwoFactorSecret).HasColumnName("twoFactorSecret");
-            entity.Property(e => e.TwoFactorEnabled)
+                .HasDefaultValue(OrganizationRole.Member)
+                .HasColumnName("role");
+            entity.Property(e => e.TeamIds)
                 .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("twoFactorEnabled");
-            entity.Property(e => e.BackupCodes).HasColumnName("backupCodes");
-            entity.Property(e => e.Password).HasColumnName("password");
-            entity.Property(e => e.IdentityProvider)
-                .ValueGeneratedNever()
-                .HasDefaultValue(IdentityProvider.Email)
-                .HasColumnName("identityProvider");
-            entity.Property(e => e.IdentityProviderAccountId).HasColumnName("identityProviderAccountId");
-            entity.Property(e => e.GroupId).HasColumnName("groupId");
-            entity.Property(e => e.NotificationSettings)
-                .ValueGeneratedNever()
-                .HasDefaultValue("{}")
-                .HasColumnType("jsonb")
-                .HasColumnName("notificationSettings");
-            entity.Property(e => e.Locale)
-                .ValueGeneratedNever()
-                .HasDefaultValue("en-US")
-                .HasColumnName("locale");
-            entity.Property(e => e.LastLoginAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("lastLoginAt");
-            entity.Property(e => e.IsActive)
-                .ValueGeneratedNever()
-                .HasDefaultValue(true)
-                .HasColumnName("isActive");
-            entity.Property(e => e.ReactivatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("reactivatedAt");
-            entity.Property(e => e.LastActiveAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("lastActiveAt");
-            entity.Property(e => e.IsBootstrapAdmin).HasColumnName("isBootstrapAdmin");
-        });
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("teamIds");
 
-        modelBuilder.Entity<InstanceSetup>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("InstanceSetup_pkey");
-
-            entity.ToTable("InstanceSetup");
-
-            entity.Property(e => e.Id)
-                .ValueGeneratedNever()
-                .HasDefaultValue("instance")
-                .HasColumnName("id");
-            entity.Property(e => e.CompletedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("completedAt");
-        });
-
-        modelBuilder.Entity<Segment>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("Segment_pkey");
-
-            entity.ToTable("Segment");
-
-            entity.HasIndex(e => e.WorkspaceId, "Segment_workspaceId_idx");
-
-            entity.HasIndex(e => new { e.WorkspaceId, e.Title }, "Segment_workspaceId_title_key").IsUnique();
-
-            entity.HasIndex(e => new { e.DirectoryId, e.Title }, "Segment_directoryId_title_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.Title).HasColumnName("title");
-            entity.Property(e => e.Description).HasColumnName("description");
-            entity.Property(e => e.IsPrivate)
-                .ValueGeneratedNever()
-                .HasDefaultValue(true)
-                .HasColumnName("isPrivate");
-            entity.Property(e => e.Filters)
-                .ValueGeneratedNever()
-                .HasDefaultValue("[]")
-                .HasColumnType("jsonb")
-                .HasColumnName("filters");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-            entity.Property(e => e.DirectoryId).HasColumnName("directoryId");
-
-            entity.HasOne(d => d.Workspace).WithMany(p => p.Segments)
-                .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("Segment_workspaceId_fkey");
-
-            entity.HasOne(d => d.Directory).WithMany(p => p.Segments)
-                .HasForeignKey(d => d.DirectoryId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("Segment_directoryId_fkey");
-        });
-
-        modelBuilder.Entity<Language>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("Language_pkey");
-
-            entity.ToTable("Language");
-
-            entity.HasIndex(e => new { e.WorkspaceId, e.Code }, "Language_workspaceId_code_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.Code).HasColumnName("code");
-            entity.Property(e => e.Alias).HasColumnName("alias");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-
-            entity.HasOne(d => d.Workspace).WithMany(p => p.Languages)
-                .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("Language_workspaceId_fkey");
-        });
-
-        modelBuilder.Entity<SurveyLanguage>(entity =>
-        {
-            entity.HasKey(e => new { e.LanguageId, e.SurveyId }).HasName("SurveyLanguage_pkey");
-
-            entity.ToTable("SurveyLanguage");
-
-            entity.HasIndex(e => e.SurveyId, "SurveyLanguage_surveyId_idx");
-
-            entity.Property(e => e.LanguageId).HasColumnName("languageId");
-            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
-            entity.Property(e => e.Default)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("default");
-            entity.Property(e => e.Enabled)
-                .ValueGeneratedNever()
-                .HasDefaultValue(true)
-                .HasColumnName("enabled");
-
-            entity.HasOne(d => d.Language).WithMany(p => p.SurveyLanguages)
-                .HasForeignKey(d => d.LanguageId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("SurveyLanguage_languageId_fkey");
-
-            entity.HasOne(d => d.Survey).WithMany(p => p.Languages)
-                .HasForeignKey(d => d.SurveyId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("SurveyLanguage_surveyId_fkey");
-        });
-
-        modelBuilder.Entity<EmbeddedData>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("EmbeddedData_pkey");
-
-            entity.ToTable("EmbeddedData");
-
-            entity.HasIndex(e => e.SurveyId, "EmbeddedData_surveyId_idx");
-
-            entity.HasIndex(e => new { e.WorkspaceId, e.Key }, "EmbeddedData_workspaceId_key_key").IsUnique();
-
-            entity.HasAlternateKey(e => new { e.Id, e.WorkspaceId }).HasName("EmbeddedData_id_workspaceId_key");
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.Key).HasColumnName("key");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.Description).HasColumnName("description");
-            entity.Property(e => e.Source).HasColumnName("source");
-            entity.Property(e => e.DataType)
-                .ValueGeneratedNever()
-                .HasDefaultValue(EmbeddedDataType.String)
-                .HasColumnName("dataType");
-            entity.Property(e => e.DefaultValue)
-                .HasColumnType("jsonb")
-                .HasColumnName("defaultValue");
-            entity.Property(e => e.Locked)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("locked");
-            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-
-            entity.HasOne(d => d.Survey).WithMany(p => p.EmbeddedData)
-                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
-                .HasForeignKey(d => new { d.SurveyId, d.WorkspaceId })
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("EmbeddedData_surveyId_workspaceId_fkey");
-
-            entity.HasOne(d => d.Workspace).WithMany(p => p.EmbeddedData)
-                .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("EmbeddedData_workspaceId_fkey");
-        });
-
-        modelBuilder.Entity<SurveyEmbeddedData>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("SurveyEmbeddedData_pkey");
-
-            entity.ToTable("SurveyEmbeddedData");
-
-            entity.HasIndex(e => e.EmbeddedDataId, "SurveyEmbeddedData_embeddedDataId_idx");
-
-            entity.HasIndex(e => new { e.SurveyId, e.Order }, "SurveyEmbeddedData_surveyId_order_idx");
-
-            entity.HasIndex(e => new { e.SurveyId, e.EmbeddedDataId }, "SurveyEmbeddedData_surveyId_embeddedDataId_key").IsUnique();
-
-            entity.HasIndex(e => new { e.SurveyId, e.StorageKey }, "SurveyEmbeddedData_surveyId_storageKey_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
-            entity.Property(e => e.EmbeddedDataId).HasColumnName("embeddedDataId");
-            entity.Property(e => e.StorageKey).HasColumnName("storageKey");
-            entity.Property(e => e.Order).HasColumnName("order");
-
-            entity.HasOne(d => d.Survey).WithMany(p => p.EmbeddedDataLinks)
-                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
-                .HasForeignKey(d => new { d.SurveyId, d.WorkspaceId })
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("SurveyEmbeddedData_surveyId_workspaceId_fkey");
-
-            entity.HasOne(d => d.EmbeddedData).WithMany(p => p.SurveyLinks)
-                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
-                .HasForeignKey(d => new { d.EmbeddedDataId, d.WorkspaceId })
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("SurveyEmbeddedData_embeddedDataId_workspaceId_fkey");
-        });
-
-        modelBuilder.Entity<Team>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("Team_pkey");
-
-            entity.ToTable("Team");
-
-            entity.HasIndex(e => new { e.OrganizationId, e.Name }, "Team_organizationId_name_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
-            entity.Property(e => e.DashboardLimited)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("dashboardLimited");
-
-            entity.HasOne(d => d.Organization).WithMany(p => p.Teams)
+            entity.HasOne(d => d.Organization).WithMany(p => p.Invites)
                 .HasForeignKey(d => d.OrganizationId)
                 .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("Team_organizationId_fkey");
-        });
+                .HasConstraintName("Invite_organizationId_fkey");
 
-        modelBuilder.Entity<TeamDashboard>(entity =>
-        {
-            entity.HasKey(e => new { e.TeamId, e.DashboardId }).HasName("TeamDashboard_pkey");
-
-            entity.ToTable("TeamDashboard");
-
-            entity.HasIndex(e => e.DashboardId, "TeamDashboard_dashboardId_idx");
-
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.TeamId).HasColumnName("teamId");
-            entity.Property(e => e.DashboardId).HasColumnName("dashboardId");
-
-            entity.HasOne(d => d.Team).WithMany(p => p.DashboardLimits)
-                .HasForeignKey(d => d.TeamId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("TeamDashboard_teamId_fkey");
-
-            entity.HasOne(d => d.Dashboard).WithMany(p => p.TeamLimits)
-                .HasForeignKey(d => d.DashboardId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("TeamDashboard_dashboardId_fkey");
-        });
-
-        modelBuilder.Entity<TeamUser>(entity =>
-        {
-            entity.HasKey(e => new { e.TeamId, e.UserId }).HasName("TeamUser_pkey");
-
-            entity.ToTable("TeamUser");
-
-            entity.HasIndex(e => e.UserId, "TeamUser_userId_idx");
-
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.TeamId).HasColumnName("teamId");
-            entity.Property(e => e.UserId).HasColumnName("userId");
-            entity.Property(e => e.Role).HasColumnName("role");
-
-            entity.HasOne(d => d.Team).WithMany(p => p.TeamUsers)
-                .HasForeignKey(d => d.TeamId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("TeamUser_teamId_fkey");
-
-            entity.HasOne(d => d.User).WithMany(p => p.TeamUsers)
-                .HasForeignKey(d => d.UserId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("TeamUser_userId_fkey");
-        });
-
-        modelBuilder.Entity<WorkspaceTeam>(entity =>
-        {
-            entity.HasKey(e => new { e.WorkspaceId, e.TeamId }).HasName("WorkspaceTeam_pkey");
-
-            entity.ToTable("WorkspaceTeam");
-
-            entity.HasIndex(e => e.TeamId, "WorkspaceTeam_teamId_idx");
-
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-            entity.Property(e => e.TeamId).HasColumnName("teamId");
-            entity.Property(e => e.Permission)
-                .ValueGeneratedNever()
-                .HasDefaultValue(WorkspaceTeamPermission.Read)
-                .HasColumnName("permission");
-
-            entity.HasOne(d => d.Workspace).WithMany(p => p.WorkspaceTeams)
-                .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("WorkspaceTeam_workspaceId_fkey");
-
-            entity.HasOne(d => d.Team).WithMany(p => p.WorkspaceTeams)
-                .HasForeignKey(d => d.TeamId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("WorkspaceTeam_teamId_fkey");
-        });
-
-        modelBuilder.Entity<Chart>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("Chart_pkey");
-
-            entity.ToTable("Chart");
-
-            entity.HasIndex(e => new { e.WorkspaceId, e.CreatedAt }, "Chart_workspaceId_created_at_idx");
-
-            entity.HasIndex(e => e.FeedbackDirectoryId, "Chart_feedbackDirectoryId_idx");
-
-            entity.HasIndex(e => new { e.WorkspaceId, e.Name }, "Chart_workspaceId_name_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.Type).HasColumnName("type");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-            entity.Property(e => e.Query)
-                .ValueGeneratedNever()
-                .HasDefaultValue("{}")
-                .HasColumnType("jsonb")
-                .HasColumnName("query");
-            entity.Property(e => e.Config)
-                .ValueGeneratedNever()
-                .HasDefaultValue("{}")
-                .HasColumnType("jsonb")
-                .HasColumnName("config");
-            entity.Property(e => e.CreatedBy).HasColumnName("createdBy");
-            entity.Property(e => e.FeedbackDirectoryId).HasColumnName("feedbackDirectoryId");
-
-            entity.HasOne(d => d.Workspace).WithMany(p => p.Charts)
-                .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("Chart_workspaceId_fkey");
-
-            entity.HasOne(d => d.Creator).WithMany(p => p.Charts)
-                .HasForeignKey(d => d.CreatedBy)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("Chart_createdBy_fkey");
-
-            entity.HasOne(d => d.FeedbackDirectory).WithMany(p => p.Charts)
-                .HasForeignKey(d => d.FeedbackDirectoryId)
+            entity.HasOne(d => d.Creator).WithMany(p => p.InvitesCreated)
+                .HasForeignKey(d => d.CreatorId)
                 .OnDelete(DeleteBehavior.Restrict)
-                .HasConstraintName("Chart_feedbackDirectoryId_fkey");
-        });
+                .HasConstraintName("Invite_creatorId_fkey");
 
-        modelBuilder.Entity<EmbeddedFieldLabel>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("EmbeddedFieldLabel_pkey");
-
-            entity.ToTable("EmbeddedFieldLabel");
-
-            entity.HasIndex(e => new { e.WorkspaceId, e.Key }, "EmbeddedFieldLabel_workspaceId_key_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-            entity.Property(e => e.Key).HasColumnName("key");
-            entity.Property(e => e.Label).HasColumnName("label");
-
-            entity.HasOne(d => d.Workspace).WithMany(p => p.EmbeddedFieldLabels)
-                .HasForeignKey(d => d.WorkspaceId)
+            entity.HasOne(d => d.Acceptor).WithMany(p => p.InvitesAccepted)
+                .HasForeignKey(d => d.AcceptorId)
                 .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("EmbeddedFieldLabel_workspaceId_fkey");
+                .HasConstraintName("Invite_acceptorId_fkey");
         });
 
-        modelBuilder.Entity<Dashboard>(entity =>
+        modelBuilder.Entity<OutboundEmailAudit>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("Dashboard_pkey");
+            entity.HasKey(e => e.Id).HasName("OutboundEmailAudit_pkey");
 
-            entity.ToTable("Dashboard");
+            entity.ToTable("OutboundEmailAudit");
 
-            entity.HasIndex(e => new { e.WorkspaceId, e.CreatedAt }, "Dashboard_workspaceId_created_at_idx");
+            entity.HasIndex(e => new { e.Environment, e.CreatedAt, e.Id }, "OutboundEmailAudit_environment_createdAt_id_idx");
 
-            entity.HasIndex(e => new { e.WorkspaceId, e.Name }, "Dashboard_workspaceId_name_key").IsUnique();
+            entity.HasIndex(e => new { e.OrganizationId, e.CreatedAt, e.Id }, "OutboundEmailAudit_organizationId_createdAt_id_idx");
+
+            entity.HasIndex(e => new { e.SurveyId, e.CreatedAt, e.Id }, "OutboundEmailAudit_surveyId_createdAt_id_idx");
+
+            entity.HasIndex(e => new { e.ResponseId, e.CreatedAt, e.Id }, "OutboundEmailAudit_responseId_createdAt_id_idx");
+
+            entity.HasIndex(e => new { e.ActorUserId, e.CreatedAt, e.Id }, "OutboundEmailAudit_actorUserId_createdAt_id_idx");
+
+            entity.HasIndex(e => new { e.ConfiguredByUserId, e.CreatedAt, e.Id }, "OutboundEmailAudit_configuredByUserId_createdAt_id_idx");
+
+            entity.HasIndex(e => new { e.ActorUserHash, e.CreatedAt, e.Id }, "OutboundEmailAudit_actorUserHash_createdAt_id_idx");
+
+            entity.HasIndex(e => new { e.ConfiguredByUserHash, e.CreatedAt, e.Id }, "OutboundEmailAudit_configuredByUserHash_createdAt_id_idx");
+
+            entity.HasIndex(e => new { e.RecipientMac, e.CreatedAt, e.Id }, "OutboundEmailAudit_recipientMac_createdAt_id_idx");
+
+            entity.HasIndex(e => e.SesMessageHash, "OutboundEmailAudit_sesMessageHash_idx");
+
+            entity.HasIndex(e => new { e.Status, e.CreatedAt, e.Id }, "OutboundEmailAudit_status_createdAt_id_idx");
+
+            entity.HasIndex(e => new { e.ContentExpiresAt, e.Id }, "OutboundEmailAudit_contentExpiresAt_id_idx");
+
+            entity.HasIndex(e => new { e.ExpiresAt, e.Id }, "OutboundEmailAudit_expiresAt_id_idx");
+
+            entity.HasIndex(e => new { e.ErasureRequestedAt, e.Id }, "OutboundEmailAudit_erasureRequestedAt_id_idx");
+
+            entity.HasIndex(e => new { e.ContentDeleteRetryAt, e.Id }, "OutboundEmailAudit_contentDeleteRetryAt_id_idx");
 
             entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
+                .HasValueGenerator<UuidV4StringGenerator>()
                 .HasColumnName("id");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
+                .HasColumnName("createdAt");
             entity.Property(e => e.UpdatedAt)
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-            entity.Property(e => e.CreatedBy).HasColumnName("createdBy");
-            entity.Property(e => e.Filters)
-                .ValueGeneratedNever()
-                .HasDefaultValue("[]")
-                .HasColumnType("jsonb")
-                .HasColumnName("filters");
-
-            entity.HasOne(d => d.Workspace).WithMany(p => p.Dashboards)
-                .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("Dashboard_workspaceId_fkey");
-
-            entity.HasOne(d => d.Creator).WithMany(p => p.Dashboards)
-                .HasForeignKey(d => d.CreatedBy)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("Dashboard_createdBy_fkey");
-        });
-
-        modelBuilder.Entity<DashboardPage>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("DashboardPage_pkey");
-
-            entity.ToTable("DashboardPage");
-
-            entity.HasIndex(e => new { e.DashboardId, e.Order }, "DashboardPage_dashboardId_order_idx");
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnName("updatedAt");
+            entity.Property(e => e.ExpiresAt)
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
+                .HasColumnName("expiresAt");
+            entity.Property(e => e.ContentExpiresAt)
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.DashboardId).HasColumnName("dashboardId");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.Order)
+                .HasColumnName("contentExpiresAt");
+            entity.Property(e => e.Environment).HasColumnName("environment");
+            entity.Property(e => e.EmailType).HasColumnName("emailType");
+            entity.Property(e => e.Trigger).HasColumnName("trigger");
+            entity.Property(e => e.ActorKind).HasColumnName("actorKind");
+            entity.Property(e => e.ActorUserId).HasColumnName("actorUserId");
+            entity.Property(e => e.ConfiguredByUserId).HasColumnName("configuredByUserId");
+            entity.Property(e => e.ActorUserHash).HasColumnName("actorUserHash");
+            entity.Property(e => e.ConfiguredByUserHash).HasColumnName("configuredByUserHash");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
+            entity.Property(e => e.ResponseId).HasColumnName("responseId");
+            entity.Property(e => e.FollowUpId).HasColumnName("followUpId");
+            entity.Property(e => e.WorkflowId).HasColumnName("workflowId");
+            entity.Property(e => e.WorkflowRunId).HasColumnName("workflowRunId");
+            entity.Property(e => e.InviteId).HasColumnName("inviteId");
+            entity.Property(e => e.RecipientMac).HasColumnName("recipientMac");
+            entity.Property(e => e.SesMessageHash).HasColumnName("sesMessageHash");
+            entity.Property(e => e.SnapshotKey).HasColumnName("snapshotKey");
+            entity.Property(e => e.SnapshotSha256).HasColumnName("snapshotSha256");
+            entity.Property(e => e.Status)
                 .ValueGeneratedNever()
-                .HasDefaultValue(0)
-                .HasColumnName("order");
-            entity.Property(e => e.TeamLimited)
+                .HasDefaultValue("prepared")
+                .HasColumnName("status");
+            entity.Property(e => e.StatusRecordedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("statusRecordedAt");
+            entity.Property(e => e.AuditGap)
                 .ValueGeneratedNever()
                 .HasDefaultValue(false)
-                .HasColumnName("teamLimited");
-
-            entity.HasOne(d => d.Dashboard).WithMany(p => p.Pages)
-                .HasForeignKey(d => d.DashboardId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("DashboardPage_dashboardId_fkey");
+                .HasColumnName("auditGap");
+            entity.Property(e => e.ErasureRequestedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("erasureRequestedAt");
+            entity.Property(e => e.ErasedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("erasedAt");
+            entity.Property(e => e.ContentDeleteRetryAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("contentDeleteRetryAt");
+            entity.Property(e => e.ContentDeleteFailures)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("contentDeleteFailures");
         });
 
-        modelBuilder.Entity<DashboardPageTeam>(entity =>
+        modelBuilder.Entity<OutboundEmailAuditErasureIntent>(entity =>
         {
-            entity.HasKey(e => new { e.PageId, e.TeamId }).HasName("DashboardPageTeam_pkey");
+            entity.HasKey(e => e.Id).HasName("OutboundEmailAuditErasureIntent_pkey");
 
-            entity.ToTable("DashboardPageTeam");
+            entity.ToTable("OutboundEmailAuditErasureIntent");
 
-            entity.HasIndex(e => e.TeamId, "DashboardPageTeam_teamId_idx");
+            entity.HasIndex(e => e.UserId, "OutboundEmailAuditErasureIntent_userId_idx");
 
+            entity.HasIndex(e => new { e.RecipientMac, e.ActivatedAt }, "OutboundEmailAuditErasureIntent_recipientMac_activatedAt_idx");
+
+            entity.HasIndex(e => new { e.UserHash, e.ActivatedAt }, "OutboundEmailAuditErasureIntent_userHash_activatedAt_idx");
+
+            entity.HasIndex(e => new { e.CheckedAt, e.Id }, "OutboundEmailAuditErasureIntent_checkedAt_id_idx");
+
+            entity.HasIndex(e => e.ExpiresAt, "OutboundEmailAuditErasureIntent_expiresAt_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<UuidV4StringGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.UserId).HasColumnName("userId");
+            entity.Property(e => e.UserHash).HasColumnName("userHash");
+            entity.Property(e => e.RecipientMac).HasColumnName("recipientMac");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+            entity.Property(e => e.ActivatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("activatedAt");
+            entity.Property(e => e.CheckedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("checkedAt");
+            entity.Property(e => e.ExpiresAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("expiresAt");
+        });
+
+        modelBuilder.Entity<Response>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("Response_pkey");
+
+            entity.ToTable("Response");
+
+            entity.HasIndex(e => e.DisplayId, "Response_displayId_key").IsUnique();
+
+            entity.HasIndex(e => e.InviteId, "Response_inviteId_key").IsUnique();
+
+            entity.HasIndex(e => e.CreatedAt, "Response_created_at_idx");
+
+            entity.HasIndex(e => new { e.CreatedAt, e.Id }, "Response_created_at_id_idx");
+
+            entity.HasIndex(e => new { e.SurveyId, e.CreatedAt }, "Response_surveyId_created_at_idx");
+
+            entity.HasIndex(e => new { e.SurveyId, e.CreatedAt, e.Id }, "Response_surveyId_created_at_id_idx");
+
+            entity.HasIndex(e => new { e.ContactId, e.CreatedAt }, "Response_contactId_created_at_idx");
+
+            entity.HasIndex(e => new { e.ContactId, e.CreatedAt, e.Id }, "Response_contactId_created_at_id_idx");
+
+            entity.HasIndex(e => new { e.DistributionId, e.CreatedAt }, "Response_distributionId_created_at_idx");
+
+            entity.HasIndex(e => new { e.SurveyId, e.Finished }, "Response_surveyId_finished_idx");
+
+            entity.HasIndex(e => new { e.SurveyId, e.SingleUseId }, "Response_surveyId_singleUseId_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("created_at");
-            entity.Property(e => e.PageId).HasColumnName("pageId");
-            entity.Property(e => e.TeamId).HasColumnName("teamId");
+            entity.Property(e => e.UpdatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Finished)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("finished");
+            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
+            entity.Property(e => e.ContactId).HasColumnName("contactId");
+            entity.Property(e => e.EndingId).HasColumnName("endingId");
+            entity.Property(e => e.Data)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{}")
+                .HasColumnType("jsonb")
+                .HasColumnName("data");
+            entity.Property(e => e.Variables)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{}")
+                .HasColumnType("jsonb")
+                .HasColumnName("variables");
+            entity.Property(e => e.Ttc)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{}")
+                .HasColumnType("jsonb")
+                .HasColumnName("ttc");
+            entity.Property(e => e.Meta)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{}")
+                .HasColumnType("jsonb")
+                .HasColumnName("meta");
+            entity.Property(e => e.IngestFlags)
+                .HasColumnType("jsonb")
+                .HasColumnName("ingest_flags");
+            entity.Property(e => e.CalBookings)
+                .HasColumnType("jsonb")
+                .HasColumnName("cal_bookings_by_question_id");
+            entity.Property(e => e.Outcome).HasColumnName("outcome");
+            entity.Property(e => e.NotShown)
+                .HasColumnType("jsonb")
+                .HasColumnName("not_shown");
+            entity.Property(e => e.ContactAttributes)
+                .HasColumnType("jsonb")
+                .HasColumnName("contactAttributes");
+            entity.Property(e => e.SingleUseId).HasColumnName("singleUseId");
+            entity.Property(e => e.Language).HasColumnName("language");
+            entity.Property(e => e.DisplayId).HasColumnName("displayId");
+            entity.Property(e => e.InviteId).HasColumnName("inviteId");
+            entity.Property(e => e.DistributionId).HasColumnName("distributionId");
 
-            entity.HasOne(d => d.Page).WithMany(p => p.TeamLimits)
-                .HasForeignKey(d => d.PageId)
+            entity.HasOne(d => d.Survey).WithMany(p => p.Responses)
+                .HasForeignKey(d => d.SurveyId)
                 .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("DashboardPageTeam_pageId_fkey");
+                .HasConstraintName("Response_surveyId_fkey");
 
-            entity.HasOne(d => d.Team).WithMany(p => p.PageLimits)
-                .HasForeignKey(d => d.TeamId)
+            entity.HasOne(d => d.Contact).WithMany(p => p.Responses)
+                .HasForeignKey(d => d.ContactId)
                 .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("DashboardPageTeam_teamId_fkey");
+                .HasConstraintName("Response_contactId_fkey");
+
+            entity.HasOne(d => d.Display).WithOne(p => p.Response)
+                .HasForeignKey<Response>(d => d.DisplayId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("Response_displayId_fkey");
+
+            entity.HasOne(d => d.Invite).WithOne(p => p.Response)
+                .HasForeignKey<Response>(d => d.InviteId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Response_inviteId_fkey");
+
+            entity.HasOne(d => d.Distribution).WithMany(p => p.Responses)
+                .HasForeignKey(d => d.DistributionId)
+                .OnDelete(DeleteBehavior.ClientNoAction)
+                .HasConstraintName("Response_distributionId_fkey");
         });
 
-        modelBuilder.Entity<DashboardWidget>(entity =>
+        modelBuilder.Entity<Tag>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("DashboardWidget_pkey");
+            entity.HasKey(e => e.Id).HasName("Tag_pkey");
 
-            entity.ToTable("DashboardWidget");
+            entity.ToTable("Tag");
 
-            entity.HasIndex(e => new { e.DashboardId, e.Order }, "DashboardWidget_dashboardId_order_idx");
+            entity.HasIndex(e => e.WorkspaceId, "Tag_workspaceId_idx");
 
-            entity.HasIndex(e => e.ChartId, "DashboardWidget_chartId_idx");
-
-            entity.HasIndex(e => new { e.PageId, e.ChartId }, "DashboardWidget_pageId_chartId_key").IsUnique();
+            entity.HasIndex(e => new { e.WorkspaceId, e.Name }, "Tag_workspaceId_name_key").IsUnique();
 
             entity.Property(e => e.Id)
                 .HasValueGenerator<CuidGenerator>()
@@ -3383,92 +3490,35 @@ public partial class FormbricksContext : DbContext
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("updated_at");
-            entity.Property(e => e.DashboardId).HasColumnName("dashboardId");
-            entity.Property(e => e.PageId).HasColumnName("pageId");
-            entity.Property(e => e.Kind)
-                .ValueGeneratedNever()
-                .HasDefaultValue(DashboardWidgetKind.Chart)
-                .HasColumnName("kind");
-            entity.Property(e => e.ChartId).HasColumnName("chartId");
-            entity.Property(e => e.Content)
-                .HasColumnType("jsonb")
-                .HasColumnName("content");
-            entity.Property(e => e.Layout)
-                .ValueGeneratedNever()
-                .HasDefaultValue("{\"x\":0,\"y\":0,\"w\":4,\"h\":12}")
-                .HasColumnType("jsonb")
-                .HasColumnName("layout");
-            entity.Property(e => e.Order)
-                .ValueGeneratedNever()
-                .HasDefaultValue(0)
-                .HasColumnName("order");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
 
-            entity.HasOne(d => d.Dashboard).WithMany(p => p.Widgets)
-                .HasForeignKey(d => d.DashboardId)
+            entity.HasOne(d => d.Workspace).WithMany(p => p.Tags)
+                .HasForeignKey(d => d.WorkspaceId)
                 .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("DashboardWidget_dashboardId_fkey");
-
-            entity.HasOne(d => d.Page).WithMany(p => p.Widgets)
-                .HasForeignKey(d => d.PageId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("DashboardWidget_pageId_fkey");
-
-            entity.HasOne(d => d.Chart).WithMany(p => p.Widgets)
-                .HasForeignKey(d => d.ChartId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("DashboardWidget_chartId_fkey");
+                .HasConstraintName("Tag_workspaceId_fkey");
         });
 
-        modelBuilder.Entity<DeletionCleanup>(entity =>
+        modelBuilder.Entity<TagsOnResponses>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("DeletionCleanup_pkey");
+            entity.HasKey(e => new { e.ResponseId, e.TagId }).HasName("TagsOnResponses_pkey");
 
-            entity.ToTable("DeletionCleanup");
+            entity.ToTable("TagsOnResponses");
 
-            entity.HasIndex(e => e.NextAttemptAt, "DeletionCleanup_nextAttemptAt_idx");
+            entity.HasIndex(e => new { e.TagId, e.ResponseId }, "TagsOnResponses_tagId_responseId_idx");
 
-            entity.HasIndex(e => new { e.OrganizationId, e.CreatedAt }, "DeletionCleanup_organizationId_created_at_idx");
+            entity.Property(e => e.ResponseId).HasColumnName("responseId");
+            entity.Property(e => e.TagId).HasColumnName("tagId");
 
-            entity.Property(e => e.Id)
-                .HasValueGenerator<Cuid2Generator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.Kind).HasColumnName("kind");
-            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
-            entity.Property(e => e.TenantIds)
-                .ValueGeneratedNever()
-                .HasDefaultValue(new List<string>())
-                .HasColumnName("tenantIds");
-            entity.Property(e => e.ResponseIds)
-                .ValueGeneratedNever()
-                .HasDefaultValue(new List<string>())
-                .HasColumnName("responseIds");
-            entity.Property(e => e.FileKeys)
-                .ValueGeneratedNever()
-                .HasDefaultValue(new List<string>())
-                .HasColumnName("fileKeys");
-            entity.Property(e => e.Attempts)
-                .ValueGeneratedNever()
-                .HasDefaultValue(0)
-                .HasColumnName("attempts");
-            entity.Property(e => e.NextAttemptAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("nextAttemptAt");
-            entity.Property(e => e.LastError).HasColumnName("lastError");
+            entity.HasOne(d => d.Response).WithMany(p => p.Tags)
+                .HasForeignKey(d => d.ResponseId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("TagsOnResponses_responseId_fkey");
+
+            entity.HasOne(d => d.Tag).WithMany(p => p.Responses)
+                .HasForeignKey(d => d.TagId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("TagsOnResponses_tagId_fkey");
         });
 
         modelBuilder.Entity<AttachmentExport>(entity =>
@@ -3551,515 +3601,6 @@ public partial class FormbricksContext : DbContext
                 .HasForeignKey(d => d.RequestedById)
                 .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("AttachmentExport_requestedById_fkey");
-        });
-
-        modelBuilder.Entity<FeedbackSource>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("FeedbackSource_pkey");
-
-            entity.ToTable("FeedbackSource");
-
-            entity.HasIndex(e => e.Type, "FeedbackSource_type_idx");
-
-            entity.HasIndex(e => new { e.FeedbackDirectoryId, e.WorkspaceId }, "FeedbackSource_feedbackDirectoryId_workspaceId_idx");
-
-            entity.HasAlternateKey(e => new { e.Id, e.WorkspaceId }).HasName("FeedbackSource_id_workspaceId_key");
-
-            entity.HasIndex(e => new { e.WorkspaceId, e.Name }, "FeedbackSource_workspaceId_name_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.Type).HasColumnName("type");
-            entity.Property(e => e.Status)
-                .ValueGeneratedNever()
-                .HasDefaultValue(FeedbackSourceStatus.Active)
-                .HasColumnName("status");
-            entity.Property(e => e.ImportMode)
-                .ValueGeneratedNever()
-                .HasDefaultValue(FeedbackSourceImportMode.CompletedOnly)
-                .HasColumnName("import_mode");
-            entity.Property(e => e.ElementScope)
-                .ValueGeneratedNever()
-                .HasDefaultValue(FeedbackSourceElementScope.Specific)
-                .HasColumnName("elementScope");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-            entity.Property(e => e.FeedbackDirectoryId).HasColumnName("feedbackDirectoryId");
-            entity.Property(e => e.LastSyncAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("last_sync_at");
-            entity.Property(e => e.CreatedBy).HasColumnName("created_by");
-
-            entity.HasOne(d => d.Workspace).WithMany(p => p.FeedbackSources)
-                .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("FeedbackSource_workspaceId_fkey");
-
-            entity.HasOne(d => d.FeedbackDirectory).WithMany(p => p.FeedbackSources)
-                .HasForeignKey(d => d.FeedbackDirectoryId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("FeedbackSource_feedbackDirectoryId_fkey");
-
-            entity.HasOne(d => d.Creator).WithMany(p => p.FeedbackSources)
-                .HasForeignKey(d => d.CreatedBy)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("FeedbackSource_created_by_fkey");
-
-            entity.HasOne(d => d.FeedbackDirectoryWorkspace).WithMany(p => p.FeedbackSources)
-                .HasForeignKey(d => new { d.FeedbackDirectoryId, d.WorkspaceId })
-                .OnDelete(DeleteBehavior.NoAction)
-                .HasConstraintName("FeedbackSource_feedbackDirectoryId_workspaceId_fkey");
-        });
-
-        modelBuilder.Entity<FeedbackSourceFormbricksMapping>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("FeedbackSourceFormbricksMapping_pkey");
-
-            entity.ToTable("FeedbackSourceFormbricksMapping");
-
-            entity.HasIndex(e => new { e.WorkspaceId, e.SurveyId }, "FeedbackSourceFormbricksMapping_workspaceId_surveyId_idx");
-
-            entity.HasIndex(e => e.SurveyId, "FeedbackSourceFormbricksMapping_surveyId_idx");
-
-            entity.HasIndex(e => new { e.WorkspaceId, e.FeedbackSourceId, e.SurveyId, e.ElementId }, "FeedbackSourceFormbricksMapping_workspaceId_feedbackSourceId_su").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.FeedbackSourceId).HasColumnName("feedback_source_id");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
-            entity.Property(e => e.ElementId).HasColumnName("elementId");
-            entity.Property(e => e.HubFieldType).HasColumnName("hubFieldType");
-            entity.Property(e => e.CustomFieldLabel).HasColumnName("custom_field_label");
-
-            entity.HasOne(d => d.FeedbackSource).WithMany(p => p.FormbricksMappings)
-                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
-                .HasForeignKey(d => new { d.FeedbackSourceId, d.WorkspaceId })
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("FeedbackSourceFormbricksMapping_feedbackSourceId_workspaceId_fk");
-
-            entity.HasOne(d => d.Survey).WithMany(p => p.FeedbackSourceMappings)
-                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
-                .HasForeignKey(d => new { d.SurveyId, d.WorkspaceId })
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("FeedbackSourceFormbricksMapping_surveyId_workspaceId_fkey");
-        });
-
-        modelBuilder.Entity<FeedbackSourceFieldMapping>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("FeedbackSourceFieldMapping_pkey");
-
-            entity.ToTable("FeedbackSourceFieldMapping");
-
-            entity.HasIndex(e => new { e.WorkspaceId, e.FeedbackSourceId, e.SourceFieldId, e.TargetFieldId }, "FeedbackSourceFieldMapping_workspaceId_feedbackSourceId_sourceF").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.FeedbackSourceId).HasColumnName("feedback_source_id");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-            entity.Property(e => e.SourceFieldId).HasColumnName("source_field_id");
-            entity.Property(e => e.TargetFieldId).HasColumnName("target_field_id");
-            entity.Property(e => e.StaticValue).HasColumnName("static_value");
-
-            entity.HasOne(d => d.FeedbackSource).WithMany(p => p.FieldMappings)
-                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
-                .HasForeignKey(d => new { d.FeedbackSourceId, d.WorkspaceId })
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("FeedbackSourceFieldMapping_feedbackSourceId_workspaceId_fkey");
-        });
-
-        modelBuilder.Entity<ContactDirectory>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("ContactDirectory_pkey");
-
-            entity.ToTable("ContactDirectory");
-
-            entity.HasIndex(e => new { e.OrganizationId, e.Name }, "ContactDirectory_organizationId_name_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.MatchingKey).HasColumnName("matchingKey");
-            entity.Property(e => e.IsArchived)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("isArchived");
-            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
-
-            entity.HasOne(d => d.Organization).WithMany(p => p.ContactDirectories)
-                .HasForeignKey(d => d.OrganizationId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("ContactDirectory_organizationId_fkey");
-        });
-
-        modelBuilder.Entity<FeedbackDirectory>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("FeedbackDirectory_pkey");
-
-            entity.ToTable("FeedbackDirectory");
-
-            entity.HasIndex(e => new { e.OrganizationId, e.Name }, "FeedbackDirectory_organizationId_name_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.IsArchived)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("isArchived");
-            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
-            entity.Property(e => e.ViewerAccessJoin)
-                .ValueGeneratedNever()
-                .HasDefaultValue(DashboardViewerAccessJoin.All)
-                .HasColumnName("viewerAccessJoin");
-
-            entity.HasOne(d => d.Organization).WithMany(p => p.FeedbackDirectories)
-                .HasForeignKey(d => d.OrganizationId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("FeedbackDirectory_organizationId_fkey");
-        });
-
-        modelBuilder.Entity<FeedbackDirectoryViewerCondition>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("FeedbackDirectoryViewerCondition_pkey");
-
-            entity.ToTable("FeedbackDirectoryViewerCondition");
-
-            entity.HasIndex(e => new { e.FeedbackDirectoryId, e.Order }, "FeedbackDirectoryViewerCondition_feedbackDirectoryId_order_idx");
-
-            entity.HasIndex(e => e.AttributeKeyId, "FeedbackDirectoryViewerCondition_attributeKeyId_idx");
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.FeedbackDirectoryId).HasColumnName("feedbackDirectoryId");
-            entity.Property(e => e.Field).HasColumnName("field");
-            entity.Property(e => e.AttributeKeyId).HasColumnName("attributeKeyId");
-            entity.Property(e => e.Order)
-                .ValueGeneratedNever()
-                .HasDefaultValue(0)
-                .HasColumnName("order");
-
-            entity.HasOne(d => d.FeedbackDirectory).WithMany(p => p.ViewerAccessConditions)
-                .HasForeignKey(d => d.FeedbackDirectoryId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("FeedbackDirectoryViewerCondition_feedbackDirectoryId_fkey");
-
-            entity.HasOne(d => d.AttributeKey).WithMany(p => p.DashboardViewerAccess)
-                .HasForeignKey(d => d.AttributeKeyId)
-                .OnDelete(DeleteBehavior.ClientNoAction)
-                .HasConstraintName("FeedbackDirectoryViewerCondition_attributeKeyId_fkey");
-        });
-
-        modelBuilder.Entity<FeedbackDirectoryWorkspace>(entity =>
-        {
-            entity.HasKey(e => new { e.FeedbackDirectoryId, e.WorkspaceId }).HasName("FeedbackDirectoryWorkspace_pkey");
-
-            entity.ToTable("FeedbackDirectoryWorkspace");
-
-            entity.HasIndex(e => e.WorkspaceId, "FeedbackDirectoryWorkspace_workspaceId_idx");
-
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.FeedbackDirectoryId).HasColumnName("feedbackDirectoryId");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-
-            entity.HasOne(d => d.FeedbackDirectory).WithMany(p => p.Workspaces)
-                .HasForeignKey(d => d.FeedbackDirectoryId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("FeedbackDirectoryWorkspace_feedbackDirectoryId_fkey");
-
-            entity.HasOne(d => d.Workspace).WithMany(p => p.FeedbackDirectoryWorkspaces)
-                .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("FeedbackDirectoryWorkspace_workspaceId_fkey");
-        });
-
-        modelBuilder.Entity<AuthzedProjectionScopeState>(entity =>
-        {
-            entity.HasKey(e => e.Scope).HasName("AuthzedProjectionScopeState_pkey");
-
-            entity.ToTable("AuthzedProjectionScopeState");
-
-            entity.Property(e => e.Scope).HasColumnName("scope");
-            entity.Property(e => e.ReadyAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("readyAt");
-            entity.Property(e => e.ReadyBy).HasColumnName("readyBy");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updatedAt");
-        });
-
-        modelBuilder.Entity<AuthzedProjectionOutbox>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("AuthzedProjectionOutbox_pkey");
-
-            entity.ToTable("AuthzedProjectionOutbox");
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<UuidV4StringGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.TargetType).HasColumnName("targetType");
-            entity.Property(e => e.PrimaryId).HasColumnName("primaryId");
-            entity.Property(e => e.SecondaryId).HasColumnName("secondaryId");
-            entity.Property(e => e.IsRevocation)
-                .ValueGeneratedNever()
-                .HasDefaultValue(false)
-                .HasColumnName("isRevocation");
-            entity.Property(e => e.Attempts)
-                .ValueGeneratedNever()
-                .HasDefaultValue(0)
-                .HasColumnName("attempts");
-            entity.Property(e => e.PermanentFailures)
-                .ValueGeneratedNever()
-                .HasDefaultValue(0)
-                .HasColumnName("permanentFailures");
-            entity.Property(e => e.AvailableAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("availableAt");
-            entity.Property(e => e.LeasedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("leasedAt");
-            entity.Property(e => e.LeaseExpiresAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("leaseExpiresAt");
-            entity.Property(e => e.LeaseOwner).HasColumnName("leaseOwner");
-            entity.Property(e => e.ProcessedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("processedAt");
-            entity.Property(e => e.DeadLetteredAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("deadLetteredAt");
-            entity.Property(e => e.LastAttemptAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("lastAttemptAt");
-            entity.Property(e => e.LastErrorCode).HasColumnName("lastErrorCode");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("createdAt");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updatedAt");
-        });
-
-        modelBuilder.Entity<OnlineUpgradeState>(entity =>
-        {
-            entity.HasKey(e => e.Release).HasName("OnlineUpgradeState_pkey");
-
-            entity.ToTable("OnlineUpgradeState");
-
-            entity.Property(e => e.Release).HasColumnName("release");
-            entity.Property(e => e.TargetImage).HasColumnName("targetImage");
-            entity.Property(e => e.Phase).HasColumnName("phase");
-            entity.Property(e => e.CompletedPhases)
-                .ValueGeneratedNever()
-                .HasDefaultValue(new List<string>())
-                .HasColumnName("completedPhases");
-            entity.Property(e => e.SurveyCursor).HasColumnName("surveyCursor");
-            entity.Property(e => e.SurveyCount)
-                .ValueGeneratedNever()
-                .HasDefaultValue(0L)
-                .HasColumnName("surveyCount");
-            entity.Property(e => e.BaselineCompletedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("baselineCompletedAt");
-            entity.Property(e => e.ForwardOnlyAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("forwardOnlyAt");
-            entity.Property(e => e.QueuePausedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("queuePausedAt");
-            entity.Property(e => e.QueuePauseDeadlineAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("queuePauseDeadlineAt");
-            entity.Property(e => e.QueueResumedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("queueResumedAt");
-            entity.Property(e => e.ActivatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("activatedAt");
-            entity.Property(e => e.UpdatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updatedAt");
-        });
-
-        modelBuilder.Entity<BrandKit>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("BrandKit_pkey");
-
-            entity.ToTable("BrandKit");
-
-            entity.HasIndex(e => new { e.OrganizationId, e.Name }, "BrandKit_organizationId_name_key").IsUnique();
-
-            entity.Property(e => e.Id)
-                .HasValueGenerator<CuidGenerator>()
-                .HasColumnName("id");
-            entity.Property(e => e.CreatedAt)
-                .HasValueGenerator<UtcNowGenerator>()
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("updated_at");
-            entity.Property(e => e.Name).HasColumnName("name");
-            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
-            entity.Property(e => e.Styling)
-                .ValueGeneratedNever()
-                .HasDefaultValue("{\"allowStyleOverwrite\":true}")
-                .HasColumnType("jsonb")
-                .HasColumnName("styling");
-            entity.Property(e => e.Logo)
-                .HasColumnType("jsonb")
-                .HasColumnName("logo");
-            entity.Property(e => e.CustomCss)
-                .HasColumnType("jsonb")
-                .HasColumnName("customCss");
-            entity.Property(e => e.CustomCssPrevious)
-                .HasColumnType("jsonb")
-                .HasColumnName("customCssPrevious");
-            entity.Property(e => e.FaviconUrl).HasColumnName("faviconUrl");
-            entity.Property(e => e.LinkPreviewImageUrl).HasColumnName("linkPreviewImageUrl");
-            entity.Property(e => e.LogoPlacement)
-                .ValueGeneratedNever()
-                .HasDefaultValue(BrandKitLogoPlacement.TopLeft)
-                .HasColumnName("logoPlacement");
-            entity.Property(e => e.Availability)
-                .ValueGeneratedNever()
-                .HasDefaultValue(BrandKitAvailability.All)
-                .HasColumnName("availability");
-
-            entity.HasOne(d => d.Organization).WithMany(p => p.BrandKits)
-                .HasForeignKey(d => d.OrganizationId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("BrandKit_organizationId_fkey");
-        });
-
-        modelBuilder.Entity<BrandKitWorkspace>(entity =>
-        {
-            entity.HasKey(e => new { e.BrandKitId, e.WorkspaceId }).HasName("BrandKitWorkspace_pkey");
-
-            entity.ToTable("BrandKitWorkspace");
-
-            entity.HasIndex(e => e.WorkspaceId, "BrandKitWorkspace_workspaceId_idx");
-
-            entity.Property(e => e.BrandKitId).HasColumnName("brandKitId");
-            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
-
-            entity.HasOne(d => d.BrandKit).WithMany(p => p.Workspaces)
-                .HasForeignKey(d => d.BrandKitId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("BrandKitWorkspace_brandKitId_fkey");
-
-            entity.HasOne(d => d.Workspace).WithMany(p => p.BrandKits)
-                .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("BrandKitWorkspace_workspaceId_fkey");
-        });
-
-        modelBuilder.Entity<BrandKitRetainedFile>(entity =>
-        {
-            entity.HasKey(e => new { e.StorageKey, e.BrandKitId }).HasName("BrandKitRetainedFile_pkey");
-
-            entity.ToTable("BrandKitRetainedFile");
-
-            entity.HasIndex(e => e.BrandKitId, "BrandKitRetainedFile_brandKitId_idx");
-
-            entity.Property(e => e.StorageKey).HasColumnName("storageKey");
-            entity.Property(e => e.BrandKitId).HasColumnName("brandKitId");
-
-            entity.HasOne(d => d.BrandKit).WithMany(p => p.RetainedFiles)
-                .HasForeignKey(d => d.BrandKitId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("BrandKitRetainedFile_brandKitId_fkey");
         });
 
         modelBuilder.Entity<RetentionPolicy>(entity =>
@@ -4343,6 +3884,889 @@ public partial class FormbricksContext : DbContext
                 .HasConstraintName("RetentionSurveyRestore_surveyId_fkey");
         });
 
+        modelBuilder.Entity<SurveyInvite>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("SurveyInvite_pkey");
+
+            entity.ToTable("SurveyInvite");
+
+            entity.HasIndex(e => e.TokenHash, "SurveyInvite_tokenHash_key").IsUnique();
+
+            entity.HasIndex(e => new { e.SurveyId, e.CreatedAt, e.Id }, "SurveyInvite_surveyId_created_at_id_idx");
+
+            entity.HasIndex(e => new { e.ContactId, e.CreatedAt }, "SurveyInvite_contactId_created_at_idx");
+
+            entity.HasIndex(e => e.WorkflowId, "SurveyInvite_workflowId_idx");
+
+            entity.HasIndex(e => e.WorkspaceId, "SurveyInvite_workspaceId_idx");
+
+            entity.HasIndex(e => new { e.DistributionId, e.CreatedAt, e.Id }, "SurveyInvite_distributionId_created_at_id_idx");
+
+            entity.HasIndex(e => new { e.DistributionId, e.Status, e.CreatedAt, e.Id }, "SurveyInvite_distributionId_status_created_at_id_idx");
+
+            entity.HasIndex(e => new { e.SurveyId, e.ExternalReference }, "SurveyInvite_surveyId_externalReference_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<Cuid2Generator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.TokenHash).HasColumnName("tokenHash");
+            entity.Property(e => e.TokenEncrypted).HasColumnName("tokenEncrypted");
+            entity.Property(e => e.EmbeddedData)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{}")
+                .HasColumnType("jsonb")
+                .HasColumnName("embeddedData");
+            entity.Property(e => e.ContactId).HasColumnName("contactId");
+            entity.Property(e => e.ExternalReference).HasColumnName("externalReference");
+            entity.Property(e => e.ExpiresAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("expiresAt");
+            entity.Property(e => e.OpenedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("openedAt");
+            entity.Property(e => e.StartedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("startedAt");
+            entity.Property(e => e.CompletedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("completedAt");
+            entity.Property(e => e.RevokedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("revokedAt");
+            entity.Property(e => e.Status)
+                .ValueGeneratedNever()
+                .HasDefaultValue(SurveyInviteStatus.Created)
+                .HasColumnName("status");
+            entity.Property(e => e.Source).HasColumnName("source");
+            entity.Property(e => e.WorkflowId).HasColumnName("workflowId");
+            entity.Property(e => e.DistributionId).HasColumnName("distributionId");
+
+            entity.HasOne(d => d.Survey).WithMany(p => p.SurveyInvites)
+                .HasForeignKey(d => d.SurveyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("SurveyInvite_surveyId_fkey");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.SurveyInvites)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("SurveyInvite_workspaceId_fkey");
+
+            entity.HasOne(d => d.Contact).WithMany(p => p.SurveyInvites)
+                .HasForeignKey(d => d.ContactId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("SurveyInvite_contactId_fkey");
+
+            entity.HasOne(d => d.Workflow).WithMany(p => p.SurveyInvites)
+                .HasForeignKey(d => d.WorkflowId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("SurveyInvite_workflowId_fkey");
+
+            entity.HasOne(d => d.Distribution).WithMany(p => p.Invites)
+                .HasForeignKey(d => d.DistributionId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("SurveyInvite_distributionId_fkey");
+        });
+
+        modelBuilder.Entity<SurveyPreviewLink>(entity =>
+        {
+            entity.HasKey(e => e.SurveyId).HasName("SurveyPreviewLink_pkey");
+
+            entity.ToTable("SurveyPreviewLink");
+
+            entity.HasIndex(e => e.TokenHash, "SurveyPreviewLink_tokenHash_key").IsUnique();
+
+            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Enabled).HasColumnName("enabled");
+            entity.Property(e => e.TokenHash).HasColumnName("tokenHash");
+            entity.Property(e => e.TokenEncrypted).HasColumnName("tokenEncrypted");
+
+            entity.HasOne(d => d.Survey).WithOne(p => p.PreviewLink)
+                .HasForeignKey<SurveyPreviewLink>(d => d.SurveyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("SurveyPreviewLink_surveyId_fkey");
+        });
+
+        modelBuilder.Entity<Display>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("Display_pkey");
+
+            entity.ToTable("Display");
+
+            entity.HasIndex(e => new { e.SurveyId, e.CreatedAt }, "Display_surveyId_created_at_idx");
+
+            entity.HasIndex(e => new { e.DistributionId, e.CreatedAt }, "Display_distributionId_created_at_idx");
+
+            entity.HasIndex(e => new { e.ContactId, e.CreatedAt }, "Display_contactId_created_at_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
+            entity.Property(e => e.ContactId).HasColumnName("contactId");
+            entity.Property(e => e.CreativeId).HasColumnName("creativeId");
+            entity.Property(e => e.DistributionId).HasColumnName("distributionId");
+            entity.Property(e => e.Source).HasColumnName("source");
+
+            entity.HasOne(d => d.Survey).WithMany(p => p.Displays)
+                .HasForeignKey(d => d.SurveyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Display_surveyId_fkey");
+
+            entity.HasOne(d => d.Contact).WithMany(p => p.Displays)
+                .HasForeignKey(d => d.ContactId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Display_contactId_fkey");
+
+            entity.HasOne(d => d.Distribution).WithMany(p => p.Displays)
+                .HasForeignKey(d => d.DistributionId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("Display_distributionId_fkey");
+        });
+
+        modelBuilder.Entity<SurveyTrigger>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("SurveyTrigger_pkey");
+
+            entity.ToTable("SurveyTrigger");
+
+            entity.HasIndex(e => new { e.SurveyId, e.ActionClassId }, "SurveyTrigger_surveyId_actionClassId_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
+            entity.Property(e => e.ActionClassId).HasColumnName("actionClassId");
+
+            entity.HasOne(d => d.Survey).WithMany(p => p.Triggers)
+                .HasForeignKey(d => d.SurveyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("SurveyTrigger_surveyId_fkey");
+
+            entity.HasOne(d => d.ActionClass).WithMany(p => p.SurveyTriggers)
+                .HasForeignKey(d => d.ActionClassId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("SurveyTrigger_actionClassId_fkey");
+        });
+
+        modelBuilder.Entity<SurveyAttributeFilter>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("SurveyAttributeFilter_pkey");
+
+            entity.ToTable("SurveyAttributeFilter");
+
+            entity.HasIndex(e => e.AttributeKeyId, "SurveyAttributeFilter_attributeKeyId_idx");
+
+            entity.HasIndex(e => new { e.SurveyId, e.AttributeKeyId }, "SurveyAttributeFilter_surveyId_attributeKeyId_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.AttributeKeyId).HasColumnName("attributeKeyId");
+            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
+            entity.Property(e => e.Condition).HasColumnName("condition");
+            entity.Property(e => e.Value).HasColumnName("value");
+
+            entity.HasOne(d => d.AttributeKey).WithMany(p => p.AttributeFilters)
+                .HasForeignKey(d => d.AttributeKeyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("SurveyAttributeFilter_attributeKeyId_fkey");
+
+            entity.HasOne(d => d.Survey).WithMany(p => p.AttributeFilters)
+                .HasForeignKey(d => d.SurveyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("SurveyAttributeFilter_surveyId_fkey");
+        });
+
+        modelBuilder.Entity<SurveyFollowUp>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("SurveyFollowUp_pkey");
+
+            entity.ToTable("SurveyFollowUp");
+
+            entity.HasIndex(e => e.SurveyId, "SurveyFollowUp_surveyId_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.Trigger)
+                .HasColumnType("jsonb")
+                .HasColumnName("trigger");
+            entity.Property(e => e.Action)
+                .HasColumnType("jsonb")
+                .HasColumnName("action");
+
+            entity.HasOne(d => d.Survey).WithMany(p => p.FollowUps)
+                .HasForeignKey(d => d.SurveyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("SurveyFollowUp_surveyId_fkey");
+        });
+
+        modelBuilder.Entity<ActionClass>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("ActionClass_pkey");
+
+            entity.ToTable("ActionClass");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.CreatedAt }, "ActionClass_workspaceId_created_at_idx");
+
+            entity.HasIndex(e => new { e.Key, e.WorkspaceId }, "ActionClass_key_workspaceId_key").IsUnique();
+
+            entity.HasIndex(e => new { e.Name, e.WorkspaceId }, "ActionClass_name_workspaceId_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.Description).HasColumnName("description");
+            entity.Property(e => e.Type).HasColumnName("type");
+            entity.Property(e => e.Key).HasColumnName("key");
+            entity.Property(e => e.NoCodeConfig)
+                .HasColumnType("jsonb")
+                .HasColumnName("noCodeConfig");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.ActionClasses)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("ActionClass_workspaceId_fkey");
+        });
+
+        modelBuilder.Entity<Language>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("Language_pkey");
+
+            entity.ToTable("Language");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.Code }, "Language_workspaceId_code_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Code).HasColumnName("code");
+            entity.Property(e => e.Alias).HasColumnName("alias");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.Languages)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Language_workspaceId_fkey");
+        });
+
+        modelBuilder.Entity<SurveyLanguage>(entity =>
+        {
+            entity.HasKey(e => new { e.LanguageId, e.SurveyId }).HasName("SurveyLanguage_pkey");
+
+            entity.ToTable("SurveyLanguage");
+
+            entity.HasIndex(e => e.SurveyId, "SurveyLanguage_surveyId_idx");
+
+            entity.Property(e => e.LanguageId).HasColumnName("languageId");
+            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
+            entity.Property(e => e.Default)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("default");
+            entity.Property(e => e.Enabled)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("enabled");
+
+            entity.HasOne(d => d.Language).WithMany(p => p.SurveyLanguages)
+                .HasForeignKey(d => d.LanguageId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("SurveyLanguage_languageId_fkey");
+
+            entity.HasOne(d => d.Survey).WithMany(p => p.Languages)
+                .HasForeignKey(d => d.SurveyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("SurveyLanguage_surveyId_fkey");
+        });
+
+        modelBuilder.Entity<Survey>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("Survey_pkey");
+
+            entity.ToTable("Survey");
+
+            entity.HasIndex(e => e.Slug, "Survey_slug_key").IsUnique();
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.UpdatedAt }, "Survey_workspaceId_updated_at_idx");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.OwnerId }, "Survey_workspaceId_ownerId_idx");
+
+            entity.HasIndex(e => e.SegmentId, "Survey_segmentId_idx");
+
+            entity.HasIndex(e => new { e.Status, e.PublishOn }, "Survey_status_publishOn_idx");
+
+            entity.HasIndex(e => new { e.Status, e.CloseOn }, "Survey_status_closeOn_idx");
+
+            entity.HasIndex(e => e.ArchivedAt, "Survey_archivedAt_idx");
+
+            entity.HasIndex(e => e.BrandKitId, "Survey_brandKitId_idx");
+
+            entity.HasAlternateKey(e => new { e.Id, e.WorkspaceId }).HasName("Survey_id_workspaceId_key");
+
+            entity.Property(e => e.HiddenFields)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{\"enabled\": false}")
+                .HasColumnType("jsonb")
+                .HasColumnName("hiddenFields");
+            entity.Property(e => e.Variables)
+                .ValueGeneratedNever()
+                .HasDefaultValue("[]")
+                .HasColumnType("jsonb")
+                .HasColumnName("variables");
+            entity.Property(e => e.OwnershipInitialized)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("ownershipInitialized");
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.RedirectUrl).HasColumnName("redirectUrl");
+            entity.Property(e => e.Type)
+                .ValueGeneratedNever()
+                .HasDefaultValue(SurveyType.App)
+                .HasColumnName("type");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.CreatedBy).HasColumnName("createdBy");
+            entity.Property(e => e.Visibility)
+                .ValueGeneratedNever()
+                .HasDefaultValue(SurveyVisibility.Workspace)
+                .HasColumnName("visibility");
+            entity.Property(e => e.OwnerId).HasColumnName("ownerId");
+            entity.Property(e => e.VisibilityVersion)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("visibilityVersion");
+            entity.Property(e => e.VisibilityProjectedVersion)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("visibilityProjectedVersion");
+            entity.Property(e => e.VisibilityPending)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("visibilityPending");
+            entity.Property(e => e.VisibilityChangedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("visibilityChangedAt");
+            entity.Property(e => e.VisibilityChangedById).HasColumnName("visibilityChangedById");
+            entity.Property(e => e.HighestQuestionNumber)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("highestQuestionNumber");
+            entity.Property(e => e.Status)
+                .ValueGeneratedNever()
+                .HasDefaultValue(SurveyStatus.Draft)
+                .HasColumnName("status");
+            entity.Property(e => e.WelcomeCard)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{\"enabled\": false}")
+                .HasColumnType("jsonb")
+                .HasColumnName("welcomeCard");
+            entity.Property(e => e.Questions)
+                .ValueGeneratedNever()
+                .HasDefaultValue("[]")
+                .HasColumnType("jsonb")
+                .HasColumnName("questions");
+            entity.Property(e => e.Blocks)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnType("jsonb[]")
+                .HasColumnName("blocks");
+            entity.Property(e => e.Endings)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnType("jsonb[]")
+                .HasColumnName("endings");
+            entity.Property(e => e.DisplayOption)
+                .ValueGeneratedNever()
+                .HasDefaultValue(DisplayOptions.DisplayOnce)
+                .HasColumnName("displayOption");
+            entity.Property(e => e.RecontactDays).HasColumnName("recontactDays");
+            entity.Property(e => e.DisplayLimit).HasColumnName("displayLimit");
+            entity.Property(e => e.InlineTriggers)
+                .HasColumnType("jsonb")
+                .HasColumnName("inlineTriggers");
+            entity.Property(e => e.AutoClose).HasColumnName("autoClose");
+            entity.Property(e => e.KeepEndingCardOpen)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("keepEndingCardOpen");
+            entity.Property(e => e.AutoComplete).HasColumnName("autoComplete");
+            entity.Property(e => e.Delay)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("delay");
+            entity.Property(e => e.PublishOn)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("publishOn");
+            entity.Property(e => e.CloseOn)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("closeOn");
+            entity.Property(e => e.ArchivedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("archivedAt");
+            entity.Property(e => e.PurgingAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("purgingAt");
+            entity.Property(e => e.SurveyClosedMessage)
+                .HasColumnType("jsonb")
+                .HasColumnName("surveyClosedMessage");
+            entity.Property(e => e.SegmentId).HasColumnName("segmentId");
+            entity.Property(e => e.WorkspaceOverwrites)
+                .HasColumnType("jsonb")
+                .HasColumnName("workspaceOverwrites");
+            entity.Property(e => e.Styling)
+                .HasColumnType("jsonb")
+                .HasColumnName("styling");
+            entity.Property(e => e.BrandKitId)
+                .ValueGeneratedOnAdd()
+                .HasColumnName("brandKitId");
+            entity.Property(e => e.SingleUse)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{\"enabled\": false, \"isEncrypted\": true}")
+                .HasColumnType("jsonb")
+                .HasColumnName("singleUse");
+            entity.Property(e => e.IsVerifyEmailEnabled)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("isVerifyEmailEnabled");
+            entity.Property(e => e.IsBackButtonHidden)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("isBackButtonHidden");
+            entity.Property(e => e.IsAutoProgressingEnabled)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("isAutoProgressingEnabled");
+            entity.Property(e => e.IsCaptureIpEnabled)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("isCaptureIpEnabled");
+            entity.Property(e => e.IsAnonymizeResponsesEnabled)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("is_anonymize_responses_enabled");
+            entity.Property(e => e.Pin).HasColumnName("pin");
+            entity.Property(e => e.DisplayPercentage)
+                .HasPrecision(65, 30)
+                .HasColumnName("displayPercentage");
+            entity.Property(e => e.ShowLanguageSwitch).HasColumnName("showLanguageSwitch");
+            entity.Property(e => e.AutoSelectLanguage).HasColumnName("autoSelectLanguage");
+            entity.Property(e => e.Recaptcha)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{\"enabled\": false, \"threshold\":0.1}")
+                .HasColumnType("jsonb")
+                .HasColumnName("recaptcha");
+            entity.Property(e => e.Metadata)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{}")
+                .HasColumnType("jsonb")
+                .HasColumnName("metadata");
+            entity.Property(e => e.Slug).HasColumnName("slug");
+            entity.Property(e => e.CustomHeadScripts).HasColumnName("customHeadScripts");
+            entity.Property(e => e.CustomHeadScriptsMode)
+                .ValueGeneratedNever()
+                .HasDefaultValue(SurveyScriptMode.Add)
+                .HasColumnName("customHeadScriptsMode");
+            entity.Property(e => e.CustomCss)
+                .HasColumnType("jsonb")
+                .HasColumnName("customCss");
+            entity.Property(e => e.ShowConditions)
+                .HasColumnType("jsonb")
+                .HasColumnName("showConditions");
+            entity.Property(e => e.StartLogic)
+                .HasColumnType("jsonb")
+                .HasColumnName("startLogic");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.Surveys)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Survey_workspaceId_fkey");
+
+            entity.HasOne(d => d.Creator).WithMany(p => p.Surveys)
+                .HasForeignKey(d => d.CreatedBy)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("Survey_createdBy_fkey");
+
+            entity.HasOne(d => d.Owner).WithMany(p => p.OwnedSurveys)
+                .HasForeignKey(d => d.OwnerId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("Survey_ownerId_fkey");
+
+            entity.HasOne(d => d.Segment).WithMany(p => p.Surveys)
+                .HasForeignKey(d => d.SegmentId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("Survey_segmentId_fkey");
+
+            entity.HasOne(d => d.BrandKit).WithMany(p => p.Surveys)
+                .HasForeignKey(d => d.BrandKitId)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("Survey_brandKitId_fkey");
+        });
+
+        modelBuilder.Entity<SurveyTeamCollaborator>(entity =>
+        {
+            entity.HasKey(e => new { e.SurveyId, e.TeamId }).HasName("SurveyTeamCollaborator_pkey");
+
+            entity.ToTable("SurveyTeamCollaborator");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.TeamId }, "SurveyTeamCollaborator_workspaceId_teamId_idx");
+
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.TeamId).HasColumnName("teamId");
+            entity.Property(e => e.Permission)
+                .ValueGeneratedNever()
+                .HasDefaultValue(SurveyCollaboratorPermission.Read)
+                .HasColumnName("permission");
+
+            entity.HasOne(d => d.Survey).WithMany(p => p.TeamCollaborators)
+                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
+                .HasForeignKey(d => new { d.SurveyId, d.WorkspaceId })
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("SurveyTeamCollaborator_surveyId_workspaceId_fkey");
+
+            entity.HasOne(d => d.WorkspaceTeam).WithMany(p => p.SurveyCollaborators)
+                .HasForeignKey(d => new { d.WorkspaceId, d.TeamId })
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("SurveyTeamCollaborator_workspaceId_teamId_fkey");
+        });
+
+        modelBuilder.Entity<SurveyUserCollaborator>(entity =>
+        {
+            entity.HasKey(e => new { e.SurveyId, e.UserId }).HasName("SurveyUserCollaborator_pkey");
+
+            entity.ToTable("SurveyUserCollaborator");
+
+            entity.HasIndex(e => new { e.UserId, e.WorkspaceId }, "SurveyUserCollaborator_userId_workspaceId_idx");
+
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.UserId).HasColumnName("userId");
+            entity.Property(e => e.Permission)
+                .ValueGeneratedNever()
+                .HasDefaultValue(SurveyCollaboratorPermission.Read)
+                .HasColumnName("permission");
+
+            entity.HasOne(d => d.Survey).WithMany(p => p.UserCollaborators)
+                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
+                .HasForeignKey(d => new { d.SurveyId, d.WorkspaceId })
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("SurveyUserCollaborator_surveyId_workspaceId_fkey");
+
+            entity.HasOne(d => d.User).WithMany(p => p.SurveyCollaborations)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("SurveyUserCollaborator_userId_fkey");
+        });
+
+        modelBuilder.Entity<SurveyQuota>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("SurveyQuota_pkey");
+
+            entity.ToTable("SurveyQuota");
+
+            entity.HasIndex(e => new { e.SurveyId, e.Name }, "SurveyQuota_surveyId_name_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.SurveyId).HasColumnName("surveyId");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.Limit).HasColumnName("limit");
+            entity.Property(e => e.Logic)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{}")
+                .HasColumnType("jsonb")
+                .HasColumnName("logic");
+            entity.Property(e => e.Action).HasColumnName("action");
+            entity.Property(e => e.EndingCardId).HasColumnName("endingCardId");
+            entity.Property(e => e.CountPartialSubmissions)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("countPartialSubmissions");
+            entity.Property(e => e.ScreenedInCount)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("screenedInCount");
+
+            entity.HasOne(d => d.Survey).WithMany(p => p.Quotas)
+                .HasForeignKey(d => d.SurveyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("SurveyQuota_surveyId_fkey");
+        });
+
+        modelBuilder.Entity<ResponseQuotaLink>(entity =>
+        {
+            entity.HasKey(e => new { e.ResponseId, e.QuotaId }).HasName("ResponseQuotaLink_pkey");
+
+            entity.ToTable("ResponseQuotaLink");
+
+            entity.HasIndex(e => new { e.QuotaId, e.Status }, "ResponseQuotaLink_quotaId_status_idx");
+
+            entity.Property(e => e.ResponseId).HasColumnName("responseId");
+            entity.Property(e => e.QuotaId).HasColumnName("quotaId");
+            entity.Property(e => e.Status).HasColumnName("status");
+
+            entity.HasOne(d => d.Response).WithMany(p => p.QuotaLinks)
+                .HasForeignKey(d => d.ResponseId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("ResponseQuotaLink_responseId_fkey");
+
+            entity.HasOne(d => d.Quota).WithMany(p => p.QuotaLinks)
+                .HasForeignKey(d => d.QuotaId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("ResponseQuotaLink_quotaId_fkey");
+        });
+
+        modelBuilder.Entity<TaxonomyContextDelivery>(entity =>
+        {
+            entity.HasKey(e => e.FeedbackDirectoryId).HasName("TaxonomyContextDelivery_pkey");
+
+            entity.ToTable("TaxonomyContextDelivery");
+
+            entity.Property(e => e.FeedbackDirectoryId).HasColumnName("feedbackDirectoryId");
+            entity.Property(e => e.DesiredVersion)
+                .ValueGeneratedNever()
+                .HasDefaultValue(1)
+                .HasColumnName("desiredVersion");
+            entity.Property(e => e.DesiredGraphId).HasColumnName("desiredGraphId");
+            entity.Property(e => e.DesiredGraphRevision).HasColumnName("desiredGraphRevision");
+            entity.Property(e => e.AppliedVersion)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("appliedVersion");
+            entity.Property(e => e.AppliedGraphId).HasColumnName("appliedGraphId");
+            entity.Property(e => e.AppliedGraphRevision).HasColumnName("appliedGraphRevision");
+            entity.Property(e => e.AppliedContentHash).HasColumnName("appliedContentHash");
+            entity.Property(e => e.Attempts)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("attempts");
+            entity.Property(e => e.NextAttemptAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("nextAttemptAt");
+            entity.Property(e => e.LeaseToken).HasColumnName("leaseToken");
+            entity.Property(e => e.LeaseExpiresAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("leaseExpiresAt");
+            entity.Property(e => e.CorrelationId)
+                .HasDefaultValueSql("(gen_random_uuid())::text")
+                .HasColumnName("correlationId");
+            entity.Property(e => e.LastFailureCategory).HasColumnName("lastFailureCategory");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+            entity.Property(e => e.UpdatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
+
+            entity.HasOne(d => d.FeedbackDirectory).WithOne(p => p.TaxonomyContextDelivery)
+                .HasForeignKey<TaxonomyContextDelivery>(d => d.FeedbackDirectoryId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("TaxonomyContextDelivery_feedbackDirectoryId_fkey");
+        });
+
+        modelBuilder.Entity<TaxonomyContextDeliveryCursor>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("TaxonomyContextDeliveryCursor_pkey");
+
+            entity.ToTable("TaxonomyContextDeliveryCursor");
+
+            entity.Property(e => e.Id)
+                .ValueGeneratedNever()
+                .HasDefaultValue(1)
+                .HasColumnName("id");
+            entity.Property(e => e.LastDatasetId).HasColumnName("lastDatasetId");
+        });
+
+        modelBuilder.Entity<Webhook>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("Webhook_pkey");
+
+            entity.ToTable("Webhook");
+
+            entity.HasIndex(e => e.WorkspaceId, "Webhook_workspaceId_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Url).HasColumnName("url");
+            entity.Property(e => e.Source)
+                .ValueGeneratedNever()
+                .HasDefaultValue(WebhookSource.User)
+                .HasColumnName("source");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.Triggers).HasColumnName("triggers");
+            entity.Property(e => e.SurveyIds).HasColumnName("surveyIds");
+            entity.Property(e => e.Secret).HasColumnName("secret");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.Webhooks)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Webhook_workspaceId_fkey");
+        });
+
         modelBuilder.Entity<Workflow>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("Workflow_pkey");
@@ -4551,6 +4975,55 @@ public partial class FormbricksContext : DbContext
                 .HasConstraintName("WorkflowRun_responseId_fkey");
         });
 
+        modelBuilder.Entity<WorkflowSchedule>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("WorkflowSchedule_pkey");
+
+            entity.ToTable("WorkflowSchedule");
+
+            entity.HasIndex(e => e.WorkflowId, "WorkflowSchedule_workflowId_key").IsUnique();
+
+            entity.HasIndex(e => e.NextRunAt, "WorkflowSchedule_nextRunAt_idx");
+
+            entity.HasIndex(e => e.WorkspaceId, "WorkflowSchedule_workspaceId_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<Cuid2Generator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.WorkflowId).HasColumnName("workflowId");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.NextRunAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("nextRunAt");
+            entity.Property(e => e.LastRunId).HasColumnName("lastRunId");
+
+            entity.HasOne(d => d.Workflow).WithOne(p => p.Schedule)
+                .HasForeignKey<WorkflowSchedule>(d => d.WorkflowId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("WorkflowSchedule_workflowId_fkey");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.WorkflowSchedules)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("WorkflowSchedule_workspaceId_fkey");
+
+            entity.HasOne(d => d.LastRun).WithMany(p => p.LastRunOfSchedules)
+                .HasForeignKey(d => d.LastRunId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("WorkflowSchedule_lastRunId_fkey");
+        });
+
         modelBuilder.Entity<WorkflowSample>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("WorkflowSample_pkey");
@@ -4677,6 +5150,227 @@ public partial class FormbricksContext : DbContext
                 .HasConstraintName("WorkflowSecret_workflowId_workspaceId_fkey");
         });
 
+        modelBuilder.Entity<Workspace>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("Workspace_pkey");
+
+            entity.ToTable("Workspace");
+
+            entity.HasIndex(e => e.LegacyEnvironmentId, "Workspace_legacyEnvironmentId_key").IsUnique();
+
+            entity.HasIndex(e => new { e.KnowledgeGraphId, e.OrganizationId }, "Workspace_knowledgeGraphId_organizationId_idx");
+
+            entity.HasIndex(e => e.ContactDirectoryId, "Workspace_contactDirectoryId_idx");
+
+            entity.HasIndex(e => e.DefaultBrandKitId, "Workspace_defaultBrandKitId_idx");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.Name }, "Workspace_organizationId_name_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.LegacyEnvironmentId).HasColumnName("legacyEnvironmentId");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.KnowledgeGraphId)
+                .ValueGeneratedOnAdd()
+                .HasColumnName("knowledgeGraphId");
+            entity.Property(e => e.Config)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{}")
+                .HasColumnType("jsonb")
+                .HasColumnName("config");
+            entity.Property(e => e.RecontactDays)
+                .ValueGeneratedNever()
+                .HasDefaultValue(7)
+                .HasColumnName("recontactDays");
+            entity.Property(e => e.Placement)
+                .ValueGeneratedNever()
+                .HasDefaultValue(WidgetPlacement.BottomRight)
+                .HasColumnName("placement");
+            entity.Property(e => e.ClickOutsideClose)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("clickOutsideClose");
+            entity.Property(e => e.Overlay)
+                .ValueGeneratedNever()
+                .HasDefaultValue(SurveyOverlay.None)
+                .HasColumnName("overlay");
+            entity.Property(e => e.OverlayColor).HasColumnName("overlayColor");
+            entity.Property(e => e.OverlayOpacity).HasColumnName("overlayOpacity");
+            entity.Property(e => e.AppSetupCompleted)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("appSetupCompleted");
+            entity.Property(e => e.CustomHeadScripts).HasColumnName("customHeadScripts");
+            entity.Property(e => e.ContactDirectoryId).HasColumnName("contactDirectoryId");
+            entity.Property(e => e.DefaultBrandKitId)
+                .ValueGeneratedOnAdd()
+                .HasColumnName("defaultBrandKitId");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.Workspaces)
+                .HasForeignKey(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Workspace_organizationId_fkey");
+
+            entity.HasOne(d => d.KnowledgeGraph).WithMany(p => p.Workspaces)
+                .HasPrincipalKey(p => new { p.Id, p.OrganizationId })
+                .HasForeignKey(d => new { d.KnowledgeGraphId, d.OrganizationId })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("Workspace_knowledgeGraphId_organizationId_fkey");
+
+            entity.HasOne(d => d.ContactDirectory).WithMany(p => p.Workspaces)
+                .HasForeignKey(d => d.ContactDirectoryId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("Workspace_contactDirectoryId_fkey");
+
+            entity.HasOne(d => d.DefaultBrandKit).WithMany(p => p.DefaultForWorkspaces)
+                .HasForeignKey(d => d.DefaultBrandKitId)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("Workspace_defaultBrandKitId_fkey");
+        });
+
+        modelBuilder.Entity<Team>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("Team_pkey");
+
+            entity.ToTable("Team");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.Name }, "Team_organizationId_name_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.DashboardLimited)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("dashboardLimited");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.Teams)
+                .HasForeignKey(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Team_organizationId_fkey");
+        });
+
+        modelBuilder.Entity<TeamDashboard>(entity =>
+        {
+            entity.HasKey(e => new { e.TeamId, e.DashboardId }).HasName("TeamDashboard_pkey");
+
+            entity.ToTable("TeamDashboard");
+
+            entity.HasIndex(e => e.DashboardId, "TeamDashboard_dashboardId_idx");
+
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.TeamId).HasColumnName("teamId");
+            entity.Property(e => e.DashboardId).HasColumnName("dashboardId");
+
+            entity.HasOne(d => d.Team).WithMany(p => p.DashboardLimits)
+                .HasForeignKey(d => d.TeamId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("TeamDashboard_teamId_fkey");
+
+            entity.HasOne(d => d.Dashboard).WithMany(p => p.TeamLimits)
+                .HasForeignKey(d => d.DashboardId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("TeamDashboard_dashboardId_fkey");
+        });
+
+        modelBuilder.Entity<TeamUser>(entity =>
+        {
+            entity.HasKey(e => new { e.TeamId, e.UserId }).HasName("TeamUser_pkey");
+
+            entity.ToTable("TeamUser");
+
+            entity.HasIndex(e => e.UserId, "TeamUser_userId_idx");
+
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.TeamId).HasColumnName("teamId");
+            entity.Property(e => e.UserId).HasColumnName("userId");
+            entity.Property(e => e.Role).HasColumnName("role");
+
+            entity.HasOne(d => d.Team).WithMany(p => p.TeamUsers)
+                .HasForeignKey(d => d.TeamId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("TeamUser_teamId_fkey");
+
+            entity.HasOne(d => d.User).WithMany(p => p.TeamUsers)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("TeamUser_userId_fkey");
+        });
+
+        modelBuilder.Entity<WorkspaceTeam>(entity =>
+        {
+            entity.HasKey(e => new { e.WorkspaceId, e.TeamId }).HasName("WorkspaceTeam_pkey");
+
+            entity.ToTable("WorkspaceTeam");
+
+            entity.HasIndex(e => e.TeamId, "WorkspaceTeam_teamId_idx");
+
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.TeamId).HasColumnName("teamId");
+            entity.Property(e => e.Permission)
+                .ValueGeneratedNever()
+                .HasDefaultValue(WorkspaceTeamPermission.Read)
+                .HasColumnName("permission");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.WorkspaceTeams)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("WorkspaceTeam_workspaceId_fkey");
+
+            entity.HasOne(d => d.Team).WithMany(p => p.WorkspaceTeams)
+                .HasForeignKey(d => d.TeamId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("WorkspaceTeam_teamId_fkey");
+        });
+
         OnModelCreatingPartial(modelBuilder);
     }
 
@@ -4697,7 +5391,7 @@ public partial class FormbricksContext : DbContext
     private void StampUpdatedAt()
     {
         var now = DateTime.UtcNow;
-        foreach (var entry in ChangeTracker.Entries<Creative>())
+        foreach (var entry in ChangeTracker.Entries<ApiKeyWorkspace>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
@@ -4706,7 +5400,7 @@ public partial class FormbricksContext : DbContext
             }
         }
 
-        foreach (var entry in ChangeTracker.Entries<CreativeTrigger>())
+        foreach (var entry in ChangeTracker.Entries<Account>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
@@ -4715,7 +5409,7 @@ public partial class FormbricksContext : DbContext
             }
         }
 
-        foreach (var entry in ChangeTracker.Entries<OutboundEmailAudit>())
+        foreach (var entry in ChangeTracker.Entries<Session>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
@@ -4724,7 +5418,52 @@ public partial class FormbricksContext : DbContext
             }
         }
 
-        foreach (var entry in ChangeTracker.Entries<Webhook>())
+        foreach (var entry in ChangeTracker.Entries<PasswordResetToken>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<User>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<AuthzedProjectionScopeState>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<AuthzedProjectionOutbox>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<BrandKit>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Chart>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
@@ -4760,177 +5499,6 @@ public partial class FormbricksContext : DbContext
             }
         }
 
-        foreach (var entry in ChangeTracker.Entries<Response>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<Tag>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<Display>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<SurveyTrigger>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<SurveyAttributeFilter>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<Survey>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<SurveyQuota>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<SurveyFollowUp>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<ActionClass>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<Workspace>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<Organization>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<OrganizationBilling>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<MemberAttributeKey>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<ApiKeyWorkspace>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<Account>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<Session>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<McpGrant>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<PasswordResetToken>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<User>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
         foreach (var entry in ChangeTracker.Entries<Segment>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
@@ -4940,7 +5508,7 @@ public partial class FormbricksContext : DbContext
             }
         }
 
-        foreach (var entry in ChangeTracker.Entries<Language>())
+        foreach (var entry in ChangeTracker.Entries<ContactDirectory>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
@@ -4949,7 +5517,7 @@ public partial class FormbricksContext : DbContext
             }
         }
 
-        foreach (var entry in ChangeTracker.Entries<EmbeddedData>())
+        foreach (var entry in ChangeTracker.Entries<Creative>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
@@ -4958,34 +5526,7 @@ public partial class FormbricksContext : DbContext
             }
         }
 
-        foreach (var entry in ChangeTracker.Entries<Team>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<TeamUser>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<WorkspaceTeam>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<Chart>())
+        foreach (var entry in ChangeTracker.Entries<CreativeTrigger>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
@@ -5030,6 +5571,15 @@ public partial class FormbricksContext : DbContext
             }
         }
 
+        foreach (var entry in ChangeTracker.Entries<OnlineUpgradeState>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
         foreach (var entry in ChangeTracker.Entries<DeletionCleanup>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
@@ -5039,7 +5589,7 @@ public partial class FormbricksContext : DbContext
             }
         }
 
-        foreach (var entry in ChangeTracker.Entries<AttachmentExport>())
+        foreach (var entry in ChangeTracker.Entries<Distribution>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
@@ -5048,16 +5598,7 @@ public partial class FormbricksContext : DbContext
             }
         }
 
-        foreach (var entry in ChangeTracker.Entries<FeedbackSource>())
-        {
-            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
-                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
-            {
-                entry.Entity.UpdatedAt = now;
-            }
-        }
-
-        foreach (var entry in ChangeTracker.Entries<ContactDirectory>())
+        foreach (var entry in ChangeTracker.Entries<EmbeddedData>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
@@ -5084,7 +5625,7 @@ public partial class FormbricksContext : DbContext
             }
         }
 
-        foreach (var entry in ChangeTracker.Entries<AuthzedProjectionScopeState>())
+        foreach (var entry in ChangeTracker.Entries<FeedbackSource>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
@@ -5093,7 +5634,7 @@ public partial class FormbricksContext : DbContext
             }
         }
 
-        foreach (var entry in ChangeTracker.Entries<AuthzedProjectionOutbox>())
+        foreach (var entry in ChangeTracker.Entries<KnowledgeGraph>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
@@ -5102,7 +5643,7 @@ public partial class FormbricksContext : DbContext
             }
         }
 
-        foreach (var entry in ChangeTracker.Entries<OnlineUpgradeState>())
+        foreach (var entry in ChangeTracker.Entries<McpGrant>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
@@ -5111,7 +5652,61 @@ public partial class FormbricksContext : DbContext
             }
         }
 
-        foreach (var entry in ChangeTracker.Entries<BrandKit>())
+        foreach (var entry in ChangeTracker.Entries<Organization>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<OrganizationBilling>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<MemberAttributeKey>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<OutboundEmailAudit>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Response>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Tag>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<AttachmentExport>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
@@ -5121,6 +5716,132 @@ public partial class FormbricksContext : DbContext
         }
 
         foreach (var entry in ChangeTracker.Entries<RetentionPolicy>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<SurveyInvite>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<SurveyPreviewLink>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Display>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<SurveyTrigger>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<SurveyAttributeFilter>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<SurveyFollowUp>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<ActionClass>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Language>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Survey>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<SurveyTeamCollaborator>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<SurveyUserCollaborator>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<SurveyQuota>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<TaxonomyContextDelivery>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Webhook>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
@@ -5147,6 +5868,15 @@ public partial class FormbricksContext : DbContext
             }
         }
 
+        foreach (var entry in ChangeTracker.Entries<WorkflowSchedule>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
         foreach (var entry in ChangeTracker.Entries<WorkflowSample>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
@@ -5157,6 +5887,42 @@ public partial class FormbricksContext : DbContext
         }
 
         foreach (var entry in ChangeTracker.Entries<WorkflowSecret>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Workspace>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Team>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<TeamUser>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<WorkspaceTeam>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))

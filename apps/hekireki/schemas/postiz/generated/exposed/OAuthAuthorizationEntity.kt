@@ -21,6 +21,7 @@ class OAuthAuthorizationEntity(
     var codeChallenge by OAuthAuthorizationTable.codeChallenge
     var codeChallengeMethod by OAuthAuthorizationTable.codeChallengeMethod
     var redirectUri by OAuthAuthorizationTable.redirectUri
+    var platform by OAuthAuthorizationTable.platform
     var revokedAt by OAuthAuthorizationTable.revokedAt
     var createdAt by OAuthAuthorizationTable.createdAt
     var updatedAt by OAuthAuthorizationTable.updatedAt

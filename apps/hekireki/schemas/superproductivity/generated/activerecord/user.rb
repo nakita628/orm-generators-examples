@@ -11,6 +11,7 @@ class User < ApplicationRecord
   has_one :sync_state, class_name: "UserSyncState", inverse_of: :user, dependent: :destroy
   has_one :capture_key, dependent: :destroy
   has_one :capture_connect_code, dependent: :destroy
+  has_one :install_owner, dependent: :destroy
   has_many :operations, dependent: :destroy
   has_many :devices, class_name: "SyncDevice", inverse_of: :user, dependent: :destroy
   has_many :passkeys, dependent: :destroy
@@ -19,4 +20,5 @@ class User < ApplicationRecord
   has_many :capture_items, dependent: :destroy
   has_many :capture_authorizations, class_name: "CaptureAuth", inverse_of: :user, dependent: :destroy
   has_many :connect_requests, dependent: :destroy
+  has_many :invites, foreign_key: "created_by", inverse_of: :user, dependent: :destroy
 end

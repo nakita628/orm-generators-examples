@@ -504,6 +504,22 @@ CREATE TABLE "reprocessing_workers" (
     CONSTRAINT "reprocessing_workers_pkey" PRIMARY KEY ("job_id","worker_index")
 );
 
+CREATE TABLE "DomainClaim" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "domain" TEXT NOT NULL,
+    "status" TEXT NOT NULL DEFAULT 'pending',
+    "verifiedAt" TIMESTAMPTZ(3),
+    "verifiedVia" TEXT,
+    "verifiedValue" TEXT,
+    "lastCheckedAt" TIMESTAMPTZ(3),
+    "lastError" TEXT,
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "DomainClaim_pkey" PRIMARY KEY ("id")
+);
+
 CREATE TABLE "FunctionsServer" (
     "workspaceId" TEXT NOT NULL,
     "class" TEXT NOT NULL,
@@ -602,6 +618,10 @@ CREATE INDEX "reprocessing_workers_job_id_idx" ON "reprocessing_workers"("job_id
 
 CREATE INDEX "reprocessing_workers_status_idx" ON "reprocessing_workers"("job_id", "status");
 
+CREATE INDEX "DomainClaim_domain_idx" ON "DomainClaim"("domain");
+
+CREATE UNIQUE INDEX "DomainClaim_workspaceId_domain_key" ON "DomainClaim"("workspaceId", "domain");
+
 CREATE INDEX "RateLimitCounter_expiresAt_idx" ON "RateLimitCounter"("expiresAt");
 
 ALTER TABLE "UserPreferences" ADD CONSTRAINT "UserPreferences_userId_fkey" FOREIGN KEY ("userId") REFERENCES "UserProfile"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -692,6 +712,7 @@ ALTER TABLE "reprocessing_workers" ADD CONSTRAINT "reprocessing_workers_job_id_f
 | [OidcLoginGroup](#model-OidcLoginGroup)                       | `OidcLoginGroup`            |             |
 | [reprocessing_jobs](#model-reprocessing_jobs)                 | `reprocessing_jobs`         |             |
 | [reprocessing_workers](#model-reprocessing_workers)           | `reprocessing_workers`      |             |
+| [DomainClaim](#model-DomainClaim)                             | `DomainClaim`               |             |
 | [FunctionsServer](#model-FunctionsServer)                     | `FunctionsServer`           |             |
 | [RateLimitCounter](#model-RateLimitCounter)                   | `RateLimitCounter`          |             |
 
@@ -10110,6 +10131,234 @@ RETURNING
   "public"."reprocessing_workers"."processed_bytes",
   "public"."reprocessing_workers"."error"
 -- params: ["example","1"]
+```
+
+</details>
+
+<a id="model-DomainClaim"></a>
+
+### DomainClaim
+
+| Field           | Type                            | Constraints | Default              | Description |
+| --------------- | ------------------------------- | ----------- | -------------------- | ----------- |
+| `id`            | `String`                        | PK NOT NULL | `cuid(1)`            |             |
+| `workspaceId`   | `String`                        | NOT NULL    |                      |             |
+| `domain`        | `String`                        | NOT NULL    |                      |             |
+| `status`        | `String`                        | NOT NULL    | `"pending"`          |             |
+| `verifiedAt`    | `DateTime` `@db.Timestamptz(3)` | NULL        |                      |             |
+| `verifiedVia`   | `String`                        | NULL        |                      |             |
+| `verifiedValue` | `String`                        | NULL        |                      |             |
+| `lastCheckedAt` | `DateTime` `@db.Timestamptz(3)` | NULL        |                      |             |
+| `lastError`     | `String`                        | NULL        |                      |             |
+| `createdAt`     | `DateTime` `@db.Timestamptz(3)` | NOT NULL    | `now()`              |             |
+| `updatedAt`     | `DateTime` `@db.Timestamptz(3)` | NOT NULL    | `now()` `@updatedAt` |             |
+
+#### Indexes
+
+- `@@index([domain])`
+- `@@unique([workspaceId, domain])`
+
+#### Definition
+
+```sql
+CREATE TABLE "DomainClaim" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "domain" TEXT NOT NULL,
+    "status" TEXT NOT NULL DEFAULT 'pending',
+    "verifiedAt" TIMESTAMPTZ(3),
+    "verifiedVia" TEXT,
+    "verifiedValue" TEXT,
+    "lastCheckedAt" TIMESTAMPTZ(3),
+    "lastError" TEXT,
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "DomainClaim_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "DomainClaim_domain_idx" ON "DomainClaim"("domain");
+
+CREATE UNIQUE INDEX "DomainClaim_workspaceId_domain_key" ON "DomainClaim"("workspaceId", "domain");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.domainClaim.findMany();
+```
+
+```sql
+SELECT
+  "public"."DomainClaim"."id",
+  "public"."DomainClaim"."workspaceId",
+  "public"."DomainClaim"."domain",
+  "public"."DomainClaim"."status",
+  "public"."DomainClaim"."verifiedAt",
+  "public"."DomainClaim"."verifiedVia",
+  "public"."DomainClaim"."verifiedValue",
+  "public"."DomainClaim"."lastCheckedAt",
+  "public"."DomainClaim"."lastError",
+  "public"."DomainClaim"."createdAt",
+  "public"."DomainClaim"."updatedAt"
+FROM
+  "public"."DomainClaim"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.domainClaim.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."DomainClaim"."id"
+    FROM
+      "public"."DomainClaim"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.domainClaim.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."DomainClaim"."id",
+  "public"."DomainClaim"."workspaceId",
+  "public"."DomainClaim"."domain",
+  "public"."DomainClaim"."status",
+  "public"."DomainClaim"."verifiedAt",
+  "public"."DomainClaim"."verifiedVia",
+  "public"."DomainClaim"."verifiedValue",
+  "public"."DomainClaim"."lastCheckedAt",
+  "public"."DomainClaim"."lastError",
+  "public"."DomainClaim"."createdAt",
+  "public"."DomainClaim"."updatedAt"
+FROM
+  "public"."DomainClaim"
+WHERE
+  (
+    "public"."DomainClaim"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.domainClaim.create({ data: { workspaceId: "example", domain: "example" } });
+```
+
+```sql
+INSERT INTO
+  "public"."DomainClaim" (
+    "id",
+    "workspaceId",
+    "domain",
+    "status",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6)
+RETURNING
+  "public"."DomainClaim"."id",
+  "public"."DomainClaim"."workspaceId",
+  "public"."DomainClaim"."domain",
+  "public"."DomainClaim"."status",
+  "public"."DomainClaim"."verifiedAt",
+  "public"."DomainClaim"."verifiedVia",
+  "public"."DomainClaim"."verifiedValue",
+  "public"."DomainClaim"."lastCheckedAt",
+  "public"."DomainClaim"."lastError",
+  "public"."DomainClaim"."createdAt",
+  "public"."DomainClaim"."updatedAt"
+-- params: ["<cuid(1)>","example","example","pending","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.domainClaim.update({ where: { id: "example" }, data: { workspaceId: "example" } });
+```
+
+```sql
+UPDATE "public"."DomainClaim"
+SET
+  "workspaceId" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."DomainClaim"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."DomainClaim"."id",
+  "public"."DomainClaim"."workspaceId",
+  "public"."DomainClaim"."domain",
+  "public"."DomainClaim"."status",
+  "public"."DomainClaim"."verifiedAt",
+  "public"."DomainClaim"."verifiedVia",
+  "public"."DomainClaim"."verifiedValue",
+  "public"."DomainClaim"."lastCheckedAt",
+  "public"."DomainClaim"."lastError",
+  "public"."DomainClaim"."createdAt",
+  "public"."DomainClaim"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.domainClaim.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."DomainClaim"
+WHERE
+  (
+    "public"."DomainClaim"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."DomainClaim"."id",
+  "public"."DomainClaim"."workspaceId",
+  "public"."DomainClaim"."domain",
+  "public"."DomainClaim"."status",
+  "public"."DomainClaim"."verifiedAt",
+  "public"."DomainClaim"."verifiedVia",
+  "public"."DomainClaim"."verifiedValue",
+  "public"."DomainClaim"."lastCheckedAt",
+  "public"."DomainClaim"."lastError",
+  "public"."DomainClaim"."createdAt",
+  "public"."DomainClaim"."updatedAt"
+-- params: ["example"]
 ```
 
 </details>

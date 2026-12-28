@@ -13,7 +13,15 @@ class WebhookEntity(
     companion object : EntityClass<String, WebhookEntity>(WebhookTable)
 
     var webhookUrl by WebhookTable.webhookUrl
+
+    /** 1 sends the legacy payload with the raw secret header. 2 sends signed Standard Webhooks requests. */
+    var version by WebhookTable.version
+
+    /** Version 1 subscriptions. */
     var eventTriggers by WebhookTable.eventTriggers
+
+    /** Version 2 subscriptions, as dot-delimited event types such as `recipient.external_2fa_requested`. */
+    var events by WebhookTable.events
     var secret by WebhookTable.secret
     var enabled by WebhookTable.enabled
     var createdAt by WebhookTable.createdAt

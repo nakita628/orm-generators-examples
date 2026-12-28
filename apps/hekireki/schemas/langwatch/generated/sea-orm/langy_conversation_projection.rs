@@ -27,6 +27,14 @@ pub struct Model {
     /// existed reads as interactive.
     #[sea_orm(column_type = "Text", default_value = "interactive")]
     pub origin: String,
+    /// The kind of project the conversation belongs to (ADR-232): llm_ops_project,
+    /// gateway_project, governance_project or personal_project. Null when none was recorded,
+    /// so the project decides it.
+    #[sea_orm(column_name = "scopeType", column_type = "Text")]
+    pub scope_type: Option<String>,
+    /// team or private (ADR-232). Null on a row folded before the column, which reads as private.
+    #[sea_orm(column_type = "Text")]
+    pub visibility: Option<String>,
     #[sea_orm(column_type = "Text")]
     pub status: String,
     #[sea_orm(column_name = "isShared", default_value = false)]

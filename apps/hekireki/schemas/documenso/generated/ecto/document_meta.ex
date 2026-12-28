@@ -26,6 +26,7 @@ defmodule Documenso.DocumentMeta do
           email_id: String.t() | nil,
           envelope_expiration_period: map() | list() | String.t() | number() | boolean() | nil,
           reminder_settings: map() | list() | String.t() | number() | boolean() | nil,
+          allow_document_rejection: boolean(),
           envelope: Documenso.Envelope.t() | nil
         }
 
@@ -51,6 +52,7 @@ defmodule Documenso.DocumentMeta do
     field(:envelope_expiration_period, Documenso.PrismaJson, source: :envelopeExpirationPeriod)
     # [EnvelopeReminderSettings] @zod.custom.use(ZEnvelopeReminderSettingsSchema)
     field(:reminder_settings, Documenso.PrismaJson, source: :reminderSettings)
+    field(:allow_document_rejection, :boolean, default: true, source: :allowDocumentRejection)
     has_one(:envelope, Documenso.Envelope, foreign_key: :document_meta_id, references: :id)
   end
 end

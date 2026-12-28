@@ -47,6 +47,7 @@ defmodule Rallly.User do
           hosted_event_types: [Rallly.EventType.t()],
           hosted_sheets: [Rallly.Sheet.t()],
           calendar_connections: [Rallly.CalendarConnection.t()],
+          calendar_entries: [Rallly.CalendarEntry.t()],
           conferencing_connections: [Rallly.ConferencingConnection.t()],
           credentials: [Rallly.Credential.t()],
           sessions: [Rallly.Session.t()],
@@ -94,6 +95,7 @@ defmodule Rallly.User do
     has_many(:hosted_event_types, Rallly.EventType, foreign_key: :host_id, references: :id)
     has_many(:hosted_sheets, Rallly.Sheet, foreign_key: :host_id, references: :id)
     has_many(:calendar_connections, Rallly.CalendarConnection, foreign_key: :user_id, references: :id)
+    has_many(:calendar_entries, Rallly.CalendarEntry, foreign_key: :user_id, references: :id)
     has_many(:conferencing_connections, Rallly.ConferencingConnection, foreign_key: :user_id, references: :id)
     has_many(:credentials, Rallly.Credential, foreign_key: :user_id, references: :id)
     has_many(:sessions, Rallly.Session, foreign_key: :user_id, references: :id)

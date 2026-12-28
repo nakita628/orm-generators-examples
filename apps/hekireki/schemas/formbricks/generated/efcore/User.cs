@@ -82,7 +82,11 @@ public partial class User
 
     public virtual ICollection<Survey> OwnedSurveys { get; set; } = new List<Survey>();
 
+    public virtual ICollection<SurveyUserCollaborator> SurveyCollaborations { get; set; } = new List<SurveyUserCollaborator>();
+
     public virtual ICollection<Chart> Charts { get; set; } = new List<Chart>();
+
+    public virtual ICollection<ApiKey> ApiKeysCreated { get; set; } = new List<ApiKey>();
 
     public virtual ICollection<Dashboard> Dashboards { get; set; } = new List<Dashboard>();
 

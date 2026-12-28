@@ -14,6 +14,8 @@
 #   board. Rows made before the column are filled by dashboard:mark-my-dashboards.
 # excludedOrigins:: Deprecated: unused since each widget query names its own sources (dashboards-v2 AC200,
 #   2026-10-28); dropped in a later migration, once no serving release reads it.
+# dataFrom:: Where every widget reads (ADR-003, decision 5): a project, a member's coding agents,
+#   Gateway or Governance, as JSON; null on a board whose Data from was never picked.
 class DashboardsV2 < ApplicationRecord
   self.table_name = "DashboardsV2"
   self.implicit_order_column = "createdAt"

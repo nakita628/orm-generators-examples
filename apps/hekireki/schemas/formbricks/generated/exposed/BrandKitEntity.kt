@@ -47,10 +47,17 @@ class BrandKitEntity(
     /** Where link surveys show the logo (ENG-7668). Upgraded kits keep today's position, top left. */
     var logoPlacement by BrandKitTable.logoPlacement
 
+    /**
+     * The kit's email style (ADR 0099), as `ZBrandKitEmailStyle` in apps/web: only the fields an owner set
+     * (logo, six colors, footer HTML). null or an absent field = follow the kit's survey style.
+     */
+    var email by BrandKitTable.email
+
     /** All workspaces, or only the workspaces in `workspaces` (the `McpGrant` pattern). */
     var availability by BrandKitTable.availability
     val workspaces by BrandKitWorkspaceEntity referrersOn BrandKitWorkspaceTable.brandKitId
     val surveys by SurveyEntity referrersOn SurveyTable.brandKitId
+    val creatives by CreativeEntity optionalReferrersOn CreativeTable.brandKitId
     val defaultForWorkspaces by WorkspaceEntity referrersOn WorkspaceTable.defaultBrandKitId
     val defaultForOrganization by OrganizationEntity optionalBackReferencedOn OrganizationTable.defaultBrandKitId
     val retainedFiles by BrandKitRetainedFileEntity referrersOn BrandKitRetainedFileTable.brandKitId

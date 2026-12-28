@@ -1,9 +1,5 @@
 defmodule Formbricks.McpGrant do
   @moduledoc """
-  Better Auth 1.7 (ENG-2343): a protected resource the authorization server issues tokens for, with
-  its own token lifetimes, scope allow-list and claims. Replaces the flat `validAudiences` option —
-  a token is now bound to the resource it was approved for instead of to a static allow-list.
-  `identifier` is the RFC 8707 `resource` value and is the natural key other rows point at.
   What one user allows one MCP client to do (GLOSSARY.md "Grant", ADR-0041): its organization & workspace
   access and an access level per permission. One per OAuth connection, keyed by user and client rather
   than by `oauthConsent` row, because the provider can write duplicate consent rows for one connection

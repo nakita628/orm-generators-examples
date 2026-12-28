@@ -31,6 +31,10 @@ public partial class TypebotContext : DbContext
 
     public virtual DbSet<Workspace> Workspaces { get; set; }
 
+    public virtual DbSet<PendingFileDeletion> PendingFileDeletions { get; set; }
+
+    public virtual DbSet<PendingWorkspaceCleanup> PendingWorkspaceCleanups { get; set; }
+
     public virtual DbSet<Space> Spaces { get; set; }
 
     public virtual DbSet<MemberInWorkspace> MemberInWorkspaces { get; set; }
@@ -336,6 +340,74 @@ public partial class TypebotContext : DbContext
                 .HasColumnName("lastActivityAt");
         });
 
+        modelBuilder.Entity<PendingFileDeletion>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PendingFileDeletion_pkey");
+
+            entity.ToTable("PendingFileDeletion");
+
+            entity.HasIndex(e => e.NextAttemptAt, "PendingFileDeletion_nextAttemptAt_idx");
+
+            entity.HasIndex(e => e.TypebotId, "PendingFileDeletion_typebotId_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.TypebotId).HasColumnName("typebotId");
+            entity.Property(e => e.ResultIds)
+                .HasColumnType("jsonb")
+                .HasColumnName("resultIds");
+            entity.Property(e => e.DeleteBot).HasColumnName("deleteBot");
+            entity.Property(e => e.ExportVersion).HasColumnName("exportVersion");
+            entity.Property(e => e.Stores)
+                .HasColumnType("jsonb")
+                .HasColumnName("stores");
+            entity.Property(e => e.Recheck)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("recheck");
+            entity.Property(e => e.NextAttemptAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("nextAttemptAt");
+        });
+
+        modelBuilder.Entity<PendingWorkspaceCleanup>(entity =>
+        {
+            entity.HasKey(e => e.WorkspaceId).HasName("PendingWorkspaceCleanup_pkey");
+
+            entity.ToTable("PendingWorkspaceCleanup");
+
+            entity.HasIndex(e => e.ClaimableCustomPlanId, "PendingWorkspaceCleanup_claimableCustomPlanId_key").IsUnique();
+
+            entity.HasIndex(e => e.ClaimedUntil, "PendingWorkspaceCleanup_claimedUntil_idx");
+
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.RequestedById).HasColumnName("requestedById");
+            entity.Property(e => e.ClaimableCustomPlanId).HasColumnName("claimableCustomPlanId");
+            entity.Property(e => e.CheckoutExpiresAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("checkoutExpiresAt");
+            entity.Property(e => e.StripeIds)
+                .HasColumnType("jsonb")
+                .HasColumnName("stripeIds");
+            entity.Property(e => e.StripeIdToRecheck).HasColumnName("stripeIdToRecheck");
+            entity.Property(e => e.StripeRecheckAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("stripeRecheckAt");
+            entity.Property(e => e.HasFilesToDelete).HasColumnName("hasFilesToDelete");
+            entity.Property(e => e.WorkflowId).HasColumnName("workflowId");
+            entity.Property(e => e.ClaimedUntil)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("claimedUntil");
+        });
+
         modelBuilder.Entity<Space>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("Space_pkey");
@@ -463,6 +535,7 @@ public partial class TypebotContext : DbContext
             entity.Property(e => e.Id)
                 .HasValueGenerator<CuidGenerator>()
                 .HasColumnName("id");
+            entity.Property(e => e.RefreshReservationId).HasColumnName("refreshReservationId");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
@@ -490,6 +563,7 @@ public partial class TypebotContext : DbContext
             entity.Property(e => e.Id)
                 .HasValueGenerator<CuidGenerator>()
                 .HasColumnName("id");
+            entity.Property(e => e.RefreshReservationId).HasColumnName("refreshReservationId");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
@@ -620,6 +694,7 @@ public partial class TypebotContext : DbContext
             entity.Property(e => e.PublicId).HasColumnName("publicId");
             entity.Property(e => e.CustomDomain).HasColumnName("customDomain");
             entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.ResultsExportVersion).HasColumnName("resultsExportVersion");
             entity.Property(e => e.ResultsTablePreferences)
                 .HasColumnType("jsonb")
                 .HasColumnName("resultsTablePreferences");
@@ -923,6 +998,8 @@ public partial class TypebotContext : DbContext
             entity.HasKey(e => e.Id).HasName("AnswerV2_pkey");
 
             entity.ToTable("AnswerV2");
+
+            entity.HasIndex(e => e.ResultId, "AnswerV2_resultId_idx");
 
             entity.HasIndex(e => e.BlockId, "AnswerV2_blockId_idx");
 

@@ -10,4 +10,6 @@ pub enum AuthMethod {
     GoogleOauth,
     #[sea_orm(string_value = "GITHUB_OAUTH")]
     GithubOauth,
+    #[sea_orm(string_value = "AUTHENTIK_OAUTH")]
+    AuthentikOauth,
 }

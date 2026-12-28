@@ -581,6 +581,7 @@ CREATE TABLE "Rule" (
     "emailAccountId" TEXT NOT NULL,
     "organizationRuleId" TEXT,
     "organizationRuleMemberEnabled" BOOLEAN,
+    "organizationRuleAdminStopped" BOOLEAN NOT NULL DEFAULT false,
     "conditionalOperator" "LogicalOperator" NOT NULL DEFAULT 'AND',
     "instructions" TEXT,
     "groupId" TEXT,
@@ -1142,6 +1143,7 @@ CREATE TABLE "Chat" (
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "deletedAt" TIMESTAMP(3),
     "name" TEXT,
+    "teamsThreadId" TEXT,
     "compactionCount" INTEGER NOT NULL DEFAULT 0,
     "lastSeenRulesRevision" INTEGER,
     "activeStreamId" TEXT,
@@ -2240,6 +2242,8 @@ CREATE UNIQUE INDEX "DraftSendLog_executedActionId_key" ON "DraftSendLog"("execu
 CREATE INDEX "DraftSendLog_executedActionId_idx" ON "DraftSendLog"("executedActionId");
 
 CREATE INDEX "DraftSendLog_replyMemoryProcessedAt_replyMemoryAttemptCount_idx" ON "DraftSendLog"("replyMemoryProcessedAt", "replyMemoryAttemptCount", "createdAt");
+
+CREATE UNIQUE INDEX "Chat_teamsThreadId_key" ON "Chat"("teamsThreadId");
 
 CREATE INDEX "Chat_emailAccountId_idx" ON "Chat"("emailAccountId");
 
@@ -5436,6 +5440,7 @@ SELECT
   "public"."Rule"."emailAccountId",
   "public"."Rule"."organizationRuleId",
   "public"."Rule"."organizationRuleMemberEnabled",
+  "public"."Rule"."organizationRuleAdminStopped",
   "public"."Rule"."conditionalOperator"::text,
   "public"."Rule"."instructions",
   "public"."Rule"."groupId",
@@ -5744,6 +5749,7 @@ SELECT
   "public"."Chat"."updatedAt",
   "public"."Chat"."deletedAt",
   "public"."Chat"."name",
+  "public"."Chat"."teamsThreadId",
   "public"."Chat"."compactionCount",
   "public"."Chat"."lastSeenRulesRevision",
   "public"."Chat"."activeStreamId",
@@ -7899,6 +7905,7 @@ SELECT
   "public"."Rule"."emailAccountId",
   "public"."Rule"."organizationRuleId",
   "public"."Rule"."organizationRuleMemberEnabled",
+  "public"."Rule"."organizationRuleAdminStopped",
   "public"."Rule"."conditionalOperator"::text,
   "public"."Rule"."instructions",
   "public"."Rule"."groupId",
@@ -13368,6 +13375,7 @@ RETURNING
 | `emailAccountId`                | `String`                                         | NOT NULL → [EmailAccount.id](#model-EmailAccount)     |              |             |
 | `organizationRuleId`            | `String`                                         | NULL → [OrganizationRule.id](#model-OrganizationRule) |              |             |
 | `organizationRuleMemberEnabled` | `Boolean`                                        | NULL                                                  |              |             |
+| `organizationRuleAdminStopped`  | `Boolean`                                        | NOT NULL                                              | `false`      |             |
 | `conditionalOperator`           | [`LogicalOperator`](#enum-LogicalOperator)       | NOT NULL                                              | `AND`        |             |
 | `instructions`                  | `String`                                         | NULL                                                  |              |             |
 | `groupId`                       | `String`                                         | UNIQUE NULL → [Group.id](#model-Group)                |              |             |
@@ -13420,6 +13428,7 @@ CREATE TABLE "Rule" (
     "emailAccountId" TEXT NOT NULL,
     "organizationRuleId" TEXT,
     "organizationRuleMemberEnabled" BOOLEAN,
+    "organizationRuleAdminStopped" BOOLEAN NOT NULL DEFAULT false,
     "conditionalOperator" "LogicalOperator" NOT NULL DEFAULT 'AND',
     "instructions" TEXT,
     "groupId" TEXT,
@@ -13476,6 +13485,7 @@ SELECT
   "public"."Rule"."emailAccountId",
   "public"."Rule"."organizationRuleId",
   "public"."Rule"."organizationRuleMemberEnabled",
+  "public"."Rule"."organizationRuleAdminStopped",
   "public"."Rule"."conditionalOperator"::text,
   "public"."Rule"."instructions",
   "public"."Rule"."groupId",
@@ -13548,6 +13558,7 @@ SELECT
   "public"."Rule"."emailAccountId",
   "public"."Rule"."organizationRuleId",
   "public"."Rule"."organizationRuleMemberEnabled",
+  "public"."Rule"."organizationRuleAdminStopped",
   "public"."Rule"."conditionalOperator"::text,
   "public"."Rule"."instructions",
   "public"."Rule"."groupId",
@@ -13835,6 +13846,7 @@ SELECT
   "public"."Rule"."emailAccountId",
   "public"."Rule"."organizationRuleId",
   "public"."Rule"."organizationRuleMemberEnabled",
+  "public"."Rule"."organizationRuleAdminStopped",
   "public"."Rule"."conditionalOperator"::text,
   "public"."Rule"."instructions",
   "public"."Rule"."groupId",
@@ -13876,6 +13888,7 @@ INSERT INTO
     "automate",
     "runOnThreads",
     "emailAccountId",
+    "organizationRuleAdminStopped",
     "conditionalOperator"
   )
 VALUES
@@ -13888,7 +13901,8 @@ VALUES
     $6,
     $7,
     $8,
-    CAST($9::text AS "public"."LogicalOperator")
+    $9,
+    CAST($10::text AS "public"."LogicalOperator")
   )
 RETURNING
   "public"."Rule"."id",
@@ -13901,6 +13915,7 @@ RETURNING
   "public"."Rule"."emailAccountId",
   "public"."Rule"."organizationRuleId",
   "public"."Rule"."organizationRuleMemberEnabled",
+  "public"."Rule"."organizationRuleAdminStopped",
   "public"."Rule"."conditionalOperator"::text,
   "public"."Rule"."instructions",
   "public"."Rule"."groupId",
@@ -13911,7 +13926,7 @@ RETURNING
   "public"."Rule"."categoryFilterType"::text,
   "public"."Rule"."systemType"::text,
   "public"."Rule"."promptText"
--- params: ["<cuid(1)>","<now()>","<now()>","example",true,true,false,"example","AND"]
+-- params: ["<cuid(1)>","<now()>","<now()>","example",true,true,false,"example",false,"AND"]
 ```
 
 **update**: Update a row
@@ -13944,6 +13959,7 @@ RETURNING
   "public"."Rule"."emailAccountId",
   "public"."Rule"."organizationRuleId",
   "public"."Rule"."organizationRuleMemberEnabled",
+  "public"."Rule"."organizationRuleAdminStopped",
   "public"."Rule"."conditionalOperator"::text,
   "public"."Rule"."instructions",
   "public"."Rule"."groupId",
@@ -13981,6 +13997,7 @@ RETURNING
   "public"."Rule"."emailAccountId",
   "public"."Rule"."organizationRuleId",
   "public"."Rule"."organizationRuleMemberEnabled",
+  "public"."Rule"."organizationRuleAdminStopped",
   "public"."Rule"."conditionalOperator"::text,
   "public"."Rule"."instructions",
   "public"."Rule"."groupId",
@@ -14202,6 +14219,7 @@ SELECT
   "public"."Rule"."emailAccountId",
   "public"."Rule"."organizationRuleId",
   "public"."Rule"."organizationRuleMemberEnabled",
+  "public"."Rule"."organizationRuleAdminStopped",
   "public"."Rule"."conditionalOperator"::text,
   "public"."Rule"."instructions",
   "public"."Rule"."groupId",
@@ -14693,6 +14711,7 @@ SELECT
   "public"."Rule"."emailAccountId",
   "public"."Rule"."organizationRuleId",
   "public"."Rule"."organizationRuleMemberEnabled",
+  "public"."Rule"."organizationRuleAdminStopped",
   "public"."Rule"."conditionalOperator"::text,
   "public"."Rule"."instructions",
   "public"."Rule"."groupId",
@@ -15066,6 +15085,7 @@ SELECT
   "public"."Rule"."emailAccountId",
   "public"."Rule"."organizationRuleId",
   "public"."Rule"."organizationRuleMemberEnabled",
+  "public"."Rule"."organizationRuleAdminStopped",
   "public"."Rule"."conditionalOperator"::text,
   "public"."Rule"."instructions",
   "public"."Rule"."groupId",
@@ -18267,6 +18287,7 @@ SELECT
   "public"."Rule"."emailAccountId",
   "public"."Rule"."organizationRuleId",
   "public"."Rule"."organizationRuleMemberEnabled",
+  "public"."Rule"."organizationRuleAdminStopped",
   "public"."Rule"."conditionalOperator"::text,
   "public"."Rule"."instructions",
   "public"."Rule"."groupId",
@@ -18893,6 +18914,7 @@ SELECT
   "public"."Rule"."emailAccountId",
   "public"."Rule"."organizationRuleId",
   "public"."Rule"."organizationRuleMemberEnabled",
+  "public"."Rule"."organizationRuleAdminStopped",
   "public"."Rule"."conditionalOperator"::text,
   "public"."Rule"."instructions",
   "public"."Rule"."groupId",
@@ -19355,6 +19377,7 @@ SELECT
   "public"."Rule"."emailAccountId",
   "public"."Rule"."organizationRuleId",
   "public"."Rule"."organizationRuleMemberEnabled",
+  "public"."Rule"."organizationRuleAdminStopped",
   "public"."Rule"."conditionalOperator"::text,
   "public"."Rule"."instructions",
   "public"."Rule"."groupId",
@@ -22278,6 +22301,7 @@ SELECT
   "public"."Chat"."updatedAt",
   "public"."Chat"."deletedAt",
   "public"."Chat"."name",
+  "public"."Chat"."teamsThreadId",
   "public"."Chat"."compactionCount",
   "public"."Chat"."lastSeenRulesRevision",
   "public"."Chat"."activeStreamId",
@@ -25780,6 +25804,7 @@ RETURNING
 | `updatedAt`             | `DateTime` | NOT NULL                                          | `@updatedAt` |             |
 | `deletedAt`             | `DateTime` | NULL                                              |              |             |
 | `name`                  | `String`   | NULL                                              |              |             |
+| `teamsThreadId`         | `String`   | UNIQUE NULL                                       |              |             |
 | `compactionCount`       | `Int`      | NOT NULL                                          | `0`          |             |
 | `lastSeenRulesRevision` | `Int`      | NULL                                              |              |             |
 | `activeStreamId`        | `String`   | NULL                                              |              |             |
@@ -25812,6 +25837,7 @@ CREATE TABLE "Chat" (
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "deletedAt" TIMESTAMP(3),
     "name" TEXT,
+    "teamsThreadId" TEXT,
     "compactionCount" INTEGER NOT NULL DEFAULT 0,
     "lastSeenRulesRevision" INTEGER,
     "activeStreamId" TEXT,
@@ -25820,6 +25846,8 @@ CREATE TABLE "Chat" (
 
     CONSTRAINT "Chat_pkey" PRIMARY KEY ("id")
 );
+
+CREATE UNIQUE INDEX "Chat_teamsThreadId_key" ON "Chat"("teamsThreadId");
 
 CREATE INDEX "Chat_emailAccountId_idx" ON "Chat"("emailAccountId");
 
@@ -25844,6 +25872,7 @@ SELECT
   "public"."Chat"."updatedAt",
   "public"."Chat"."deletedAt",
   "public"."Chat"."name",
+  "public"."Chat"."teamsThreadId",
   "public"."Chat"."compactionCount",
   "public"."Chat"."lastSeenRulesRevision",
   "public"."Chat"."activeStreamId",
@@ -25903,6 +25932,7 @@ SELECT
   "public"."Chat"."updatedAt",
   "public"."Chat"."deletedAt",
   "public"."Chat"."name",
+  "public"."Chat"."teamsThreadId",
   "public"."Chat"."compactionCount",
   "public"."Chat"."lastSeenRulesRevision",
   "public"."Chat"."activeStreamId",
@@ -26099,6 +26129,7 @@ SELECT
   "public"."Chat"."updatedAt",
   "public"."Chat"."deletedAt",
   "public"."Chat"."name",
+  "public"."Chat"."teamsThreadId",
   "public"."Chat"."compactionCount",
   "public"."Chat"."lastSeenRulesRevision",
   "public"."Chat"."activeStreamId",
@@ -26141,6 +26172,7 @@ RETURNING
   "public"."Chat"."updatedAt",
   "public"."Chat"."deletedAt",
   "public"."Chat"."name",
+  "public"."Chat"."teamsThreadId",
   "public"."Chat"."compactionCount",
   "public"."Chat"."lastSeenRulesRevision",
   "public"."Chat"."activeStreamId",
@@ -26174,6 +26206,7 @@ RETURNING
   "public"."Chat"."updatedAt",
   "public"."Chat"."deletedAt",
   "public"."Chat"."name",
+  "public"."Chat"."teamsThreadId",
   "public"."Chat"."compactionCount",
   "public"."Chat"."lastSeenRulesRevision",
   "public"."Chat"."activeStreamId",
@@ -26201,6 +26234,7 @@ RETURNING
   "public"."Chat"."updatedAt",
   "public"."Chat"."deletedAt",
   "public"."Chat"."name",
+  "public"."Chat"."teamsThreadId",
   "public"."Chat"."compactionCount",
   "public"."Chat"."lastSeenRulesRevision",
   "public"."Chat"."activeStreamId",
@@ -26334,6 +26368,7 @@ SELECT
   "public"."Chat"."updatedAt",
   "public"."Chat"."deletedAt",
   "public"."Chat"."name",
+  "public"."Chat"."teamsThreadId",
   "public"."Chat"."compactionCount",
   "public"."Chat"."lastSeenRulesRevision",
   "public"."Chat"."activeStreamId",
@@ -26581,6 +26616,7 @@ SELECT
   "public"."Chat"."updatedAt",
   "public"."Chat"."deletedAt",
   "public"."Chat"."name",
+  "public"."Chat"."teamsThreadId",
   "public"."Chat"."compactionCount",
   "public"."Chat"."lastSeenRulesRevision",
   "public"."Chat"."activeStreamId",
@@ -26830,6 +26866,7 @@ SELECT
   "public"."Chat"."updatedAt",
   "public"."Chat"."deletedAt",
   "public"."Chat"."name",
+  "public"."Chat"."teamsThreadId",
   "public"."Chat"."compactionCount",
   "public"."Chat"."lastSeenRulesRevision",
   "public"."Chat"."activeStreamId",
@@ -27076,6 +27113,7 @@ SELECT
   "public"."Chat"."updatedAt",
   "public"."Chat"."deletedAt",
   "public"."Chat"."name",
+  "public"."Chat"."teamsThreadId",
   "public"."Chat"."compactionCount",
   "public"."Chat"."lastSeenRulesRevision",
   "public"."Chat"."activeStreamId",
@@ -33808,6 +33846,7 @@ SELECT
   "public"."Rule"."emailAccountId",
   "public"."Rule"."organizationRuleId",
   "public"."Rule"."organizationRuleMemberEnabled",
+  "public"."Rule"."organizationRuleAdminStopped",
   "public"."Rule"."conditionalOperator"::text,
   "public"."Rule"."instructions",
   "public"."Rule"."groupId",

@@ -47,6 +47,9 @@ class LiteLLMUserTableEntity(
     val invitationsCreated by LiteLLMInvitationLinkEntity referrersOn LiteLLMInvitationLinkTable.createdBy
     val invitationsUpdated by LiteLLMInvitationLinkEntity referrersOn LiteLLMInvitationLinkTable.updatedBy
     val invitationsUser by LiteLLMInvitationLinkEntity referrersOn LiteLLMInvitationLinkTable.userId
+    val artifacts by LiteLLMArtifactTableEntity referrersOn LiteLLMArtifactTableTable.userId
+    val artifactShares by LiteLLMArtifactShareTableEntity referrersOn LiteLLMArtifactShareTableTable.userId
+    val artifactComments by LiteLLMArtifactCommentTableEntity optionalReferrersOn LiteLLMArtifactCommentTableTable.userId
     var objectPermission by LiteLLMObjectPermissionTableEntity optionalReferencedOn LiteLLMUserTableTable.objectPermissionId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {

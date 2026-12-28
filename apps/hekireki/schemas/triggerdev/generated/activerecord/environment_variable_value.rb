@@ -1,4 +1,5 @@
 # isSecret:: If true, the value is secret and cannot be revealed
+# availableInRuns:: Read through `effectiveAvailability`, which applies Agent Vault and Development.
 class EnvironmentVariableValue < ApplicationRecord
   self.table_name = "EnvironmentVariableValue"
   self.implicit_order_column = "createdAt"
@@ -6,6 +7,8 @@ class EnvironmentVariableValue < ApplicationRecord
   attribute :id, default: -> { Cuid.generate }
   attribute :isSecret, default: false
   attribute :isProxyOnly, default: false
+  attribute :availableInRuns, default: true
+  attribute :availableInBuilds, default: true
   attribute :version, default: 1
   alias_attribute :created_at, :createdAt
   alias_attribute :updated_at, :updatedAt

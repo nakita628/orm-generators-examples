@@ -21,11 +21,18 @@ class CampaignEntity(
     var fromName by CampaignTable.fromName
     var replyTo by CampaignTable.replyTo
     var type by CampaignTable.type
+    var tracking by CampaignTable.tracking
     var audienceType by CampaignTable.audienceType
     var audienceCondition by CampaignTable.audienceCondition
     var segment by SegmentEntity optionalReferencedOn CampaignTable.segmentId
     var segmentId by CampaignTable.segmentId
     var scheduledFor by CampaignTable.scheduledFor
+
+    /**
+     * The API key that sent or scheduled the campaign; null when sent from the dashboard. No foreign
+     * key: key rows are never deleted. Campaign emails carry no key of their own.
+     */
+    var sentByApiKeyId by CampaignTable.sentByApiKeyId
     var totalRecipients by CampaignTable.totalRecipients
     var sentCount by CampaignTable.sentCount
     var deliveredCount by CampaignTable.deliveredCount
@@ -34,6 +41,7 @@ class CampaignEntity(
     var bouncedCount by CampaignTable.bouncedCount
     var complainedCount by CampaignTable.complainedCount
     var unsubscribedCount by CampaignTable.unsubscribedCount
+    var untrackedCount by CampaignTable.untrackedCount
     var archived by CampaignTable.archived
     var project by ProjectEntity referencedOn CampaignTable.projectId
     var projectId by CampaignTable.projectId

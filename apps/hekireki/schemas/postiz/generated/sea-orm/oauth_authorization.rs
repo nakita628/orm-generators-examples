@@ -30,6 +30,8 @@ pub struct Model {
     pub code_challenge_method: Option<String>,
     #[sea_orm(column_name = "redirectUri", column_type = "Text")]
     pub redirect_uri: Option<String>,
+    #[sea_orm(column_type = "Text")]
+    pub platform: Option<String>,
     #[sea_orm(column_name = "revokedAt", column_type = "custom(\"timestamp(3)\")")]
     pub revoked_at: Option<DateTime>,
     #[sea_orm(

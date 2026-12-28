@@ -33,5 +33,6 @@ object TracingReadinessSettingsTable : IdTable<String>("tracing_readiness_settin
             fkName = "tracing_readiness_settings_updated_by_fkey",
         )
     val traceIdleMs = integer("trace_idle_ms").nullable()
+    val sessionIdleMs = integer("session_idle_ms").nullable()
     override val primaryKey = PrimaryKey(id, name = "tracing_readiness_settings_pkey")
 }

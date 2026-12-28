@@ -59,6 +59,7 @@ class Organization(Base):
     allow_trial: Mapped[bool] = mapped_column("allowTrial", default=False, server_default=text("false"))
     is_trailing: Mapped[bool] = mapped_column("isTrailing", default=False, server_default=text("false"))
     shortlink: Mapped[str] = mapped_column(Enum("ASK", "YES", "NO", name="ShortLinkPreference"), default="ASK", server_default=text("'ASK'"))
+    auto_link_preview: Mapped[bool] = mapped_column("autoLinkPreview", default=False, server_default=text("false"))
 
     __table_args__ = (
         Index("Organization_apiKey_idx", "apiKey"),
@@ -158,6 +159,7 @@ class User(Base):
     send_success_emails: Mapped[bool] = mapped_column("sendSuccessEmails", default=True, server_default=text("true"))
     send_failure_emails: Mapped[bool] = mapped_column("sendFailureEmails", default=True, server_default=text("true"))
     send_streak_emails: Mapped[bool] = mapped_column("sendStreakEmails", default=True, server_default=text("true"))
+    send_info_emails: Mapped[bool] = mapped_column("sendInfoEmails", default=True, server_default=text("true"))
     review_ask_count: Mapped[int] = mapped_column("reviewAskCount", default=0, server_default=text("0"))
     review_asked_at: Mapped[Optional[datetime]] = mapped_column("reviewAskedAt")
     review_clicked_at: Mapped[Optional[datetime]] = mapped_column("reviewClickedAt")
@@ -611,6 +613,7 @@ class Post(Base):
     last_message_id: Mapped[Optional[str]] = mapped_column("lastMessageId", ForeignKey("Messages.id", ondelete="SET NULL", onupdate="CASCADE", name="Post_lastMessageId_fkey"))
     interval_in_days: Mapped[Optional[int]] = mapped_column("intervalInDays")
     error: Mapped[Optional[str]]
+    note: Mapped[Optional[str]]
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
     deleted_at: Mapped[Optional[datetime]] = mapped_column("deletedAt")
@@ -1951,6 +1954,7 @@ class OAuthAuthorization(Base):
     code_challenge: Mapped[Optional[str]] = mapped_column("codeChallenge")
     code_challenge_method: Mapped[Optional[str]] = mapped_column("codeChallengeMethod")
     redirect_uri: Mapped[Optional[str]] = mapped_column("redirectUri")
+    platform: Mapped[Optional[str]]
     revoked_at: Mapped[Optional[datetime]] = mapped_column("revokedAt")
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)

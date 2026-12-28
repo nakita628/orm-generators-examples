@@ -82,6 +82,12 @@ class OrganizationUserEntity(
      */
     var seatPendingSince by OrganizationUserTable.seatPendingSince
 
+    /**
+     * Set with seatPendingSince for a directory arrival the organization lands on a Lite Member
+     * seat: they wait for a Lite seat, so a freed full seat never admits them.
+     */
+    var seatPendingLite by OrganizationUserTable.seatPendingLite
+
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {
             if (!isWritten(OrganizationUserTable.updatedAt)) {

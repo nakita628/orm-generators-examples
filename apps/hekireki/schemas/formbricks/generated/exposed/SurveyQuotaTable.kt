@@ -39,6 +39,12 @@ object SurveyQuotaTable : IdTable<String>("\"SurveyQuota\"") {
     val action = pgEnum("action", "\"SurveyQuotaAction\"", SurveyQuotaAction.entries, SurveyQuotaAction::dbName)
     val endingCardId = text("endingCardId").nullable()
     val countPartialSubmissions = bool("countPartialSubmissions").default(false)
+
+    /**
+     * The quota's screened-in links whose response counts (`countPartialSubmissions`, or a finished response),
+     * maintained on screening and setting changes. Enforcement still counts live links (ENG-3784).
+     */
+    val screenedInCount = integer("screenedInCount").default(0)
     override val primaryKey = PrimaryKey(id, name = "\"SurveyQuota_pkey\"")
 
     init {

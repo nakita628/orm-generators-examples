@@ -21,6 +21,8 @@ public partial class TeamGlobalSettings
 
     public bool? DelegateDocumentOwnership { get; set; }
 
+    public bool? AllowDocumentRejection { get; set; }
+
     public bool? IncludeSenderDetails { get; set; }
 
     public bool? IncludeSigningCertificate { get; set; }

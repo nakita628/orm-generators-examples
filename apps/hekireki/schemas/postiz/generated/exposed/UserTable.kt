@@ -42,6 +42,7 @@ object UserTable : IdTable<String>("\"User\"") {
     val sendSuccessEmails = bool("sendSuccessEmails").default(true)
     val sendFailureEmails = bool("sendFailureEmails").default(true)
     val sendStreakEmails = bool("sendStreakEmails").default(true)
+    val sendInfoEmails = bool("sendInfoEmails").default(true)
     val reviewAskCount = integer("reviewAskCount").default(0)
     val reviewAskedAt = pgTimestamp("reviewAskedAt", 3).nullable()
     val reviewClickedAt = pgTimestamp("reviewClickedAt", 3).nullable()

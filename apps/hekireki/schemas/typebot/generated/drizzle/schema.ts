@@ -197,6 +197,52 @@ export const workspace = pgTable(
   (table) => [uniqueIndex('Workspace_stripeId_key').on(table.stripeId)],
 )
 
+export const pendingFileDeletion = pgTable(
+  'PendingFileDeletion',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    workspaceId: text('workspaceId').notNull(),
+    typebotId: text('typebotId').notNull(),
+    resultIds: jsonb('resultIds').notNull(),
+    deleteBot: boolean('deleteBot').notNull(),
+    exportVersion: text('exportVersion'),
+    stores: jsonb('stores').notNull(),
+    recheck: boolean('recheck').notNull().default(false),
+    nextAttemptAt: timestamp('nextAttemptAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    index('PendingFileDeletion_nextAttemptAt_idx').on(table.nextAttemptAt),
+    index('PendingFileDeletion_typebotId_idx').on(table.typebotId),
+  ],
+)
+
+export const pendingWorkspaceCleanup = pgTable(
+  'PendingWorkspaceCleanup',
+  {
+    workspaceId: text('workspaceId').primaryKey(),
+    requestedById: text('requestedById'),
+    claimableCustomPlanId: text('claimableCustomPlanId'),
+    checkoutExpiresAt: timestamp('checkoutExpiresAt', { precision: 3 }).notNull(),
+    stripeIds: jsonb('stripeIds').notNull(),
+    stripeIdToRecheck: text('stripeIdToRecheck'),
+    stripeRecheckAt: timestamp('stripeRecheckAt', { precision: 3 }),
+    hasFilesToDelete: boolean('hasFilesToDelete').notNull(),
+    workflowId: text('workflowId'),
+    claimedUntil: timestamp('claimedUntil', { precision: 3 }),
+  },
+  (table) => [
+    uniqueIndex('PendingWorkspaceCleanup_claimableCustomPlanId_key').on(
+      table.claimableCustomPlanId,
+    ),
+    index('PendingWorkspaceCleanup_claimedUntil_idx').on(table.claimedUntil),
+  ],
+)
+
 export const space = pgTable(
   'Space',
   {
@@ -320,6 +366,7 @@ export const credentials = pgTable(
     id: text('id')
       .primaryKey()
       .$defaultFn(() => cuid()),
+    refreshReservationId: text('refreshReservationId'),
     createdAt: timestamp('createdAt', { precision: 3 })
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`)
@@ -347,6 +394,7 @@ export const userCredentials = pgTable(
     id: text('id')
       .primaryKey()
       .$defaultFn(() => cuid()),
+    refreshReservationId: text('refreshReservationId'),
     createdAt: timestamp('createdAt', { precision: 3 })
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`)
@@ -449,6 +497,7 @@ export const typebot = pgTable(
     publicId: text('publicId'),
     customDomain: text('customDomain'),
     workspaceId: text('workspaceId').notNull(),
+    resultsExportVersion: text('resultsExportVersion'),
     resultsTablePreferences: jsonb('resultsTablePreferences'),
     isArchived: boolean('isArchived').notNull().default(false),
     isClosed: boolean('isClosed').notNull().default(false),
@@ -761,6 +810,7 @@ export const answerV2 = pgTable(
     resultId: text('resultId').notNull(),
   },
   (table) => [
+    index('AnswerV2_resultId_idx').on(table.resultId),
     index('AnswerV2_blockId_idx').on(table.blockId),
     foreignKey({
       name: 'AnswerV2_resultId_fkey',
@@ -957,6 +1007,8 @@ export const relations = defineRelations(
     user,
     apiToken,
     workspace,
+    pendingFileDeletion,
+    pendingWorkspaceCleanup,
     space,
     memberInWorkspace,
     workspaceInvitation,

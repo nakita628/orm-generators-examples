@@ -31,6 +31,7 @@ object RuleTable : IdTable<String>("\"Rule\"") {
             fkName = "\"Rule_organizationRuleId_fkey\"",
         )
     val organizationRuleMemberEnabled = bool("organizationRuleMemberEnabled").nullable()
+    val organizationRuleAdminStopped = bool("organizationRuleAdminStopped").default(false)
     val conditionalOperator =
         pgEnum("conditionalOperator", "\"LogicalOperator\"", LogicalOperator.entries, LogicalOperator::dbName).default(LogicalOperator.AND)
     val instructions = text("instructions").nullable()

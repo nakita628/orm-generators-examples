@@ -304,6 +304,10 @@ public partial class PostizContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(ShortLinkPreference.Ask)
                 .HasColumnName("shortlink");
+            entity.Property(e => e.AutoLinkPreview)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("autoLinkPreview");
         });
 
         modelBuilder.Entity<Tags>(entity =>
@@ -468,6 +472,10 @@ public partial class PostizContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(true)
                 .HasColumnName("sendStreakEmails");
+            entity.Property(e => e.SendInfoEmails)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("sendInfoEmails");
             entity.Property(e => e.ReviewAskCount)
                 .ValueGeneratedNever()
                 .HasDefaultValue(0)
@@ -1357,6 +1365,7 @@ public partial class PostizContext : DbContext
             entity.Property(e => e.LastMessageId).HasColumnName("lastMessageId");
             entity.Property(e => e.IntervalInDays).HasColumnName("intervalInDays");
             entity.Property(e => e.Error).HasColumnName("error");
+            entity.Property(e => e.Note).HasColumnName("note");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
@@ -4065,6 +4074,7 @@ public partial class PostizContext : DbContext
             entity.Property(e => e.CodeChallenge).HasColumnName("codeChallenge");
             entity.Property(e => e.CodeChallengeMethod).HasColumnName("codeChallengeMethod");
             entity.Property(e => e.RedirectUri).HasColumnName("redirectUri");
+            entity.Property(e => e.Platform).HasColumnName("platform");
             entity.Property(e => e.RevokedAt)
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")

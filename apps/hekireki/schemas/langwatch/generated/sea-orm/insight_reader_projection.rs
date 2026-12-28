@@ -1,8 +1,8 @@
 use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
 
-/// One reader's own state on one insight (seen, done, kept), folded from the same stream.
-/// An insight has one reader today, its owner; a later forward may add more.
+/// One reader's own state on one insight (seen, done, kept, postponed, acted), folded from the
+/// same stream: a personal insight's owner, or each member reading a team insight.
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "InsightReaderProjection")]
 pub struct Model {
@@ -21,6 +21,20 @@ pub struct Model {
     pub archived_at: Option<f64>,
     #[sea_orm(column_name = "keptAt")]
     pub kept_at: Option<f64>,
+    /// Out of the reader's Inbox until then; NULL when not postponed.
+    #[sea_orm(column_name = "postponedUntil")]
+    pub postponed_until: Option<f64>,
+    /// When they postponed it; NULL when not postponed.
+    #[sea_orm(column_name = "postponedAt")]
+    pub postponed_at: Option<f64>,
+    /// Their last press or comment on the card: when, action | comment, and the action a
+    /// press named (NULL for a comment). NULL until they made one.
+    #[sea_orm(column_name = "actedAt")]
+    pub acted_at: Option<f64>,
+    #[sea_orm(column_name = "actionKind", column_type = "Text")]
+    pub action_kind: Option<String>,
+    #[sea_orm(column_name = "actionId", column_type = "Text")]
+    pub action_id: Option<String>,
     #[sea_orm(column_name = "createdAt")]
     pub created_at: f64,
     #[sea_orm(column_name = "updatedAt")]

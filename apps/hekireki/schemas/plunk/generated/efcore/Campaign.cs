@@ -27,6 +27,8 @@ public partial class Campaign
 
     public TemplateType Type { get; set; } = TemplateType.Marketing;
 
+    public bool? Tracking { get; set; }
+
     public CampaignAudienceType AudienceType { get; set; } = CampaignAudienceType.All;
 
     public string? AudienceCondition { get; set; }
@@ -36,6 +38,12 @@ public partial class Campaign
     public string? SegmentId { get; set; }
 
     public DateTime? ScheduledFor { get; set; }
+
+    /// <summary>
+    /// The API key that sent or scheduled the campaign; null when sent from the dashboard. No foreign
+    /// key: key rows are never deleted. Campaign emails carry no key of their own.
+    /// </summary>
+    public string? SentByApiKeyId { get; set; }
 
     public int TotalRecipients { get; set; } = 0;
 
@@ -52,6 +60,8 @@ public partial class Campaign
     public int ComplainedCount { get; set; } = 0;
 
     public int UnsubscribedCount { get; set; } = 0;
+
+    public int UntrackedCount { get; set; } = 0;
 
     public bool Archived { get; set; } = false;
 

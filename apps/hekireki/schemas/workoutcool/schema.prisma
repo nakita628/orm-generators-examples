@@ -1,6 +1,6 @@
 // WorkoutCool: Workout Cool fitness coaching: users, exercises, workout sessions, programs and subscriptions.
 //
-// Imported from https://github.com/Snouzy/workout-cool/blob/d52f9f62d2a5fcbb78d67a95dc8763f9a34dbf9e/prisma/schema.prisma
+// Imported from https://github.com/Snouzy/workout-cool/blob/960055dc09a25385f44f997374b2cfe43ac5261a/prisma/schema.prisma
 // (MIT license) by tools/import/import-schema.mjs, which dropped the original
 // generator blocks and the datasource's connection URLs and added the hekireki generators below.
 // The models, enums and `///` comments are the project's own, as they are at that commit.
@@ -406,7 +406,7 @@ model WorkoutSet {
   setIndex                 Int
   type                     WorkoutSetType
   types                    WorkoutSetType[]       @default([])
-  valuesInt                Int[]                  @default([])
+  valuesInt                Float[]                @default([])
   valuesSec                Int[]                  @default([])
   units                    WorkoutSetUnit[]       @default([])
   completed                Boolean                @default(false)
@@ -751,7 +751,7 @@ model ProgramSuggestedSet {
   programSessionExerciseId String
   setIndex                 Int
   types                    WorkoutSetType[] @default([])
-  valuesInt                Int[]            @default([])
+  valuesInt                Float[]          @default([])
   valuesSec                Int[]            @default([])
   units                    WorkoutSetUnit[] @default([])
 

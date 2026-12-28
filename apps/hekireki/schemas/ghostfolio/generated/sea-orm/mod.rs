@@ -22,6 +22,7 @@ pub mod property;
 pub mod provider;
 pub mod request_client;
 pub mod role;
+pub mod scratchpad;
 pub mod settings;
 pub mod subscription;
 pub mod symbol_profile;

@@ -48,6 +48,9 @@ public partial class Chart
 
     public string? CreatedBy { get; set; }
 
+    /// <summary>
+    /// The SQL migration also makes this FK DEFERRABLE INITIALLY DEFERRED so both parent cascades finish before commit.
+    /// </summary>
     public virtual FeedbackDirectory FeedbackDirectory { get; set; } = null!;
 
     public string FeedbackDirectoryId { get; set; } = null!;

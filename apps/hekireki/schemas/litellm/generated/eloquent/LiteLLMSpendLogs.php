@@ -18,7 +18,6 @@ class LiteLLMSpendLogs extends Model
 
     protected $fillable = [
         'request_id',
-        'ai_tool',
         'call_type',
         'api_key',
         'spend',

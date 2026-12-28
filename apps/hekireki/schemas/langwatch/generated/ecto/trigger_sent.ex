@@ -9,6 +9,8 @@ defmodule LangWatch.TriggerSent do
           trace_id: String.t() | nil,
           resolved_at: DateTime.t() | nil,
           open_incident_key: String.t() | nil,
+          group_key: String.t() | nil,
+          send_pending_at: DateTime.t() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           custom_graph: LangWatch.CustomGraph.t() | nil,
@@ -21,6 +23,8 @@ defmodule LangWatch.TriggerSent do
     field(:trace_id, :string, source: :traceId)
     field(:resolved_at, LangWatch.PrismaDateTime, source: :resolvedAt)
     field(:open_incident_key, :string, source: :openIncidentKey)
+    field(:group_key, :string, source: :groupKey)
+    field(:send_pending_at, LangWatch.PrismaDateTime, source: :sendPendingAt)
     field(:custom_graph_id, :string, source: :customGraphId)
     field(:project_id, :string, source: :projectId)
     field(:trigger_id, :string, source: :triggerId)

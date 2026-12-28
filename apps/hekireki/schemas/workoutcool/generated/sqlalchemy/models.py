@@ -1,4 +1,4 @@
-from sqlalchemy import ARRAY, Dialect, Enum, ForeignKey, Index, Integer, MetaData, Numeric, Text, TypeDecorator, text
+from sqlalchemy import ARRAY, Dialect, Double, Enum, ForeignKey, Index, Integer, MetaData, Numeric, Text, TypeDecorator, text
 from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from typing import Any, Optional
@@ -251,7 +251,7 @@ class WorkoutSet(Base):
     set_index: Mapped[int] = mapped_column("setIndex")
     type: Mapped[str] = mapped_column(Enum("TIME", "WEIGHT", "REPS", "BODYWEIGHT", "NA", name="WorkoutSetType"))
     types: Mapped[list[str]] = mapped_column(ARRAY(Enum("TIME", "WEIGHT", "REPS", "BODYWEIGHT", "NA", name="WorkoutSetType")), nullable=True, default=lambda: [], server_default=text("ARRAY[]::\"WorkoutSetType\"[]"))
-    values_int: Mapped[list[int]] = mapped_column("valuesInt", ARRAY(Integer), nullable=True, default=lambda: [], server_default=text("ARRAY[]::integer[]"))
+    values_int: Mapped[list[float]] = mapped_column("valuesInt", ARRAY(Double), nullable=True, default=lambda: [], server_default=text("ARRAY[]::double precision[]"))
     values_sec: Mapped[list[int]] = mapped_column("valuesSec", ARRAY(Integer), nullable=True, default=lambda: [], server_default=text("ARRAY[]::integer[]"))
     units: Mapped[list[str]] = mapped_column(ARRAY(Enum("kg", "lbs", name="WorkoutSetUnit")), nullable=True, default=lambda: [], server_default=text("ARRAY[]::\"WorkoutSetUnit\"[]"))
     completed: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
@@ -520,7 +520,7 @@ class ProgramSuggestedSet(Base):
     program_session_exercise_id: Mapped[str] = mapped_column("programSessionExerciseId", ForeignKey("program_session_exercises.id", ondelete="CASCADE", onupdate="CASCADE", name="program_suggested_sets_programSessionExerciseId_fkey"))
     set_index: Mapped[int] = mapped_column("setIndex")
     types: Mapped[list[str]] = mapped_column(ARRAY(Enum("TIME", "WEIGHT", "REPS", "BODYWEIGHT", "NA", name="WorkoutSetType")), nullable=True, default=lambda: [], server_default=text("ARRAY[]::\"WorkoutSetType\"[]"))
-    values_int: Mapped[list[int]] = mapped_column("valuesInt", ARRAY(Integer), nullable=True, default=lambda: [], server_default=text("ARRAY[]::integer[]"))
+    values_int: Mapped[list[float]] = mapped_column("valuesInt", ARRAY(Double), nullable=True, default=lambda: [], server_default=text("ARRAY[]::double precision[]"))
     values_sec: Mapped[list[int]] = mapped_column("valuesSec", ARRAY(Integer), nullable=True, default=lambda: [], server_default=text("ARRAY[]::integer[]"))
     units: Mapped[list[str]] = mapped_column(ARRAY(Enum("kg", "lbs", name="WorkoutSetUnit")), nullable=True, default=lambda: [], server_default=text("ARRAY[]::\"WorkoutSetUnit\"[]"))
 

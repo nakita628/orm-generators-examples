@@ -23,7 +23,17 @@ public partial class EvaluatorVersion
 
     public string Config { get; set; } = null!;
 
+    /// <summary>
+    /// The engine this version snapshots (ADR-234); null for versions written before it.
+    /// </summary>
+    public string? Engine { get; set; }
+
     public string? WorkflowId { get; set; }
+
+    /// <summary>
+    /// The workflow version this version runs; null runs the published one.
+    /// </summary>
+    public string? WorkflowVersionId { get; set; }
 
     public string? CommitMessage { get; set; }
 

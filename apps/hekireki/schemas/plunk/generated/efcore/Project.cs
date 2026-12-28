@@ -13,8 +13,6 @@ public partial class Project
 
     public string Public { get; set; } = null!;
 
-    public string Secret { get; set; } = null!;
-
     public bool Disabled { get; set; } = false;
 
     public ProjectDisabledReason? DisabledReason { get; set; }
@@ -68,6 +66,10 @@ public partial class Project
     public virtual ICollection<Domain> Domains { get; set; } = new List<Domain>();
 
     public virtual ICollection<ApiRequest> ApiRequests { get; set; } = new List<ApiRequest>();
+
+    public virtual ICollection<ApiKey> ApiKeys { get; set; } = new List<ApiKey>();
+
+    public virtual ICollection<McpConnectionProject> McpConnections { get; set; } = new List<McpConnectionProject>();
 
     public virtual ICollection<IdempotencyKey> IdempotencyKeys { get; set; } = new List<IdempotencyKey>();
 

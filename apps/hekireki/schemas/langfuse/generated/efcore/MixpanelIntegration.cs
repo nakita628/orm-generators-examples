@@ -23,4 +23,8 @@ public partial class MixpanelIntegration
     public AnalyticsIntegrationExportSource ExportSource { get; set; } = AnalyticsIntegrationExportSource.TracesObservations;
 
     public bool Backfill { get; set; } = true;
+
+    public string? LastError { get; set; }
+
+    public DateTime? LastErrorAt { get; set; }
 }

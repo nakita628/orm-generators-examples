@@ -1,6 +1,7 @@
 # A Waitpoint blocks a run from continuing until it's completed
 # If there's a waitpoint blocking a run, it shouldn't be in the queue
 #
+# ownerRunId:: Only this run may wait on the token. Null for standalone and internal waitpoints.
 # idempotencyKey:: If it's an Event type waitpoint, this is the event. It can also be provided for the DATETIME type
 # userProvidedIdempotencyKey:: If this is true then we can show it in the dashboard/return it from the SDK
 # idempotencyKeyExpiresAt:: If there's a user provided idempotency key, this is the time it expires at

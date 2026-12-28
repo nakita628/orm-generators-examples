@@ -33,6 +33,8 @@ public partial class User
 
     public virtual ICollection<Account> Accounts { get; set; } = new List<Account>();
 
+    public virtual ICollection<Session> Sessions { get; set; } = new List<Session>();
+
     public virtual ICollection<Collection> Collections { get; set; } = new List<Collection>();
 
     public virtual ICollection<Tag> Tags { get; set; } = new List<Tag>();
@@ -85,6 +87,8 @@ public partial class User
 
     public bool ArchiveAsWaybackMachine { get; set; } = false;
 
+    public bool HideCookieBannersAndAds { get; set; } = true;
+
     public string? ReferredBy { get; set; }
 
     public virtual ICollection<DashboardSection> DashboardSections { get; set; } = new List<DashboardSection>();
@@ -98,10 +102,6 @@ public partial class User
     public bool TrialEndEmailSent { get; set; } = false;
 
     public int SessionVersion { get; set; } = 0;
-
-    public int PasswordRetries { get; set; } = 0;
-
-    public DateTime? PasswordRetryAt { get; set; }
 
     public DateTime CreatedAt { get; set; }
 

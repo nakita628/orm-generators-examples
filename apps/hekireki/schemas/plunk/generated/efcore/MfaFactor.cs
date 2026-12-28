@@ -1,13 +1,14 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 
 namespace Plunk.Models;
 
 /// <summary>
 /// A second factor a user signs in with. Kept off the User row because UserService caches whole
-/// users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be
-/// added later as another type with their own columns.
+/// users in Redis, and secrets must not be copied there. One row per factor: at most one
+/// authenticator app, and any number of passkeys.
 /// </summary>
 public partial class MfaFactor
 {
@@ -22,6 +23,16 @@ public partial class MfaFactor
     public string? Secret { get; set; }
 
     public int? LastUsedStep { get; set; }
+
+    public string? CredentialId { get; set; }
+
+    public byte[]? PublicKey { get; set; }
+
+    public long? Counter { get; set; }
+
+    public List<string>? Transports { get; set; }
+
+    public string? Name { get; set; }
 
     public DateTime? VerifiedAt { get; set; }
 

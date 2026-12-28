@@ -24,6 +24,7 @@ defmodule Postiz.Post do
           creation_method: atom(),
           interval_in_days: integer() | nil,
           error: String.t() | nil,
+          note: String.t() | nil,
           deleted_at: DateTime.t() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
@@ -60,6 +61,7 @@ defmodule Postiz.Post do
     field(:creation_method, Ecto.Enum, values: [:UNKNOWN, :WEB, :MCP, :API, :AUTOPOST, :CLI], default: :UNKNOWN, source: :creationMethod)
     field(:interval_in_days, :integer, source: :intervalInDays)
     field(:error, :string)
+    field(:note, :string)
     field(:deleted_at, Postiz.PrismaDateTime, source: :deletedAt)
     field(:integration_id, :string, source: :integrationId)
     field(:last_message_id, :string, source: :lastMessageId)

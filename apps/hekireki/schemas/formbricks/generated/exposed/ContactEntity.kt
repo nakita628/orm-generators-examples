@@ -32,6 +32,7 @@ class ContactEntity(
     val responses by ResponseEntity optionalReferrersOn ResponseTable.contactId
     val attributes by ContactAttributeEntity referrersOn ContactAttributeTable.contactId
     val displays by DisplayEntity optionalReferrersOn DisplayTable.contactId
+    val surveyInvites by SurveyInviteEntity optionalReferrersOn SurveyInviteTable.contactId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

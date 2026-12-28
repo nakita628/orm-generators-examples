@@ -18,6 +18,7 @@ object CampaignTable : IdTable<String>("campaigns") {
     val fromName = text("fromName").nullable()
     val replyTo = text("replyTo").nullable()
     val type = pgEnum("type", "\"TemplateType\"", TemplateType.entries, TemplateType::dbName).default(TemplateType.MARKETING)
+    val tracking = bool("tracking").nullable()
     val audienceType =
         pgEnum("audienceType", "\"CampaignAudienceType\"", CampaignAudienceType.entries, CampaignAudienceType::dbName).default(
             CampaignAudienceType.ALL,
@@ -32,6 +33,12 @@ object CampaignTable : IdTable<String>("campaigns") {
             fkName = "\"campaigns_segmentId_fkey\"",
         )
     val scheduledFor = pgTimestamp("scheduledFor", 3).nullable()
+
+    /**
+     * The API key that sent or scheduled the campaign; null when sent from the dashboard. No foreign
+     * key: key rows are never deleted. Campaign emails carry no key of their own.
+     */
+    val sentByApiKeyId = text("sentByApiKeyId").nullable()
     val totalRecipients = integer("totalRecipients").default(0)
     val sentCount = integer("sentCount").default(0)
     val deliveredCount = integer("deliveredCount").default(0)
@@ -40,6 +47,7 @@ object CampaignTable : IdTable<String>("campaigns") {
     val bouncedCount = integer("bouncedCount").default(0)
     val complainedCount = integer("complainedCount").default(0)
     val unsubscribedCount = integer("unsubscribedCount").default(0)
+    val untrackedCount = integer("untrackedCount").default(0)
     val archived = bool("archived").default(false)
     val projectId =
         reference(

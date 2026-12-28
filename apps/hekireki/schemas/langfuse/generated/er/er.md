@@ -31,13 +31,26 @@ erDiagram
     api_keys |o--o{ gateway_guardrail_assignments : "(id) - (apiKeyId)"
     users |o--o{ gateway_guardrail_assignments : "(id) - (userId)"
     groups |o--o{ gateway_guardrail_assignments : "(id) - (groupId)"
-    organizations ||--o{ gateway_model_access_policies : "(id) - (organizationId)"
-    users |o--o{ gateway_model_access_policies : "(id) - (createdBy)"
-    gateway_model_access_policies ||--o{ gateway_model_access_policy_assignments : "(id) - (policyId)"
-    organizations ||--o{ gateway_model_access_policy_assignments : "(id) - (organizationId)"
-    api_keys |o--o{ gateway_model_access_policy_assignments : "(id) - (apiKeyId)"
-    users |o--o{ gateway_model_access_policy_assignments : "(id) - (userId)"
-    groups |o--o{ gateway_model_access_policy_assignments : "(id) - (groupId)"
+    organizations ||--o{ gateway_policies : "(id) - (organizationId)"
+    users |o--o{ gateway_policies : "(id) - (createdBy)"
+    gateway_policies ||--o{ gateway_policy_assignments : "(id) - (policyId)"
+    organizations ||--o{ gateway_policy_assignments : "(id) - (organizationId)"
+    api_keys |o--o{ gateway_policy_assignments : "(id) - (apiKeyId)"
+    users |o--o{ gateway_policy_assignments : "(id) - (userId)"
+    groups |o--o{ gateway_policy_assignments : "(id) - (groupId)"
+    organizations ||--o{ gateway_virtual_models : "(id) - (organizationId)"
+    users |o--o{ gateway_virtual_models : "(id) - (createdBy)"
+    organizations ||--o{ gateway_mcp_servers : "(id) - (organizationId)"
+    users |o--o{ gateway_mcp_servers : "(id) - (createdBy)"
+    organizations ||--o{ gateway_mcp_user_credentials : "(id) - (organizationId)"
+    gateway_mcp_servers ||--o{ gateway_mcp_user_credentials : "(id) - (serverId)"
+    users ||--o{ gateway_mcp_user_credentials : "(id) - (userId)"
+    projects ||--o{ halo_automations : "(id) - (projectId)"
+    users |o--o{ halo_automations : "(id) - (createdByUserId)"
+    halo_automations ||--o{ halo_automation_triggers : "(id) - (automationId)"
+    halo_automations ||--o{ halo_automation_runs : "(id) - (automationId)"
+    users |o--o{ halo_automation_runs : "(id) - (manuallyTriggeredByUserId)"
+    in_app_agent_runs |o--o| halo_automation_runs : "(id) - (agentRunId)"
     projects ||--o{ in_app_agent_conversations : "(id) - (projectId)"
     users |o--o{ in_app_agent_conversations : "(id) - (createdByUserId)"
     projects ||--o{ in_app_agent_events : "(id) - (projectId)"
@@ -99,6 +112,8 @@ erDiagram
     projects |o--o{ eval_templates : "(id) - (projectId)"
     projects ||--o{ evaluators : "(id) - (projectId)"
     users |o--o{ evaluators : "(id) - (createdByUserId)"
+    evaluators ||--o| facet_evaluator_output_configs : "(id) - (evaluatorId)"
+    projects ||--o{ facet_evaluator_output_configs : "(id) - (projectId)"
     evaluators ||--o{ evaluator_versions : "(id) - (evaluatorId)"
     users |o--o{ evaluator_versions : "(id) - (createdByUserId)"
     projects ||--o{ job_configurations : "(id) - (projectId)"
@@ -116,14 +131,16 @@ erDiagram
     llm_api_keys ||--o{ default_llm_models : "(id) - (llmApiKeyId)"
     users |o--o{ topic_configs : "(id) - (createdBy)"
     users |o--o{ topic_configs : "(id) - (updatedBy)"
-    projects ||--o| topic_configs : "(id) - (projectId)"
+    projects |o--o| topic_configs : "(id) - (projectId)"
+    organizations |o--o| topic_configs : "(id) - (organizationId)"
     llm_api_keys |o--o{ topic_configs : "(id) - (summaryLlmApiKeyId)"
     llm_api_keys |o--o{ topic_configs : "(id) - (embeddingLlmApiKeyId)"
     llm_api_keys |o--o{ topic_configs : "(id) - (clusteringLlmApiKeyId)"
     organizations ||--o{ verified_domains : "(id) - (organizationId)"
     projects ||--o{ posthog_integrations : "(id) - (projectId)"
     projects ||--o{ mixpanel_integrations : "(id) - (projectId)"
-    projects ||--o{ blob_storage_integrations : "(id) - (projectId)"
+    projects |o--o{ blob_storage_integrations : "(id) - (projectId)"
+    organizations |o--o| blob_storage_integrations : "(id) - (orgId)"
     projects ||--o| external_media_storage_integrations : "(id) - (projectId)"
     projects ||--o{ web_callout_endpoints : "(id) - (projectId)"
     projects ||--o{ batch_exports : "(id) - (projectId)"
@@ -166,6 +183,10 @@ erDiagram
     organizations ||--o{ cloud_spend_alerts : "(id) - (orgId)"
     projects ||--o{ topic_clustering_runs : "(id) - (projectId)"
     evaluator_versions ||--o{ topic_clustering_runs : "(evaluatorId) - (facetId)"
+    projects ||--o{ reports : "(id) - (projectId)"
+    users |o--o{ reports : "(id) - (ownerId)"
+    reports ||--o{ report_versions : "(id) - (reportId)"
+    report_versions ||--o{ report_version_documents : "(reportId) - (reportId)"
     Account {
         string id PK
         string userId FK
@@ -337,6 +358,7 @@ erDiagram
         gatewayguardrailtype type
         gatewayguardrailaction action
         gatewayguardrailscope scope
+        gatewayguardrailtarget[] targets
         json config
         string encryptedCredential
         string externalId
@@ -355,27 +377,97 @@ erDiagram
         string groupId FK
         datetime createdAt
     }
-    gateway_model_access_policies {
-        string id PK
+    gateway_policies {
+        string id PK, UK
         string organizationId FK, UK
+        gatewaypolicytype type UK
         string name UK
-        json allowedModels
-        boolean onlyPricedModels
-        boolean allowFastMode
-        gatewayreasoninglevel maxReasoningLevel
+        json config
         string createdBy FK
         datetime createdAt
         datetime updatedAt
     }
-    gateway_model_access_policy_assignments {
+    gateway_policy_assignments {
         string id PK
         string policyId FK
+        gatewaypolicytype policyType FK
         string organizationId FK
-        gatewaymodelaccessassignmentscope scope
+        gatewaypolicyassignmentscope scope
         string apiKeyId FK
         string userId FK
         string groupId FK
         datetime createdAt
+    }
+    gateway_virtual_models {
+        string id PK
+        string organizationId FK, UK
+        string slug UK
+        json steps
+        string createdBy FK
+        datetime createdAt
+        datetime updatedAt
+    }
+    gateway_mcp_servers {
+        string id PK
+        string organizationId FK, UK
+        gatewaymcpservertype type
+        string name UK
+        string url
+        gatewaymcpauthtype authType
+        string authHeaderName
+        string authHeaderPrefix
+        json oauthConfig
+        string encryptedCredential
+        gatewaymcpcapability[] disabledCapabilities
+        string instructions
+        json virtualSources
+        string createdBy FK
+        datetime createdAt
+        datetime updatedAt
+    }
+    gateway_mcp_user_credentials {
+        string id PK
+        string organizationId FK, UK
+        string serverId FK, UK
+        string userId FK, UK
+        string encryptedCredential
+        string displaySecretKey
+        datetime expiresAt
+        datetime createdAt
+        datetime updatedAt
+    }
+    halo_automations {
+        string id PK
+        string projectId FK
+        string createdByUserId FK
+        string name
+        string instruction
+        datetime scheduleCursor
+        datetime pausedAt
+        datetime deletedAt
+        datetime createdAt
+        datetime updatedAt
+    }
+    halo_automation_triggers {
+        string id PK
+        string automationId FK, UK
+        haloautomationtriggertype type UK
+        int position UK
+        string cron
+        string timeZone
+    }
+    halo_automation_runs {
+        string id PK
+        string automationId FK, UK
+        string occurrenceKey UK
+        datetime scheduledAt
+        string manuallyTriggeredByUserId FK
+        string instruction
+        string status
+        string reason
+        datetime createdAt
+        string agentRunId FK, UK
+        string agentRunProjectId FK, UK
     }
     in_app_agent_conversations {
         string id PK
@@ -791,6 +883,14 @@ erDiagram
         evaluatorblockreason blockReason
         string blockMessage
     }
+    facet_evaluator_output_configs {
+        string evaluatorId PK, FK
+        string projectId FK
+        json clustering
+        json display
+        datetime createdAt
+        datetime updatedAt
+    }
     evaluator_versions {
         string id PK
         datetime createdAt
@@ -851,6 +951,7 @@ erDiagram
         string createdBy FK
         string updatedBy FK
         int traceIdleMs
+        int sessionIdleMs
     }
     evaluation_rule_evaluator_assignments {
         string id PK
@@ -898,17 +999,21 @@ erDiagram
         string createdBy FK
         string updatedBy FK
         string projectId FK, UK
+        string organizationId FK, UK
+        float maxSamplingRate
         boolean enabled
         datetime blockedAt
         evaluatorblockreason blockReason
         string blockMessage
         string summaryLlmApiKeyId FK
         string summaryModel
+        json summaryModelParams
         string embeddingLlmApiKeyId FK
         string embeddingModel
         int embeddingDimensions
         string clusteringLlmApiKeyId FK
         string clusteringModel
+        json clusteringModelParams
     }
     sso_configs {
         string domain PK
@@ -948,9 +1053,14 @@ erDiagram
         datetime createdAt
         analyticsintegrationexportsource exportSource
         boolean backfill
+        string lastError
+        datetime lastErrorAt
     }
     blob_storage_integrations {
-        string projectId PK, FK
+        string id PK
+        blobstorageintegrationscope scope
+        string projectId FK, UK
+        string orgId FK, UK
         blobstorageintegrationtype type
         string bucketName
         string prefix
@@ -1130,6 +1240,7 @@ erDiagram
         string description
         json definition
         json filters
+        string defaultDateRange
     }
     dashboard_widgets {
         string id PK
@@ -1256,6 +1367,7 @@ erDiagram
         datetime severityChangedAt
         json noData
         json renotify
+        boolean notifyOnRecovery
         monitorstatus status
         bigint schedulerBatchId
         datetime nextRunAt
@@ -1330,5 +1442,30 @@ erDiagram
         string provider
         string kekRef
         encryptionkeystatus status
+    }
+    reports {
+        string id PK
+        string projectId FK
+        string ownerId FK
+        reportvisibility visibility
+        string title
+        datetime createdAt
+        datetime updatedAt
+    }
+    report_versions {
+        string reportId PK, FK
+        int version PK
+        string authorId
+        datetime editedAt
+        json layout
+    }
+    report_version_documents {
+        string reportId PK, FK
+        string documentId PK
+        int version PK, FK
+        string title
+        json properties
+        json blocks
+        boolean deleted "Tombstone: if this is the latest row at or before the requested revision, omit the document rather than falling back to an older row."
     }
 ```

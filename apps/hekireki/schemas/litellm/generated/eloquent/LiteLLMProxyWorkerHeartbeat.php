@@ -23,11 +23,14 @@ class LiteLLMProxyWorkerHeartbeat extends Model
         'hostname',
         'started_at',
         'last_heartbeat_at',
+        'newest_migration',
+        'newest_migration_stable_since',
     ];
 
     protected $casts = [
         'started_at' => 'datetime',
         'last_heartbeat_at' => 'datetime',
+        'newest_migration_stable_since' => 'datetime',
     ];
 
     public function save(array $options = [])

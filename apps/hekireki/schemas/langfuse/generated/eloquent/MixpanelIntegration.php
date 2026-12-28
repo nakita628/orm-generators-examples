@@ -26,6 +26,8 @@ class MixpanelIntegration extends \Illuminate\Database\Eloquent\Model
         'enabled',
         'export_source',
         'backfill',
+        'last_error',
+        'last_error_at',
     ];
 
     protected $attributes = [
@@ -38,6 +40,7 @@ class MixpanelIntegration extends \Illuminate\Database\Eloquent\Model
         'enabled' => 'boolean',
         'export_source' => AnalyticsIntegrationExportSource::class,
         'backfill' => 'boolean',
+        'last_error_at' => 'datetime',
     ];
 
     public function project(): BelongsTo

@@ -20,6 +20,8 @@ CREATE TYPE "scheduled_event_status" AS ENUM ('confirmed', 'canceled', 'unconfir
 
 CREATE TYPE "scheduled_event_invite_status" AS ENUM ('pending', 'accepted', 'declined', 'tentative');
 
+CREATE TYPE "calendar_entry_status" AS ENUM ('pending', 'created', 'failed', 'removing', 'removed', 'remove_failed');
+
 CREATE TYPE "CredentialType" AS ENUM ('OAUTH');
 
 CREATE TYPE "LicenseType" AS ENUM ('PLUS', 'ORGANIZATION', 'ENTERPRISE');
@@ -33,6 +35,8 @@ CREATE TYPE "poll_status" AS ENUM ('open', 'closed', 'scheduled', 'canceled');
 CREATE TYPE "poll_kind" AS ENUM ('date', 'time');
 
 CREATE TYPE "poll_closed_reason" AS ENUM ('auto', 'manual');
+
+CREATE TYPE "results_visibility" AS ENUM ('always', 'afterResponse', 'never');
 
 CREATE TYPE "vote_type" AS ENUM ('yes', 'no', 'ifNeedBe');
 
@@ -74,6 +78,7 @@ CREATE TABLE "subscriptions" (
     "api_addon_tier" TEXT,
     "api_poll_retained_tier" TEXT,
     "api_poll_retained_until" TIMESTAMP(3),
+    "synced_at" TIMESTAMP(3),
 
     CONSTRAINT "subscriptions_pkey" PRIMARY KEY ("id")
 );
@@ -192,8 +197,31 @@ CREATE TABLE "scheduled_events" (
     "sequence" INTEGER NOT NULL DEFAULT 0,
     "uid" TEXT NOT NULL,
     "hide_attendees" BOOLEAN NOT NULL DEFAULT false,
+    "registration_open" BOOLEAN NOT NULL DEFAULT false,
 
     CONSTRAINT "scheduled_events_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "calendar_entries" (
+    "id" TEXT NOT NULL,
+    "scheduled_event_id" TEXT NOT NULL,
+    "user_id" TEXT NOT NULL,
+    "provider" TEXT NOT NULL,
+    "provider_account_id" TEXT NOT NULL,
+    "provider_calendar_id" TEXT NOT NULL,
+    "provider_event_id" TEXT NOT NULL,
+    "time_zone" TEXT,
+    "url" TEXT,
+    "status" "calendar_entry_status" NOT NULL DEFAULT 'pending',
+    "failure_reason" TEXT,
+    "notify_guests" BOOLEAN NOT NULL DEFAULT true,
+    "attempts" INTEGER NOT NULL DEFAULT 0,
+    "next_attempt_at" TIMESTAMP(3),
+    "claimed_at" TIMESTAMP(3),
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "calendar_entries_pkey" PRIMARY KEY ("id")
 );
 
 CREATE TABLE "rescheduled_event_dates" (
@@ -210,12 +238,14 @@ CREATE TABLE "rescheduled_event_dates" (
 CREATE TABLE "scheduled_event_invites" (
     "id" TEXT NOT NULL,
     "uid" TEXT NOT NULL,
+    "token" TEXT NOT NULL,
     "scheduled_event_id" TEXT NOT NULL,
     "invitee_name" TEXT NOT NULL,
     "invitee_email" CITEXT NOT NULL,
     "invitee_id" TEXT,
     "invitee_time_zone" TEXT,
     "invitee_locale" TEXT,
+    "on_guest_list" BOOLEAN NOT NULL DEFAULT false,
     "status" "scheduled_event_invite_status" NOT NULL DEFAULT 'pending',
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
@@ -368,6 +398,7 @@ CREATE TABLE "polls" (
     "location" TEXT,
     "conferencing" JSONB,
     "user_id" TEXT,
+    "recovery_email" TEXT,
     "time_zone" TEXT,
     "display_time_zone" TEXT,
     "floating" BOOLEAN NOT NULL DEFAULT false,
@@ -380,6 +411,7 @@ CREATE TABLE "polls" (
     "scheduled_event_id" TEXT,
     "hide_participants" BOOLEAN NOT NULL DEFAULT false,
     "hide_scores" BOOLEAN NOT NULL DEFAULT false,
+    "results_visibility" "results_visibility" NOT NULL DEFAULT 'always',
     "disable_comments" BOOLEAN NOT NULL DEFAULT true,
     "require_participant_email" BOOLEAN NOT NULL DEFAULT false,
     "allow_tentative_votes" BOOLEAN NOT NULL DEFAULT true,
@@ -723,9 +755,17 @@ CREATE INDEX "scheduled_events_event_type_id_idx" ON "scheduled_events"("event_t
 
 CREATE INDEX "scheduled_events_space_id_status_start_idx" ON "scheduled_events"("space_id", "status", "start");
 
+CREATE UNIQUE INDEX "calendar_entries_scheduled_event_id_key" ON "calendar_entries"("scheduled_event_id");
+
+CREATE INDEX "calendar_entries_user_id_idx" ON "calendar_entries"("user_id");
+
+CREATE INDEX "calendar_entries_status_next_attempt_at_idx" ON "calendar_entries"("status", "next_attempt_at");
+
 CREATE INDEX "rescheduled_event_dates_scheduled_event_id_idx" ON "rescheduled_event_dates"("scheduled_event_id");
 
 CREATE UNIQUE INDEX "scheduled_event_invites_uid_key" ON "scheduled_event_invites"("uid");
+
+CREATE UNIQUE INDEX "scheduled_event_invites_token_key" ON "scheduled_event_invites"("token");
 
 CREATE INDEX "scheduled_event_invites_invitee_id_idx" ON "scheduled_event_invites"("invitee_id");
 
@@ -885,6 +925,10 @@ ALTER TABLE "scheduled_events" ADD CONSTRAINT "scheduled_events_event_type_id_fk
 
 ALTER TABLE "scheduled_events" ADD CONSTRAINT "scheduled_events_sheet_slot_id_fkey" FOREIGN KEY ("sheet_slot_id") REFERENCES "sheet_slots"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
+ALTER TABLE "calendar_entries" ADD CONSTRAINT "calendar_entries_scheduled_event_id_fkey" FOREIGN KEY ("scheduled_event_id") REFERENCES "scheduled_events"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "calendar_entries" ADD CONSTRAINT "calendar_entries_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
 ALTER TABLE "rescheduled_event_dates" ADD CONSTRAINT "rescheduled_event_dates_scheduled_event_id_fkey" FOREIGN KEY ("scheduled_event_id") REFERENCES "scheduled_events"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "scheduled_event_invites" ADD CONSTRAINT "scheduled_event_invites_scheduled_event_id_fkey" FOREIGN KEY ("scheduled_event_id") REFERENCES "scheduled_events"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -985,6 +1029,7 @@ ALTER TABLE "sessions" ADD CONSTRAINT "sessions_impersonated_by_fkey" FOREIGN KE
 | [QueuedEmail](#model-QueuedEmail)                                 | `queued_emails`                 | An email waiting to be sent by the queue, one row per recipient. The email is built when it is sent, from the row its subject points at.                                    |
 | [EventType](#model-EventType)                                     | `event_types`                   |                                                                                                                                                                             |
 | [ScheduledEvent](#model-ScheduledEvent)                           | `scheduled_events`              |                                                                                                                                                                             |
+| [CalendarEntry](#model-CalendarEntry)                             | `calendar_entries`              | The copy of an event in its host's own calendar. The calendar provider invites the guests from it.                                                                          |
 | [RescheduledEventDate](#model-RescheduledEventDate)               | `rescheduled_event_dates`       |                                                                                                                                                                             |
 | [ScheduledEventInvite](#model-ScheduledEventInvite)               | `scheduled_event_invites`       |                                                                                                                                                                             |
 | [InstanceSettings](#model-InstanceSettings)                       | `instance_settings`             |                                                                                                                                                                             |
@@ -1018,29 +1063,31 @@ ALTER TABLE "sessions" ADD CONSTRAINT "sessions_impersonated_by_fkey" FOREIGN KE
 | [Session](#model-Session)                                         | `sessions`                      |                                                                                                                                                                             |
 | [Verification](#model-Verification)                               | `verifications`                 |                                                                                                                                                                             |
 
-| Enum                                                           | Name in the database            | Description |
-| -------------------------------------------------------------- | ------------------------------- | ----------- |
-| [SubscriptionStatus](#enum-SubscriptionStatus)                 | `subscription_status`           |             |
-| [SubscriptionInterval](#enum-SubscriptionInterval)             | `subscription_interval`         |             |
-| [NonprofitApplicationStatus](#enum-NonprofitApplicationStatus) | `nonprofit_application_status`  |             |
-| [QueuedEmailStatus](#enum-QueuedEmailStatus)                   | `queued_email_status`           |             |
-| [ScheduledEventStatus](#enum-ScheduledEventStatus)             | `scheduled_event_status`        |             |
-| [ScheduledEventInviteStatus](#enum-ScheduledEventInviteStatus) | `scheduled_event_invite_status` |             |
-| [CredentialType](#enum-CredentialType)                         | `CredentialType`                |             |
-| [LicenseType](#enum-LicenseType)                               | `LicenseType`                   |             |
-| [LicenseStatus](#enum-LicenseStatus)                           | `LicenseStatus`                 |             |
-| [ParticipantVisibility](#enum-ParticipantVisibility)           | `participant_visibility`        |             |
-| [PollStatus](#enum-PollStatus)                                 | `poll_status`                   |             |
-| [PollKind](#enum-PollKind)                                     | `poll_kind`                     |             |
-| [PollClosedReason](#enum-PollClosedReason)                     | `poll_closed_reason`            |             |
-| [VoteType](#enum-VoteType)                                     | `vote_type`                     |             |
-| [SpaceUsageResource](#enum-SpaceUsageResource)                 | `space_usage_resource`          |             |
-| [SpaceMemberRole](#enum-SpaceMemberRole)                       | `SpaceMemberRole`               |             |
-| [SpaceType](#enum-SpaceType)                                   | `space_types`                   |             |
-| [SpaceTier](#enum-SpaceTier)                                   | `space_tiers`                   |             |
-| [WebhookDeliveryStatus](#enum-WebhookDeliveryStatus)           | `webhook_delivery_status`       |             |
-| [TimeFormat](#enum-TimeFormat)                                 | `time_format`                   |             |
-| [UserRole](#enum-UserRole)                                     | `user_role`                     |             |
+| Enum                                                           | Name in the database            | Description                                               |
+| -------------------------------------------------------------- | ------------------------------- | --------------------------------------------------------- |
+| [SubscriptionStatus](#enum-SubscriptionStatus)                 | `subscription_status`           |                                                           |
+| [SubscriptionInterval](#enum-SubscriptionInterval)             | `subscription_interval`         |                                                           |
+| [NonprofitApplicationStatus](#enum-NonprofitApplicationStatus) | `nonprofit_application_status`  |                                                           |
+| [QueuedEmailStatus](#enum-QueuedEmailStatus)                   | `queued_email_status`           |                                                           |
+| [ScheduledEventStatus](#enum-ScheduledEventStatus)             | `scheduled_event_status`        |                                                           |
+| [ScheduledEventInviteStatus](#enum-ScheduledEventInviteStatus) | `scheduled_event_invite_status` |                                                           |
+| [CalendarEntryStatus](#enum-CalendarEntryStatus)               | `calendar_entry_status`         |                                                           |
+| [CredentialType](#enum-CredentialType)                         | `CredentialType`                |                                                           |
+| [LicenseType](#enum-LicenseType)                               | `LicenseType`                   |                                                           |
+| [LicenseStatus](#enum-LicenseStatus)                           | `LicenseStatus`                 |                                                           |
+| [ParticipantVisibility](#enum-ParticipantVisibility)           | `participant_visibility`        |                                                           |
+| [PollStatus](#enum-PollStatus)                                 | `poll_status`                   |                                                           |
+| [PollKind](#enum-PollKind)                                     | `poll_kind`                     |                                                           |
+| [PollClosedReason](#enum-PollClosedReason)                     | `poll_closed_reason`            |                                                           |
+| [ResultsVisibility](#enum-ResultsVisibility)                   | `results_visibility`            | When participants can see how many votes each option has. |
+| [VoteType](#enum-VoteType)                                     | `vote_type`                     |                                                           |
+| [SpaceUsageResource](#enum-SpaceUsageResource)                 | `space_usage_resource`          |                                                           |
+| [SpaceMemberRole](#enum-SpaceMemberRole)                       | `SpaceMemberRole`               |                                                           |
+| [SpaceType](#enum-SpaceType)                                   | `space_types`                   |                                                           |
+| [SpaceTier](#enum-SpaceTier)                                   | `space_tiers`                   |                                                           |
+| [WebhookDeliveryStatus](#enum-WebhookDeliveryStatus)           | `webhook_delivery_status`       |                                                           |
+| [TimeFormat](#enum-TimeFormat)                                 | `time_format`                   |                                                           |
+| [UserRole](#enum-UserRole)                                     | `user_role`                     |                                                           |
 
 ## Models
 
@@ -1077,6 +1124,7 @@ Table `subscriptions`.
 | `apiAddonTier` (`api_addon_tier`)                  | `String`                                             | NULL                                |         |             |
 | `apiPollRetainedTier` (`api_poll_retained_tier`)   | `String`                                             | NULL                                |         |             |
 | `apiPollRetainedUntil` (`api_poll_retained_until`) | `DateTime`                                           | NULL                                |         |             |
+| `syncedAt` (`synced_at`)                           | `DateTime`                                           | NULL                                |         |             |
 
 #### Indexes
 
@@ -1115,6 +1163,7 @@ CREATE TABLE "subscriptions" (
     "api_addon_tier" TEXT,
     "api_poll_retained_tier" TEXT,
     "api_poll_retained_until" TIMESTAMP(3),
+    "synced_at" TIMESTAMP(3),
 
     CONSTRAINT "subscriptions_pkey" PRIMARY KEY ("id")
 );
@@ -1161,7 +1210,8 @@ SELECT
   "public"."subscriptions"."api_addon_amount",
   "public"."subscriptions"."api_addon_tier",
   "public"."subscriptions"."api_poll_retained_tier",
-  "public"."subscriptions"."api_poll_retained_until"
+  "public"."subscriptions"."api_poll_retained_until",
+  "public"."subscriptions"."synced_at"
 FROM
   "public"."subscriptions"
 WHERE
@@ -1224,7 +1274,8 @@ SELECT
   "public"."subscriptions"."api_addon_amount",
   "public"."subscriptions"."api_addon_tier",
   "public"."subscriptions"."api_poll_retained_tier",
-  "public"."subscriptions"."api_poll_retained_until"
+  "public"."subscriptions"."api_poll_retained_until",
+  "public"."subscriptions"."synced_at"
 FROM
   "public"."subscriptions"
 WHERE
@@ -1322,7 +1373,8 @@ SELECT
   "public"."subscriptions"."api_addon_amount",
   "public"."subscriptions"."api_addon_tier",
   "public"."subscriptions"."api_poll_retained_tier",
-  "public"."subscriptions"."api_poll_retained_until"
+  "public"."subscriptions"."api_poll_retained_until",
+  "public"."subscriptions"."synced_at"
 FROM
   "public"."subscriptions"
 WHERE
@@ -1418,7 +1470,8 @@ RETURNING
   "public"."subscriptions"."api_addon_amount",
   "public"."subscriptions"."api_addon_tier",
   "public"."subscriptions"."api_poll_retained_tier",
-  "public"."subscriptions"."api_poll_retained_until"
+  "public"."subscriptions"."api_poll_retained_until",
+  "public"."subscriptions"."synced_at"
 -- params: ["example","example","1","example","1","incomplete",true,"example","month","<now()>","2026-01-01T00:00:00.000Z","2026-01-01T00:00:00.000Z",false,"example","example"]
 ```
 
@@ -1460,7 +1513,8 @@ RETURNING
   "public"."subscriptions"."api_addon_amount",
   "public"."subscriptions"."api_addon_tier",
   "public"."subscriptions"."api_poll_retained_tier",
-  "public"."subscriptions"."api_poll_retained_until"
+  "public"."subscriptions"."api_poll_retained_until",
+  "public"."subscriptions"."synced_at"
 -- params: ["example","example"]
 ```
 
@@ -1500,7 +1554,8 @@ RETURNING
   "public"."subscriptions"."api_addon_amount",
   "public"."subscriptions"."api_addon_tier",
   "public"."subscriptions"."api_poll_retained_tier",
-  "public"."subscriptions"."api_poll_retained_until"
+  "public"."subscriptions"."api_poll_retained_until",
+  "public"."subscriptions"."synced_at"
 -- params: ["example"]
 ```
 
@@ -2114,7 +2169,7 @@ member who added the contact.
 | `spaceId` (`space_id`)          | `String`              | NOT NULL → [Space.id](#model-Space) |              |                                                                                                                                                                     |
 | `email`                         | `String` `@db.Citext` | NOT NULL                            |              |                                                                                                                                                                     |
 | `name`                          | `String`              | NOT NULL                            |              |                                                                                                                                                                     |
-| `source`                        | `String`              | NOT NULL                            |              | How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations                                 |
+| `source`                        | `String`              | NOT NULL                            |              | How the contact came to exist (`manual`, `import`, `response`); typed by the feature, not a DB enum, so the vocabulary grows without migrations                     |
 | `createdById` (`created_by_id`) | `String`              | NULL → [User.id](#model-User)       |              | The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them |
 | `createdAt` (`created_at`)      | `DateTime`            | NOT NULL                            | `now()`      |                                                                                                                                                                     |
 | `updatedAt` (`updated_at`)      | `DateTime`            | NOT NULL                            | `@updatedAt` |                                                                                                                                                                     |
@@ -3503,7 +3558,8 @@ SELECT
   "public"."scheduled_events"."deleted_at",
   "public"."scheduled_events"."sequence",
   "public"."scheduled_events"."uid",
-  "public"."scheduled_events"."hide_attendees"
+  "public"."scheduled_events"."hide_attendees",
+  "public"."scheduled_events"."registration_open"
 FROM
   "public"."scheduled_events"
 WHERE
@@ -3656,29 +3712,30 @@ Table `scheduled_events`.
 
 ![ScheduledEvent and the models it relates to](tables/ScheduledEvent.svg)
 
-| Field                              | Type                                                 | Constraints                                    | Default      | Description                                                                                           |
-| ---------------------------------- | ---------------------------------------------------- | ---------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------- |
-| `id`                               | `String`                                             | PK NOT NULL                                    | `cuid(1)`    |                                                                                                       |
-| `userId` (`user_id`)               | `String`                                             | NOT NULL → [User.id](#model-User)              |              |                                                                                                       |
-| `spaceId` (`space_id`)             | `String`                                             | NOT NULL → [Space.id](#model-Space)            |              |                                                                                                       |
-| `eventTypeId` (`event_type_id`)    | `String`                                             | NULL → [EventType.id](#model-EventType)        |              |                                                                                                       |
-| `sheetSlotId` (`sheet_slot_id`)    | `String`                                             | UNIQUE NULL → [SheetSlot.id](#model-SheetSlot) |              |                                                                                                       |
-| `title`                            | `String`                                             | NOT NULL                                       |              |                                                                                                       |
-| `description`                      | `String`                                             | NULL                                           |              |                                                                                                       |
-| `location`                         | `Json`                                               | NULL                                           |              |                                                                                                       |
-| `conferencing`                     | `Json`                                               | NULL                                           |              |                                                                                                       |
-| `capacity`                         | `Int`                                                | NULL                                           |              |                                                                                                       |
-| `createdAt` (`created_at`)         | `DateTime`                                           | NOT NULL                                       | `now()`      |                                                                                                       |
-| `updatedAt` (`updated_at`)         | `DateTime`                                           | NOT NULL                                       | `@updatedAt` |                                                                                                       |
-| `status`                           | [`ScheduledEventStatus`](#enum-ScheduledEventStatus) | NOT NULL                                       | `confirmed`  |                                                                                                       |
-| `timeZone` (`time_zone`)           | `String`                                             | NULL                                           |              | Venue / anchor timezone for in-person or hybrid events. Null means no fixed venue (e.g. remote-only). |
-| `start`                            | `DateTime`                                           | NOT NULL                                       |              |                                                                                                       |
-| `end`                              | `DateTime`                                           | NOT NULL                                       |              |                                                                                                       |
-| `allDay` (`all_day`)               | `Boolean`                                            | NOT NULL                                       | `false`      |                                                                                                       |
-| `deletedAt` (`deleted_at`)         | `DateTime`                                           | NULL                                           |              |                                                                                                       |
-| `sequence`                         | `Int`                                                | NOT NULL                                       | `0`          |                                                                                                       |
-| `uid`                              | `String`                                             | UNIQUE NOT NULL                                |              |                                                                                                       |
-| `hideAttendees` (`hide_attendees`) | `Boolean`                                            | NOT NULL                                       | `false`      |                                                                                                       |
+| Field                                    | Type                                                 | Constraints                                    | Default      | Description                                                                                                                              |
+| ---------------------------------------- | ---------------------------------------------------- | ---------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                     | `String`                                             | PK NOT NULL                                    | `cuid(1)`    |                                                                                                                                          |
+| `userId` (`user_id`)                     | `String`                                             | NOT NULL → [User.id](#model-User)              |              |                                                                                                                                          |
+| `spaceId` (`space_id`)                   | `String`                                             | NOT NULL → [Space.id](#model-Space)            |              |                                                                                                                                          |
+| `eventTypeId` (`event_type_id`)          | `String`                                             | NULL → [EventType.id](#model-EventType)        |              |                                                                                                                                          |
+| `sheetSlotId` (`sheet_slot_id`)          | `String`                                             | UNIQUE NULL → [SheetSlot.id](#model-SheetSlot) |              |                                                                                                                                          |
+| `title`                                  | `String`                                             | NOT NULL                                       |              |                                                                                                                                          |
+| `description`                            | `String`                                             | NULL                                           |              |                                                                                                                                          |
+| `location`                               | `Json`                                               | NULL                                           |              |                                                                                                                                          |
+| `conferencing`                           | `Json`                                               | NULL                                           |              |                                                                                                                                          |
+| `capacity`                               | `Int`                                                | NULL                                           |              |                                                                                                                                          |
+| `createdAt` (`created_at`)               | `DateTime`                                           | NOT NULL                                       | `now()`      |                                                                                                                                          |
+| `updatedAt` (`updated_at`)               | `DateTime`                                           | NOT NULL                                       | `@updatedAt` |                                                                                                                                          |
+| `status`                                 | [`ScheduledEventStatus`](#enum-ScheduledEventStatus) | NOT NULL                                       | `confirmed`  |                                                                                                                                          |
+| `timeZone` (`time_zone`)                 | `String`                                             | NULL                                           |              | Venue / anchor timezone for in-person or hybrid events. Null means no fixed venue (e.g. remote-only).                                    |
+| `start`                                  | `DateTime`                                           | NOT NULL                                       |              |                                                                                                                                          |
+| `end`                                    | `DateTime`                                           | NOT NULL                                       |              |                                                                                                                                          |
+| `allDay` (`all_day`)                     | `Boolean`                                            | NOT NULL                                       | `false`      |                                                                                                                                          |
+| `deletedAt` (`deleted_at`)               | `DateTime`                                           | NULL                                           |              |                                                                                                                                          |
+| `sequence`                               | `Int`                                                | NOT NULL                                       | `0`          |                                                                                                                                          |
+| `uid`                                    | `String`                                             | UNIQUE NOT NULL                                |              |                                                                                                                                          |
+| `hideAttendees` (`hide_attendees`)       | `Boolean`                                            | NOT NULL                                       | `false`      |                                                                                                                                          |
+| `registrationOpen` (`registration_open`) | `Boolean`                                            | NOT NULL                                       | `false`      | Whether anyone with the link can register. Closed unless a host opens it, so an event made by finalizing a poll never opens to strangers |
 
 #### Indexes
 
@@ -3696,6 +3753,7 @@ Table `scheduled_events`.
 
 #### Referenced by
 
+- `id` ← [CalendarEntry.scheduledEventId](#model-CalendarEntry) (one-to-one, on delete Cascade)
 - `id` ← [RescheduledEventDate.scheduledEventId](#model-RescheduledEventDate) (one-to-many, on delete Cascade)
 - `id` ← [ScheduledEventInvite.scheduledEventId](#model-ScheduledEventInvite) (one-to-many, on delete Cascade)
 - `id` ← [Poll.scheduledEventId](#model-Poll) (one-to-many, on delete SetNull)
@@ -3725,6 +3783,7 @@ CREATE TABLE "scheduled_events" (
     "sequence" INTEGER NOT NULL DEFAULT 0,
     "uid" TEXT NOT NULL,
     "hide_attendees" BOOLEAN NOT NULL DEFAULT false,
+    "registration_open" BOOLEAN NOT NULL DEFAULT false,
 
     CONSTRAINT "scheduled_events_pkey" PRIMARY KEY ("id")
 );
@@ -3781,7 +3840,8 @@ SELECT
   "public"."scheduled_events"."deleted_at",
   "public"."scheduled_events"."sequence",
   "public"."scheduled_events"."uid",
-  "public"."scheduled_events"."hide_attendees"
+  "public"."scheduled_events"."hide_attendees",
+  "public"."scheduled_events"."registration_open"
 FROM
   "public"."scheduled_events"
 WHERE
@@ -3826,6 +3886,7 @@ await prisma.scheduledEvent.findMany({
     rescheduledDates: true,
     invites: true,
     polls: true,
+    calendarEntry: true,
   },
 });
 ```
@@ -3852,7 +3913,8 @@ SELECT
   "public"."scheduled_events"."deleted_at",
   "public"."scheduled_events"."sequence",
   "public"."scheduled_events"."uid",
-  "public"."scheduled_events"."hide_attendees"
+  "public"."scheduled_events"."hide_attendees",
+  "public"."scheduled_events"."registration_open"
 FROM
   "public"."scheduled_events"
 WHERE
@@ -3973,12 +4035,14 @@ OFFSET
 SELECT
   "public"."scheduled_event_invites"."id",
   "public"."scheduled_event_invites"."uid",
+  "public"."scheduled_event_invites"."token",
   "public"."scheduled_event_invites"."scheduled_event_id",
   "public"."scheduled_event_invites"."invitee_name",
   "public"."scheduled_event_invites"."invitee_email",
   "public"."scheduled_event_invites"."invitee_id",
   "public"."scheduled_event_invites"."invitee_time_zone",
   "public"."scheduled_event_invites"."invitee_locale",
+  "public"."scheduled_event_invites"."on_guest_list",
   "public"."scheduled_event_invites"."status"::text,
   "public"."scheduled_event_invites"."created_at",
   "public"."scheduled_event_invites"."updated_at"
@@ -4000,6 +4064,7 @@ SELECT
   "public"."polls"."location",
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
+  "public"."polls"."recovery_email",
   "public"."polls"."time_zone",
   "public"."polls"."display_time_zone",
   "public"."polls"."floating",
@@ -4012,6 +4077,7 @@ SELECT
   "public"."polls"."scheduled_event_id",
   "public"."polls"."hide_participants",
   "public"."polls"."hide_scores",
+  "public"."polls"."results_visibility"::text,
   "public"."polls"."disable_comments",
   "public"."polls"."require_participant_email",
   "public"."polls"."allow_tentative_votes",
@@ -4021,6 +4087,32 @@ FROM
   "public"."polls"
 WHERE
   "public"."polls"."scheduled_event_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."calendar_entries"."id",
+  "public"."calendar_entries"."scheduled_event_id",
+  "public"."calendar_entries"."user_id",
+  "public"."calendar_entries"."provider",
+  "public"."calendar_entries"."provider_account_id",
+  "public"."calendar_entries"."provider_calendar_id",
+  "public"."calendar_entries"."provider_event_id",
+  "public"."calendar_entries"."time_zone",
+  "public"."calendar_entries"."url",
+  "public"."calendar_entries"."status"::text,
+  "public"."calendar_entries"."failure_reason",
+  "public"."calendar_entries"."notify_guests",
+  "public"."calendar_entries"."attempts",
+  "public"."calendar_entries"."next_attempt_at",
+  "public"."calendar_entries"."claimed_at",
+  "public"."calendar_entries"."created_at",
+  "public"."calendar_entries"."updated_at"
+FROM
+  "public"."calendar_entries"
+WHERE
+  "public"."calendar_entries"."scheduled_event_id" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -4054,7 +4146,8 @@ SELECT
   "public"."scheduled_events"."deleted_at",
   "public"."scheduled_events"."sequence",
   "public"."scheduled_events"."uid",
-  "public"."scheduled_events"."hide_attendees"
+  "public"."scheduled_events"."hide_attendees",
+  "public"."scheduled_events"."registration_open"
 FROM
   "public"."scheduled_events"
 WHERE
@@ -4099,7 +4192,8 @@ INSERT INTO
     "all_day",
     "sequence",
     "uid",
-    "hide_attendees"
+    "hide_attendees",
+    "registration_open"
   )
 VALUES
   (
@@ -4115,7 +4209,8 @@ VALUES
     $10,
     $11,
     $12,
-    $13
+    $13,
+    $14
   )
 RETURNING
   "public"."scheduled_events"."id",
@@ -4138,8 +4233,9 @@ RETURNING
   "public"."scheduled_events"."deleted_at",
   "public"."scheduled_events"."sequence",
   "public"."scheduled_events"."uid",
-  "public"."scheduled_events"."hide_attendees"
--- params: ["<cuid(1)>","example","example","example","<now()>","<now()>","confirmed","2026-01-01T00:00:00.000Z","2026-01-01T00:00:00.000Z",false,"0","example",false]
+  "public"."scheduled_events"."hide_attendees",
+  "public"."scheduled_events"."registration_open"
+-- params: ["<cuid(1)>","example","example","example","<now()>","<now()>","confirmed","2026-01-01T00:00:00.000Z","2026-01-01T00:00:00.000Z",false,"0","example",false,false]
 ```
 
 **update**: Update a row
@@ -4179,7 +4275,8 @@ RETURNING
   "public"."scheduled_events"."deleted_at",
   "public"."scheduled_events"."sequence",
   "public"."scheduled_events"."uid",
-  "public"."scheduled_events"."hide_attendees"
+  "public"."scheduled_events"."hide_attendees",
+  "public"."scheduled_events"."registration_open"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
 ```
 
@@ -4217,7 +4314,420 @@ RETURNING
   "public"."scheduled_events"."deleted_at",
   "public"."scheduled_events"."sequence",
   "public"."scheduled_events"."uid",
-  "public"."scheduled_events"."hide_attendees"
+  "public"."scheduled_events"."hide_attendees",
+  "public"."scheduled_events"."registration_open"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-CalendarEntry"></a>
+
+### CalendarEntry
+
+Table `calendar_entries`. The copy of an event in its host's own calendar. The calendar provider
+invites the guests from it.
+
+![CalendarEntry and the models it relates to](tables/CalendarEntry.svg)
+
+| Field                                         | Type                                               | Constraints                                                  | Default      | Description                                                                                                               |
+| --------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                          | `String`                                           | PK NOT NULL                                                  | `cuid(1)`    |                                                                                                                           |
+| `scheduledEventId` (`scheduled_event_id`)     | `String`                                           | UNIQUE NOT NULL → [ScheduledEvent.id](#model-ScheduledEvent) |              |                                                                                                                           |
+| `userId` (`user_id`)                          | `String`                                           | NOT NULL → [User.id](#model-User)                            |              | Whose calendar it is in: the poll owner at booking, not whoever booked                                                    |
+| `provider`                                    | `String`                                           | NOT NULL                                                     |              |                                                                                                                           |
+| `providerAccountId` (`provider_account_id`)   | `String`                                           | NOT NULL                                                     |              | The account rather than the connection, so an account that is disconnected and connected again can still remove the event |
+| `providerCalendarId` (`provider_calendar_id`) | `String`                                           | NOT NULL                                                     |              |                                                                                                                           |
+| `providerEventId` (`provider_event_id`)       | `String`                                           | NOT NULL                                                     |              | Chosen by Rallly before the request, so a repeated create cannot make a second event                                      |
+| `timeZone` (`time_zone`)                      | `String`                                           | NULL                                                         |              | Anchors a floating time, fixed at booking so the event matches the meeting                                                |
+| `url`                                         | `String`                                           | NULL                                                         |              | Where the host opens it. Set once the provider confirmed the event                                                        |
+| `status`                                      | [`CalendarEntryStatus`](#enum-CalendarEntryStatus) | NOT NULL                                                     | `pending`    |                                                                                                                           |
+| `failureReason` (`failure_reason`)            | `String`                                           | NULL                                                         |              | Why it could not be created. Set means the guests got Rallly's invites                                                    |
+| `notifyGuests` (`notify_guests`)              | `Boolean`                                          | NOT NULL                                                     | `true`       | Whether the provider tells the guests when the event is removed                                                           |
+| `attempts`                                    | `Int`                                              | NOT NULL                                                     | `0`          | Tries at removing it                                                                                                      |
+| `nextAttemptAt` (`next_attempt_at`)           | `DateTime`                                         | NULL                                                         |              |                                                                                                                           |
+| `claimedAt` (`claimed_at`)                    | `DateTime`                                         | NULL                                                         |              |                                                                                                                           |
+| `createdAt` (`created_at`)                    | `DateTime`                                         | NOT NULL                                                     | `now()`      |                                                                                                                           |
+| `updatedAt` (`updated_at`)                    | `DateTime`                                         | NOT NULL                                                     | `@updatedAt` |                                                                                                                           |
+
+#### Indexes
+
+- `@@index([userId])`
+- `@@index([status, nextAttemptAt])`
+
+#### References
+
+- `scheduledEventId` → [ScheduledEvent.id](#model-ScheduledEvent) (one-to-one, on delete Cascade)
+- `userId` → [User.id](#model-User) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "calendar_entries" (
+    "id" TEXT NOT NULL,
+    "scheduled_event_id" TEXT NOT NULL,
+    "user_id" TEXT NOT NULL,
+    "provider" TEXT NOT NULL,
+    "provider_account_id" TEXT NOT NULL,
+    "provider_calendar_id" TEXT NOT NULL,
+    "provider_event_id" TEXT NOT NULL,
+    "time_zone" TEXT,
+    "url" TEXT,
+    "status" "calendar_entry_status" NOT NULL DEFAULT 'pending',
+    "failure_reason" TEXT,
+    "notify_guests" BOOLEAN NOT NULL DEFAULT true,
+    "attempts" INTEGER NOT NULL DEFAULT 0,
+    "next_attempt_at" TIMESTAMP(3),
+    "claimed_at" TIMESTAMP(3),
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "calendar_entries_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "calendar_entries_scheduled_event_id_key" ON "calendar_entries"("scheduled_event_id");
+
+CREATE INDEX "calendar_entries_user_id_idx" ON "calendar_entries"("user_id");
+
+CREATE INDEX "calendar_entries_status_next_attempt_at_idx" ON "calendar_entries"("status", "next_attempt_at");
+
+ALTER TABLE "calendar_entries" ADD CONSTRAINT "calendar_entries_scheduled_event_id_fkey" FOREIGN KEY ("scheduled_event_id") REFERENCES "scheduled_events"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "calendar_entries" ADD CONSTRAINT "calendar_entries_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.calendarEntry.findMany();
+```
+
+```sql
+SELECT
+  "public"."calendar_entries"."id",
+  "public"."calendar_entries"."scheduled_event_id",
+  "public"."calendar_entries"."user_id",
+  "public"."calendar_entries"."provider",
+  "public"."calendar_entries"."provider_account_id",
+  "public"."calendar_entries"."provider_calendar_id",
+  "public"."calendar_entries"."provider_event_id",
+  "public"."calendar_entries"."time_zone",
+  "public"."calendar_entries"."url",
+  "public"."calendar_entries"."status"::text,
+  "public"."calendar_entries"."failure_reason",
+  "public"."calendar_entries"."notify_guests",
+  "public"."calendar_entries"."attempts",
+  "public"."calendar_entries"."next_attempt_at",
+  "public"."calendar_entries"."claimed_at",
+  "public"."calendar_entries"."created_at",
+  "public"."calendar_entries"."updated_at"
+FROM
+  "public"."calendar_entries"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.calendarEntry.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."calendar_entries"."id"
+    FROM
+      "public"."calendar_entries"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.calendarEntry.findMany({ include: { scheduledEvent: true, user: true } });
+```
+
+```sql
+SELECT
+  "public"."calendar_entries"."id",
+  "public"."calendar_entries"."scheduled_event_id",
+  "public"."calendar_entries"."user_id",
+  "public"."calendar_entries"."provider",
+  "public"."calendar_entries"."provider_account_id",
+  "public"."calendar_entries"."provider_calendar_id",
+  "public"."calendar_entries"."provider_event_id",
+  "public"."calendar_entries"."time_zone",
+  "public"."calendar_entries"."url",
+  "public"."calendar_entries"."status"::text,
+  "public"."calendar_entries"."failure_reason",
+  "public"."calendar_entries"."notify_guests",
+  "public"."calendar_entries"."attempts",
+  "public"."calendar_entries"."next_attempt_at",
+  "public"."calendar_entries"."claimed_at",
+  "public"."calendar_entries"."created_at",
+  "public"."calendar_entries"."updated_at"
+FROM
+  "public"."calendar_entries"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."scheduled_events"."id",
+  "public"."scheduled_events"."user_id",
+  "public"."scheduled_events"."space_id",
+  "public"."scheduled_events"."event_type_id",
+  "public"."scheduled_events"."sheet_slot_id",
+  "public"."scheduled_events"."title",
+  "public"."scheduled_events"."description",
+  "public"."scheduled_events"."location",
+  "public"."scheduled_events"."conferencing",
+  "public"."scheduled_events"."capacity",
+  "public"."scheduled_events"."created_at",
+  "public"."scheduled_events"."updated_at",
+  "public"."scheduled_events"."status"::text,
+  "public"."scheduled_events"."time_zone",
+  "public"."scheduled_events"."start",
+  "public"."scheduled_events"."end",
+  "public"."scheduled_events"."all_day",
+  "public"."scheduled_events"."deleted_at",
+  "public"."scheduled_events"."sequence",
+  "public"."scheduled_events"."uid",
+  "public"."scheduled_events"."hide_attendees",
+  "public"."scheduled_events"."registration_open"
+FROM
+  "public"."scheduled_events"
+WHERE
+  "public"."scheduled_events"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<scheduledEventId of the rows above>","0"]
+
+SELECT
+  "public"."users"."id",
+  "public"."users"."name",
+  "public"."users"."email",
+  "public"."users"."email_verified",
+  "public"."users"."image",
+  "public"."users"."time_zone",
+  "public"."users"."week_start",
+  "public"."users"."time_format"::text,
+  "public"."users"."locale",
+  "public"."users"."created_at",
+  "public"."users"."updated_at",
+  "public"."users"."customer_id",
+  "public"."users"."banned",
+  "public"."users"."banned_at",
+  "public"."users"."ban_reason",
+  "public"."users"."ban_expires",
+  "public"."users"."role"::text,
+  "public"."users"."last_login_method",
+  "public"."users"."anonymous",
+  "public"."users"."last_seen_at",
+  "public"."users"."deleted_at",
+  "public"."users"."job_title",
+  "public"."users"."review_requested_at",
+  "public"."users"."default_destination_calendar_id"
+FROM
+  "public"."users"
+WHERE
+  "public"."users"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<userId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.calendarEntry.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."calendar_entries"."id",
+  "public"."calendar_entries"."scheduled_event_id",
+  "public"."calendar_entries"."user_id",
+  "public"."calendar_entries"."provider",
+  "public"."calendar_entries"."provider_account_id",
+  "public"."calendar_entries"."provider_calendar_id",
+  "public"."calendar_entries"."provider_event_id",
+  "public"."calendar_entries"."time_zone",
+  "public"."calendar_entries"."url",
+  "public"."calendar_entries"."status"::text,
+  "public"."calendar_entries"."failure_reason",
+  "public"."calendar_entries"."notify_guests",
+  "public"."calendar_entries"."attempts",
+  "public"."calendar_entries"."next_attempt_at",
+  "public"."calendar_entries"."claimed_at",
+  "public"."calendar_entries"."created_at",
+  "public"."calendar_entries"."updated_at"
+FROM
+  "public"."calendar_entries"
+WHERE
+  (
+    "public"."calendar_entries"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.calendarEntry.create({
+  data: {
+    scheduledEventId: "example",
+    userId: "example",
+    provider: "example",
+    providerAccountId: "example",
+    providerCalendarId: "example",
+    providerEventId: "example",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."calendar_entries" (
+    "id",
+    "scheduled_event_id",
+    "user_id",
+    "provider",
+    "provider_account_id",
+    "provider_calendar_id",
+    "provider_event_id",
+    "status",
+    "notify_guests",
+    "attempts",
+    "created_at",
+    "updated_at"
+  )
+VALUES
+  (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7,
+    CAST($8::text AS "public"."calendar_entry_status"),
+    $9,
+    $10,
+    $11,
+    $12
+  )
+RETURNING
+  "public"."calendar_entries"."id",
+  "public"."calendar_entries"."scheduled_event_id",
+  "public"."calendar_entries"."user_id",
+  "public"."calendar_entries"."provider",
+  "public"."calendar_entries"."provider_account_id",
+  "public"."calendar_entries"."provider_calendar_id",
+  "public"."calendar_entries"."provider_event_id",
+  "public"."calendar_entries"."time_zone",
+  "public"."calendar_entries"."url",
+  "public"."calendar_entries"."status"::text,
+  "public"."calendar_entries"."failure_reason",
+  "public"."calendar_entries"."notify_guests",
+  "public"."calendar_entries"."attempts",
+  "public"."calendar_entries"."next_attempt_at",
+  "public"."calendar_entries"."claimed_at",
+  "public"."calendar_entries"."created_at",
+  "public"."calendar_entries"."updated_at"
+-- params: ["<cuid(1)>","example","example","example","example","example","example","pending",true,"0","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.calendarEntry.update({ where: { id: "example" }, data: { provider: "example" } });
+```
+
+```sql
+UPDATE "public"."calendar_entries"
+SET
+  "provider" = $1,
+  "updated_at" = $2
+WHERE
+  (
+    "public"."calendar_entries"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."calendar_entries"."id",
+  "public"."calendar_entries"."scheduled_event_id",
+  "public"."calendar_entries"."user_id",
+  "public"."calendar_entries"."provider",
+  "public"."calendar_entries"."provider_account_id",
+  "public"."calendar_entries"."provider_calendar_id",
+  "public"."calendar_entries"."provider_event_id",
+  "public"."calendar_entries"."time_zone",
+  "public"."calendar_entries"."url",
+  "public"."calendar_entries"."status"::text,
+  "public"."calendar_entries"."failure_reason",
+  "public"."calendar_entries"."notify_guests",
+  "public"."calendar_entries"."attempts",
+  "public"."calendar_entries"."next_attempt_at",
+  "public"."calendar_entries"."claimed_at",
+  "public"."calendar_entries"."created_at",
+  "public"."calendar_entries"."updated_at"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.calendarEntry.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."calendar_entries"
+WHERE
+  (
+    "public"."calendar_entries"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."calendar_entries"."id",
+  "public"."calendar_entries"."scheduled_event_id",
+  "public"."calendar_entries"."user_id",
+  "public"."calendar_entries"."provider",
+  "public"."calendar_entries"."provider_account_id",
+  "public"."calendar_entries"."provider_calendar_id",
+  "public"."calendar_entries"."provider_event_id",
+  "public"."calendar_entries"."time_zone",
+  "public"."calendar_entries"."url",
+  "public"."calendar_entries"."status"::text,
+  "public"."calendar_entries"."failure_reason",
+  "public"."calendar_entries"."notify_guests",
+  "public"."calendar_entries"."attempts",
+  "public"."calendar_entries"."next_attempt_at",
+  "public"."calendar_entries"."claimed_at",
+  "public"."calendar_entries"."created_at",
+  "public"."calendar_entries"."updated_at"
 -- params: ["example"]
 ```
 
@@ -4359,7 +4869,8 @@ SELECT
   "public"."scheduled_events"."deleted_at",
   "public"."scheduled_events"."sequence",
   "public"."scheduled_events"."uid",
-  "public"."scheduled_events"."hide_attendees"
+  "public"."scheduled_events"."hide_attendees",
+  "public"."scheduled_events"."registration_open"
 FROM
   "public"."scheduled_events"
 WHERE
@@ -4492,19 +5003,21 @@ Table `scheduled_event_invites`.
 
 ![ScheduledEventInvite and the models it relates to](tables/ScheduledEventInvite.svg)
 
-| Field                                     | Type                                                             | Constraints                                           | Default      | Description |
-| ----------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------- | ------------ | ----------- |
-| `id`                                      | `String`                                                         | PK NOT NULL                                           | `cuid(1)`    |             |
-| `uid`                                     | `String`                                                         | UNIQUE NOT NULL                                       |              |             |
-| `scheduledEventId` (`scheduled_event_id`) | `String`                                                         | NOT NULL → [ScheduledEvent.id](#model-ScheduledEvent) |              |             |
-| `inviteeName` (`invitee_name`)            | `String`                                                         | NOT NULL                                              |              |             |
-| `inviteeEmail` (`invitee_email`)          | `String` `@db.Citext`                                            | NOT NULL                                              |              |             |
-| `inviteeId` (`invitee_id`)                | `String`                                                         | NULL → [User.id](#model-User)                         |              |             |
-| `inviteeTimeZone` (`invitee_time_zone`)   | `String`                                                         | NULL                                                  |              |             |
-| `inviteeLocale` (`invitee_locale`)        | `String`                                                         | NULL                                                  |              |             |
-| `status`                                  | [`ScheduledEventInviteStatus`](#enum-ScheduledEventInviteStatus) | NOT NULL                                              | `pending`    |             |
-| `createdAt` (`created_at`)                | `DateTime`                                                       | NOT NULL                                              | `now()`      |             |
-| `updatedAt` (`updated_at`)                | `DateTime`                                                       | NOT NULL                                              | `@updatedAt` |             |
+| Field                                     | Type                                                             | Constraints                                           | Default      | Description                                                                                                                                                                                                                                                                                        |
+| ----------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                      | `String`                                                         | PK NOT NULL                                           | `cuid(1)`    |                                                                                                                                                                                                                                                                                                    |
+| `uid`                                     | `String`                                                         | UNIQUE NOT NULL                                       |              |                                                                                                                                                                                                                                                                                                    |
+| `token`                                   | `String`                                                         | UNIQUE NOT NULL                                       |              | Per registration link: grants access to this registration without a session. App minted at creation, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet), never a DB default so a code path that forgets to mint is caught. Rows that predate minting were backfilled with gen_random_uuid() hex |
+| `scheduledEventId` (`scheduled_event_id`) | `String`                                                         | NOT NULL → [ScheduledEvent.id](#model-ScheduledEvent) |              |                                                                                                                                                                                                                                                                                                    |
+| `inviteeName` (`invitee_name`)            | `String`                                                         | NOT NULL                                              |              |                                                                                                                                                                                                                                                                                                    |
+| `inviteeEmail` (`invitee_email`)          | `String` `@db.Citext`                                            | NOT NULL                                              |              |                                                                                                                                                                                                                                                                                                    |
+| `inviteeId` (`invitee_id`)                | `String`                                                         | NULL → [User.id](#model-User)                         |              |                                                                                                                                                                                                                                                                                                    |
+| `inviteeTimeZone` (`invitee_time_zone`)   | `String`                                                         | NULL                                                  |              |                                                                                                                                                                                                                                                                                                    |
+| `inviteeLocale` (`invitee_locale`)        | `String`                                                         | NULL                                                  |              |                                                                                                                                                                                                                                                                                                    |
+| `onGuestList` (`on_guest_list`)           | `Boolean`                                                        | NOT NULL                                              | `false`      | The host chose to invite this person when booking. An event has an invite for every participant with an email, including those the host left out, so only these may be named to other guests or added to a calendar event                                                                          |
+| `status`                                  | [`ScheduledEventInviteStatus`](#enum-ScheduledEventInviteStatus) | NOT NULL                                              | `pending`    |                                                                                                                                                                                                                                                                                                    |
+| `createdAt` (`created_at`)                | `DateTime`                                                       | NOT NULL                                              | `now()`      |                                                                                                                                                                                                                                                                                                    |
+| `updatedAt` (`updated_at`)                | `DateTime`                                                       | NOT NULL                                              | `@updatedAt` |                                                                                                                                                                                                                                                                                                    |
 
 #### Indexes
 
@@ -4523,12 +5036,14 @@ Table `scheduled_event_invites`.
 CREATE TABLE "scheduled_event_invites" (
     "id" TEXT NOT NULL,
     "uid" TEXT NOT NULL,
+    "token" TEXT NOT NULL,
     "scheduled_event_id" TEXT NOT NULL,
     "invitee_name" TEXT NOT NULL,
     "invitee_email" CITEXT NOT NULL,
     "invitee_id" TEXT,
     "invitee_time_zone" TEXT,
     "invitee_locale" TEXT,
+    "on_guest_list" BOOLEAN NOT NULL DEFAULT false,
     "status" "scheduled_event_invite_status" NOT NULL DEFAULT 'pending',
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
@@ -4537,6 +5052,8 @@ CREATE TABLE "scheduled_event_invites" (
 );
 
 CREATE UNIQUE INDEX "scheduled_event_invites_uid_key" ON "scheduled_event_invites"("uid");
+
+CREATE UNIQUE INDEX "scheduled_event_invites_token_key" ON "scheduled_event_invites"("token");
 
 CREATE INDEX "scheduled_event_invites_invitee_id_idx" ON "scheduled_event_invites"("invitee_id");
 
@@ -4562,12 +5079,14 @@ await prisma.scheduledEventInvite.findMany();
 SELECT
   "public"."scheduled_event_invites"."id",
   "public"."scheduled_event_invites"."uid",
+  "public"."scheduled_event_invites"."token",
   "public"."scheduled_event_invites"."scheduled_event_id",
   "public"."scheduled_event_invites"."invitee_name",
   "public"."scheduled_event_invites"."invitee_email",
   "public"."scheduled_event_invites"."invitee_id",
   "public"."scheduled_event_invites"."invitee_time_zone",
   "public"."scheduled_event_invites"."invitee_locale",
+  "public"."scheduled_event_invites"."on_guest_list",
   "public"."scheduled_event_invites"."status"::text,
   "public"."scheduled_event_invites"."created_at",
   "public"."scheduled_event_invites"."updated_at"
@@ -4613,12 +5132,14 @@ await prisma.scheduledEventInvite.findMany({ include: { scheduledEvent: true, us
 SELECT
   "public"."scheduled_event_invites"."id",
   "public"."scheduled_event_invites"."uid",
+  "public"."scheduled_event_invites"."token",
   "public"."scheduled_event_invites"."scheduled_event_id",
   "public"."scheduled_event_invites"."invitee_name",
   "public"."scheduled_event_invites"."invitee_email",
   "public"."scheduled_event_invites"."invitee_id",
   "public"."scheduled_event_invites"."invitee_time_zone",
   "public"."scheduled_event_invites"."invitee_locale",
+  "public"."scheduled_event_invites"."on_guest_list",
   "public"."scheduled_event_invites"."status"::text,
   "public"."scheduled_event_invites"."created_at",
   "public"."scheduled_event_invites"."updated_at"
@@ -4651,7 +5172,8 @@ SELECT
   "public"."scheduled_events"."deleted_at",
   "public"."scheduled_events"."sequence",
   "public"."scheduled_events"."uid",
-  "public"."scheduled_events"."hide_attendees"
+  "public"."scheduled_events"."hide_attendees",
+  "public"."scheduled_events"."registration_open"
 FROM
   "public"."scheduled_events"
 WHERE
@@ -4704,12 +5226,14 @@ await prisma.scheduledEventInvite.findUnique({ where: { id: "example" } });
 SELECT
   "public"."scheduled_event_invites"."id",
   "public"."scheduled_event_invites"."uid",
+  "public"."scheduled_event_invites"."token",
   "public"."scheduled_event_invites"."scheduled_event_id",
   "public"."scheduled_event_invites"."invitee_name",
   "public"."scheduled_event_invites"."invitee_email",
   "public"."scheduled_event_invites"."invitee_id",
   "public"."scheduled_event_invites"."invitee_time_zone",
   "public"."scheduled_event_invites"."invitee_locale",
+  "public"."scheduled_event_invites"."on_guest_list",
   "public"."scheduled_event_invites"."status"::text,
   "public"."scheduled_event_invites"."created_at",
   "public"."scheduled_event_invites"."updated_at"
@@ -4733,6 +5257,7 @@ OFFSET
 await prisma.scheduledEventInvite.create({
   data: {
     uid: "example",
+    token: "example",
     scheduledEventId: "example",
     inviteeName: "example",
     inviteeEmail: "example",
@@ -4745,9 +5270,11 @@ INSERT INTO
   "public"."scheduled_event_invites" (
     "id",
     "uid",
+    "token",
     "scheduled_event_id",
     "invitee_name",
     "invitee_email",
+    "on_guest_list",
     "status",
     "created_at",
     "updated_at"
@@ -4759,25 +5286,29 @@ VALUES
     $3,
     $4,
     $5,
-    CAST(
-      $6::text AS "public"."scheduled_event_invite_status"
-    ),
+    $6,
     $7,
-    $8
+    CAST(
+      $8::text AS "public"."scheduled_event_invite_status"
+    ),
+    $9,
+    $10
   )
 RETURNING
   "public"."scheduled_event_invites"."id",
   "public"."scheduled_event_invites"."uid",
+  "public"."scheduled_event_invites"."token",
   "public"."scheduled_event_invites"."scheduled_event_id",
   "public"."scheduled_event_invites"."invitee_name",
   "public"."scheduled_event_invites"."invitee_email",
   "public"."scheduled_event_invites"."invitee_id",
   "public"."scheduled_event_invites"."invitee_time_zone",
   "public"."scheduled_event_invites"."invitee_locale",
+  "public"."scheduled_event_invites"."on_guest_list",
   "public"."scheduled_event_invites"."status"::text,
   "public"."scheduled_event_invites"."created_at",
   "public"."scheduled_event_invites"."updated_at"
--- params: ["<cuid(1)>","example","example","example","example","pending","<now()>","<now()>"]
+-- params: ["<cuid(1)>","example","example","example","example","example",false,"pending","<now()>","<now()>"]
 ```
 
 **update**: Update a row
@@ -4799,12 +5330,14 @@ WHERE
 RETURNING
   "public"."scheduled_event_invites"."id",
   "public"."scheduled_event_invites"."uid",
+  "public"."scheduled_event_invites"."token",
   "public"."scheduled_event_invites"."scheduled_event_id",
   "public"."scheduled_event_invites"."invitee_name",
   "public"."scheduled_event_invites"."invitee_email",
   "public"."scheduled_event_invites"."invitee_id",
   "public"."scheduled_event_invites"."invitee_time_zone",
   "public"."scheduled_event_invites"."invitee_locale",
+  "public"."scheduled_event_invites"."on_guest_list",
   "public"."scheduled_event_invites"."status"::text,
   "public"."scheduled_event_invites"."created_at",
   "public"."scheduled_event_invites"."updated_at"
@@ -4827,12 +5360,14 @@ WHERE
 RETURNING
   "public"."scheduled_event_invites"."id",
   "public"."scheduled_event_invites"."uid",
+  "public"."scheduled_event_invites"."token",
   "public"."scheduled_event_invites"."scheduled_event_id",
   "public"."scheduled_event_invites"."invitee_name",
   "public"."scheduled_event_invites"."invitee_email",
   "public"."scheduled_event_invites"."invitee_id",
   "public"."scheduled_event_invites"."invitee_time_zone",
   "public"."scheduled_event_invites"."invitee_locale",
+  "public"."scheduled_event_invites"."on_guest_list",
   "public"."scheduled_event_invites"."status"::text,
   "public"."scheduled_event_invites"."created_at",
   "public"."scheduled_event_invites"."updated_at"
@@ -7464,34 +7999,36 @@ Table `polls`.
 
 ![Poll and the models it relates to](tables/Poll.svg)
 
-| Field                                                   | Type                                         | Constraints                                       | Default      | Description                                                                                                                                                                                                                                          |
-| ------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id` (`id`)                                             | `String`                                     | PK NOT NULL                                       |              |                                                                                                                                                                                                                                                      |
-| `createdAt` (`created_at`)                              | `DateTime`                                   | NOT NULL                                          | `now()`      |                                                                                                                                                                                                                                                      |
-| `updatedAt` (`updated_at`)                              | `DateTime`                                   | NOT NULL                                          | `@updatedAt` |                                                                                                                                                                                                                                                      |
-| `deadline`                                              | `DateTime`                                   | NULL                                              |              |                                                                                                                                                                                                                                                      |
-| `title`                                                 | `String`                                     | NOT NULL                                          |              |                                                                                                                                                                                                                                                      |
-| `description`                                           | `String`                                     | NULL                                              |              |                                                                                                                                                                                                                                                      |
-| `location`                                              | `String`                                     | NULL                                              |              |                                                                                                                                                                                                                                                      |
-| `conferencing`                                          | `Json`                                       | NULL                                              |              | What the organizer asked for: a provider to mint a link with at finalize ("zoom" \| "meet" \| "teams" \| "webex"), or a link they pasted themselves.                                                                                                 |
-| `userId` (`user_id`)                                    | `String`                                     | NULL → [User.id](#model-User)                     |              |                                                                                                                                                                                                                                                      |
-| `timeZone` (`time_zone`)                                | `String`                                     | NULL                                              |              | Zone the times were entered in. Null for date polls and legacy floating polls.                                                                                                                                                                       |
-| `displayTimeZone` (`display_time_zone`)                 | `String`                                     | NULL                                              |              | set: every viewer starts in this zone; null: each viewer's own zone.                                                                                                                                                                                 |
-| `floating`                                              | `Boolean`                                    | NOT NULL                                          | `false`      | Legacy time polls whose options are wall times stored as UTC; temporary, dropped once none remain.                                                                                                                                                   |
-| `status`                                                | [`PollStatus`](#enum-PollStatus)             | NOT NULL                                          | `open`       |                                                                                                                                                                                                                                                      |
-| `closedReason` (`closed_reason`)                        | [`PollClosedReason`](#enum-PollClosedReason) | NULL                                              |              |                                                                                                                                                                                                                                                      |
-| `kind`                                                  | [`PollKind`](#enum-PollKind)                 | NOT NULL                                          | `date`       |                                                                                                                                                                                                                                                      |
-| `deleted`                                               | `Boolean`                                    | NOT NULL                                          | `false`      |                                                                                                                                                                                                                                                      |
-| `deletedAt` (`deleted_at`)                              | `DateTime`                                   | NULL                                              |              |                                                                                                                                                                                                                                                      |
-| `eventId` (`event_id`)                                  | `String`                                     | UNIQUE NULL                                       |              |                                                                                                                                                                                                                                                      |
-| `scheduledEventId` (`scheduled_event_id`)               | `String`                                     | NULL → [ScheduledEvent.id](#model-ScheduledEvent) |              |                                                                                                                                                                                                                                                      |
-| `hideParticipants` (`hide_participants`)                | `Boolean`                                    | NOT NULL                                          | `false`      |                                                                                                                                                                                                                                                      |
-| `hideScores` (`hide_scores`)                            | `Boolean`                                    | NOT NULL                                          | `false`      |                                                                                                                                                                                                                                                      |
-| `disableComments` (`disable_comments`)                  | `Boolean`                                    | NOT NULL                                          | `true`       |                                                                                                                                                                                                                                                      |
-| `requireParticipantEmail` (`require_participant_email`) | `Boolean`                                    | NOT NULL                                          | `false`      |                                                                                                                                                                                                                                                      |
-| `allowTentativeVotes` (`allow_tentative_votes`)         | `Boolean`                                    | NOT NULL                                          | `true`       | Whether participants may cast the tentative "if need be" vote. Positive flag so a future vote-type expansion adds columns rather than inverting a negative. Turning it off only blocks new tentative votes; existing ones are kept and stay visible. |
-| `muted`                                                 | `Boolean`                                    | NOT NULL                                          | `false`      |                                                                                                                                                                                                                                                      |
-| `spaceId` (`space_id`)                                  | `String`                                     | NULL → [Space.id](#model-Space)                   |              |                                                                                                                                                                                                                                                      |
+| Field                                                   | Type                                           | Constraints                                       | Default      | Description                                                                                                                                                                                                                                          |
+| ------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id` (`id`)                                             | `String`                                       | PK NOT NULL                                       |              |                                                                                                                                                                                                                                                      |
+| `createdAt` (`created_at`)                              | `DateTime`                                     | NOT NULL                                          | `now()`      |                                                                                                                                                                                                                                                      |
+| `updatedAt` (`updated_at`)                              | `DateTime`                                     | NOT NULL                                          | `@updatedAt` |                                                                                                                                                                                                                                                      |
+| `deadline`                                              | `DateTime`                                     | NULL                                              |              |                                                                                                                                                                                                                                                      |
+| `title`                                                 | `String`                                       | NOT NULL                                          |              |                                                                                                                                                                                                                                                      |
+| `description`                                           | `String`                                       | NULL                                              |              |                                                                                                                                                                                                                                                      |
+| `location`                                              | `String`                                       | NULL                                              |              |                                                                                                                                                                                                                                                      |
+| `conferencing`                                          | `Json`                                         | NULL                                              |              | What the organizer asked for: a provider to mint a link with at finalize ("zoom" \| "meet" \| "teams" \| "webex"), or a link they pasted themselves.                                                                                                 |
+| `userId` (`user_id`)                                    | `String`                                       | NULL → [User.id](#model-User)                     |              |                                                                                                                                                                                                                                                      |
+| `recoveryEmail` (`recovery_email`)                      | `String`                                       | NULL                                              |              | Unverified address a guest gave when creating the poll. Whoever logs in with it can add the poll to their account; never shown or emailed.                                                                                                           |
+| `timeZone` (`time_zone`)                                | `String`                                       | NULL                                              |              | Zone the times were entered in. Null for date polls and legacy floating polls.                                                                                                                                                                       |
+| `displayTimeZone` (`display_time_zone`)                 | `String`                                       | NULL                                              |              | set: every viewer starts in this zone; null: each viewer's own zone.                                                                                                                                                                                 |
+| `floating`                                              | `Boolean`                                      | NOT NULL                                          | `false`      | Legacy time polls whose options are wall times stored as UTC; temporary, dropped once none remain.                                                                                                                                                   |
+| `status`                                                | [`PollStatus`](#enum-PollStatus)               | NOT NULL                                          | `open`       |                                                                                                                                                                                                                                                      |
+| `closedReason` (`closed_reason`)                        | [`PollClosedReason`](#enum-PollClosedReason)   | NULL                                              |              |                                                                                                                                                                                                                                                      |
+| `kind`                                                  | [`PollKind`](#enum-PollKind)                   | NOT NULL                                          | `date`       |                                                                                                                                                                                                                                                      |
+| `deleted`                                               | `Boolean`                                      | NOT NULL                                          | `false`      |                                                                                                                                                                                                                                                      |
+| `deletedAt` (`deleted_at`)                              | `DateTime`                                     | NULL                                              |              |                                                                                                                                                                                                                                                      |
+| `eventId` (`event_id`)                                  | `String`                                       | UNIQUE NULL                                       |              |                                                                                                                                                                                                                                                      |
+| `scheduledEventId` (`scheduled_event_id`)               | `String`                                       | NULL → [ScheduledEvent.id](#model-ScheduledEvent) |              |                                                                                                                                                                                                                                                      |
+| `hideParticipants` (`hide_participants`)                | `Boolean`                                      | NOT NULL                                          | `false`      |                                                                                                                                                                                                                                                      |
+| `hideScores` (`hide_scores`)                            | `Boolean`                                      | NOT NULL                                          | `false`      | Superseded by resultsVisibility and written alongside it until the code that reads only this column is gone. Always true unless results are always visible, so read the pair through getResultsVisibility.                                           |
+| `resultsVisibility` (`results_visibility`)              | [`ResultsVisibility`](#enum-ResultsVisibility) | NOT NULL                                          | `always`     |                                                                                                                                                                                                                                                      |
+| `disableComments` (`disable_comments`)                  | `Boolean`                                      | NOT NULL                                          | `true`       |                                                                                                                                                                                                                                                      |
+| `requireParticipantEmail` (`require_participant_email`) | `Boolean`                                      | NOT NULL                                          | `false`      |                                                                                                                                                                                                                                                      |
+| `allowTentativeVotes` (`allow_tentative_votes`)         | `Boolean`                                      | NOT NULL                                          | `true`       | Whether participants may cast the tentative "if need be" vote. Positive flag so a future vote-type expansion adds columns rather than inverting a negative. Turning it off only blocks new tentative votes; existing ones are kept and stay visible. |
+| `muted`                                                 | `Boolean`                                      | NOT NULL                                          | `false`      |                                                                                                                                                                                                                                                      |
+| `spaceId` (`space_id`)                                  | `String`                                       | NULL → [Space.id](#model-Space)                   |              |                                                                                                                                                                                                                                                      |
 
 #### Indexes
 
@@ -7526,6 +8063,7 @@ CREATE TABLE "polls" (
     "location" TEXT,
     "conferencing" JSONB,
     "user_id" TEXT,
+    "recovery_email" TEXT,
     "time_zone" TEXT,
     "display_time_zone" TEXT,
     "floating" BOOLEAN NOT NULL DEFAULT false,
@@ -7538,6 +8076,7 @@ CREATE TABLE "polls" (
     "scheduled_event_id" TEXT,
     "hide_participants" BOOLEAN NOT NULL DEFAULT false,
     "hide_scores" BOOLEAN NOT NULL DEFAULT false,
+    "results_visibility" "results_visibility" NOT NULL DEFAULT 'always',
     "disable_comments" BOOLEAN NOT NULL DEFAULT true,
     "require_participant_email" BOOLEAN NOT NULL DEFAULT false,
     "allow_tentative_votes" BOOLEAN NOT NULL DEFAULT true,
@@ -7582,6 +8121,7 @@ SELECT
   "public"."polls"."location",
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
+  "public"."polls"."recovery_email",
   "public"."polls"."time_zone",
   "public"."polls"."display_time_zone",
   "public"."polls"."floating",
@@ -7594,6 +8134,7 @@ SELECT
   "public"."polls"."scheduled_event_id",
   "public"."polls"."hide_participants",
   "public"."polls"."hide_scores",
+  "public"."polls"."results_visibility"::text,
   "public"."polls"."disable_comments",
   "public"."polls"."require_participant_email",
   "public"."polls"."allow_tentative_votes",
@@ -7660,6 +8201,7 @@ SELECT
   "public"."polls"."location",
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
+  "public"."polls"."recovery_email",
   "public"."polls"."time_zone",
   "public"."polls"."display_time_zone",
   "public"."polls"."floating",
@@ -7672,6 +8214,7 @@ SELECT
   "public"."polls"."scheduled_event_id",
   "public"."polls"."hide_participants",
   "public"."polls"."hide_scores",
+  "public"."polls"."results_visibility"::text,
   "public"."polls"."disable_comments",
   "public"."polls"."require_participant_email",
   "public"."polls"."allow_tentative_votes",
@@ -7739,7 +8282,8 @@ SELECT
   "public"."scheduled_events"."deleted_at",
   "public"."scheduled_events"."sequence",
   "public"."scheduled_events"."uid",
-  "public"."scheduled_events"."hide_attendees"
+  "public"."scheduled_events"."hide_attendees",
+  "public"."scheduled_events"."registration_open"
 FROM
   "public"."scheduled_events"
 WHERE
@@ -7895,6 +8439,7 @@ SELECT
   "public"."polls"."location",
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
+  "public"."polls"."recovery_email",
   "public"."polls"."time_zone",
   "public"."polls"."display_time_zone",
   "public"."polls"."floating",
@@ -7907,6 +8452,7 @@ SELECT
   "public"."polls"."scheduled_event_id",
   "public"."polls"."hide_participants",
   "public"."polls"."hide_scores",
+  "public"."polls"."results_visibility"::text,
   "public"."polls"."disable_comments",
   "public"."polls"."require_participant_email",
   "public"."polls"."allow_tentative_votes",
@@ -7945,6 +8491,7 @@ INSERT INTO
     "deleted",
     "hide_participants",
     "hide_scores",
+    "results_visibility",
     "disable_comments",
     "require_participant_email",
     "allow_tentative_votes",
@@ -7962,10 +8509,11 @@ VALUES
     $8,
     $9,
     $10,
-    $11,
+    CAST($11::text AS "public"."results_visibility"),
     $12,
     $13,
-    $14
+    $14,
+    $15
   )
 RETURNING
   "public"."polls"."id",
@@ -7977,6 +8525,7 @@ RETURNING
   "public"."polls"."location",
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
+  "public"."polls"."recovery_email",
   "public"."polls"."time_zone",
   "public"."polls"."display_time_zone",
   "public"."polls"."floating",
@@ -7989,12 +8538,13 @@ RETURNING
   "public"."polls"."scheduled_event_id",
   "public"."polls"."hide_participants",
   "public"."polls"."hide_scores",
+  "public"."polls"."results_visibility"::text,
   "public"."polls"."disable_comments",
   "public"."polls"."require_participant_email",
   "public"."polls"."allow_tentative_votes",
   "public"."polls"."muted",
   "public"."polls"."space_id"
--- params: ["example","<now()>","<now()>","example",false,"open","date",false,false,false,true,false,true,false]
+-- params: ["example","<now()>","<now()>","example",false,"open","date",false,false,false,"always",true,false,true,false]
 ```
 
 **update**: Update a row
@@ -8026,6 +8576,7 @@ RETURNING
   "public"."polls"."location",
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
+  "public"."polls"."recovery_email",
   "public"."polls"."time_zone",
   "public"."polls"."display_time_zone",
   "public"."polls"."floating",
@@ -8038,6 +8589,7 @@ RETURNING
   "public"."polls"."scheduled_event_id",
   "public"."polls"."hide_participants",
   "public"."polls"."hide_scores",
+  "public"."polls"."results_visibility"::text,
   "public"."polls"."disable_comments",
   "public"."polls"."require_participant_email",
   "public"."polls"."allow_tentative_votes",
@@ -8069,6 +8621,7 @@ RETURNING
   "public"."polls"."location",
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
+  "public"."polls"."recovery_email",
   "public"."polls"."time_zone",
   "public"."polls"."display_time_zone",
   "public"."polls"."floating",
@@ -8081,6 +8634,7 @@ RETURNING
   "public"."polls"."scheduled_event_id",
   "public"."polls"."hide_participants",
   "public"."polls"."hide_scores",
+  "public"."polls"."results_visibility"::text,
   "public"."polls"."disable_comments",
   "public"."polls"."require_participant_email",
   "public"."polls"."allow_tentative_votes",
@@ -8287,6 +8841,7 @@ SELECT
   "public"."polls"."location",
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
+  "public"."polls"."recovery_email",
   "public"."polls"."time_zone",
   "public"."polls"."display_time_zone",
   "public"."polls"."floating",
@@ -8299,6 +8854,7 @@ SELECT
   "public"."polls"."scheduled_event_id",
   "public"."polls"."hide_participants",
   "public"."polls"."hide_scores",
+  "public"."polls"."results_visibility"::text,
   "public"."polls"."disable_comments",
   "public"."polls"."require_participant_email",
   "public"."polls"."allow_tentative_votes",
@@ -8625,6 +9181,7 @@ SELECT
   "public"."polls"."location",
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
+  "public"."polls"."recovery_email",
   "public"."polls"."time_zone",
   "public"."polls"."display_time_zone",
   "public"."polls"."floating",
@@ -8637,6 +9194,7 @@ SELECT
   "public"."polls"."scheduled_event_id",
   "public"."polls"."hide_participants",
   "public"."polls"."hide_scores",
+  "public"."polls"."results_visibility"::text,
   "public"."polls"."disable_comments",
   "public"."polls"."require_participant_email",
   "public"."polls"."allow_tentative_votes",
@@ -8947,6 +9505,7 @@ SELECT
   "public"."polls"."location",
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
+  "public"."polls"."recovery_email",
   "public"."polls"."time_zone",
   "public"."polls"."display_time_zone",
   "public"."polls"."floating",
@@ -8959,6 +9518,7 @@ SELECT
   "public"."polls"."scheduled_event_id",
   "public"."polls"."hide_participants",
   "public"."polls"."hide_scores",
+  "public"."polls"."results_visibility"::text,
   "public"."polls"."disable_comments",
   "public"."polls"."require_participant_email",
   "public"."polls"."allow_tentative_votes",
@@ -9225,6 +9785,7 @@ SELECT
   "public"."polls"."location",
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
+  "public"."polls"."recovery_email",
   "public"."polls"."time_zone",
   "public"."polls"."display_time_zone",
   "public"."polls"."floating",
@@ -9237,6 +9798,7 @@ SELECT
   "public"."polls"."scheduled_event_id",
   "public"."polls"."hide_participants",
   "public"."polls"."hide_scores",
+  "public"."polls"."results_visibility"::text,
   "public"."polls"."disable_comments",
   "public"."polls"."require_participant_email",
   "public"."polls"."allow_tentative_votes",
@@ -9532,6 +10094,7 @@ SELECT
   "public"."polls"."location",
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
+  "public"."polls"."recovery_email",
   "public"."polls"."time_zone",
   "public"."polls"."display_time_zone",
   "public"."polls"."floating",
@@ -9544,6 +10107,7 @@ SELECT
   "public"."polls"."scheduled_event_id",
   "public"."polls"."hide_participants",
   "public"."polls"."hide_scores",
+  "public"."polls"."results_visibility"::text,
   "public"."polls"."disable_comments",
   "public"."polls"."require_participant_email",
   "public"."polls"."allow_tentative_votes",
@@ -9815,6 +10379,7 @@ SELECT
   "public"."polls"."location",
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
+  "public"."polls"."recovery_email",
   "public"."polls"."time_zone",
   "public"."polls"."display_time_zone",
   "public"."polls"."floating",
@@ -9827,6 +10392,7 @@ SELECT
   "public"."polls"."scheduled_event_id",
   "public"."polls"."hide_participants",
   "public"."polls"."hide_scores",
+  "public"."polls"."results_visibility"::text,
   "public"."polls"."disable_comments",
   "public"."polls"."require_participant_email",
   "public"."polls"."allow_tentative_votes",
@@ -10702,7 +11268,8 @@ SELECT
   "public"."scheduled_events"."deleted_at",
   "public"."scheduled_events"."sequence",
   "public"."scheduled_events"."uid",
-  "public"."scheduled_events"."hide_attendees"
+  "public"."scheduled_events"."hide_attendees",
+  "public"."scheduled_events"."registration_open"
 FROM
   "public"."scheduled_events"
 WHERE
@@ -11361,6 +11928,7 @@ SELECT
   "public"."polls"."location",
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
+  "public"."polls"."recovery_email",
   "public"."polls"."time_zone",
   "public"."polls"."display_time_zone",
   "public"."polls"."floating",
@@ -11373,6 +11941,7 @@ SELECT
   "public"."polls"."scheduled_event_id",
   "public"."polls"."hide_participants",
   "public"."polls"."hide_scores",
+  "public"."polls"."results_visibility"::text,
   "public"."polls"."disable_comments",
   "public"."polls"."require_participant_email",
   "public"."polls"."allow_tentative_votes",
@@ -11407,7 +11976,8 @@ SELECT
   "public"."scheduled_events"."deleted_at",
   "public"."scheduled_events"."sequence",
   "public"."scheduled_events"."uid",
-  "public"."scheduled_events"."hide_attendees"
+  "public"."scheduled_events"."hide_attendees",
+  "public"."scheduled_events"."registration_open"
 FROM
   "public"."scheduled_events"
 WHERE
@@ -11479,7 +12049,8 @@ SELECT
   "public"."subscriptions"."api_addon_amount",
   "public"."subscriptions"."api_addon_tier",
   "public"."subscriptions"."api_poll_retained_tier",
-  "public"."subscriptions"."api_poll_retained_until"
+  "public"."subscriptions"."api_poll_retained_until",
+  "public"."subscriptions"."synced_at"
 FROM
   "public"."subscriptions"
 WHERE
@@ -13724,6 +14295,7 @@ Table `users`.
 - `id` ← [QueuedEmail.userId](#model-QueuedEmail) (one-to-many, on delete Cascade)
 - `id` ← [EventType.hostId](#model-EventType) (one-to-many, on delete Cascade)
 - `id` ← [ScheduledEvent.userId](#model-ScheduledEvent) (one-to-many, on delete Cascade)
+- `id` ← [CalendarEntry.userId](#model-CalendarEntry) (one-to-many, on delete Cascade)
 - `id` ← [ScheduledEventInvite.inviteeId](#model-ScheduledEventInvite) (one-to-many, on delete SetNull)
 - `id` ← [Credential.userId](#model-Credential) (one-to-many, on delete Cascade)
 - `id` ← [CalendarConnection.userId](#model-CalendarConnection) (one-to-many, on delete Cascade)
@@ -13871,6 +14443,7 @@ await prisma.user.findMany({
     hostedEventTypes: true,
     hostedSheets: true,
     calendarConnections: true,
+    calendarEntries: true,
     conferencingConnections: true,
     credentials: true,
     defaultDestinationCalendar: true,
@@ -13940,6 +14513,7 @@ SELECT
   "public"."polls"."location",
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
+  "public"."polls"."recovery_email",
   "public"."polls"."time_zone",
   "public"."polls"."display_time_zone",
   "public"."polls"."floating",
@@ -13952,6 +14526,7 @@ SELECT
   "public"."polls"."scheduled_event_id",
   "public"."polls"."hide_participants",
   "public"."polls"."hide_scores",
+  "public"."polls"."results_visibility"::text,
   "public"."polls"."disable_comments",
   "public"."polls"."require_participant_email",
   "public"."polls"."allow_tentative_votes",
@@ -14134,7 +14709,8 @@ SELECT
   "public"."subscriptions"."api_addon_amount",
   "public"."subscriptions"."api_addon_tier",
   "public"."subscriptions"."api_poll_retained_tier",
-  "public"."subscriptions"."api_poll_retained_until"
+  "public"."subscriptions"."api_poll_retained_until",
+  "public"."subscriptions"."synced_at"
 FROM
   "public"."subscriptions"
 WHERE
@@ -14205,7 +14781,8 @@ SELECT
   "public"."scheduled_events"."deleted_at",
   "public"."scheduled_events"."sequence",
   "public"."scheduled_events"."uid",
-  "public"."scheduled_events"."hide_attendees"
+  "public"."scheduled_events"."hide_attendees",
+  "public"."scheduled_events"."registration_open"
 FROM
   "public"."scheduled_events"
 WHERE
@@ -14217,12 +14794,14 @@ OFFSET
 SELECT
   "public"."scheduled_event_invites"."id",
   "public"."scheduled_event_invites"."uid",
+  "public"."scheduled_event_invites"."token",
   "public"."scheduled_event_invites"."scheduled_event_id",
   "public"."scheduled_event_invites"."invitee_name",
   "public"."scheduled_event_invites"."invitee_email",
   "public"."scheduled_event_invites"."invitee_id",
   "public"."scheduled_event_invites"."invitee_time_zone",
   "public"."scheduled_event_invites"."invitee_locale",
+  "public"."scheduled_event_invites"."on_guest_list",
   "public"."scheduled_event_invites"."status"::text,
   "public"."scheduled_event_invites"."created_at",
   "public"."scheduled_event_invites"."updated_at"
@@ -14289,6 +14868,32 @@ FROM
   "public"."calendar_connections"
 WHERE
   "public"."calendar_connections"."user_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."calendar_entries"."id",
+  "public"."calendar_entries"."scheduled_event_id",
+  "public"."calendar_entries"."user_id",
+  "public"."calendar_entries"."provider",
+  "public"."calendar_entries"."provider_account_id",
+  "public"."calendar_entries"."provider_calendar_id",
+  "public"."calendar_entries"."provider_event_id",
+  "public"."calendar_entries"."time_zone",
+  "public"."calendar_entries"."url",
+  "public"."calendar_entries"."status"::text,
+  "public"."calendar_entries"."failure_reason",
+  "public"."calendar_entries"."notify_guests",
+  "public"."calendar_entries"."attempts",
+  "public"."calendar_entries"."next_attempt_at",
+  "public"."calendar_entries"."claimed_at",
+  "public"."calendar_entries"."created_at",
+  "public"."calendar_entries"."updated_at"
+FROM
+  "public"."calendar_entries"
+WHERE
+  "public"."calendar_entries"."user_id" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -15213,6 +15818,25 @@ Type `scheduled_event_invite_status`.
 CREATE TYPE "scheduled_event_invite_status" AS ENUM ('pending', 'accepted', 'declined', 'tentative');
 ```
 
+<a id="enum-CalendarEntryStatus"></a>
+
+### CalendarEntryStatus
+
+Type `calendar_entry_status`.
+
+- `pending`
+- `created`
+- `failed`
+- `removing`
+- `removed`
+- `remove_failed`
+
+#### Definition
+
+```sql
+CREATE TYPE "calendar_entry_status" AS ENUM ('pending', 'created', 'failed', 'removing', 'removed', 'remove_failed');
+```
+
 <a id="enum-CredentialType"></a>
 
 ### CredentialType
@@ -15313,6 +15937,22 @@ Type `poll_closed_reason`.
 
 ```sql
 CREATE TYPE "poll_closed_reason" AS ENUM ('auto', 'manual');
+```
+
+<a id="enum-ResultsVisibility"></a>
+
+### ResultsVisibility
+
+Type `results_visibility`. When participants can see how many votes each option has.
+
+- `always`
+- `afterResponse`
+- `never`
+
+#### Definition
+
+```sql
+CREATE TYPE "results_visibility" AS ENUM ('always', 'afterResponse', 'never');
 ```
 
 <a id="enum-VoteType"></a>

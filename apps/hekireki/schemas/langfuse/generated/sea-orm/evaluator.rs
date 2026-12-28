@@ -63,6 +63,8 @@ pub enum Relation {
     Versions,
     #[sea_orm(has_many = "super::evaluation_rule_evaluator_assignment::Entity")]
     Assignments,
+    #[sea_orm(has_one = "super::facet_evaluator_output_config::Entity")]
+    FacetOutputConfig,
 }
 
 impl Related<super::project::Entity> for Entity {
@@ -86,6 +88,12 @@ impl Related<super::evaluator_version::Entity> for Entity {
 impl Related<super::evaluation_rule_evaluator_assignment::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Assignments.def()
+    }
+}
+
+impl Related<super::facet_evaluator_output_config::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::FacetOutputConfig.def()
     }
 }
 

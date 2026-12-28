@@ -9,7 +9,8 @@ defmodule Teable.TableTrash do
           resource_type: String.t(),
           snapshot: String.t(),
           created_time: DateTime.t(),
-          created_by: String.t()
+          created_by: String.t(),
+          members: [Teable.RecordTrashMember.t()]
         }
 
   schema "table_trash" do
@@ -19,5 +20,6 @@ defmodule Teable.TableTrash do
     field(:snapshot, :string)
     field(:created_time, Teable.PrismaDateTime, autogenerate: true)
     field(:created_by, :string)
+    has_many(:members, Teable.RecordTrashMember, foreign_key: :operation_id, references: :id)
   end
 end

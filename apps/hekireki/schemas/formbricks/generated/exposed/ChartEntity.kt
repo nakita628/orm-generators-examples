@@ -39,6 +39,8 @@ class ChartEntity(
     var config by ChartTable.config
     var creator by UserEntity optionalReferencedOn ChartTable.createdBy
     var createdBy by ChartTable.createdBy
+
+    /** The SQL migration also makes this FK DEFERRABLE INITIALLY DEFERRED so both parent cascades finish before commit. */
     var feedbackDirectory by FeedbackDirectoryEntity referencedOn ChartTable.feedbackDirectoryId
     var feedbackDirectoryId by ChartTable.feedbackDirectoryId
     val widgets by DashboardWidgetEntity optionalReferrersOn DashboardWidgetTable.chartId

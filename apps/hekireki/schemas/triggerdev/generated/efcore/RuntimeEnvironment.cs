@@ -15,7 +15,7 @@ public partial class RuntimeEnvironment
 
     public string Slug { get; set; } = null!;
 
-    public string ApiKey { get; set; } = null!;
+    public string? ApiKey { get; set; }
 
     /// <summary>
     /// Non-null prevents the root API key from being returned to users.
@@ -26,6 +26,17 @@ public partial class RuntimeEnvironment
     /// Non-null disables automatic root key injection into new deployed attempts.
     /// </summary>
     public DateTime? RootKeyInjectionDisabledAt { get; set; }
+
+    /// <summary>
+    /// Public ES256 JWK that verifies the environment's server-signed public JWTs.
+    /// </summary>
+    public string? PublicJwtVerificationKey { get; set; }
+
+    /// <summary>
+    /// The matching private key and the waitpoint callback secret, encrypted with the environment
+    /// key. Created on first use together with `publicJwtVerificationKey`.
+    /// </summary>
+    public string? ServerSigningSecrets { get; set; }
 
     /// <summary>
     /// @deprecated was for v2

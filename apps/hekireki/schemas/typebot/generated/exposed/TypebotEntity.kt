@@ -28,6 +28,7 @@ class TypebotEntity(
     var publicId by TypebotTable.publicId
     var customDomain by TypebotTable.customDomain
     var workspaceId by TypebotTable.workspaceId
+    var resultsExportVersion by TypebotTable.resultsExportVersion
     var resultsTablePreferences by TypebotTable.resultsTablePreferences
     var folder by DashboardFolderEntity optionalReferencedOn TypebotTable.folderId
     var workspace by WorkspaceEntity referencedOn TypebotTable.workspaceId

@@ -23,6 +23,7 @@ class OrganizationEntity(
     var allowTrial by OrganizationTable.allowTrial
     var isTrailing by OrganizationTable.isTrailing
     var shortlink by OrganizationTable.shortlink
+    var autoLinkPreview by OrganizationTable.autoLinkPreview
     val autoPost by AutoPostEntity referrersOn AutoPostTable.organizationId
     val comments by CommentsEntity referrersOn CommentsTable.organizationId
     val credits by CreditsEntity referrersOn CreditsTable.organizationId

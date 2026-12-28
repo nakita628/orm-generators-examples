@@ -17,10 +17,10 @@ pub struct Model {
     pub data: Json,
     #[sea_orm(column_type = "Text")]
     pub status: String,
-    pub score: f64,
+    pub score: Option<f64>,
     #[sea_orm(column_type = "Text")]
     pub label: Option<String>,
-    pub passed: bool,
+    pub passed: Option<bool>,
     #[sea_orm(column_type = "Text")]
     pub details: String,
     pub cost: f64,

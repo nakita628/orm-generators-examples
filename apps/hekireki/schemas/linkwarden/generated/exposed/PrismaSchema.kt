@@ -17,6 +17,8 @@ object PrismaSchema {
     val tables: List<Table> =
         listOf(
             AccountTable,
+            SessionTable,
+            VerificationTable,
             UserTable,
             VerificationTokenTable,
             EmailVerificationCodeTable,

@@ -11,15 +11,18 @@ export type ProjectDisabledReason =
   | 'PAYMENT_FAILED'
   | 'EMAIL_REPUTATION'
   | 'PHISHING_DETECTED'
+  | 'COLD_OUTREACH'
   | 'CARD_VERIFICATION_FAILED'
   | 'CARD_VERIFICATION_REQUIRED'
   | 'MANUAL'
 
 export type CardVerificationStatus = 'PENDING' | 'VERIFIED' | 'REQUIRES_ACTION' | 'FAILED'
 
-export type MfaFactorType = 'TOTP'
+export type ApiKeyFormat = 'LEGACY' | 'V1'
 
-export type AuthMethod = 'PASSWORD' | 'GOOGLE_OAUTH' | 'GITHUB_OAUTH'
+export type MfaFactorType = 'TOTP' | 'PASSKEY'
+
+export type AuthMethod = 'PASSWORD' | 'GOOGLE_OAUTH' | 'GITHUB_OAUTH' | 'AUTHENTIK_OAUTH'
 
 export type Role = 'OWNER' | 'ADMIN' | 'MEMBER'
 
@@ -92,8 +95,8 @@ export interface User {
 
 /**
  * A second factor a user signs in with. Kept off the User row because UserService caches whole
- * users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be
- * added later as another type with their own columns.
+ * users in Redis, and secrets must not be copied there. One row per factor: at most one
+ * authenticator app, and any number of passkeys.
  */
 export interface MfaFactor {
   id: string
@@ -101,6 +104,11 @@ export interface MfaFactor {
   type: MfaFactorType
   secret: string | null
   lastUsedStep: number | null
+  credentialId: string | null
+  publicKey: Buffer | null
+  counter: ColumnType<string, bigint | number | string, bigint | number | string> | null
+  transports: string[]
+  name: string | null
   verifiedAt: Timestamp | null
   lastUsedAt: Timestamp | null
   createdAt: Generated<Timestamp>
@@ -123,7 +131,6 @@ export interface Project {
   id: string
   name: string
   public: string
-  secret: string
   disabled: Generated<boolean>
   disabledReason: ProjectDisabledReason | null
   customer: string | null
@@ -193,6 +200,7 @@ export interface Template {
   fromName: string | null
   replyTo: string | null
   type: Generated<TemplateType>
+  tracking: boolean | null
   projectId: string
   createdAt: Generated<Timestamp>
   updatedAt: Timestamp
@@ -231,10 +239,16 @@ export interface Campaign {
   fromName: string | null
   replyTo: string | null
   type: Generated<TemplateType>
+  tracking: boolean | null
   audienceType: Generated<CampaignAudienceType>
   audienceCondition: unknown
   segmentId: string | null
   scheduledFor: Timestamp | null
+  /**
+   * The API key that sent or scheduled the campaign; null when sent from the dashboard. No foreign
+   * key: key rows are never deleted. Campaign emails carry no key of their own.
+   */
+  sentByApiKeyId: string | null
   totalRecipients: Generated<number>
   sentCount: Generated<number>
   deliveredCount: Generated<number>
@@ -243,6 +257,7 @@ export interface Campaign {
   bouncedCount: Generated<number>
   complainedCount: Generated<number>
   unsubscribedCount: Generated<number>
+  untrackedCount: Generated<number>
   archived: Generated<boolean>
   projectId: string
   sentAt: Timestamp | null
@@ -333,6 +348,17 @@ export interface Email {
   campaignId: string | null
   workflowExecutionId: string | null
   workflowStepExecutionId: string | null
+  /**
+   * The `tracking` field of the `POST /v1/send` call that created this email. Null leaves the
+   * decision to the template (or campaign), then the project's TrackingMode.
+   */
+  trackingOverride: boolean | null
+  /**
+   * Whether this email went out with open and click tracking, stamped when SES accepts it, so
+   * later setting changes do not rewrite history. Null until it is sent, and for emails sent
+   * before this was recorded; reports count those as tracked.
+   */
+  tracked: boolean | null
   status: Generated<EmailStatus>
   /**
    * When a transactional email sent with `delivery.at` is due. Only meaningful while the
@@ -368,6 +394,11 @@ export interface Email {
    */
   simulated: Generated<boolean>
   error: string | null
+  /**
+   * The API key behind a transactional send (`/v1/send` or SMTP). No foreign key: key rows are
+   * never deleted. Not indexed yet.
+   */
+  apiKeyId: string | null
   projectId: string
   createdAt: Generated<Timestamp>
   updatedAt: Timestamp
@@ -417,6 +448,83 @@ export interface ThrottleClaim {
   updatedAt: Timestamp
 }
 
+/**
+ * A secret API key. Only the sha256 of the key is stored; the key itself is shown once. Rows are
+ * never deleted: revoked keys keep who revoked them and why, and requests and emails point here.
+ */
+export interface ApiKey {
+  id: string
+  projectId: string
+  name: string
+  hash: string
+  lastFour: string
+  format: ApiKeyFormat
+  /**
+   * fullAccess ignores `permissions` and includes future resources. Otherwise `permissions` maps
+   * resource -> "read" | "write"; a missing resource means no access.
+   */
+  fullAccess: Generated<boolean>
+  permissions: Generated<unknown>
+  /** A separate flag so deleting the last allowed domain blocks the key instead of opening it up */
+  domainRestricted: Generated<boolean>
+  expiresAt: Timestamp | null
+  expiryWarnedAt: Timestamp | null
+  createdAt: Generated<Timestamp>
+  createdById: string | null
+  createdByEmail: string | null
+  lastUsedAt: Timestamp | null
+  revokedAt: Timestamp | null
+  revokedById: string | null
+  revokedByEmail: string | null
+  revokeReason: string | null
+  /** Set on the old key when it is rolled */
+  replacedById: string | null
+  updatedAt: Timestamp
+}
+
+export interface ApiKeyDomain {
+  apiKeyId: string
+  domainId: string
+}
+
+/**
+ * What the OAuth server behind the hosted MCP endpoint stores: clients, grants, codes and tokens.
+ * `id` is "<model>:<sha256 of the token or id>", so a copy of this table contains no usable token.
+ */
+export interface OauthRecord {
+  id: string
+  model: string
+  payload: unknown
+  grantId: string | null
+  expiresAt: Timestamp | null
+  consumedAt: Timestamp | null
+  createdAt: Generated<Timestamp>
+}
+
+/**
+ * An AI app a user signed in to Plunk from, and what they allowed it to do. Their own role in each
+ * project still applies on top, and is checked on every request.
+ */
+export interface McpConnection {
+  id: string
+  grantId: string
+  userId: string
+  clientId: string
+  clientName: string
+  /** allProjects includes projects the user joins or creates later. Otherwise only `projects`. */
+  allProjects: Generated<boolean>
+  readOnly: Generated<boolean>
+  canCreateProjects: Generated<boolean>
+  createdAt: Generated<Timestamp>
+  lastUsedAt: Timestamp | null
+  revokedAt: Timestamp | null
+}
+
+export interface McpConnectionProject {
+  connectionId: string
+  projectId: string
+}
+
 export interface ApiRequest {
   id: string
   method: string
@@ -426,6 +534,13 @@ export interface ApiRequest {
   projectId: string | null
   userId: string | null
   authType: string | null
+  /**
+   * Secret key that made the request. No foreign key: key rows are never deleted. Its index
+   * (apiKeyId, createdAt DESC) is built by the background index builder.
+   */
+  apiKeyId: string | null
+  /** AI app connection that made the request. No foreign key, like apiKeyId. */
+  mcpConnectionId: string | null
   ip: string | null
   userAgent: string | null
   errorCode: string | null
@@ -456,5 +571,10 @@ export interface DB {
   events: Event
   idempotency_keys: IdempotencyKey
   throttle_claims: ThrottleClaim
+  api_keys: ApiKey
+  api_key_domains: ApiKeyDomain
+  oauth_records: OauthRecord
+  mcp_connections: McpConnection
+  mcp_connection_projects: McpConnectionProject
   api_requests: ApiRequest
 }

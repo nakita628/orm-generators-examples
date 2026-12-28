@@ -54,6 +54,8 @@ pub enum Relation {
         fk_name = "projects_org_id_fkey"
     )]
     Organization,
+    #[sea_orm(has_many = "super::report::Entity")]
+    Reports,
     #[sea_orm(has_many = "super::project_membership::Entity")]
     ProjectMembers,
     #[sea_orm(has_many = "super::api_key::Entity")]
@@ -88,6 +90,8 @@ pub enum Relation {
     EvaluationRule,
     #[sea_orm(has_many = "super::evaluation_rule_evaluator_assignment::Entity")]
     EvaluationRuleEvaluatorAssignment,
+    #[sea_orm(has_many = "super::facet_evaluator_output_config::Entity")]
+    FacetEvaluatorOutputConfigs,
     #[sea_orm(has_many = "super::llm_api_keys::Entity")]
     LlmApiKeys,
     #[sea_orm(has_many = "super::posthog_integration::Entity")]
@@ -164,6 +168,8 @@ pub enum Relation {
     InAppAgentEvent,
     #[sea_orm(has_many = "super::in_app_agent_run::Entity")]
     InAppAgentRun,
+    #[sea_orm(has_many = "super::halo_automation::Entity")]
+    HaloAutomations,
     #[sea_orm(has_many = "super::in_app_agent_pending_tool_approval::Entity")]
     InAppAgentPendingToolApproval,
     #[sea_orm(has_many = "super::topic_clustering_run::Entity")]
@@ -189,6 +195,12 @@ impl Related<super::dashboard::Entity> for Entity {
 impl Related<super::organization::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Organization.def()
+    }
+}
+
+impl Related<super::report::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Reports.def()
     }
 }
 
@@ -291,6 +303,12 @@ impl Related<super::evaluation_rule::Entity> for Entity {
 impl Related<super::evaluation_rule_evaluator_assignment::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::EvaluationRuleEvaluatorAssignment.def()
+    }
+}
+
+impl Related<super::facet_evaluator_output_config::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::FacetEvaluatorOutputConfigs.def()
     }
 }
 
@@ -501,6 +519,12 @@ impl Related<super::in_app_agent_event::Entity> for Entity {
 impl Related<super::in_app_agent_run::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::InAppAgentRun.def()
+    }
+}
+
+impl Related<super::halo_automation::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::HaloAutomations.def()
     }
 }
 

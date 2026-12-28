@@ -60,12 +60,23 @@ public partial class PlunkContext : DbContext
 
     public virtual DbSet<ThrottleClaim> ThrottleClaims { get; set; }
 
+    public virtual DbSet<ApiKey> ApiKeys { get; set; }
+
+    public virtual DbSet<ApiKeyDomain> ApiKeyDomains { get; set; }
+
+    public virtual DbSet<OauthRecord> OauthRecords { get; set; }
+
+    public virtual DbSet<McpConnection> McpConnections { get; set; }
+
+    public virtual DbSet<McpConnectionProject> McpConnectionProjects { get; set; }
+
     public virtual DbSet<ApiRequest> ApiRequests { get; set; }
 
     public static void MapEnums(NpgsqlDbContextOptionsBuilder npgsql)
     {
         npgsql.MapEnum<ProjectDisabledReason>("ProjectDisabledReason");
         npgsql.MapEnum<CardVerificationStatus>("CardVerificationStatus");
+        npgsql.MapEnum<ApiKeyFormat>("ApiKeyFormat");
         npgsql.MapEnum<MfaFactorType>("MfaFactorType");
         npgsql.MapEnum<AuthMethod>("AuthMethod");
         npgsql.MapEnum<Role>("Role");
@@ -86,6 +97,7 @@ public partial class PlunkContext : DbContext
     {
         dataSource.MapEnum<ProjectDisabledReason>("ProjectDisabledReason");
         dataSource.MapEnum<CardVerificationStatus>("CardVerificationStatus");
+        dataSource.MapEnum<ApiKeyFormat>("ApiKeyFormat");
         dataSource.MapEnum<MfaFactorType>("MfaFactorType");
         dataSource.MapEnum<AuthMethod>("AuthMethod");
         dataSource.MapEnum<Role>("Role");
@@ -114,6 +126,7 @@ public partial class PlunkContext : DbContext
     {
         modelBuilder.HasPostgresEnum<ProjectDisabledReason>(name: "ProjectDisabledReason");
         modelBuilder.HasPostgresEnum<CardVerificationStatus>(name: "CardVerificationStatus");
+        modelBuilder.HasPostgresEnum<ApiKeyFormat>(name: "ApiKeyFormat");
         modelBuilder.HasPostgresEnum<MfaFactorType>(name: "MfaFactorType");
         modelBuilder.HasPostgresEnum<AuthMethod>(name: "AuthMethod");
         modelBuilder.HasPostgresEnum<Role>(name: "Role");
@@ -170,6 +183,8 @@ public partial class PlunkContext : DbContext
 
             entity.ToTable("mfa_factors");
 
+            entity.HasIndex(e => e.CredentialId, "mfa_factors_credentialId_key").IsUnique();
+
             entity.HasIndex(e => e.UserId, "mfa_factors_userId_idx");
 
             entity.Property(e => e.Id)
@@ -179,6 +194,11 @@ public partial class PlunkContext : DbContext
             entity.Property(e => e.Type).HasColumnName("type");
             entity.Property(e => e.Secret).HasColumnName("secret");
             entity.Property(e => e.LastUsedStep).HasColumnName("lastUsedStep");
+            entity.Property(e => e.CredentialId).HasColumnName("credentialId");
+            entity.Property(e => e.PublicKey).HasColumnName("publicKey");
+            entity.Property(e => e.Counter).HasColumnName("counter");
+            entity.Property(e => e.Transports).HasColumnName("transports");
+            entity.Property(e => e.Name).HasColumnName("name");
             entity.Property(e => e.VerifiedAt)
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
@@ -240,8 +260,6 @@ public partial class PlunkContext : DbContext
 
             entity.HasIndex(e => e.Public, "projects_public_key").IsUnique();
 
-            entity.HasIndex(e => e.Secret, "projects_secret_key").IsUnique();
-
             entity.HasIndex(e => e.Customer, "projects_customer_key").IsUnique();
 
             entity.HasIndex(e => e.Subscription, "projects_subscription_key").IsUnique();
@@ -253,7 +271,6 @@ public partial class PlunkContext : DbContext
                 .HasColumnName("id");
             entity.Property(e => e.Name).HasColumnName("name");
             entity.Property(e => e.Public).HasColumnName("public");
-            entity.Property(e => e.Secret).HasColumnName("secret");
             entity.Property(e => e.Disabled)
                 .ValueGeneratedNever()
                 .HasDefaultValue(false)
@@ -448,6 +465,7 @@ public partial class PlunkContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(TemplateType.Marketing)
                 .HasColumnName("type");
+            entity.Property(e => e.Tracking).HasColumnName("tracking");
             entity.Property(e => e.ProjectId).HasColumnName("projectId");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
@@ -598,6 +616,7 @@ public partial class PlunkContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(TemplateType.Marketing)
                 .HasColumnName("type");
+            entity.Property(e => e.Tracking).HasColumnName("tracking");
             entity.Property(e => e.AudienceType)
                 .ValueGeneratedNever()
                 .HasDefaultValue(CampaignAudienceType.All)
@@ -610,6 +629,7 @@ public partial class PlunkContext : DbContext
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("scheduledFor");
+            entity.Property(e => e.SentByApiKeyId).HasColumnName("sentByApiKeyId");
             entity.Property(e => e.TotalRecipients)
                 .ValueGeneratedNever()
                 .HasDefaultValue(0)
@@ -642,6 +662,10 @@ public partial class PlunkContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(0)
                 .HasColumnName("unsubscribedCount");
+            entity.Property(e => e.UntrackedCount)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("untrackedCount");
             entity.Property(e => e.Archived)
                 .ValueGeneratedNever()
                 .HasDefaultValue(false)
@@ -995,6 +1019,8 @@ public partial class PlunkContext : DbContext
             entity.Property(e => e.CampaignId).HasColumnName("campaignId");
             entity.Property(e => e.WorkflowExecutionId).HasColumnName("workflowExecutionId");
             entity.Property(e => e.WorkflowStepExecutionId).HasColumnName("workflowStepExecutionId");
+            entity.Property(e => e.TrackingOverride).HasColumnName("trackingOverride");
+            entity.Property(e => e.Tracked).HasColumnName("tracked");
             entity.Property(e => e.Status)
                 .ValueGeneratedNever()
                 .HasDefaultValue(EmailStatus.Pending)
@@ -1044,6 +1070,7 @@ public partial class PlunkContext : DbContext
                 .HasDefaultValue(false)
                 .HasColumnName("simulated");
             entity.Property(e => e.Error).HasColumnName("error");
+            entity.Property(e => e.ApiKeyId).HasColumnName("apiKeyId");
             entity.Property(e => e.ProjectId).HasColumnName("projectId");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
@@ -1238,6 +1265,223 @@ public partial class PlunkContext : DbContext
                 .HasConstraintName("throttle_claims_workflowId_fkey");
         });
 
+        modelBuilder.Entity<ApiKey>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("api_keys_pkey");
+
+            entity.ToTable("api_keys");
+
+            entity.HasIndex(e => e.Hash, "api_keys_hash_key").IsUnique();
+
+            entity.HasIndex(e => e.ReplacedById, "api_keys_replacedById_key").IsUnique();
+
+            entity.HasIndex(e => new { e.ProjectId, e.RevokedAt }, "api_keys_projectId_revokedAt_idx");
+
+            entity.HasIndex(e => e.ExpiresAt, "api_keys_expiresAt_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<UuidV4StringGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.ProjectId).HasColumnName("projectId");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.Hash).HasColumnName("hash");
+            entity.Property(e => e.LastFour).HasColumnName("lastFour");
+            entity.Property(e => e.Format).HasColumnName("format");
+            entity.Property(e => e.FullAccess)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("fullAccess");
+            entity.Property(e => e.Permissions)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{}")
+                .HasColumnType("jsonb")
+                .HasColumnName("permissions");
+            entity.Property(e => e.DomainRestricted)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("domainRestricted");
+            entity.Property(e => e.ExpiresAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("expiresAt");
+            entity.Property(e => e.ExpiryWarnedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("expiryWarnedAt");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+            entity.Property(e => e.CreatedById).HasColumnName("createdById");
+            entity.Property(e => e.CreatedByEmail).HasColumnName("createdByEmail");
+            entity.Property(e => e.LastUsedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("lastUsedAt");
+            entity.Property(e => e.RevokedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("revokedAt");
+            entity.Property(e => e.RevokedById).HasColumnName("revokedById");
+            entity.Property(e => e.RevokedByEmail).HasColumnName("revokedByEmail");
+            entity.Property(e => e.RevokeReason).HasColumnName("revokeReason");
+            entity.Property(e => e.ReplacedById).HasColumnName("replacedById");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
+
+            entity.HasOne(d => d.Project).WithMany(p => p.ApiKeys)
+                .HasForeignKey(d => d.ProjectId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("api_keys_projectId_fkey");
+
+            entity.HasOne(d => d.CreatedBy).WithMany(p => p.ApiKeysCreated)
+                .HasForeignKey(d => d.CreatedById)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("api_keys_createdById_fkey");
+
+            entity.HasOne(d => d.RevokedBy).WithMany(p => p.ApiKeysRevoked)
+                .HasForeignKey(d => d.RevokedById)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("api_keys_revokedById_fkey");
+
+            entity.HasOne(d => d.ReplacedBy).WithOne(p => p.Replaces)
+                .HasForeignKey<ApiKey>(d => d.ReplacedById)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("api_keys_replacedById_fkey");
+        });
+
+        modelBuilder.Entity<ApiKeyDomain>(entity =>
+        {
+            entity.HasKey(e => new { e.ApiKeyId, e.DomainId }).HasName("api_key_domains_pkey");
+
+            entity.ToTable("api_key_domains");
+
+            entity.HasIndex(e => e.DomainId, "api_key_domains_domainId_idx");
+
+            entity.Property(e => e.ApiKeyId).HasColumnName("apiKeyId");
+            entity.Property(e => e.DomainId).HasColumnName("domainId");
+
+            entity.HasOne(d => d.ApiKey).WithMany(p => p.Domains)
+                .HasForeignKey(d => d.ApiKeyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("api_key_domains_apiKeyId_fkey");
+
+            entity.HasOne(d => d.Domain).WithMany(p => p.ApiKeys)
+                .HasForeignKey(d => d.DomainId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("api_key_domains_domainId_fkey");
+        });
+
+        modelBuilder.Entity<OauthRecord>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("oauth_records_pkey");
+
+            entity.ToTable("oauth_records");
+
+            entity.HasIndex(e => e.GrantId, "oauth_records_grantId_idx");
+
+            entity.HasIndex(e => e.ExpiresAt, "oauth_records_expiresAt_idx");
+
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.Model).HasColumnName("model");
+            entity.Property(e => e.Payload)
+                .HasColumnType("jsonb")
+                .HasColumnName("payload");
+            entity.Property(e => e.GrantId).HasColumnName("grantId");
+            entity.Property(e => e.ExpiresAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("expiresAt");
+            entity.Property(e => e.ConsumedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("consumedAt");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+        });
+
+        modelBuilder.Entity<McpConnection>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("mcp_connections_pkey");
+
+            entity.ToTable("mcp_connections");
+
+            entity.HasIndex(e => e.GrantId, "mcp_connections_grantId_key").IsUnique();
+
+            entity.HasIndex(e => new { e.UserId, e.RevokedAt }, "mcp_connections_userId_revokedAt_idx");
+
+            entity.HasIndex(e => e.ClientId, "mcp_connections_clientId_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<UuidV4StringGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.GrantId).HasColumnName("grantId");
+            entity.Property(e => e.UserId).HasColumnName("userId");
+            entity.Property(e => e.ClientId).HasColumnName("clientId");
+            entity.Property(e => e.ClientName).HasColumnName("clientName");
+            entity.Property(e => e.AllProjects)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("allProjects");
+            entity.Property(e => e.ReadOnly)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("readOnly");
+            entity.Property(e => e.CanCreateProjects)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("canCreateProjects");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+            entity.Property(e => e.LastUsedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("lastUsedAt");
+            entity.Property(e => e.RevokedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("revokedAt");
+
+            entity.HasOne(d => d.User).WithMany(p => p.McpConnections)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("mcp_connections_userId_fkey");
+        });
+
+        modelBuilder.Entity<McpConnectionProject>(entity =>
+        {
+            entity.HasKey(e => new { e.ConnectionId, e.ProjectId }).HasName("mcp_connection_projects_pkey");
+
+            entity.ToTable("mcp_connection_projects");
+
+            entity.HasIndex(e => e.ProjectId, "mcp_connection_projects_projectId_idx");
+
+            entity.Property(e => e.ConnectionId).HasColumnName("connectionId");
+            entity.Property(e => e.ProjectId).HasColumnName("projectId");
+
+            entity.HasOne(d => d.Connection).WithMany(p => p.Projects)
+                .HasForeignKey(d => d.ConnectionId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("mcp_connection_projects_connectionId_fkey");
+
+            entity.HasOne(d => d.Project).WithMany(p => p.McpConnections)
+                .HasForeignKey(d => d.ProjectId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("mcp_connection_projects_projectId_fkey");
+        });
+
         modelBuilder.Entity<ApiRequest>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("api_requests_pkey");
@@ -1264,6 +1508,8 @@ public partial class PlunkContext : DbContext
             entity.Property(e => e.ProjectId).HasColumnName("projectId");
             entity.Property(e => e.UserId).HasColumnName("userId");
             entity.Property(e => e.AuthType).HasColumnName("authType");
+            entity.Property(e => e.ApiKeyId).HasColumnName("apiKeyId");
+            entity.Property(e => e.McpConnectionId).HasColumnName("mcpConnectionId");
             entity.Property(e => e.Ip).HasColumnName("ip");
             entity.Property(e => e.UserAgent).HasColumnName("userAgent");
             entity.Property(e => e.ErrorCode).HasColumnName("errorCode");
@@ -1439,6 +1685,15 @@ public partial class PlunkContext : DbContext
         }
 
         foreach (var entry in ChangeTracker.Entries<ThrottleClaim>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<ApiKey>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))

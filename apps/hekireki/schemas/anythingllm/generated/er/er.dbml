@@ -2,6 +2,8 @@ Table api_keys {
   id Int [pk, increment]
   name String
   secret String [unique]
+  scope String
+  scopeConfig String
   createdBy Int
   createdAt DateTime [default: `now()`, not null]
   lastUpdatedAt DateTime [default: `now()`, not null]
@@ -26,8 +28,18 @@ Table invites {
   status String [default: 'pending', not null]
   claimedBy Int
   workspaceIds String
+  role String
   createdAt DateTime [default: `now()`, not null]
   createdBy Int [not null]
+  lastUpdatedAt DateTime [default: `now()`, not null]
+}
+
+Table roles {
+  id Int [pk, increment]
+  name String [unique, not null]
+  label String [not null]
+  permissions String [default: '[]', not null]
+  createdAt DateTime [default: `now()`, not null]
   lastUpdatedAt DateTime [default: `now()`, not null]
 }
 
@@ -84,7 +96,7 @@ Table workspaces {
   vectorTag String
   createdAt DateTime [default: `now()`, not null]
   openAiTemp Float
-  openAiHistory Int [default: 20, not null]
+  messageHistoryOverflow String
   lastUpdatedAt DateTime [default: `now()`, not null]
   openAiPrompt String
   similarityThreshold Float [default: 0.25]
@@ -132,6 +144,20 @@ Table workspace_chats {
   lastUpdatedAt DateTime [default: `now()`, not null]
   feedbackScore Boolean
   memory_processed Boolean
+}
+
+Table workspace_chat_summaries {
+  id Int [pk, increment]
+  workspace_id Int [not null]
+  thread_id Int
+  user_id Int
+  summary String [not null]
+  last_chat_id Int [not null]
+  marker_chat_id Int
+  chat_count Int [default: 0, not null]
+  original_tokens Int [default: 0, not null]
+  summary_tokens Int [default: 0, not null]
+  created_at DateTime [default: `now()`, not null]
 }
 
 Table workspace_agent_invocations {
@@ -192,6 +218,7 @@ Table embed_chats {
   connection_information String
   embed_id Int [not null]
   usersId Int
+  feedbackScore Boolean
   createdAt DateTime [default: `now()`, not null]
 }
 
@@ -381,6 +408,12 @@ Ref workspace_threads_user_id_fk: workspace_threads.user_id > users.id [delete: 
 Ref workspace_suggested_messages_workspaceId_fk: workspace_suggested_messages.workspaceId > workspaces.id [delete: cascade]
 
 Ref workspace_chats_user_id_fk: workspace_chats.user_id > users.id [delete: cascade, update: cascade]
+
+Ref workspace_chat_summaries_workspace_id_fk: workspace_chat_summaries.workspace_id > workspaces.id [delete: cascade]
+
+Ref workspace_chat_summaries_thread_id_fk: workspace_chat_summaries.thread_id > workspace_threads.id [delete: cascade]
+
+Ref workspace_chat_summaries_user_id_fk: workspace_chat_summaries.user_id > users.id [delete: cascade]
 
 Ref workspace_agent_invocations_user_id_fk: workspace_agent_invocations.user_id > users.id [delete: cascade, update: cascade]
 

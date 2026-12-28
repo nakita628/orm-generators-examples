@@ -63,15 +63,25 @@ public partial class Organization
 
     public virtual ICollection<GatewayGuardrailAssignment> GatewayGuardrailAssignments { get; set; } = new List<GatewayGuardrailAssignment>();
 
-    public virtual ICollection<GatewayModelAccessPolicy> GatewayModelAccessPolicies { get; set; } = new List<GatewayModelAccessPolicy>();
+    public virtual ICollection<GatewayPolicy> GatewayPolicies { get; set; } = new List<GatewayPolicy>();
 
-    public virtual ICollection<GatewayModelAccessPolicyAssignment> GatewayModelAccessPolicyAssignments { get; set; } = new List<GatewayModelAccessPolicyAssignment>();
+    public virtual ICollection<GatewayPolicyAssignment> GatewayPolicyAssignments { get; set; } = new List<GatewayPolicyAssignment>();
+
+    public virtual ICollection<GatewayVirtualModel> GatewayVirtualModels { get; set; } = new List<GatewayVirtualModel>();
+
+    public virtual ICollection<GatewayMcpServer> GatewayMcpServers { get; set; } = new List<GatewayMcpServer>();
+
+    public virtual ICollection<GatewayMcpUserCredential> GatewayMcpUserCredentials { get; set; } = new List<GatewayMcpUserCredential>();
 
     public virtual ICollection<LlmApiKeys> OrganizationLlmApiKeys { get; set; } = new List<LlmApiKeys>();
+
+    public virtual TopicConfig? TopicConfig { get; set; }
 
     public virtual ICollection<Model> Models { get; set; } = new List<Model>();
 
     public virtual ICollection<RoleAssignment> RoleAssignments { get; set; } = new List<RoleAssignment>();
 
     public virtual ICollection<Group> Groups { get; set; } = new List<Group>();
+
+    public virtual BlobStorageIntegration? BlobStorageIntegration { get; set; }
 }

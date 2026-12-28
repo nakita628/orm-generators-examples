@@ -33,6 +33,8 @@ export type ChartType =
 
 export type Metric = 'sum' | 'average' | 'min' | 'max' | 'count'
 
+export type ProfileDeletionStatus = 'pending' | 'hidden' | 'done'
+
 export type ImportStatus = 'pending' | 'processing' | 'completed' | 'failed'
 
 export type InsightState = 'active' | 'suppressed' | 'closed'
@@ -455,6 +457,21 @@ export interface ExportWatermark {
   updatedAt: Generated<Timestamp>
 }
 
+export interface ProfileDeletion {
+  id: Generated<string>
+  projectId: string
+  profileId: string | null
+  status: Generated<ProfileDeletionStatus>
+  requestedAt: Generated<Timestamp>
+  sessionIds: Generated<string[]>
+  attempts: Generated<number>
+  nextAttemptAt: Timestamp | null
+  hiddenAt: Timestamp | null
+  completedAt: Timestamp | null
+  createdAt: Generated<Timestamp>
+  updatedAt: Generated<Timestamp>
+}
+
 export interface ResetPassword {
   id: string
   accountId: string
@@ -581,6 +598,7 @@ export interface DB {
   notifications: Notification
   integrations: Integration
   export_watermarks: ExportWatermark
+  profile_deletions: ProfileDeletion
   reset_password: ResetPassword
   imports: Import
   project_insights: ProjectInsight

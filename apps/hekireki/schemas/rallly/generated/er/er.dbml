@@ -40,6 +40,15 @@ Enum scheduled_event_invite_status {
   tentative
 }
 
+Enum calendar_entry_status {
+  pending
+  created
+  failed
+  removing
+  removed
+  remove_failed
+}
+
 Enum CredentialType {
   OAUTH
 }
@@ -76,6 +85,12 @@ Enum poll_kind {
 Enum poll_closed_reason {
   auto
   manual
+}
+
+Enum results_visibility {
+  always
+  afterResponse
+  never
 }
 
 Enum vote_type {
@@ -146,6 +161,7 @@ Table subscriptions {
   api_addon_tier String
   api_poll_retained_tier String
   api_poll_retained_until DateTime
+  synced_at DateTime
 }
 
 Table payment_methods {
@@ -175,7 +191,7 @@ Table contacts {
   space_id String [not null]
   email String [not null]
   name String [not null]
-  source String [not null, note: 'How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations']
+  source String [not null, note: 'How the contact came to exist (`manual`, `import`, `response`); typed by the feature, not a DB enum, so the vocabulary grows without migrations']
   created_by_id String [note: 'The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member\'s account is deleted so the contact outlives them']
   created_at DateTime [default: `now()`, not null]
   updated_at DateTime [not null]
@@ -272,6 +288,30 @@ Table scheduled_events {
   sequence Int [default: 0, not null]
   uid String [unique, not null]
   hide_attendees Boolean [default: false, not null]
+  registration_open Boolean [default: false, not null, note: 'Whether anyone with the link can register. Closed unless a host opens it, so an event made by finalizing a poll never opens to strangers']
+}
+
+Table calendar_entries {
+  id String [pk]
+  scheduled_event_id String [unique, not null]
+  user_id String [not null, note: 'Whose calendar it is in: the poll owner at booking, not whoever booked']
+  provider String [not null]
+  provider_account_id String [not null, note: 'The account rather than the connection, so an account that is disconnected and connected again can still remove the event']
+  provider_calendar_id String [not null]
+  provider_event_id String [not null, note: 'Chosen by Rallly before the request, so a repeated create cannot make a second event']
+  time_zone String [note: 'Anchors a floating time, fixed at booking so the event matches the meeting']
+  url String [note: 'Where the host opens it. Set once the provider confirmed the event']
+  status calendar_entry_status [default: 'pending', not null]
+  failure_reason String [note: 'Why it could not be created. Set means the guests got Rallly\'s invites']
+  notify_guests Boolean [default: true, not null, note: 'Whether the provider tells the guests when the event is removed']
+  attempts Int [default: 0, not null, note: 'Tries at removing it']
+  next_attempt_at DateTime
+  claimed_at DateTime
+  created_at DateTime [default: `now()`, not null]
+  updated_at DateTime [not null]
+
+  Note: '''The copy of an event in its host\'s own calendar. The calendar provider
+invites the guests from it.'''
 }
 
 Table rescheduled_event_dates {
@@ -286,12 +326,14 @@ Table rescheduled_event_dates {
 Table scheduled_event_invites {
   id String [pk]
   uid String [unique, not null]
+  token String [unique, not null, note: 'Per registration link: grants access to this registration without a session. App minted at creation, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet), never a DB default so a code path that forgets to mint is caught. Rows that predate minting were backfilled with gen_random_uuid() hex']
   scheduled_event_id String [not null]
   invitee_name String [not null]
   invitee_email String [not null]
   invitee_id String
   invitee_time_zone String
   invitee_locale String
+  on_guest_list Boolean [default: false, not null, note: 'The host chose to invite this person when booking. An event has an invite for every participant with an email, including those the host left out, so only these may be named to other guests or added to a calendar event']
   status scheduled_event_invite_status [default: 'pending', not null]
   created_at DateTime [default: `now()`, not null]
   updated_at DateTime [not null]
@@ -446,6 +488,8 @@ Table polls {
 finalize ("zoom" | "meet" | "teams" | "webex"), or a link they pasted
 themselves.''']
   user_id String
+  recovery_email String [note: '''Unverified address a guest gave when creating the poll. Whoever logs in
+with it can add the poll to their account; never shown or emailed.''']
   time_zone String [note: 'Zone the times were entered in. Null for date polls and legacy floating polls.']
   display_time_zone String [note: 'set: every viewer starts in this zone; null: each viewer\'s own zone.']
   floating Boolean [default: false, not null, note: '''Legacy time polls whose options are wall times stored as UTC; temporary,
@@ -458,7 +502,10 @@ dropped once none remain.''']
   event_id String [unique]
   scheduled_event_id String
   hide_participants Boolean [default: false, not null]
-  hide_scores Boolean [default: false, not null]
+  hide_scores Boolean [default: false, not null, note: '''Superseded by resultsVisibility and written alongside it until the code
+that reads only this column is gone. Always true unless results are
+always visible, so read the pair through getResultsVisibility.''']
+  results_visibility results_visibility [default: 'always', not null]
   disable_comments Boolean [default: true, not null]
   require_participant_email Boolean [default: false, not null]
   allow_tentative_votes Boolean [default: true, not null, note: '''Whether participants may cast the tentative "if need be" vote. Positive
@@ -786,6 +833,10 @@ Ref scheduled_events_space_id_fk: scheduled_events.space_id > spaces.id [delete:
 Ref scheduled_events_event_type_id_fk: scheduled_events.event_type_id > event_types.id [delete: set null]
 
 Ref scheduled_events_sheet_slot_id_fk: scheduled_events.sheet_slot_id - sheet_slots.id [delete: set null]
+
+Ref calendar_entries_scheduled_event_id_fk: calendar_entries.scheduled_event_id - scheduled_events.id [delete: cascade]
+
+Ref calendar_entries_user_id_fk: calendar_entries.user_id > users.id [delete: cascade]
 
 Ref rescheduled_event_dates_scheduled_event_id_fk: rescheduled_event_dates.scheduled_event_id > scheduled_events.id [delete: cascade]
 

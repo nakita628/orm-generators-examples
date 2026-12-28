@@ -12,10 +12,16 @@ defmodule LangWatch.Trigger do
           action_params: map() | list() | String.t() | number() | boolean(),
           filters: map() | list() | String.t() | number() | boolean(),
           filter_query: String.t() | nil,
+          query: String.t() | nil,
+          match_plan: map() | list() | String.t() | number() | boolean() | nil,
+          monitor_id: String.t() | nil,
+          query_migration: map() | list() | String.t() | number() | boolean() | nil,
           last_run_at: float(),
           active: boolean(),
           paused_reason: String.t() | nil,
           paused_at: DateTime.t() | nil,
+          query_refused_at: DateTime.t() | nil,
+          saved_by_id: String.t() | nil,
           message: String.t() | nil,
           deleted: boolean(),
           alert_type: atom() | nil,
@@ -37,15 +43,21 @@ defmodule LangWatch.Trigger do
   schema "Trigger" do
     field(:id, :string, primary_key: true)
     field(:name, :string)
-    field(:action, Ecto.Enum, values: [:SEND_EMAIL, :ADD_TO_DATASET, :ADD_TO_ANNOTATION_QUEUE, :SEND_SLACK_MESSAGE, :SEND_WEBHOOK])
+    field(:action, Ecto.Enum, values: [:SEND_EMAIL, :ADD_TO_DATASET, :ADD_TO_ANNOTATION_QUEUE, :SEND_SLACK_MESSAGE, :SEND_WEBHOOK, :ADD_LABEL])
     field(:trigger_kind, Ecto.Enum, values: [:AUTOMATION, :ALERT, :REPORT], default: :AUTOMATION, source: :triggerKind)
     field(:action_params, LangWatch.PrismaJson, source: :actionParams)
     field(:filters, LangWatch.PrismaJson)
     field(:filter_query, :string, source: :filterQuery)
+    field(:query, :string)
+    field(:match_plan, LangWatch.PrismaJson, source: :matchPlan)
+    field(:monitor_id, :string, source: :monitorId)
+    field(:query_migration, LangWatch.PrismaJson, source: :queryMigration)
     field(:last_run_at, :float, default: 0.0, source: :lastRunAt)
     field(:active, :boolean, default: true)
     field(:paused_reason, :string, source: :pausedReason)
     field(:paused_at, LangWatch.PrismaDateTime, source: :pausedAt)
+    field(:query_refused_at, LangWatch.PrismaDateTime, source: :queryRefusedAt)
+    field(:saved_by_id, :string, source: :savedById)
     field(:message, :string)
     field(:deleted, :boolean, default: false)
     field(:alert_type, Ecto.Enum, values: [:CRITICAL, :WARNING, :INFO], source: :alertType)

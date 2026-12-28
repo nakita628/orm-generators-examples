@@ -169,6 +169,11 @@ class Project extends Model
         return $this->hasMany(Integration::class, 'projectId');
     }
 
+    public function profileDeletions(): HasMany
+    {
+        return $this->hasMany(ProfileDeletion::class, 'projectId');
+    }
+
     public function conversations(): HasMany
     {
         return $this->hasMany(Conversation::class, 'projectId');

@@ -11,6 +11,7 @@ class User < ApplicationRecord
   enum :role, { admin: "ADMIN", demo: "DEMO", inactive: "INACTIVE", user: "USER" }, default: :user, validate: true
 
   has_one :analytics, foreign_key: "userId", inverse_of: :user, dependent: :destroy
+  has_one :scratchpad, foreign_key: "userId", inverse_of: :user, dependent: :destroy
   has_one :settings, foreign_key: "userId", inverse_of: :user, dependent: :destroy
   has_many :accesses_get, class_name: "Access", foreign_key: "granteeUserId", inverse_of: :grantee_user,
                           dependent: :destroy

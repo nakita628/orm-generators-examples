@@ -381,6 +381,7 @@ class Project(Base):
     cohorts: Mapped[list["Cohort"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="project")
     export_watermarks: Mapped[list["ExportWatermark"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="project")
     integrations: Mapped[list["Integration"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="project")
+    profile_deletions: Mapped[list["ProfileDeletion"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="project")
     conversations: Mapped[list["Conversation"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="project")
     share: Mapped[Optional["ShareOverview"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="project")
     gsc_connection: Mapped[Optional["GscConnection"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="project")
@@ -720,6 +721,29 @@ class ExportWatermark(Base):
 
     project: Mapped["Project"] = relationship(back_populates="export_watermarks")
     integration: Mapped["Integration"] = relationship(back_populates="export_watermarks")
+
+class ProfileDeletion(Base):
+    __tablename__ = "profile_deletions"
+
+    id: Mapped[uuid_mod.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
+    project_id: Mapped[str] = mapped_column("projectId", ForeignKey("projects.id", ondelete="CASCADE", onupdate="CASCADE", name="profile_deletions_projectId_fkey"))
+    profile_id: Mapped[Optional[str]] = mapped_column("profileId")
+    status: Mapped[str] = mapped_column(Enum("pending", "hidden", "done", name="ProfileDeletionStatus"), default="pending", server_default=text("'pending'"))
+    requested_at: Mapped[datetime] = mapped_column("requestedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    session_ids: Mapped[list[str]] = mapped_column("sessionIds", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    attempts: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    next_attempt_at: Mapped[Optional[datetime]] = mapped_column("nextAttemptAt")
+    hidden_at: Mapped[Optional[datetime]] = mapped_column("hiddenAt")
+    completed_at: Mapped[Optional[datetime]] = mapped_column("completedAt")
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
+
+    __table_args__ = (
+        Index("profile_deletions_projectId_profileId_idx", "projectId", "profileId"),
+        Index("profile_deletions_status_requestedAt_idx", "status", "requestedAt"),
+    )
+
+    project: Mapped["Project"] = relationship(back_populates="profile_deletions")
 
 class ResetPassword(Base):
     __tablename__ = "reset_password"

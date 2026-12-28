@@ -1,6 +1,6 @@
 defmodule LangWatch.DigestSettings do
   @moduledoc """
-  The digest's one settings row. `armed` is the weekly send's master switch; it starts off.
+  The digest's one settings row. `armed` is unread, kept until a later drop (digest ADR-006).
   """
 
   use Ecto.Schema

@@ -27,5 +27,7 @@ object MixpanelIntegrationTable : IdTable<String>("mixpanel_integrations") {
             AnalyticsIntegrationExportSource::dbName,
         ).default(AnalyticsIntegrationExportSource.TRACES_OBSERVATIONS)
     val backfill = bool("backfill").default(true)
+    val lastError = text("last_error").nullable()
+    val lastErrorAt = pgTimestamp("last_error_at", 3).nullable()
     override val primaryKey = PrimaryKey(id, name = "mixpanel_integrations_pkey")
 }

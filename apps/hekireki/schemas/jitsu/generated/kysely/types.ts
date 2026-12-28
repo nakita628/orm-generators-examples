@@ -512,6 +512,20 @@ export interface reprocessing_workers {
   error: string | null
 }
 
+export interface DomainClaim {
+  id: string
+  workspaceId: string
+  domain: string
+  status: Generated<string>
+  verifiedAt: Timestamp | null
+  verifiedVia: string | null
+  verifiedValue: string | null
+  lastCheckedAt: Timestamp | null
+  lastError: string | null
+  createdAt: Generated<Timestamp>
+  updatedAt: Generated<Timestamp>
+}
+
 export interface FunctionsServer {
   workspaceId: string
   class: string
@@ -568,6 +582,7 @@ export interface DB {
   OidcLoginGroup: OidcLoginGroup
   reprocessing_jobs: reprocessing_jobs
   reprocessing_workers: reprocessing_workers
+  DomainClaim: DomainClaim
   FunctionsServer: FunctionsServer
   RateLimitCounter: RateLimitCounter
 }

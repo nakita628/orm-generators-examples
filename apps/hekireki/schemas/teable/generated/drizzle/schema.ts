@@ -1,5 +1,6 @@
 import {
   bigint,
+  bigserial,
   boolean,
   doublePrecision,
   foreignKey,
@@ -433,6 +434,7 @@ export const schemaOperation = pgTable(
   {
     id: text('id').primaryKey(),
     type: text('type').notNull(),
+    workerLane: text('worker_lane').notNull().default('production'),
     status: text('status').notNull(),
     phase: text('phase').notNull(),
     resourceType: text('resource_type').notNull(),
@@ -465,6 +467,11 @@ export const schemaOperation = pgTable(
   (table) => [
     uniqueIndex('schema_operation_idempotency_key_key').on(table.idempotencyKey),
     index('schema_operation_status_next_run_at_idx').on(table.status, table.nextRunAt),
+    index('schema_operation_worker_lane_status_next_run_at_idx').on(
+      table.workerLane,
+      table.status,
+      table.nextRunAt,
+    ),
     index('schema_operation_resource_status_idx').on(
       table.resourceType,
       table.resourceId,
@@ -472,6 +479,35 @@ export const schemaOperation = pgTable(
     ),
     index('schema_operation_base_status_idx').on(table.baseId, table.status),
     index('schema_operation_table_status_idx').on(table.tableId, table.status),
+  ],
+)
+
+/**
+ * Durable ownership evidence for one in-flight v1 provisioning attempt.
+ * A stale row is the only proof the reconciler accepts that the writer which
+ * left a resource `pending` is gone; a `pending` resource without one has an
+ * unknown owner and is never converged automatically.
+ */
+export const provisionAttempt = pgTable(
+  'provision_attempt',
+  {
+    resourceType: text('resource_type').notNull(),
+    resourceId: text('resource_id').notNull(),
+    baseId: text('base_id'),
+    attemptId: text('attempt_id').notNull(),
+    owner: text('owner').notNull(),
+    startedTime: timestamp('started_time', { withTimezone: true, precision: 6 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    heartbeatTime: timestamp('heartbeat_time', { withTimezone: true, precision: 6 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    primaryKey({ name: 'provision_attempt_pkey', columns: [table.resourceType, table.resourceId] }),
+    index('provision_attempt_started_time_idx').on(table.startedTime),
   ],
 )
 
@@ -1554,6 +1590,77 @@ export const tableTrash = pgTable(
   (table) => [index('table_trash_table_id_idx').on(table.tableId)],
 )
 
+export const recordTrashMember = pgTable(
+  'record_trash_member',
+  {
+    operationId: text('operation_id').notNull(),
+    recordId: text('record_id').notNull(),
+    tableId: text('table_id').notNull(),
+    createdTime: timestamp('created_time', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    primaryKey({ name: 'record_trash_member_pkey', columns: [table.operationId, table.recordId] }),
+    index('record_trash_member_table_id_record_id_idx').on(table.tableId, table.recordId),
+    foreignKey({
+      name: 'record_trash_member_operation_id_fkey',
+      columns: [table.operationId],
+      foreignColumns: [tableTrash.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+export const recordTrashAction = pgTable(
+  'record_trash_action',
+  {
+    tableId: text('table_id').notNull(),
+    id: text('id').notNull(),
+    sequence: bigserial('sequence', { mode: 'bigint' }),
+    kind: text('kind').notNull(),
+    actorId: text('actor_id').notNull(),
+    windowId: text('window_id'),
+    state: text('state').notNull(),
+    fence: text('fence'),
+    leaseUntil: timestamp('lease_until', { precision: 3 }),
+    finishedAt: timestamp('finished_at', { precision: 3 }),
+    result: jsonb('result'),
+  },
+  (table) => [
+    primaryKey({ name: 'record_trash_action_pkey', columns: [table.tableId, table.id] }),
+    index('record_trash_action_table_id_state_sequence_idx').on(
+      table.tableId,
+      table.state,
+      table.sequence,
+    ),
+  ],
+)
+
+export const recordTrashReceipt = pgTable(
+  'record_trash_receipt',
+  {
+    tableId: text('table_id').notNull(),
+    actionId: text('action_id').notNull(),
+    deletionId: text('deletion_id').notNull(),
+    recordId: text('record_id').notNull(),
+    outcome: text('outcome').notNull(),
+    createdTime: timestamp('created_time', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    primaryKey({
+      name: 'record_trash_receipt_pkey',
+      columns: [table.tableId, table.actionId, table.recordId, table.deletionId],
+    }),
+    index('record_trash_receipt_record_id_idx').using('hash', table.recordId),
+  ],
+)
+
 export const recordTrash = pgTable(
   'record_trash',
   {
@@ -2146,6 +2253,7 @@ export const relations = defineRelations(
     tableMeta,
     tableQueryObservationShard,
     schemaOperation,
+    provisionAttempt,
     field,
     domainEventOutbox,
     domainEventDelivery,
@@ -2182,6 +2290,9 @@ export const relations = defineRelations(
     recordHistory,
     trash,
     tableTrash,
+    recordTrashMember,
+    recordTrashAction,
+    recordTrashReceipt,
     recordTrash,
     recordRemovalTombstone,
     plugin,
@@ -2338,6 +2449,14 @@ export const relations = defineRelations(
       oAuthApp: r.one.oauthApp({
         from: r.oauthAppToken.clientId,
         to: r.oauthApp.clientId,
+        optional: false,
+      }),
+    },
+    tableTrash: { members: r.many.recordTrashMember() },
+    recordTrashMember: {
+      operation: r.one.tableTrash({
+        from: r.recordTrashMember.operationId,
+        to: r.tableTrash.id,
         optional: false,
       }),
     },

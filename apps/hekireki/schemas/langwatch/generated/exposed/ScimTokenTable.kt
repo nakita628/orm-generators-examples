@@ -47,6 +47,13 @@ object ScimTokenTable : IdTable<String>("\"ScimToken\"") {
      */
     val hashScheme = text("hashScheme").default("sha256")
     val description = text("description").nullable()
+
+    /**
+     * The API key that minted this token, null when a person minted it. A key never
+     * braids (ADR-201 §2), so a token it minted never adds anyone to a group that
+     * confers braids:manage. No relation: a revoked key leaves its token's ceiling as it was.
+     */
+    val mintedByApiKeyId = text("mintedByApiKeyId").nullable()
     val createdAt = pgTimestamp("createdAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val lastUsedAt = pgTimestamp("lastUsedAt", 3).nullable()
     override val primaryKey = PrimaryKey(id, name = "\"ScimToken_pkey\"")

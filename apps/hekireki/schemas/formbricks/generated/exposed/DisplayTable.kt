@@ -37,10 +37,26 @@ object DisplayTable : IdTable<String>("\"Display\"") {
             fkName = "\"Display_contactId_fkey\"",
         )
     val creativeId = text("creativeId").nullable()
+    val distributionId =
+        optReference(
+            "distributionId",
+            DistributionTable,
+            onDelete = ReferenceOption.SET_NULL,
+            onUpdate = ReferenceOption.CASCADE,
+            fkName = "\"Display_distributionId_fkey\"",
+        )
+
+    /**
+     * The `source` link parameter of the link that showed the survey, kept only with a distribution: a
+     * Social post's network, so its opens split by network like its responses (`meta.source`). Null on
+     * opens from before it was kept. Omitted from reads without a `select` (PRISMA_GLOBAL_OMIT).
+     */
+    val source1 = text("source").nullable()
     override val primaryKey = PrimaryKey(id, name = "\"Display_pkey\"")
 
     init {
-        index("\"Display_surveyId_idx\"", false, surveyId)
+        index("\"Display_surveyId_created_at_idx\"", false, surveyId, createdAt)
+        index("\"Display_distributionId_created_at_idx\"", false, distributionId, createdAt)
         index("\"Display_contactId_created_at_idx\"", false, contactId, createdAt)
     }
 }

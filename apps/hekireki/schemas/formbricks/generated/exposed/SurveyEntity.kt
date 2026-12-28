@@ -70,6 +70,7 @@ class SurveyEntity(
     var visibilityPending by SurveyTable.visibilityPending
     var visibilityChangedAt by SurveyTable.visibilityChangedAt
     var visibilityChangedById by SurveyTable.visibilityChangedById
+    var highestQuestionNumber by SurveyTable.highestQuestionNumber
     var status by SurveyTable.status
 
     /** [SurveyWelcomeCard] */
@@ -84,6 +85,8 @@ class SurveyEntity(
     /** [SurveyEnding] */
     var endings by SurveyTable.endings
     val responses by ResponseEntity referrersOn ResponseTable.surveyId
+    val surveyInvites by SurveyInviteEntity referrersOn SurveyInviteTable.surveyId
+    val previewLink by SurveyPreviewLinkEntity optionalBackReferencedOn SurveyPreviewLinkTable.id
     val quotas by SurveyQuotaEntity referrersOn SurveyQuotaTable.surveyId
     var displayOption by SurveyTable.displayOption
     var recontactDays by SurveyTable.recontactDays
@@ -101,6 +104,7 @@ class SurveyEntity(
     var publishOn by SurveyTable.publishOn
     var closeOn by SurveyTable.closeOn
     var archivedAt by SurveyTable.archivedAt
+    var purgingAt by SurveyTable.purgingAt
 
     /** [SurveyClosedMessage] */
     var surveyClosedMessage by SurveyTable.surveyClosedMessage

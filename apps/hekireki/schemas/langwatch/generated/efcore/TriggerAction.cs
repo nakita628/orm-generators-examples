@@ -20,4 +20,7 @@ public enum TriggerAction
 
     [PgName("SEND_WEBHOOK")]
     SendWebhook,
+
+    [PgName("ADD_LABEL")]
+    AddLabel,
 }

@@ -87,6 +87,7 @@ object SurveyTable : IdTable<String>("\"Survey\"") {
     val visibilityPending = bool("visibilityPending").default(false)
     val visibilityChangedAt = pgTimestamp("visibilityChangedAt", 3).nullable()
     val visibilityChangedById = text("visibilityChangedById").nullable()
+    val highestQuestionNumber = integer("highestQuestionNumber").default(0)
     val status = pgEnum("status", "\"SurveyStatus\"", SurveyStatus.entries, SurveyStatus::dbName).default(SurveyStatus.DRAFT)
 
     /** [SurveyWelcomeCard] */
@@ -116,6 +117,7 @@ object SurveyTable : IdTable<String>("\"Survey\"") {
     val publishOn = pgTimestamp("publishOn", 3).nullable()
     val closeOn = pgTimestamp("closeOn", 3).nullable()
     val archivedAt = pgTimestamp("archivedAt", 3).nullable()
+    val purgingAt = pgTimestamp("purgingAt", 3).nullable()
 
     /** [SurveyClosedMessage] */
     val surveyClosedMessage = jsonb<String>("surveyClosedMessage", { it }, { it }).nullable()

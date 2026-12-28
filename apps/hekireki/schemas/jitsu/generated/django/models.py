@@ -89,6 +89,18 @@ class UtcAutoNowDateTimeField(UtcDateTimeField):
         return value
 
 
+class AutoNowDateTimeField(NativeDateTimeField):
+    def stamp(self) -> datetime:
+        return now_milliseconds()
+
+    def pre_save(self, model_instance: models.Model, add: bool) -> Any:
+        if not self.auto_now:
+            return super().pre_save(model_instance, add)
+        value = self.stamp()
+        setattr(model_instance, self.attname, value)
+        return value
+
+
 _M = TypeVar("_M", bound=models.Model)
 
 
@@ -813,6 +825,30 @@ class ReprocessingWorkers(models.Model):
         indexes = [
             models.Index(fields=["job"]),
             models.Index(fields=["job", "status"]),
+        ]
+
+
+class DomainClaim(models.Model):
+    id = models.TextField(primary_key=True, default=cuid_str)
+    workspace_id = models.TextField(db_column="workspaceId")
+    domain = models.TextField()
+    status = models.TextField(default="pending", db_default="pending")
+    verified_at = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="verifiedAt")
+    verified_via = models.TextField(null=True, db_column="verifiedVia")
+    verified_value = models.TextField(null=True, db_column="verifiedValue")
+    last_checked_at = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="lastCheckedAt")
+    last_error = models.TextField(null=True, db_column="lastError")
+    created_at = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = AutoNowDateTimeField(db_column_type="timestamptz(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "DomainClaim"
+        constraints = [
+            models.UniqueConstraint(fields=["workspace_id", "domain"], name="DomainClaim_workspaceId_domain_key"),
+        ]
+        indexes = [
+            models.Index(fields=["domain"]),
         ]
 
 

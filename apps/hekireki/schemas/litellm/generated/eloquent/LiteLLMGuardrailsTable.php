@@ -20,6 +20,7 @@ class LiteLLMGuardrailsTable extends Model
 
     protected $fillable = [
         'guardrail_name',
+        'activated_mounted_class',
         'litellm_params',
         'guardrail_info',
         'team_id',

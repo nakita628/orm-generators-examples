@@ -222,6 +222,44 @@ class Workspace(models.Model):
         db_table = "Workspace"
 
 
+class PendingFileDeletion(models.Model):
+    id = models.TextField(primary_key=True, default=cuid_str)
+    workspace_id = models.TextField(db_column="workspaceId")
+    typebot_id = models.TextField(db_column="typebotId")
+    result_ids = models.JSONField(db_column="resultIds")
+    delete_bot = models.BooleanField(db_column="deleteBot")
+    export_version = models.TextField(null=True, db_column="exportVersion")
+    stores = models.JSONField()
+    recheck = models.BooleanField(default=False, db_default=False)
+    next_attempt_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="nextAttemptAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+
+    class Meta:
+        db_table = "PendingFileDeletion"
+        indexes = [
+            models.Index(fields=["next_attempt_at"]),
+            models.Index(fields=["typebot_id"]),
+        ]
+
+
+class PendingWorkspaceCleanup(models.Model):
+    workspace_id = models.TextField(primary_key=True, db_column="workspaceId", default=None)
+    requested_by_id = models.TextField(null=True, db_column="requestedById")
+    claimable_custom_plan_id = models.TextField(null=True, unique=True, db_column="claimableCustomPlanId")
+    checkout_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="checkoutExpiresAt")
+    stripe_ids = models.JSONField(db_column="stripeIds")
+    stripe_id_to_recheck = models.TextField(null=True, db_column="stripeIdToRecheck")
+    stripe_recheck_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="stripeRecheckAt")
+    has_files_to_delete = models.BooleanField(db_column="hasFilesToDelete")
+    workflow_id = models.TextField(null=True, db_column="workflowId")
+    claimed_until = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="claimedUntil")
+
+    class Meta:
+        db_table = "PendingWorkspaceCleanup"
+        indexes = [
+            models.Index(fields=["claimed_until"]),
+        ]
+
+
 class Space(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
@@ -278,6 +316,7 @@ class CustomDomain(models.Model):
 
 class Credentials(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
+    refresh_reservation_id = models.TextField(null=True, db_column="refreshReservationId")
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="credentials", db_column="workspaceId", db_index=False)
     data = models.TextField()
@@ -291,6 +330,7 @@ class Credentials(models.Model):
 
 class UserCredentials(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
+    refresh_reservation_id = models.TextField(null=True, db_column="refreshReservationId")
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="credentials", db_column="userId", db_index=False)
     data = models.TextField()
@@ -347,6 +387,7 @@ class Typebot(models.Model):
     public_id = models.TextField(null=True, unique=True, db_column="publicId")
     custom_domain = models.TextField(null=True, unique=True, db_column="customDomain")
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="typebots", db_column="workspaceId", db_index=False)
+    results_export_version = models.TextField(null=True, db_column="resultsExportVersion")
     results_table_preferences = models.JSONField(null=True, db_column="resultsTablePreferences")
     is_archived = models.BooleanField(db_column="isArchived", default=False, db_default=False)
     is_closed = models.BooleanField(db_column="isClosed", default=False, db_default=False)
@@ -525,6 +566,7 @@ class AnswerV2(models.Model):
     class Meta:
         db_table = "AnswerV2"
         indexes = [
+            models.Index(fields=["result"]),
             models.Index(fields=["block_id"]),
         ]
 

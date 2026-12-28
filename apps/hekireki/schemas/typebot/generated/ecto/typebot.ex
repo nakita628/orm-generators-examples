@@ -18,6 +18,7 @@ defmodule Typebot.Typebot do
           settings: map() | list() | String.t() | number() | boolean(),
           public_id: String.t() | nil,
           custom_domain: String.t() | nil,
+          results_export_version: String.t() | nil,
           results_table_preferences: map() | list() | String.t() | number() | boolean() | nil,
           is_archived: boolean(),
           is_closed: boolean(),
@@ -50,6 +51,7 @@ defmodule Typebot.Typebot do
     field(:settings, Typebot.PrismaJson)
     field(:public_id, :string, source: :publicId)
     field(:custom_domain, :string, source: :customDomain)
+    field(:results_export_version, :string, source: :resultsExportVersion)
     field(:results_table_preferences, Typebot.PrismaJson, source: :resultsTablePreferences)
     field(:is_archived, :boolean, default: false, source: :isArchived)
     field(:is_closed, :boolean, default: false, source: :isClosed)

@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $indexSha256 sha256 hex of the snapshot's uncompressed JSON
  * @property mixed $buildEnvVars Encrypted build-time env vars for pre-bundled (fromBundle) deploys, as an
  * EncryptedSecretValue envelope. Kept for the redeploy window, then cleared by a sweep.
+ * @property list<string> $syncSkippedEnvVars Names a variable sync in this deploy did not write, because builds cannot read them
  * @property DeploymentInitiatedByCredential|null $initiatedByCredential The kind of credential that started the deployment. Null when unknown.
  * @property string|null $supersededById The newer GitHub build that superseded this one while it was still queued
  */
@@ -47,6 +48,7 @@ class WorkerDeployment extends Model
         'externalBuildData',
         'buildServerMetadata',
         'buildEnvVars',
+        'syncSkippedEnvVars',
         'status',
         'type',
         'projectId',
@@ -80,6 +82,7 @@ class WorkerDeployment extends Model
         'externalBuildData' => 'array',
         'buildServerMetadata' => 'array',
         'buildEnvVars' => 'array',
+        'syncSkippedEnvVars' => AsPrismaList::class,
         'status' => WorkerDeploymentStatus::class,
         'type' => WorkerDeploymentType::class,
         'initiatedByCredential' => DeploymentInitiatedByCredential::class,

@@ -77,6 +77,7 @@ object PostTable : IdTable<String>("\"Post\"") {
         )
     val intervalInDays = integer("intervalInDays").nullable()
     val error = text("error").nullable()
+    val note = text("note").nullable()
     val createdAt = pgTimestamp("createdAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val updatedAt = pgTimestamp("updatedAt", 3).clientDefault { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val deletedAt = pgTimestamp("deletedAt", 3).nullable()

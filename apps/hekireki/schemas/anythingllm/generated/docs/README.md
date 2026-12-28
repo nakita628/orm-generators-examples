@@ -10,6 +10,8 @@ CREATE TABLE "api_keys" (
     "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     "name" TEXT,
     "secret" TEXT,
+    "scope" TEXT,
+    "scopeConfig" TEXT,
     "createdBy" INTEGER,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "lastUpdatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -35,8 +37,18 @@ CREATE TABLE "invites" (
     "status" TEXT NOT NULL DEFAULT 'pending',
     "claimedBy" INTEGER,
     "workspaceIds" TEXT,
+    "role" TEXT,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "createdBy" INTEGER NOT NULL,
+    "lastUpdatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE "roles" (
+    "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "name" TEXT NOT NULL,
+    "label" TEXT NOT NULL,
+    "permissions" TEXT NOT NULL DEFAULT '[]',
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "lastUpdatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -96,6 +108,7 @@ CREATE TABLE "workspaces" (
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "openAiTemp" REAL,
     "openAiHistory" INTEGER NOT NULL DEFAULT 20,
+    "messageHistoryOverflow" TEXT,
     "lastUpdatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "openAiPrompt" TEXT,
     "similarityThreshold" REAL DEFAULT 0.25,
@@ -147,6 +160,23 @@ CREATE TABLE "workspace_chats" (
     "feedbackScore" BOOLEAN,
     "memory_processed" BOOLEAN,
     CONSTRAINT "workspace_chats_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+CREATE TABLE "workspace_chat_summaries" (
+    "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "workspace_id" INTEGER NOT NULL,
+    "thread_id" INTEGER,
+    "user_id" INTEGER,
+    "summary" TEXT NOT NULL,
+    "last_chat_id" INTEGER NOT NULL,
+    "marker_chat_id" INTEGER,
+    "chat_count" INTEGER NOT NULL DEFAULT 0,
+    "original_tokens" INTEGER NOT NULL DEFAULT 0,
+    "summary_tokens" INTEGER NOT NULL DEFAULT 0,
+    "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "workspace_chat_summaries_workspace_id_fkey" FOREIGN KEY ("workspace_id") REFERENCES "workspaces" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "workspace_chat_summaries_thread_id_fkey" FOREIGN KEY ("thread_id") REFERENCES "workspace_threads" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "workspace_chat_summaries_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 CREATE TABLE "workspace_agent_invocations" (
@@ -213,6 +243,7 @@ CREATE TABLE "embed_chats" (
     "connection_information" TEXT,
     "embed_id" INTEGER NOT NULL,
     "usersId" INTEGER,
+    "feedbackScore" BOOLEAN,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "embed_chats_embed_id_fkey" FOREIGN KEY ("embed_id") REFERENCES "embed_configs" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT "embed_chats_usersId_fkey" FOREIGN KEY ("usersId") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE CASCADE
@@ -409,6 +440,8 @@ CREATE INDEX "workspace_documents_docpath_idx" ON "workspace_documents"("docpath
 
 CREATE UNIQUE INDEX "invites_code_key" ON "invites"("code");
 
+CREATE UNIQUE INDEX "roles_name_key" ON "roles"("name");
+
 CREATE UNIQUE INDEX "system_settings_label_key" ON "system_settings"("label");
 
 CREATE UNIQUE INDEX "users_username_key" ON "users"("username");
@@ -436,6 +469,8 @@ CREATE INDEX "workspace_chats_workspaceId_thread_id_api_session_id_idx" ON "work
 CREATE INDEX "workspace_chats_user_id_createdAt_idx" ON "workspace_chats"("user_id", "createdAt");
 
 CREATE INDEX "workspace_chats_thread_id_idx" ON "workspace_chats"("thread_id");
+
+CREATE INDEX "workspace_chat_summaries_workspace_id_thread_id_user_id_idx" ON "workspace_chat_summaries"("workspace_id", "thread_id", "user_id");
 
 CREATE UNIQUE INDEX "workspace_agent_invocations_uuid_key" ON "workspace_agent_invocations"("uuid");
 
@@ -509,6 +544,7 @@ CREATE UNIQUE INDEX "model_router_rules_router_id_title_key" ON "model_router_ru
 | [api_keys](#model-api_keys)                                                   | `api_keys`                          |             |
 | [workspace_documents](#model-workspace_documents)                             | `workspace_documents`               |             |
 | [invites](#model-invites)                                                     | `invites`                           |             |
+| [roles](#model-roles)                                                         | `roles`                             |             |
 | [system_settings](#model-system_settings)                                     | `system_settings`                   |             |
 | [users](#model-users)                                                         | `users`                             |             |
 | [recovery_codes](#model-recovery_codes)                                       | `recovery_codes`                    |             |
@@ -518,6 +554,7 @@ CREATE UNIQUE INDEX "model_router_rules_router_id_title_key" ON "model_router_ru
 | [workspace_threads](#model-workspace_threads)                                 | `workspace_threads`                 |             |
 | [workspace_suggested_messages](#model-workspace_suggested_messages)           | `workspace_suggested_messages`      |             |
 | [workspace_chats](#model-workspace_chats)                                     | `workspace_chats`                   |             |
+| [workspace_chat_summaries](#model-workspace_chat_summaries)                   | `workspace_chat_summaries`          |             |
 | [workspace_agent_invocations](#model-workspace_agent_invocations)             | `workspace_agent_invocations`       |             |
 | [workspace_users](#model-workspace_users)                                     | `workspace_users`                   |             |
 | [cache_data](#model-cache_data)                                               | `cache_data`                        |             |
@@ -551,6 +588,8 @@ CREATE UNIQUE INDEX "model_router_rules_router_id_title_key" ON "model_router_ru
 | `id`            | `Int`      | PK NOT NULL | `autoincrement()` |             |
 | `name`          | `String`   | NULL        |                   |             |
 | `secret`        | `String`   | UNIQUE NULL |                   |             |
+| `scope`         | `String`   | NULL        |                   |             |
+| `scopeConfig`   | `String`   | NULL        |                   |             |
 | `createdBy`     | `Int`      | NULL        |                   |             |
 | `createdAt`     | `DateTime` | NOT NULL    | `now()`           |             |
 | `lastUpdatedAt` | `DateTime` | NOT NULL    | `now()`           |             |
@@ -562,6 +601,8 @@ CREATE TABLE "api_keys" (
     "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     "name" TEXT,
     "secret" TEXT,
+    "scope" TEXT,
+    "scopeConfig" TEXT,
     "createdBy" INTEGER,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "lastUpdatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -584,6 +625,8 @@ SELECT
   `main`.`api_keys`.`id`,
   `main`.`api_keys`.`name`,
   `main`.`api_keys`.`secret`,
+  `main`.`api_keys`.`scope`,
+  `main`.`api_keys`.`scopeConfig`,
   `main`.`api_keys`.`createdBy`,
   `main`.`api_keys`.`createdAt`,
   `main`.`api_keys`.`lastUpdatedAt`
@@ -634,6 +677,8 @@ SELECT
   `main`.`api_keys`.`id`,
   `main`.`api_keys`.`name`,
   `main`.`api_keys`.`secret`,
+  `main`.`api_keys`.`scope`,
+  `main`.`api_keys`.`scopeConfig`,
   `main`.`api_keys`.`createdBy`,
   `main`.`api_keys`.`createdAt`,
   `main`.`api_keys`.`lastUpdatedAt`
@@ -666,6 +711,8 @@ RETURNING
   `id` AS `id`,
   `name` AS `name`,
   `secret` AS `secret`,
+  `scope` AS `scope`,
+  `scopeConfig` AS `scopeConfig`,
   `createdBy` AS `createdBy`,
   `createdAt` AS `createdAt`,
   `lastUpdatedAt` AS `lastUpdatedAt`
@@ -691,6 +738,8 @@ RETURNING
   `id` AS `id`,
   `name` AS `name`,
   `secret` AS `secret`,
+  `scope` AS `scope`,
+  `scopeConfig` AS `scopeConfig`,
   `createdBy` AS `createdBy`,
   `createdAt` AS `createdAt`,
   `lastUpdatedAt` AS `lastUpdatedAt`
@@ -714,6 +763,8 @@ RETURNING
   `id` AS `id`,
   `name` AS `name`,
   `secret` AS `secret`,
+  `scope` AS `scope`,
+  `scopeConfig` AS `scopeConfig`,
   `createdBy` AS `createdBy`,
   `createdAt` AS `createdAt`,
   `lastUpdatedAt` AS `lastUpdatedAt`
@@ -872,7 +923,7 @@ SELECT
   `main`.`workspaces`.`vectorTag`,
   `main`.`workspaces`.`createdAt`,
   `main`.`workspaces`.`openAiTemp`,
-  `main`.`workspaces`.`openAiHistory`,
+  `main`.`workspaces`.`messageHistoryOverflow`,
   `main`.`workspaces`.`lastUpdatedAt`,
   `main`.`workspaces`.`openAiPrompt`,
   `main`.`workspaces`.`similarityThreshold`,
@@ -1051,6 +1102,7 @@ RETURNING
 | `status`        | `String`   | NOT NULL        | `"pending"`       |             |
 | `claimedBy`     | `Int`      | NULL            |                   |             |
 | `workspaceIds`  | `String`   | NULL            |                   |             |
+| `role`          | `String`   | NULL            |                   |             |
 | `createdAt`     | `DateTime` | NOT NULL        | `now()`           |             |
 | `createdBy`     | `Int`      | NOT NULL        |                   |             |
 | `lastUpdatedAt` | `DateTime` | NOT NULL        | `now()`           |             |
@@ -1064,6 +1116,7 @@ CREATE TABLE "invites" (
     "status" TEXT NOT NULL DEFAULT 'pending',
     "claimedBy" INTEGER,
     "workspaceIds" TEXT,
+    "role" TEXT,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "createdBy" INTEGER NOT NULL,
     "lastUpdatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -1088,6 +1141,7 @@ SELECT
   `main`.`invites`.`status`,
   `main`.`invites`.`claimedBy`,
   `main`.`invites`.`workspaceIds`,
+  `main`.`invites`.`role`,
   `main`.`invites`.`createdAt`,
   `main`.`invites`.`createdBy`,
   `main`.`invites`.`lastUpdatedAt`
@@ -1140,6 +1194,7 @@ SELECT
   `main`.`invites`.`status`,
   `main`.`invites`.`claimedBy`,
   `main`.`invites`.`workspaceIds`,
+  `main`.`invites`.`role`,
   `main`.`invites`.`createdAt`,
   `main`.`invites`.`createdBy`,
   `main`.`invites`.`lastUpdatedAt`
@@ -1180,6 +1235,7 @@ RETURNING
   `status` AS `status`,
   `claimedBy` AS `claimedBy`,
   `workspaceIds` AS `workspaceIds`,
+  `role` AS `role`,
   `createdAt` AS `createdAt`,
   `createdBy` AS `createdBy`,
   `lastUpdatedAt` AS `lastUpdatedAt`
@@ -1207,6 +1263,7 @@ RETURNING
   `status` AS `status`,
   `claimedBy` AS `claimedBy`,
   `workspaceIds` AS `workspaceIds`,
+  `role` AS `role`,
   `createdAt` AS `createdAt`,
   `createdBy` AS `createdBy`,
   `lastUpdatedAt` AS `lastUpdatedAt`
@@ -1232,8 +1289,195 @@ RETURNING
   `status` AS `status`,
   `claimedBy` AS `claimedBy`,
   `workspaceIds` AS `workspaceIds`,
+  `role` AS `role`,
   `createdAt` AS `createdAt`,
   `createdBy` AS `createdBy`,
+  `lastUpdatedAt` AS `lastUpdatedAt`
+-- params: ["1"]
+```
+
+</details>
+
+<a id="model-roles"></a>
+
+### roles
+
+| Field           | Type       | Constraints     | Default           | Description |
+| --------------- | ---------- | --------------- | ----------------- | ----------- |
+| `id`            | `Int`      | PK NOT NULL     | `autoincrement()` |             |
+| `name`          | `String`   | UNIQUE NOT NULL |                   |             |
+| `label`         | `String`   | NOT NULL        |                   |             |
+| `permissions`   | `String`   | NOT NULL        | `"[]"`            |             |
+| `createdAt`     | `DateTime` | NOT NULL        | `now()`           |             |
+| `lastUpdatedAt` | `DateTime` | NOT NULL        | `now()`           |             |
+
+#### Definition
+
+```sql
+CREATE TABLE "roles" (
+    "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "name" TEXT NOT NULL,
+    "label" TEXT NOT NULL,
+    "permissions" TEXT NOT NULL DEFAULT '[]',
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "lastUpdatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE UNIQUE INDEX "roles_name_key" ON "roles"("name");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.roles.findMany();
+```
+
+```sql
+SELECT
+  `main`.`roles`.`id`,
+  `main`.`roles`.`name`,
+  `main`.`roles`.`label`,
+  `main`.`roles`.`permissions`,
+  `main`.`roles`.`createdAt`,
+  `main`.`roles`.`lastUpdatedAt`
+FROM
+  `main`.`roles`
+WHERE
+  1 = 1
+LIMIT
+  ?
+OFFSET
+  ?
+-- params: [-1,"0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.roles.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS `_count$_all`
+FROM
+  (
+    SELECT
+      `main`.`roles`.`id`
+    FROM
+      `main`.`roles`
+    WHERE
+      1 = 1
+    LIMIT
+      ?
+    OFFSET
+      ?
+  ) AS `sub`
+-- params: [-1,"0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.roles.findUnique({ where: { id: 1 } });
+```
+
+```sql
+SELECT
+  `main`.`roles`.`id`,
+  `main`.`roles`.`name`,
+  `main`.`roles`.`label`,
+  `main`.`roles`.`permissions`,
+  `main`.`roles`.`createdAt`,
+  `main`.`roles`.`lastUpdatedAt`
+FROM
+  `main`.`roles`
+WHERE
+  (
+    `main`.`roles`.`id` = ?
+    AND 1 = 1
+  )
+LIMIT
+  ?
+OFFSET
+  ?
+-- params: ["1","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.roles.create({ data: { name: "example", label: "example" } });
+```
+
+```sql
+INSERT INTO
+  `main`.`roles` (
+    `name`,
+    `label`,
+    `permissions`,
+    `createdAt`,
+    `lastUpdatedAt`
+  )
+VALUES
+  (?, ?, ?, ?, ?)
+RETURNING
+  `id` AS `id`,
+  `name` AS `name`,
+  `label` AS `label`,
+  `permissions` AS `permissions`,
+  `createdAt` AS `createdAt`,
+  `lastUpdatedAt` AS `lastUpdatedAt`
+-- params: ["example","example","[]","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.roles.update({ where: { id: 1 }, data: { name: "example" } });
+```
+
+```sql
+UPDATE `main`.`roles`
+SET
+  `name` = ?
+WHERE
+  (
+    `main`.`roles`.`id` = ?
+    AND 1 = 1
+  )
+RETURNING
+  `id` AS `id`,
+  `name` AS `name`,
+  `label` AS `label`,
+  `permissions` AS `permissions`,
+  `createdAt` AS `createdAt`,
+  `lastUpdatedAt` AS `lastUpdatedAt`
+-- params: ["example","1"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.roles.delete({ where: { id: 1 } });
+```
+
+```sql
+DELETE FROM `main`.`roles`
+WHERE
+  (
+    `main`.`roles`.`id` = ?
+    AND 1 = 1
+  )
+RETURNING
+  `id` AS `id`,
+  `name` AS `name`,
+  `label` AS `label`,
+  `permissions` AS `permissions`,
+  `createdAt` AS `createdAt`,
   `lastUpdatedAt` AS `lastUpdatedAt`
 -- params: ["1"]
 ```
@@ -1440,6 +1684,7 @@ RETURNING
 - `id` ← [password_reset_tokens.user_id](#model-password_reset_tokens) (one-to-many, on delete Cascade)
 - `id` ← [workspace_threads.user_id](#model-workspace_threads) (one-to-many, on delete Cascade)
 - `id` ← [workspace_chats.user_id](#model-workspace_chats) (one-to-many, on delete Cascade, on update Cascade)
+- `id` ← [workspace_chat_summaries.userId](#model-workspace_chat_summaries) (one-to-many, on delete Cascade)
 - `id` ← [workspace_agent_invocations.user_id](#model-workspace_agent_invocations) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [workspace_users.user_id](#model-workspace_users) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [embed_configs.usersId](#model-embed_configs) (one-to-many)
@@ -1554,6 +1799,7 @@ await prisma.users.findMany({
     desktop_mobile_devices: true,
     workspace_parsed_files: true,
     memories: true,
+    workspace_chat_summaries: true,
   },
 });
 ```
@@ -1656,6 +1902,7 @@ SELECT
   `main`.`embed_chats`.`connection_information`,
   `main`.`embed_chats`.`embed_id`,
   `main`.`embed_chats`.`usersId`,
+  `main`.`embed_chats`.`feedbackScore`,
   `main`.`embed_chats`.`createdAt`
 FROM
   `main`.`embed_chats`
@@ -1872,6 +2119,28 @@ FROM
   `main`.`memories`
 WHERE
   `main`.`memories`.`user_id` IN (?)
+LIMIT
+  ?
+OFFSET
+  ?
+-- params: ["<id of the rows above>",-1,"0"]
+
+SELECT
+  `main`.`workspace_chat_summaries`.`id`,
+  `main`.`workspace_chat_summaries`.`workspace_id`,
+  `main`.`workspace_chat_summaries`.`thread_id`,
+  `main`.`workspace_chat_summaries`.`user_id`,
+  `main`.`workspace_chat_summaries`.`summary`,
+  `main`.`workspace_chat_summaries`.`last_chat_id`,
+  `main`.`workspace_chat_summaries`.`marker_chat_id`,
+  `main`.`workspace_chat_summaries`.`chat_count`,
+  `main`.`workspace_chat_summaries`.`original_tokens`,
+  `main`.`workspace_chat_summaries`.`summary_tokens`,
+  `main`.`workspace_chat_summaries`.`created_at`
+FROM
+  `main`.`workspace_chat_summaries`
+WHERE
+  `main`.`workspace_chat_summaries`.`user_id` IN (?)
 LIMIT
   ?
 OFFSET
@@ -2651,34 +2920,35 @@ RETURNING
 
 ![workspaces and the models it relates to](tables/workspaces.svg)
 
-| Field                  | Type       | Constraints     | Default           | Description |
-| ---------------------- | ---------- | --------------- | ----------------- | ----------- |
-| `id`                   | `Int`      | PK NOT NULL     | `autoincrement()` |             |
-| `name`                 | `String`   | NOT NULL        |                   |             |
-| `slug`                 | `String`   | UNIQUE NOT NULL |                   |             |
-| `vectorTag`            | `String`   | NULL            |                   |             |
-| `createdAt`            | `DateTime` | NOT NULL        | `now()`           |             |
-| `openAiTemp`           | `Float`    | NULL            |                   |             |
-| `openAiHistory`        | `Int`      | NOT NULL        | `20`              |             |
-| `lastUpdatedAt`        | `DateTime` | NOT NULL        | `now()`           |             |
-| `openAiPrompt`         | `String`   | NULL            |                   |             |
-| `similarityThreshold`  | `Float`    | NULL            | `0.25`            |             |
-| `chatProvider`         | `String`   | NULL            |                   |             |
-| `chatModel`            | `String`   | NULL            |                   |             |
-| `topN`                 | `Int`      | NULL            | `4`               |             |
-| `chatMode`             | `String`   | NULL            | `"chat"`          |             |
-| `pfpFilename`          | `String`   | NULL            |                   |             |
-| `agentProvider`        | `String`   | NULL            |                   |             |
-| `agentModel`           | `String`   | NULL            |                   |             |
-| `queryRefusalResponse` | `String`   | NULL            |                   |             |
-| `vectorSearchMode`     | `String`   | NULL            | `"default"`       |             |
-| `router_id`            | `Int`      | NULL            |                   |             |
+| Field                    | Type       | Constraints     | Default           | Description |
+| ------------------------ | ---------- | --------------- | ----------------- | ----------- |
+| `id`                     | `Int`      | PK NOT NULL     | `autoincrement()` |             |
+| `name`                   | `String`   | NOT NULL        |                   |             |
+| `slug`                   | `String`   | UNIQUE NOT NULL |                   |             |
+| `vectorTag`              | `String`   | NULL            |                   |             |
+| `createdAt`              | `DateTime` | NOT NULL        | `now()`           |             |
+| `openAiTemp`             | `Float`    | NULL            |                   |             |
+| `messageHistoryOverflow` | `String`   | NULL            |                   |             |
+| `lastUpdatedAt`          | `DateTime` | NOT NULL        | `now()`           |             |
+| `openAiPrompt`           | `String`   | NULL            |                   |             |
+| `similarityThreshold`    | `Float`    | NULL            | `0.25`            |             |
+| `chatProvider`           | `String`   | NULL            |                   |             |
+| `chatModel`              | `String`   | NULL            |                   |             |
+| `topN`                   | `Int`      | NULL            | `4`               |             |
+| `chatMode`               | `String`   | NULL            | `"chat"`          |             |
+| `pfpFilename`            | `String`   | NULL            |                   |             |
+| `agentProvider`          | `String`   | NULL            |                   |             |
+| `agentModel`             | `String`   | NULL            |                   |             |
+| `queryRefusalResponse`   | `String`   | NULL            |                   |             |
+| `vectorSearchMode`       | `String`   | NULL            | `"default"`       |             |
+| `router_id`              | `Int`      | NULL            |                   |             |
 
 #### Referenced by
 
 - `id` ← [workspace_documents.workspaceId](#model-workspace_documents) (one-to-many)
 - `id` ← [workspace_threads.workspace_id](#model-workspace_threads) (one-to-many, on delete Cascade)
 - `id` ← [workspace_suggested_messages.workspaceId](#model-workspace_suggested_messages) (one-to-many, on delete Cascade)
+- `id` ← [workspace_chat_summaries.workspaceId](#model-workspace_chat_summaries) (one-to-many, on delete Cascade)
 - `id` ← [workspace_agent_invocations.workspace_id](#model-workspace_agent_invocations) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [workspace_users.workspace_id](#model-workspace_users) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [embed_configs.workspace_id](#model-embed_configs) (one-to-many, on delete Cascade)
@@ -2697,6 +2967,7 @@ CREATE TABLE "workspaces" (
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "openAiTemp" REAL,
     "openAiHistory" INTEGER NOT NULL DEFAULT 20,
+    "messageHistoryOverflow" TEXT,
     "lastUpdatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "openAiPrompt" TEXT,
     "similarityThreshold" REAL DEFAULT 0.25,
@@ -2732,7 +3003,7 @@ SELECT
   `main`.`workspaces`.`vectorTag`,
   `main`.`workspaces`.`createdAt`,
   `main`.`workspaces`.`openAiTemp`,
-  `main`.`workspaces`.`openAiHistory`,
+  `main`.`workspaces`.`messageHistoryOverflow`,
   `main`.`workspaces`.`lastUpdatedAt`,
   `main`.`workspaces`.`openAiPrompt`,
   `main`.`workspaces`.`similarityThreshold`,
@@ -2796,6 +3067,7 @@ await prisma.workspaces.findMany({
     prompt_history: true,
     workspace_parsed_files: true,
     memories: true,
+    workspace_chat_summaries: true,
   },
 });
 ```
@@ -2808,7 +3080,7 @@ SELECT
   `main`.`workspaces`.`vectorTag`,
   `main`.`workspaces`.`createdAt`,
   `main`.`workspaces`.`openAiTemp`,
-  `main`.`workspaces`.`openAiHistory`,
+  `main`.`workspaces`.`messageHistoryOverflow`,
   `main`.`workspaces`.`lastUpdatedAt`,
   `main`.`workspaces`.`openAiPrompt`,
   `main`.`workspaces`.`similarityThreshold`,
@@ -3003,6 +3275,28 @@ LIMIT
 OFFSET
   ?
 -- params: ["<id of the rows above>",-1,"0"]
+
+SELECT
+  `main`.`workspace_chat_summaries`.`id`,
+  `main`.`workspace_chat_summaries`.`workspace_id`,
+  `main`.`workspace_chat_summaries`.`thread_id`,
+  `main`.`workspace_chat_summaries`.`user_id`,
+  `main`.`workspace_chat_summaries`.`summary`,
+  `main`.`workspace_chat_summaries`.`last_chat_id`,
+  `main`.`workspace_chat_summaries`.`marker_chat_id`,
+  `main`.`workspace_chat_summaries`.`chat_count`,
+  `main`.`workspace_chat_summaries`.`original_tokens`,
+  `main`.`workspace_chat_summaries`.`summary_tokens`,
+  `main`.`workspace_chat_summaries`.`created_at`
+FROM
+  `main`.`workspace_chat_summaries`
+WHERE
+  `main`.`workspace_chat_summaries`.`workspace_id` IN (?)
+LIMIT
+  ?
+OFFSET
+  ?
+-- params: ["<id of the rows above>",-1,"0"]
 ```
 
 **findUnique**: One row by what is unique to it
@@ -3019,7 +3313,7 @@ SELECT
   `main`.`workspaces`.`vectorTag`,
   `main`.`workspaces`.`createdAt`,
   `main`.`workspaces`.`openAiTemp`,
-  `main`.`workspaces`.`openAiHistory`,
+  `main`.`workspaces`.`messageHistoryOverflow`,
   `main`.`workspaces`.`lastUpdatedAt`,
   `main`.`workspaces`.`openAiPrompt`,
   `main`.`workspaces`.`similarityThreshold`,
@@ -3059,7 +3353,6 @@ INSERT INTO
     `name`,
     `slug`,
     `createdAt`,
-    `openAiHistory`,
     `lastUpdatedAt`,
     `similarityThreshold`,
     `topN`,
@@ -3067,7 +3360,7 @@ INSERT INTO
     `vectorSearchMode`
   )
 VALUES
-  (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  (?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING
   `id` AS `id`,
   `name` AS `name`,
@@ -3075,7 +3368,7 @@ RETURNING
   `vectorTag` AS `vectorTag`,
   `createdAt` AS `createdAt`,
   `openAiTemp` AS `openAiTemp`,
-  `openAiHistory` AS `openAiHistory`,
+  `messageHistoryOverflow` AS `messageHistoryOverflow`,
   `lastUpdatedAt` AS `lastUpdatedAt`,
   `openAiPrompt` AS `openAiPrompt`,
   `similarityThreshold` AS `similarityThreshold`,
@@ -3089,7 +3382,7 @@ RETURNING
   `queryRefusalResponse` AS `queryRefusalResponse`,
   `vectorSearchMode` AS `vectorSearchMode`,
   `router_id` AS `router_id`
--- params: ["example","example","<now()>","20","<now()>","0.25","4","chat","default"]
+-- params: ["example","example","<now()>","<now()>","0.25","4","chat","default"]
 ```
 
 **update**: Update a row
@@ -3114,7 +3407,7 @@ RETURNING
   `vectorTag` AS `vectorTag`,
   `createdAt` AS `createdAt`,
   `openAiTemp` AS `openAiTemp`,
-  `openAiHistory` AS `openAiHistory`,
+  `messageHistoryOverflow` AS `messageHistoryOverflow`,
   `lastUpdatedAt` AS `lastUpdatedAt`,
   `openAiPrompt` AS `openAiPrompt`,
   `similarityThreshold` AS `similarityThreshold`,
@@ -3151,7 +3444,7 @@ RETURNING
   `vectorTag` AS `vectorTag`,
   `createdAt` AS `createdAt`,
   `openAiTemp` AS `openAiTemp`,
-  `openAiHistory` AS `openAiHistory`,
+  `messageHistoryOverflow` AS `messageHistoryOverflow`,
   `lastUpdatedAt` AS `lastUpdatedAt`,
   `openAiPrompt` AS `openAiPrompt`,
   `similarityThreshold` AS `similarityThreshold`,
@@ -3198,6 +3491,7 @@ RETURNING
 
 #### Referenced by
 
+- `id` ← [workspace_chat_summaries.threadId](#model-workspace_chat_summaries) (one-to-many, on delete Cascade)
 - `id` ← [workspace_parsed_files.threadId](#model-workspace_parsed_files) (one-to-many, on delete Cascade)
 
 #### Definition
@@ -3280,7 +3574,12 @@ FROM
 
 ```ts
 await prisma.workspace_threads.findMany({
-  include: { workspace: true, user: true, workspace_parsed_files: true },
+  include: {
+    workspace: true,
+    user: true,
+    workspace_parsed_files: true,
+    workspace_chat_summaries: true,
+  },
 });
 ```
 
@@ -3310,7 +3609,7 @@ SELECT
   `main`.`workspaces`.`vectorTag`,
   `main`.`workspaces`.`createdAt`,
   `main`.`workspaces`.`openAiTemp`,
-  `main`.`workspaces`.`openAiHistory`,
+  `main`.`workspaces`.`messageHistoryOverflow`,
   `main`.`workspaces`.`lastUpdatedAt`,
   `main`.`workspaces`.`openAiPrompt`,
   `main`.`workspaces`.`similarityThreshold`,
@@ -3370,6 +3669,28 @@ FROM
   `main`.`workspace_parsed_files`
 WHERE
   `main`.`workspace_parsed_files`.`threadId` IN (?)
+LIMIT
+  ?
+OFFSET
+  ?
+-- params: ["<id of the rows above>",-1,"0"]
+
+SELECT
+  `main`.`workspace_chat_summaries`.`id`,
+  `main`.`workspace_chat_summaries`.`workspace_id`,
+  `main`.`workspace_chat_summaries`.`thread_id`,
+  `main`.`workspace_chat_summaries`.`user_id`,
+  `main`.`workspace_chat_summaries`.`summary`,
+  `main`.`workspace_chat_summaries`.`last_chat_id`,
+  `main`.`workspace_chat_summaries`.`marker_chat_id`,
+  `main`.`workspace_chat_summaries`.`chat_count`,
+  `main`.`workspace_chat_summaries`.`original_tokens`,
+  `main`.`workspace_chat_summaries`.`summary_tokens`,
+  `main`.`workspace_chat_summaries`.`created_at`
+FROM
+  `main`.`workspace_chat_summaries`
+WHERE
+  `main`.`workspace_chat_summaries`.`thread_id` IN (?)
 LIMIT
   ?
 OFFSET
@@ -3611,7 +3932,7 @@ SELECT
   `main`.`workspaces`.`vectorTag`,
   `main`.`workspaces`.`createdAt`,
   `main`.`workspaces`.`openAiTemp`,
-  `main`.`workspaces`.`openAiHistory`,
+  `main`.`workspaces`.`messageHistoryOverflow`,
   `main`.`workspaces`.`lastUpdatedAt`,
   `main`.`workspaces`.`openAiPrompt`,
   `main`.`workspaces`.`similarityThreshold`,
@@ -4048,6 +4369,350 @@ RETURNING
 
 </details>
 
+<a id="model-workspace_chat_summaries"></a>
+
+### workspace_chat_summaries
+
+![workspace_chat_summaries and the models it relates to](tables/workspace_chat_summaries.svg)
+
+| Field                                | Type       | Constraints                                             | Default           | Description |
+| ------------------------------------ | ---------- | ------------------------------------------------------- | ----------------- | ----------- |
+| `id`                                 | `Int`      | PK NOT NULL                                             | `autoincrement()` |             |
+| `workspaceId` (`workspace_id`)       | `Int`      | NOT NULL → [workspaces.id](#model-workspaces)           |                   |             |
+| `threadId` (`thread_id`)             | `Int`      | NULL → [workspace_threads.id](#model-workspace_threads) |                   |             |
+| `userId` (`user_id`)                 | `Int`      | NULL → [users.id](#model-users)                         |                   |             |
+| `summary`                            | `String`   | NOT NULL                                                |                   |             |
+| `lastChatId` (`last_chat_id`)        | `Int`      | NOT NULL                                                |                   |             |
+| `markerChatId` (`marker_chat_id`)    | `Int`      | NULL                                                    |                   |             |
+| `chatCount` (`chat_count`)           | `Int`      | NOT NULL                                                | `0`               |             |
+| `originalTokens` (`original_tokens`) | `Int`      | NOT NULL                                                | `0`               |             |
+| `summaryTokens` (`summary_tokens`)   | `Int`      | NOT NULL                                                | `0`               |             |
+| `createdAt` (`created_at`)           | `DateTime` | NOT NULL                                                | `now()`           |             |
+
+#### Indexes
+
+- `@@index([workspaceId, threadId, userId])`
+
+#### References
+
+- `workspaceId` → [workspaces.id](#model-workspaces) (many-to-one, on delete Cascade)
+- `threadId` → [workspace_threads.id](#model-workspace_threads) (many-to-one, on delete Cascade)
+- `userId` → [users.id](#model-users) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "workspace_chat_summaries" (
+    "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "workspace_id" INTEGER NOT NULL,
+    "thread_id" INTEGER,
+    "user_id" INTEGER,
+    "summary" TEXT NOT NULL,
+    "last_chat_id" INTEGER NOT NULL,
+    "marker_chat_id" INTEGER,
+    "chat_count" INTEGER NOT NULL DEFAULT 0,
+    "original_tokens" INTEGER NOT NULL DEFAULT 0,
+    "summary_tokens" INTEGER NOT NULL DEFAULT 0,
+    "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "workspace_chat_summaries_workspace_id_fkey" FOREIGN KEY ("workspace_id") REFERENCES "workspaces" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "workspace_chat_summaries_thread_id_fkey" FOREIGN KEY ("thread_id") REFERENCES "workspace_threads" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "workspace_chat_summaries_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+CREATE INDEX "workspace_chat_summaries_workspace_id_thread_id_user_id_idx" ON "workspace_chat_summaries"("workspace_id", "thread_id", "user_id");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.workspace_chat_summaries.findMany();
+```
+
+```sql
+SELECT
+  `main`.`workspace_chat_summaries`.`id`,
+  `main`.`workspace_chat_summaries`.`workspace_id`,
+  `main`.`workspace_chat_summaries`.`thread_id`,
+  `main`.`workspace_chat_summaries`.`user_id`,
+  `main`.`workspace_chat_summaries`.`summary`,
+  `main`.`workspace_chat_summaries`.`last_chat_id`,
+  `main`.`workspace_chat_summaries`.`marker_chat_id`,
+  `main`.`workspace_chat_summaries`.`chat_count`,
+  `main`.`workspace_chat_summaries`.`original_tokens`,
+  `main`.`workspace_chat_summaries`.`summary_tokens`,
+  `main`.`workspace_chat_summaries`.`created_at`
+FROM
+  `main`.`workspace_chat_summaries`
+WHERE
+  1 = 1
+LIMIT
+  ?
+OFFSET
+  ?
+-- params: [-1,"0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.workspace_chat_summaries.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS `_count$_all`
+FROM
+  (
+    SELECT
+      `main`.`workspace_chat_summaries`.`id`
+    FROM
+      `main`.`workspace_chat_summaries`
+    WHERE
+      1 = 1
+    LIMIT
+      ?
+    OFFSET
+      ?
+  ) AS `sub`
+-- params: [-1,"0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.workspace_chat_summaries.findMany({
+  include: { workspace: true, thread: true, user: true },
+});
+```
+
+```sql
+SELECT
+  `main`.`workspace_chat_summaries`.`id`,
+  `main`.`workspace_chat_summaries`.`workspace_id`,
+  `main`.`workspace_chat_summaries`.`thread_id`,
+  `main`.`workspace_chat_summaries`.`user_id`,
+  `main`.`workspace_chat_summaries`.`summary`,
+  `main`.`workspace_chat_summaries`.`last_chat_id`,
+  `main`.`workspace_chat_summaries`.`marker_chat_id`,
+  `main`.`workspace_chat_summaries`.`chat_count`,
+  `main`.`workspace_chat_summaries`.`original_tokens`,
+  `main`.`workspace_chat_summaries`.`summary_tokens`,
+  `main`.`workspace_chat_summaries`.`created_at`
+FROM
+  `main`.`workspace_chat_summaries`
+WHERE
+  1 = 1
+LIMIT
+  ?
+OFFSET
+  ?
+-- params: [-1,"0"]
+
+SELECT
+  `main`.`workspaces`.`id`,
+  `main`.`workspaces`.`name`,
+  `main`.`workspaces`.`slug`,
+  `main`.`workspaces`.`vectorTag`,
+  `main`.`workspaces`.`createdAt`,
+  `main`.`workspaces`.`openAiTemp`,
+  `main`.`workspaces`.`messageHistoryOverflow`,
+  `main`.`workspaces`.`lastUpdatedAt`,
+  `main`.`workspaces`.`openAiPrompt`,
+  `main`.`workspaces`.`similarityThreshold`,
+  `main`.`workspaces`.`chatProvider`,
+  `main`.`workspaces`.`chatModel`,
+  `main`.`workspaces`.`topN`,
+  `main`.`workspaces`.`chatMode`,
+  `main`.`workspaces`.`pfpFilename`,
+  `main`.`workspaces`.`agentProvider`,
+  `main`.`workspaces`.`agentModel`,
+  `main`.`workspaces`.`queryRefusalResponse`,
+  `main`.`workspaces`.`vectorSearchMode`,
+  `main`.`workspaces`.`router_id`
+FROM
+  `main`.`workspaces`
+WHERE
+  `main`.`workspaces`.`id` IN (?)
+LIMIT
+  ?
+OFFSET
+  ?
+-- params: ["<workspaceId of the rows above>",-1,"0"]
+
+SELECT
+  `main`.`workspace_threads`.`id`,
+  `main`.`workspace_threads`.`name`,
+  `main`.`workspace_threads`.`slug`,
+  `main`.`workspace_threads`.`workspace_id`,
+  `main`.`workspace_threads`.`user_id`,
+  `main`.`workspace_threads`.`createdAt`,
+  `main`.`workspace_threads`.`lastUpdatedAt`
+FROM
+  `main`.`workspace_threads`
+WHERE
+  `main`.`workspace_threads`.`id` IN (?)
+LIMIT
+  ?
+OFFSET
+  ?
+-- params: ["<threadId of the rows above>",-1,"0"]
+
+SELECT
+  `main`.`users`.`id`,
+  `main`.`users`.`username`,
+  `main`.`users`.`password`,
+  `main`.`users`.`pfpFilename`,
+  `main`.`users`.`role`,
+  `main`.`users`.`suspended`,
+  `main`.`users`.`seen_recovery_codes`,
+  `main`.`users`.`createdAt`,
+  `main`.`users`.`lastUpdatedAt`,
+  `main`.`users`.`dailyMessageLimit`,
+  `main`.`users`.`bio`,
+  `main`.`users`.`web_push_subscription_config`
+FROM
+  `main`.`users`
+WHERE
+  `main`.`users`.`id` IN (?)
+LIMIT
+  ?
+OFFSET
+  ?
+-- params: ["<userId of the rows above>",-1,"0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.workspace_chat_summaries.findUnique({ where: { id: 1 } });
+```
+
+```sql
+SELECT
+  `main`.`workspace_chat_summaries`.`id`,
+  `main`.`workspace_chat_summaries`.`workspace_id`,
+  `main`.`workspace_chat_summaries`.`thread_id`,
+  `main`.`workspace_chat_summaries`.`user_id`,
+  `main`.`workspace_chat_summaries`.`summary`,
+  `main`.`workspace_chat_summaries`.`last_chat_id`,
+  `main`.`workspace_chat_summaries`.`marker_chat_id`,
+  `main`.`workspace_chat_summaries`.`chat_count`,
+  `main`.`workspace_chat_summaries`.`original_tokens`,
+  `main`.`workspace_chat_summaries`.`summary_tokens`,
+  `main`.`workspace_chat_summaries`.`created_at`
+FROM
+  `main`.`workspace_chat_summaries`
+WHERE
+  (
+    `main`.`workspace_chat_summaries`.`id` = ?
+    AND 1 = 1
+  )
+LIMIT
+  ?
+OFFSET
+  ?
+-- params: ["1","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.workspace_chat_summaries.create({
+  data: { workspaceId: 1, summary: "example", lastChatId: 1 },
+});
+```
+
+```sql
+INSERT INTO
+  `main`.`workspace_chat_summaries` (
+    `workspace_id`,
+    `summary`,
+    `last_chat_id`,
+    `chat_count`,
+    `original_tokens`,
+    `summary_tokens`,
+    `created_at`
+  )
+VALUES
+  (?, ?, ?, ?, ?, ?, ?)
+RETURNING
+  `id` AS `id`,
+  `workspace_id` AS `workspace_id`,
+  `thread_id` AS `thread_id`,
+  `user_id` AS `user_id`,
+  `summary` AS `summary`,
+  `last_chat_id` AS `last_chat_id`,
+  `marker_chat_id` AS `marker_chat_id`,
+  `chat_count` AS `chat_count`,
+  `original_tokens` AS `original_tokens`,
+  `summary_tokens` AS `summary_tokens`,
+  `created_at` AS `created_at`
+-- params: ["1","example","1","0","0","0","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.workspace_chat_summaries.update({ where: { id: 1 }, data: { summary: "example" } });
+```
+
+```sql
+UPDATE `main`.`workspace_chat_summaries`
+SET
+  `summary` = ?
+WHERE
+  (
+    `main`.`workspace_chat_summaries`.`id` = ?
+    AND 1 = 1
+  )
+RETURNING
+  `id` AS `id`,
+  `workspace_id` AS `workspace_id`,
+  `thread_id` AS `thread_id`,
+  `user_id` AS `user_id`,
+  `summary` AS `summary`,
+  `last_chat_id` AS `last_chat_id`,
+  `marker_chat_id` AS `marker_chat_id`,
+  `chat_count` AS `chat_count`,
+  `original_tokens` AS `original_tokens`,
+  `summary_tokens` AS `summary_tokens`,
+  `created_at` AS `created_at`
+-- params: ["example","1"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.workspace_chat_summaries.delete({ where: { id: 1 } });
+```
+
+```sql
+DELETE FROM `main`.`workspace_chat_summaries`
+WHERE
+  (
+    `main`.`workspace_chat_summaries`.`id` = ?
+    AND 1 = 1
+  )
+RETURNING
+  `id` AS `id`,
+  `workspace_id` AS `workspace_id`,
+  `thread_id` AS `thread_id`,
+  `user_id` AS `user_id`,
+  `summary` AS `summary`,
+  `last_chat_id` AS `last_chat_id`,
+  `marker_chat_id` AS `marker_chat_id`,
+  `chat_count` AS `chat_count`,
+  `original_tokens` AS `original_tokens`,
+  `summary_tokens` AS `summary_tokens`,
+  `created_at` AS `created_at`
+-- params: ["1"]
+```
+
+</details>
+
 <a id="model-workspace_agent_invocations"></a>
 
 ### workspace_agent_invocations
@@ -4210,7 +4875,7 @@ SELECT
   `main`.`workspaces`.`vectorTag`,
   `main`.`workspaces`.`createdAt`,
   `main`.`workspaces`.`openAiTemp`,
-  `main`.`workspaces`.`openAiHistory`,
+  `main`.`workspaces`.`messageHistoryOverflow`,
   `main`.`workspaces`.`lastUpdatedAt`,
   `main`.`workspaces`.`openAiPrompt`,
   `main`.`workspaces`.`similarityThreshold`,
@@ -4479,7 +5144,7 @@ SELECT
   `main`.`workspaces`.`vectorTag`,
   `main`.`workspaces`.`createdAt`,
   `main`.`workspaces`.`openAiTemp`,
-  `main`.`workspaces`.`openAiHistory`,
+  `main`.`workspaces`.`messageHistoryOverflow`,
   `main`.`workspaces`.`lastUpdatedAt`,
   `main`.`workspaces`.`openAiPrompt`,
   `main`.`workspaces`.`similarityThreshold`,
@@ -4985,7 +5650,7 @@ SELECT
   `main`.`workspaces`.`vectorTag`,
   `main`.`workspaces`.`createdAt`,
   `main`.`workspaces`.`openAiTemp`,
-  `main`.`workspaces`.`openAiHistory`,
+  `main`.`workspaces`.`messageHistoryOverflow`,
   `main`.`workspaces`.`lastUpdatedAt`,
   `main`.`workspaces`.`openAiPrompt`,
   `main`.`workspaces`.`similarityThreshold`,
@@ -5018,6 +5683,7 @@ SELECT
   `main`.`embed_chats`.`connection_information`,
   `main`.`embed_chats`.`embed_id`,
   `main`.`embed_chats`.`usersId`,
+  `main`.`embed_chats`.`feedbackScore`,
   `main`.`embed_chats`.`createdAt`
 FROM
   `main`.`embed_chats`
@@ -5214,6 +5880,7 @@ RETURNING
 | `connection_information` | `String`   | NULL                                                |                   |             |
 | `embed_id`               | `Int`      | NOT NULL → [embed_configs.id](#model-embed_configs) |                   |             |
 | `usersId`                | `Int`      | NULL → [users.id](#model-users)                     |                   |             |
+| `feedbackScore`          | `Boolean`  | NULL                                                |                   |             |
 | `createdAt`              | `DateTime` | NOT NULL                                            | `now()`           |             |
 
 #### Indexes
@@ -5238,6 +5905,7 @@ CREATE TABLE "embed_chats" (
     "connection_information" TEXT,
     "embed_id" INTEGER NOT NULL,
     "usersId" INTEGER,
+    "feedbackScore" BOOLEAN,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "embed_chats_embed_id_fkey" FOREIGN KEY ("embed_id") REFERENCES "embed_configs" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT "embed_chats_usersId_fkey" FOREIGN KEY ("usersId") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE CASCADE
@@ -5267,6 +5935,7 @@ SELECT
   `main`.`embed_chats`.`connection_information`,
   `main`.`embed_chats`.`embed_id`,
   `main`.`embed_chats`.`usersId`,
+  `main`.`embed_chats`.`feedbackScore`,
   `main`.`embed_chats`.`createdAt`
 FROM
   `main`.`embed_chats`
@@ -5320,6 +5989,7 @@ SELECT
   `main`.`embed_chats`.`connection_information`,
   `main`.`embed_chats`.`embed_id`,
   `main`.`embed_chats`.`usersId`,
+  `main`.`embed_chats`.`feedbackScore`,
   `main`.`embed_chats`.`createdAt`
 FROM
   `main`.`embed_chats`
@@ -5397,6 +6067,7 @@ SELECT
   `main`.`embed_chats`.`connection_information`,
   `main`.`embed_chats`.`embed_id`,
   `main`.`embed_chats`.`usersId`,
+  `main`.`embed_chats`.`feedbackScore`,
   `main`.`embed_chats`.`createdAt`
 FROM
   `main`.`embed_chats`
@@ -5441,6 +6112,7 @@ RETURNING
   `connection_information` AS `connection_information`,
   `embed_id` AS `embed_id`,
   `usersId` AS `usersId`,
+  `feedbackScore` AS `feedbackScore`,
   `createdAt` AS `createdAt`
 -- params: ["example","example","example",true,"1","<now()>"]
 ```
@@ -5469,6 +6141,7 @@ RETURNING
   `connection_information` AS `connection_information`,
   `embed_id` AS `embed_id`,
   `usersId` AS `usersId`,
+  `feedbackScore` AS `feedbackScore`,
   `createdAt` AS `createdAt`
 -- params: ["example","1"]
 ```
@@ -5495,6 +6168,7 @@ RETURNING
   `connection_information` AS `connection_information`,
   `embed_id` AS `embed_id`,
   `usersId` AS `usersId`,
+  `feedbackScore` AS `feedbackScore`,
   `createdAt` AS `createdAt`
 -- params: ["1"]
 ```
@@ -7273,7 +7947,7 @@ SELECT
   `main`.`workspaces`.`vectorTag`,
   `main`.`workspaces`.`createdAt`,
   `main`.`workspaces`.`openAiTemp`,
-  `main`.`workspaces`.`openAiHistory`,
+  `main`.`workspaces`.`messageHistoryOverflow`,
   `main`.`workspaces`.`lastUpdatedAt`,
   `main`.`workspaces`.`openAiPrompt`,
   `main`.`workspaces`.`similarityThreshold`,
@@ -7815,7 +8489,7 @@ SELECT
   `main`.`workspaces`.`vectorTag`,
   `main`.`workspaces`.`createdAt`,
   `main`.`workspaces`.`openAiTemp`,
-  `main`.`workspaces`.`openAiHistory`,
+  `main`.`workspaces`.`messageHistoryOverflow`,
   `main`.`workspaces`.`lastUpdatedAt`,
   `main`.`workspaces`.`openAiPrompt`,
   `main`.`workspaces`.`similarityThreshold`,
@@ -8863,7 +9537,7 @@ SELECT
   `main`.`workspaces`.`vectorTag`,
   `main`.`workspaces`.`createdAt`,
   `main`.`workspaces`.`openAiTemp`,
-  `main`.`workspaces`.`openAiHistory`,
+  `main`.`workspaces`.`messageHistoryOverflow`,
   `main`.`workspaces`.`lastUpdatedAt`,
   `main`.`workspaces`.`openAiPrompt`,
   `main`.`workspaces`.`similarityThreshold`,

@@ -18,6 +18,8 @@ class TriggerSentEntity(
     var projectId by TriggerSentTable.projectId
     var resolvedAt by TriggerSentTable.resolvedAt
     var openIncidentKey by TriggerSentTable.openIncidentKey
+    var groupKey by TriggerSentTable.groupKey
+    var sendPendingAt by TriggerSentTable.sendPendingAt
     var createdAt by TriggerSentTable.createdAt
     var updatedAt by TriggerSentTable.updatedAt
 

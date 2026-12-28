@@ -40,6 +40,7 @@ class Subscription extends Model
         'api_addon_tier',
         'api_poll_retained_tier',
         'api_poll_retained_until',
+        'synced_at',
     ];
 
     protected $attributes = [
@@ -60,6 +61,7 @@ class Subscription extends Model
         'cancel_at_period_end' => 'boolean',
         'api_addon_amount' => 'integer',
         'api_poll_retained_until' => 'datetime',
+        'synced_at' => 'datetime',
     ];
 
     public function user(): BelongsTo

@@ -14,6 +14,7 @@ class DocumentMeta < ApplicationRecord
   attribute :uploadSignatureEnabled, default: true
   attribute :drawSignatureEnabled, default: true
   attribute :language, default: "en"
+  attribute :allowDocumentRejection, default: true
 
   enum :signingOrder, { parallel: "PARALLEL", sequential: "SEQUENTIAL" }, default: :parallel, validate: true
   enum :distributionMethod, { email: "EMAIL", none: "NONE" }, default: :email, prefix: true, validate: true

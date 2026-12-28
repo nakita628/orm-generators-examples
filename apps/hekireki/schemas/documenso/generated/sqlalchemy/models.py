@@ -173,7 +173,12 @@ class Webhook(Base):
 
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
     webhook_url: Mapped[str] = mapped_column("webhookUrl")
+    version: Mapped[int] = mapped_column(default=1, server_default=text("1"))
+    """1 sends the legacy payload with the raw secret header. 2 sends signed Standard Webhooks requests."""
     event_triggers: Mapped[list[str]] = mapped_column("eventTriggers", ARRAY(Enum("DOCUMENT_CREATED", "DOCUMENT_SENT", "DOCUMENT_OPENED", "DOCUMENT_SIGNED", "DOCUMENT_COMPLETED", "DOCUMENT_REJECTED", "DOCUMENT_CANCELLED", "RECIPIENT_EXPIRED", "DOCUMENT_RECIPIENT_COMPLETED", "DOCUMENT_REMINDER_SENT", "TEMPLATE_CREATED", "TEMPLATE_UPDATED", "TEMPLATE_DELETED", "TEMPLATE_USED", name="WebhookTriggerEvents")), nullable=True)
+    """Version 1 subscriptions."""
+    events: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    """Version 2 subscriptions, as dot-delimited event types such as `recipient.external_2fa_requested`."""
     secret: Mapped[Optional[str]]
     enabled: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
@@ -191,7 +196,12 @@ class WebhookCall(Base):
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
     status: Mapped[str] = mapped_column(Enum("SUCCESS", "FAILED", name="WebhookCallStatus"))
     url: Mapped[str]
-    event: Mapped[str] = mapped_column(Enum("DOCUMENT_CREATED", "DOCUMENT_SENT", "DOCUMENT_OPENED", "DOCUMENT_SIGNED", "DOCUMENT_COMPLETED", "DOCUMENT_REJECTED", "DOCUMENT_CANCELLED", "RECIPIENT_EXPIRED", "DOCUMENT_RECIPIENT_COMPLETED", "DOCUMENT_REMINDER_SENT", "TEMPLATE_CREATED", "TEMPLATE_UPDATED", "TEMPLATE_DELETED", "TEMPLATE_USED", name="WebhookTriggerEvents"))
+    event: Mapped[Optional[str]] = mapped_column(Enum("DOCUMENT_CREATED", "DOCUMENT_SENT", "DOCUMENT_OPENED", "DOCUMENT_SIGNED", "DOCUMENT_COMPLETED", "DOCUMENT_REJECTED", "DOCUMENT_CANCELLED", "RECIPIENT_EXPIRED", "DOCUMENT_RECIPIENT_COMPLETED", "DOCUMENT_REMINDER_SENT", "TEMPLATE_CREATED", "TEMPLATE_UPDATED", "TEMPLATE_DELETED", "TEMPLATE_USED", name="WebhookTriggerEvents"))
+    """Version 1 calls only."""
+    event_type: Mapped[Optional[str]] = mapped_column("eventType")
+    """Version 2 calls only, such as `recipient.external_2fa_requested`."""
+    event_id: Mapped[Optional[str]] = mapped_column("eventId")
+    """Version 2 calls only. The `id` of the event, sent in the `webhook-id` header."""
     request_body: Mapped[dict[str, Any]] = mapped_column("requestBody", JSONB)
     response_code: Mapped[int] = mapped_column("responseCode")
     response_headers: Mapped[Optional[dict[str, Any]]] = mapped_column("responseHeaders", JSONB(none_as_null=True))
@@ -550,6 +560,7 @@ class DocumentMeta(Base):
     """[EnvelopeExpirationPeriod] @zod.custom.use(ZEnvelopeExpirationPeriodSchema)"""
     reminder_settings: Mapped[Optional[dict[str, Any]]] = mapped_column("reminderSettings", JSONB(none_as_null=True))
     """[EnvelopeReminderSettings] @zod.custom.use(ZEnvelopeReminderSettingsSchema)"""
+    allow_document_rejection: Mapped[bool] = mapped_column("allowDocumentRejection", default=True, server_default=text("true"))
 
     envelope: Mapped[Optional["Envelope"]] = relationship(passive_deletes="all", back_populates="document_meta")
 
@@ -954,6 +965,7 @@ class OrganisationGlobalSettings(Base):
     document_timezone: Mapped[Optional[str]] = mapped_column("documentTimezone")
     document_date_format: Mapped[str] = mapped_column("documentDateFormat", default="yyyy-MM-dd hh:mm a", server_default=text("'yyyy-MM-dd hh:mm a'"))
     delegate_document_ownership: Mapped[bool] = mapped_column("delegateDocumentOwnership", default=False, server_default=text("false"))
+    allow_document_rejection: Mapped[bool] = mapped_column("allowDocumentRejection", default=True, server_default=text("true"))
     typed_signature_enabled: Mapped[bool] = mapped_column("typedSignatureEnabled", default=True, server_default=text("true"))
     upload_signature_enabled: Mapped[bool] = mapped_column("uploadSignatureEnabled", default=True, server_default=text("true"))
     draw_signature_enabled: Mapped[bool] = mapped_column("drawSignatureEnabled", default=True, server_default=text("true"))
@@ -990,6 +1002,7 @@ class TeamGlobalSettings(Base):
     document_timezone: Mapped[Optional[str]] = mapped_column("documentTimezone")
     document_date_format: Mapped[Optional[str]] = mapped_column("documentDateFormat")
     delegate_document_ownership: Mapped[Optional[bool]] = mapped_column("delegateDocumentOwnership")
+    allow_document_rejection: Mapped[Optional[bool]] = mapped_column("allowDocumentRejection")
     include_sender_details: Mapped[Optional[bool]] = mapped_column("includeSenderDetails")
     include_signing_certificate: Mapped[Optional[bool]] = mapped_column("includeSigningCertificate")
     include_audit_log: Mapped[Optional[bool]] = mapped_column("includeAuditLog")

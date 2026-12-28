@@ -21,6 +21,10 @@ pub struct Model {
         default_expr = "Expr::current_timestamp()"
     )]
     pub last_heartbeat_at: DateTime,
+    #[sea_orm(column_type = "Text")]
+    pub newest_migration: Option<String>,
+    #[sea_orm(column_type = "custom(\"timestamp(3)\")")]
+    pub newest_migration_stable_since: Option<DateTime>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

@@ -74,6 +74,11 @@ class User extends Model
         return $this->hasOne(CaptureConnectCode::class, 'user_id');
     }
 
+    public function installOwner(): HasOne
+    {
+        return $this->hasOne(InstallOwner::class, 'user_id');
+    }
+
     public function operations(): HasMany
     {
         return $this->hasMany(Operation::class, 'user_id');
@@ -112,5 +117,10 @@ class User extends Model
     public function connectRequests(): HasMany
     {
         return $this->hasMany(ConnectRequest::class, 'user_id');
+    }
+
+    public function invites(): HasMany
+    {
+        return $this->hasMany(Invite::class, 'created_by');
     }
 }

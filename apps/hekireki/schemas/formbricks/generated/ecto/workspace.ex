@@ -22,6 +22,7 @@ defmodule Formbricks.Workspace do
           id: String.t(),
           name: String.t(),
           legacy_environment_id: String.t() | nil,
+          knowledge_graph_id: String.t(),
           config: map() | list() | String.t() | number() | boolean(),
           recontact_days: integer(),
           placement: atom(),
@@ -44,6 +45,7 @@ defmodule Formbricks.Workspace do
           dashboards: [Formbricks.Dashboard.t()],
           embedded_field_labels: [Formbricks.EmbeddedFieldLabel.t()],
           creatives: [Formbricks.Creative.t()],
+          distributions: [Formbricks.Distribution.t()],
           attachment_exports: [Formbricks.AttachmentExport.t()],
           brand_kits: [Formbricks.BrandKitWorkspace.t()],
           surveys: [Formbricks.Survey.t()],
@@ -57,7 +59,9 @@ defmodule Formbricks.Workspace do
           api_key_workspaces: [Formbricks.ApiKeyWorkspace.t()],
           feedback_sources: [Formbricks.FeedbackSource.t()],
           workflows: [Formbricks.Workflow.t()],
+          survey_invites: [Formbricks.SurveyInvite.t()],
           workflow_runs: [Formbricks.WorkflowRun.t()],
+          workflow_schedules: [Formbricks.WorkflowSchedule.t()],
           mcp_grants: [Formbricks.McpGrantWorkspace.t()]
         }
 
@@ -65,6 +69,8 @@ defmodule Formbricks.Workspace do
     field(:id, :string, primary_key: true)
     field(:name, :string)
     field(:legacy_environment_id, :string, source: :legacyEnvironmentId)
+    # The insert trigger supplies the organization's default for old and new writers.
+    field(:knowledge_graph_id, :string, read_after_writes: true, source: :knowledgeGraphId)
     # [WorkspaceConfig]
     field(:config, Formbricks.PrismaJson, default: %{})
     field(:recontact_days, :integer, default: 7, source: :recontactDays)
@@ -93,6 +99,7 @@ defmodule Formbricks.Workspace do
     has_many(:dashboards, Formbricks.Dashboard, foreign_key: :workspace_id, references: :id)
     has_many(:embedded_field_labels, Formbricks.EmbeddedFieldLabel, foreign_key: :workspace_id, references: :id)
     has_many(:creatives, Formbricks.Creative, foreign_key: :workspace_id, references: :id)
+    has_many(:distributions, Formbricks.Distribution, foreign_key: :workspace_id, references: :id)
     has_many(:attachment_exports, Formbricks.AttachmentExport, foreign_key: :workspace_id, references: :id)
     has_many(:brand_kits, Formbricks.BrandKitWorkspace, foreign_key: :workspace_id, references: :id)
     has_many(:surveys, Formbricks.Survey, foreign_key: :workspace_id, references: :id)
@@ -106,7 +113,9 @@ defmodule Formbricks.Workspace do
     has_many(:api_key_workspaces, Formbricks.ApiKeyWorkspace, foreign_key: :workspace_id, references: :id)
     has_many(:feedback_sources, Formbricks.FeedbackSource, foreign_key: :workspace_id, references: :id)
     has_many(:workflows, Formbricks.Workflow, foreign_key: :workspace_id, references: :id)
+    has_many(:survey_invites, Formbricks.SurveyInvite, foreign_key: :workspace_id, references: :id)
     has_many(:workflow_runs, Formbricks.WorkflowRun, foreign_key: :workspace_id, references: :id)
+    has_many(:workflow_schedules, Formbricks.WorkflowSchedule, foreign_key: :workspace_id, references: :id)
     has_many(:mcp_grants, Formbricks.McpGrantWorkspace, foreign_key: :workspace_id, references: :id)
     timestamps(inserted_at_source: :created_at)
   end

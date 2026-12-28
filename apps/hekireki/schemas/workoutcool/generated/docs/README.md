@@ -191,7 +191,7 @@ CREATE TABLE "workout_sets" (
     "setIndex" INTEGER NOT NULL,
     "type" "WorkoutSetType" NOT NULL,
     "types" "WorkoutSetType"[] DEFAULT ARRAY[]::"WorkoutSetType"[],
-    "valuesInt" INTEGER[] DEFAULT ARRAY[]::INTEGER[],
+    "valuesInt" DOUBLE PRECISION[] DEFAULT ARRAY[]::DOUBLE PRECISION[],
     "valuesSec" INTEGER[] DEFAULT ARRAY[]::INTEGER[],
     "units" "WorkoutSetUnit"[] DEFAULT ARRAY[]::"WorkoutSetUnit"[],
     "completed" BOOLEAN NOT NULL DEFAULT false,
@@ -395,7 +395,7 @@ CREATE TABLE "program_suggested_sets" (
     "programSessionExerciseId" TEXT NOT NULL,
     "setIndex" INTEGER NOT NULL,
     "types" "WorkoutSetType"[] DEFAULT ARRAY[]::"WorkoutSetType"[],
-    "valuesInt" INTEGER[] DEFAULT ARRAY[]::INTEGER[],
+    "valuesInt" DOUBLE PRECISION[] DEFAULT ARRAY[]::DOUBLE PRECISION[],
     "valuesSec" INTEGER[] DEFAULT ARRAY[]::INTEGER[],
     "units" "WorkoutSetUnit"[] DEFAULT ARRAY[]::"WorkoutSetUnit"[],
 
@@ -4017,7 +4017,7 @@ Table `workout_sets`.
 | `setIndex`                 | `Int`                                      | NOT NULL                                                              |           |             |
 | `type`                     | [`WorkoutSetType`](#enum-WorkoutSetType)   | NOT NULL                                                              |           |             |
 | `types`                    | [`WorkoutSetType[]`](#enum-WorkoutSetType) | NOT NULL                                                              | `[]`      |             |
-| `valuesInt`                | `Int[]`                                    | NOT NULL                                                              | `[]`      |             |
+| `valuesInt`                | `Float[]`                                  | NOT NULL                                                              | `[]`      |             |
 | `valuesSec`                | `Int[]`                                    | NOT NULL                                                              | `[]`      |             |
 | `units`                    | [`WorkoutSetUnit[]`](#enum-WorkoutSetUnit) | NOT NULL                                                              | `[]`      |             |
 | `completed`                | `Boolean`                                  | NOT NULL                                                              | `false`   |             |
@@ -4035,7 +4035,7 @@ CREATE TABLE "workout_sets" (
     "setIndex" INTEGER NOT NULL,
     "type" "WorkoutSetType" NOT NULL,
     "types" "WorkoutSetType"[] DEFAULT ARRAY[]::"WorkoutSetType"[],
-    "valuesInt" INTEGER[] DEFAULT ARRAY[]::INTEGER[],
+    "valuesInt" DOUBLE PRECISION[] DEFAULT ARRAY[]::DOUBLE PRECISION[],
     "valuesSec" INTEGER[] DEFAULT ARRAY[]::INTEGER[],
     "units" "WorkoutSetUnit"[] DEFAULT ARRAY[]::"WorkoutSetUnit"[],
     "completed" BOOLEAN NOT NULL DEFAULT false,
@@ -7838,7 +7838,7 @@ Table `program_suggested_sets`.
 | `programSessionExerciseId` | `String`                                   | NOT NULL → [ProgramSessionExercise.id](#model-ProgramSessionExercise) |           |             |
 | `setIndex`                 | `Int`                                      | NOT NULL                                                              |           |             |
 | `types`                    | [`WorkoutSetType[]`](#enum-WorkoutSetType) | NOT NULL                                                              | `[]`      |             |
-| `valuesInt`                | `Int[]`                                    | NOT NULL                                                              | `[]`      |             |
+| `valuesInt`                | `Float[]`                                  | NOT NULL                                                              | `[]`      |             |
 | `valuesSec`                | `Int[]`                                    | NOT NULL                                                              | `[]`      |             |
 | `units`                    | [`WorkoutSetUnit[]`](#enum-WorkoutSetUnit) | NOT NULL                                                              | `[]`      |             |
 
@@ -7858,7 +7858,7 @@ CREATE TABLE "program_suggested_sets" (
     "programSessionExerciseId" TEXT NOT NULL,
     "setIndex" INTEGER NOT NULL,
     "types" "WorkoutSetType"[] DEFAULT ARRAY[]::"WorkoutSetType"[],
-    "valuesInt" INTEGER[] DEFAULT ARRAY[]::INTEGER[],
+    "valuesInt" DOUBLE PRECISION[] DEFAULT ARRAY[]::DOUBLE PRECISION[],
     "valuesSec" INTEGER[] DEFAULT ARRAY[]::INTEGER[],
     "units" "WorkoutSetUnit"[] DEFAULT ARRAY[]::"WorkoutSetUnit"[],
 

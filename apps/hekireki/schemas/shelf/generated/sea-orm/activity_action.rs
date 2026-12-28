@@ -38,6 +38,10 @@ pub enum ActivityAction {
     AssetArchived,
     #[sea_orm(string_value = "ASSET_UNARCHIVED")]
     AssetUnarchived,
+    #[sea_orm(string_value = "ASSET_OUT_OF_SERVICE")]
+    AssetOutOfService,
+    #[sea_orm(string_value = "ASSET_BACK_IN_SERVICE")]
+    AssetBackInService,
     #[sea_orm(string_value = "ASSET_DELETED")]
     AssetDeleted,
     #[sea_orm(string_value = "ASSET_PROBLEM_REPORTED")]
@@ -72,6 +76,8 @@ pub enum ActivityAction {
     BookingCancelled,
     #[sea_orm(string_value = "BOOKING_ARCHIVED")]
     BookingArchived,
+    #[sea_orm(string_value = "BOOKING_ASSET_SOURCES_CHANGED")]
+    BookingAssetSourcesChanged,
     #[sea_orm(string_value = "BOOKING_APPROVED")]
     BookingApproved,
     #[sea_orm(string_value = "BOOKING_MODEL_REQUESTED")]

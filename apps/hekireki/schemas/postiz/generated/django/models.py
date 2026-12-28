@@ -195,6 +195,7 @@ class Organization(models.Model):
     allow_trial = models.BooleanField(db_column="allowTrial", default=False, db_default=False)
     is_trailing = models.BooleanField(db_column="isTrailing", default=False, db_default=False)
     shortlink = models.TextField(choices=ShortLinkPreference.choices, default=ShortLinkPreference.ASK, db_default=ShortLinkPreference.ASK)
+    auto_link_preview = models.BooleanField(db_column="autoLinkPreview", default=False, db_default=False)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -268,6 +269,7 @@ class User(models.Model):
     send_success_emails = models.BooleanField(db_column="sendSuccessEmails", default=True, db_default=True)
     send_failure_emails = models.BooleanField(db_column="sendFailureEmails", default=True, db_default=True)
     send_streak_emails = models.BooleanField(db_column="sendStreakEmails", default=True, db_default=True)
+    send_info_emails = models.BooleanField(db_column="sendInfoEmails", default=True, db_default=True)
     review_ask_count = models.IntegerField(db_column="reviewAskCount", default=0, db_default=0)
     review_asked_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="reviewAskedAt")
     review_clicked_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="reviewClickedAt")
@@ -704,6 +706,7 @@ class Post(models.Model):
     last_message = models.ForeignKey("Messages", on_delete=models.SET_NULL, related_name="posts", db_column="lastMessageId", null=True, db_index=False)
     interval_in_days = models.IntegerField(null=True, db_column="intervalInDays")
     error = models.TextField(null=True)
+    note = models.TextField(null=True)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     deleted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="deletedAt")
@@ -2091,6 +2094,7 @@ class OAuthAuthorization(models.Model):
     code_challenge = models.TextField(null=True, db_column="codeChallenge")
     code_challenge_method = models.TextField(null=True, db_column="codeChallengeMethod")
     redirect_uri = models.TextField(null=True, db_column="redirectUri")
+    platform = models.TextField(null=True)
     revoked_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="revokedAt")
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)

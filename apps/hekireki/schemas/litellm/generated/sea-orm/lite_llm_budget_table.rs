@@ -57,8 +57,6 @@ pub struct Model {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
-    #[sea_orm(has_many = "super::lite_llm_budget_scope::Entity")]
-    Scopes,
     #[sea_orm(
         has_many = "super::lite_llm_app_table::Entity",
         from = "Column::BudgetId",
@@ -169,12 +167,6 @@ pub enum Relation {
     TeamMembership,
     #[sea_orm(has_many = "super::lite_llm_organization_membership::Entity")]
     OrganizationMembership,
-}
-
-impl Related<super::lite_llm_budget_scope::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::Scopes.def()
-    }
 }
 
 impl Related<super::lite_llm_app_table::Entity> for Entity {

@@ -10,6 +10,7 @@ defmodule LangWatch.ScimToken do
           hashed_token: String.t(),
           hash_scheme: String.t(),
           description: String.t() | nil,
+          minted_by_api_key_id: String.t() | nil,
           last_used_at: DateTime.t() | nil,
           inserted_at: DateTime.t(),
           organization: LangWatch.Organization.t() | nil
@@ -48,6 +49,10 @@ defmodule LangWatch.ScimToken do
     # secret, so a dump on its own is inert. Every new row is the latter.
     field(:hash_scheme, :string, default: "sha256", source: :hashScheme)
     field(:description, :string)
+    # The API key that minted this token, null when a person minted it. A key never
+    # braids (ADR-201 §2), so a token it minted never adds anyone to a group that
+    # confers braids:manage. No relation: a revoked key leaves its token's ceiling as it was.
+    field(:minted_by_api_key_id, :string, source: :mintedByApiKeyId)
     field(:last_used_at, LangWatch.PrismaDateTime, source: :lastUsedAt)
     field(:organization_id, :string, source: :organizationId)
     belongs_to(:organization, LangWatch.Organization, foreign_key: :organization_id, define_field: false, type: :string)

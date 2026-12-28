@@ -176,6 +176,26 @@ Table connect_requests {
   expires_at BigInt [not null]
 }
 
+Table invites {
+  id String [pk]
+  token_hash String [unique, not null]
+  created_by Int [not null]
+  created_at BigInt [not null]
+  expires_at BigInt [not null]
+
+  Note: '''Sign-up link the owner of a server without SMTP creates; see
+src/private-install/private-install.store.ts. Redeeming deletes the row.'''
+}
+
+Table install_owner {
+  singleton Boolean [pk, default: true]
+  user_id Int [unique, not null]
+
+  Note: '''The owner of a server without SMTP: at most one row (the CHECK on
+`singleton` lives in the migration). Set at owner setup or by
+scripts/set-owner.ts; deleting the owner\'s account empties it.'''
+}
+
 Ref passkeys_user_id_fk: passkeys.user_id > users.id [delete: cascade]
 
 Ref pending_passkey_registrations_user_id_fk: pending_passkey_registrations.user_id > users.id [delete: cascade]
@@ -197,3 +217,7 @@ Ref capture_connect_codes_user_id_fk: capture_connect_codes.user_id - users.id [
 Ref capture_auth_user_id_fk: capture_auth.user_id > users.id [delete: cascade]
 
 Ref connect_requests_user_id_fk: connect_requests.user_id > users.id [delete: cascade]
+
+Ref invites_created_by_fk: invites.created_by > users.id [delete: cascade]
+
+Ref install_owner_user_id_fk: install_owner.user_id - users.id [delete: cascade]

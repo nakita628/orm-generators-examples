@@ -17,6 +17,8 @@ defmodule Plunk.Email do
           attachments: map() | list() | String.t() | number() | boolean() | nil,
           message_id: String.t() | nil,
           source_type: atom(),
+          tracking_override: boolean() | nil,
+          tracked: boolean() | nil,
           status: atom(),
           scheduled_for: DateTime.t() | nil,
           sent_at: DateTime.t() | nil,
@@ -30,6 +32,7 @@ defmodule Plunk.Email do
           clicks: integer(),
           simulated: boolean(),
           error: String.t() | nil,
+          api_key_id: String.t() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           contact: Plunk.Contact.t() | nil,
@@ -52,6 +55,13 @@ defmodule Plunk.Email do
     field(:attachments, Plunk.PrismaJson)
     field(:message_id, :string, source: :messageId)
     field(:source_type, Ecto.Enum, values: [:TRANSACTIONAL, :CAMPAIGN, :WORKFLOW, :INBOUND], source: :sourceType)
+    # The `tracking` field of the `POST /v1/send` call that created this email. Null leaves the
+    # decision to the template (or campaign), then the project's TrackingMode.
+    field(:tracking_override, :boolean, source: :trackingOverride)
+    # Whether this email went out with open and click tracking, stamped when SES accepts it, so
+    # later setting changes do not rewrite history. Null until it is sent, and for emails sent
+    # before this was recorded; reports count those as tracked.
+    field(:tracked, :boolean)
     field(:status, Ecto.Enum, values: [:SCHEDULED, :CANCELLED, :PENDING, :SENDING, :SENT, :DELIVERED, :RECEIVED, :OPENED, :CLICKED, :BOUNCED, :COMPLAINED, :FAILED], default: :PENDING)
     # When a transactional email sent with `delivery.at` is due. Only meaningful while the
     # status is SCHEDULED; the delayed queue job is the timer and the scheduled-email sweep
@@ -81,6 +91,9 @@ defmodule Plunk.Email do
     # activity feed shows the bounce, the contact is still suppressed.
     field(:simulated, :boolean, default: false)
     field(:error, :string)
+    # The API key behind a transactional send (`/v1/send` or SMTP). No foreign key: key rows are
+    # never deleted. Not indexed yet.
+    field(:api_key_id, :string, source: :apiKeyId)
     field(:contact_id, :string, source: :contactId)
     field(:template_id, :string, source: :templateId)
     field(:campaign_id, :string, source: :campaignId)

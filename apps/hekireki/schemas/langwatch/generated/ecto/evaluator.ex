@@ -10,6 +10,10 @@ defmodule LangWatch.Evaluator do
           slug: String.t() | nil,
           type: String.t(),
           config: map() | list() | String.t() | number() | boolean(),
+          engine: map() | list() | String.t() | number() | boolean() | nil,
+          workflow_version_id: String.t() | nil,
+          template_id: String.t() | nil,
+          template_version: integer() | nil,
           archived_at: DateTime.t() | nil,
           created_by_id: String.t() | nil,
           updated_by_id: String.t() | nil,
@@ -29,6 +33,13 @@ defmodule LangWatch.Evaluator do
     field(:slug, :string)
     field(:type, :string)
     field(:config, LangWatch.PrismaJson)
+    # How the evaluator judges (evaluatorEngineSchema, ADR-234); null until a write records it.
+    field(:engine, LangWatch.PrismaJson)
+    # The workflow version a workflow evaluator runs; null runs the published one.
+    field(:workflow_version_id, :string, source: :workflowVersionId)
+    # The shipped template this evaluator was made from and its version (ADR-265); never re-synced.
+    field(:template_id, :string, source: :templateId)
+    field(:template_version, :integer, source: :templateVersion)
     field(:archived_at, LangWatch.PrismaDateTime, source: :archivedAt)
     field(:created_by_id, :string, source: :createdById)
     field(:updated_by_id, :string, source: :updatedById)

@@ -25,6 +25,8 @@ public partial class AnythingLLMContext : DbContext
 
     public virtual DbSet<Invites> Invites { get; set; }
 
+    public virtual DbSet<Roles> Roles { get; set; }
+
     public virtual DbSet<SystemSettings> SystemSettings { get; set; }
 
     public virtual DbSet<Users> Users { get; set; }
@@ -42,6 +44,8 @@ public partial class AnythingLLMContext : DbContext
     public virtual DbSet<WorkspaceSuggestedMessages> WorkspaceSuggestedMessages { get; set; }
 
     public virtual DbSet<WorkspaceChats> WorkspaceChats { get; set; }
+
+    public virtual DbSet<WorkspaceChatSummaries> WorkspaceChatSummaries { get; set; }
 
     public virtual DbSet<WorkspaceAgentInvocations> WorkspaceAgentInvocations { get; set; }
 
@@ -106,6 +110,8 @@ public partial class AnythingLLMContext : DbContext
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.Name).HasColumnName("name");
             entity.Property(e => e.Secret).HasColumnName("secret");
+            entity.Property(e => e.Scope).HasColumnName("scope");
+            entity.Property(e => e.ScopeConfig).HasColumnName("scopeConfig");
             entity.Property(e => e.CreatedBy).HasColumnName("createdBy");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
@@ -178,12 +184,40 @@ public partial class AnythingLLMContext : DbContext
                 .HasColumnName("status");
             entity.Property(e => e.ClaimedBy).HasColumnName("claimedBy");
             entity.Property(e => e.WorkspaceIds).HasColumnName("workspaceIds");
+            entity.Property(e => e.Role).HasColumnName("role");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasConversion<UtcTextConverter>()
                 .HasColumnName("createdAt");
             entity.Property(e => e.CreatedBy).HasColumnName("createdBy");
+            entity.Property(e => e.LastUpdatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcTextConverter>()
+                .HasColumnName("lastUpdatedAt");
+        });
+
+        modelBuilder.Entity<Roles>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("roles_pkey");
+
+            entity.ToTable("roles");
+
+            entity.HasIndex(e => e.Name, "roles_name_key").IsUnique();
+
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.Label).HasColumnName("label");
+            entity.Property(e => e.Permissions)
+                .ValueGeneratedNever()
+                .HasDefaultValue("[]")
+                .HasColumnName("permissions");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcTextConverter>()
+                .HasColumnName("createdAt");
             entity.Property(e => e.LastUpdatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
@@ -348,10 +382,7 @@ public partial class AnythingLLMContext : DbContext
                 .HasConversion<UtcTextConverter>()
                 .HasColumnName("createdAt");
             entity.Property(e => e.OpenAiTemp).HasColumnName("openAiTemp");
-            entity.Property(e => e.OpenAiHistory)
-                .ValueGeneratedNever()
-                .HasDefaultValue(20)
-                .HasColumnName("openAiHistory");
+            entity.Property(e => e.MessageHistoryOverflow).HasColumnName("messageHistoryOverflow");
             entity.Property(e => e.LastUpdatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
@@ -491,6 +522,55 @@ public partial class AnythingLLMContext : DbContext
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("workspace_chats_user_id_fkey");
+        });
+
+        modelBuilder.Entity<WorkspaceChatSummaries>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("workspace_chat_summaries_pkey");
+
+            entity.ToTable("workspace_chat_summaries");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.ThreadId, e.UserId }, "workspace_chat_summaries_workspace_id_thread_id_user_id_idx");
+
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspace_id");
+            entity.Property(e => e.ThreadId).HasColumnName("thread_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.Summary).HasColumnName("summary");
+            entity.Property(e => e.LastChatId).HasColumnName("last_chat_id");
+            entity.Property(e => e.MarkerChatId).HasColumnName("marker_chat_id");
+            entity.Property(e => e.ChatCount)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("chat_count");
+            entity.Property(e => e.OriginalTokens)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("original_tokens");
+            entity.Property(e => e.SummaryTokens)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("summary_tokens");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcTextConverter>()
+                .HasColumnName("created_at");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.WorkspaceChatSummaries)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("workspace_chat_summaries_workspace_id_fkey");
+
+            entity.HasOne(d => d.Thread).WithMany(p => p.WorkspaceChatSummaries)
+                .HasForeignKey(d => d.ThreadId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("workspace_chat_summaries_thread_id_fkey");
+
+            entity.HasOne(d => d.User).WithMany(p => p.WorkspaceChatSummaries)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("workspace_chat_summaries_user_id_fkey");
         });
 
         modelBuilder.Entity<WorkspaceAgentInvocations>(entity =>
@@ -674,6 +754,7 @@ public partial class AnythingLLMContext : DbContext
             entity.Property(e => e.ConnectionInformation).HasColumnName("connection_information");
             entity.Property(e => e.EmbedId).HasColumnName("embed_id");
             entity.Property(e => e.UsersId).HasColumnName("usersId");
+            entity.Property(e => e.FeedbackScore).HasColumnName("feedbackScore");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")

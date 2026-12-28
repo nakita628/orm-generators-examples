@@ -402,7 +402,12 @@ export const webhook = pgTable(
       .primaryKey()
       .$defaultFn(() => cuid()),
     webhookUrl: text('webhookUrl').notNull(),
+    /** 1 sends the legacy payload with the raw secret header. 2 sends signed Standard Webhooks requests. */
+    version: integer('version').notNull().default(1),
+    /** Version 1 subscriptions. */
     eventTriggers: webhookTriggerEventsEnum('eventTriggers').array(),
+    /** Version 2 subscriptions, as dot-delimited event types such as `recipient.external_2fa_requested`. */
+    events: text('events').array().default([]),
     secret: text('secret'),
     enabled: boolean('enabled').notNull().default(true),
     createdAt: timestamp('createdAt', { precision: 3 })
@@ -435,7 +440,12 @@ export const webhookCall = pgTable(
       .$defaultFn(() => cuid()),
     status: webhookCallStatusEnum('status').notNull(),
     url: text('url').notNull(),
-    event: webhookTriggerEventsEnum('event').notNull(),
+    /** Version 1 calls only. */
+    event: webhookTriggerEventsEnum('event'),
+    /** Version 2 calls only, such as `recipient.external_2fa_requested`. */
+    eventType: text('eventType'),
+    /** Version 2 calls only. The `id` of the event, sent in the `webhook-id` header. */
+    eventId: text('eventId'),
     requestBody: jsonb('requestBody').notNull(),
     responseCode: integer('responseCode').notNull(),
     responseHeaders: jsonb('responseHeaders'),
@@ -924,6 +934,7 @@ export const documentMeta = pgTable('DocumentMeta', {
   envelopeExpirationPeriod: jsonb('envelopeExpirationPeriod'),
   /** [EnvelopeReminderSettings] @zod.custom.use(ZEnvelopeReminderSettingsSchema) */
   reminderSettings: jsonb('reminderSettings'),
+  allowDocumentRejection: boolean('allowDocumentRejection').notNull().default(true),
 })
 
 /** @zod.import(["import { ZEnvelopeAttachmentTypeSchema } from '@documenso/lib/types/envelope-attachment';"]) */
@@ -1519,6 +1530,7 @@ export const organisationGlobalSettings = pgTable(
     documentTimezone: text('documentTimezone'),
     documentDateFormat: text('documentDateFormat').notNull().default('yyyy-MM-dd hh:mm a'),
     delegateDocumentOwnership: boolean('delegateDocumentOwnership').notNull().default(false),
+    allowDocumentRejection: boolean('allowDocumentRejection').notNull().default(true),
     typedSignatureEnabled: boolean('typedSignatureEnabled').notNull().default(true),
     uploadSignatureEnabled: boolean('uploadSignatureEnabled').notNull().default(true),
     drawSignatureEnabled: boolean('drawSignatureEnabled').notNull().default(true),
@@ -1562,6 +1574,7 @@ export const teamGlobalSettings = pgTable(
     documentTimezone: text('documentTimezone'),
     documentDateFormat: text('documentDateFormat'),
     delegateDocumentOwnership: boolean('delegateDocumentOwnership'),
+    allowDocumentRejection: boolean('allowDocumentRejection'),
     includeSenderDetails: boolean('includeSenderDetails'),
     includeSigningCertificate: boolean('includeSigningCertificate'),
     includeAuditLog: boolean('includeAuditLog'),

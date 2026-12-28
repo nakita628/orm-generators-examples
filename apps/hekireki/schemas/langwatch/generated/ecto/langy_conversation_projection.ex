@@ -16,6 +16,8 @@ defmodule LangWatch.LangyConversationProjection do
           title: String.t() | nil,
           title_source: atom(),
           origin: String.t(),
+          scope_type: String.t() | nil,
+          visibility: String.t() | nil,
           status: String.t(),
           is_shared: boolean(),
           shared_at: float() | nil,
@@ -51,6 +53,12 @@ defmodule LangWatch.LangyConversationProjection do
     # module acting for them with nobody at the keyboard. A row folded before the column
     # existed reads as interactive.
     field(:origin, :string, default: "interactive")
+    # The kind of project the conversation belongs to (ADR-232): llm_ops_project,
+    # gateway_project, governance_project or personal_project. Null when none was recorded,
+    # so the project decides it.
+    field(:scope_type, :string, source: :scopeType)
+    # team or private (ADR-232). Null on a row folded before the column, which reads as private.
+    field(:visibility, :string)
     field(:status, :string)
     field(:is_shared, :boolean, default: false, source: :isShared)
     field(:shared_at, :float, source: :sharedAt)

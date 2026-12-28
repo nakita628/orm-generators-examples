@@ -44,6 +44,7 @@ export interface Organization {
   allowTrial: Generated<boolean>
   isTrailing: Generated<boolean>
   shortlink: Generated<ShortLinkPreference>
+  autoLinkPreview: Generated<boolean>
 }
 
 export interface Tags {
@@ -91,6 +92,7 @@ export interface User {
   sendSuccessEmails: Generated<boolean>
   sendFailureEmails: Generated<boolean>
   sendStreakEmails: Generated<boolean>
+  sendInfoEmails: Generated<boolean>
   reviewAskCount: Generated<number>
   reviewAskedAt: Timestamp | null
   reviewClickedAt: Timestamp | null
@@ -358,6 +360,7 @@ export interface Post {
   lastMessageId: string | null
   intervalInDays: number | null
   error: string | null
+  note: string | null
   createdAt: Generated<Timestamp>
   updatedAt: Timestamp
   deletedAt: Timestamp | null
@@ -1302,6 +1305,7 @@ export interface OAuthAuthorization {
   codeChallenge: string | null
   codeChallengeMethod: string | null
   redirectUri: string | null
+  platform: string | null
   revokedAt: Timestamp | null
   createdAt: Generated<Timestamp>
   updatedAt: Timestamp

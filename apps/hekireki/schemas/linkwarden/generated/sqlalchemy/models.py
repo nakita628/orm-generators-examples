@@ -53,22 +53,57 @@ class Account(Base):
 
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
     user_id: Mapped[int] = mapped_column("userId", ForeignKey("User.id", ondelete="CASCADE", onupdate="CASCADE", name="Account_userId_fkey"))
-    type: Mapped[str]
+    type: Mapped[str] = mapped_column(default="oauth", server_default=text("'oauth'"))
     provider: Mapped[str]
     provider_account_id: Mapped[str] = mapped_column("providerAccountId")
     refresh_token: Mapped[Optional[str]]
     access_token: Mapped[Optional[str]]
-    expires_at: Mapped[Optional[int]]
-    token_type: Mapped[Optional[str]]
     scope: Mapped[Optional[str]]
     id_token: Mapped[Optional[str]]
-    session_state: Mapped[Optional[str]]
+    access_token_expires_at: Mapped[Optional[datetime]] = mapped_column("accessTokenExpiresAt")
+    refresh_token_expires_at: Mapped[Optional[datetime]] = mapped_column("refreshTokenExpiresAt")
+    password: Mapped[Optional[str]]
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
 
     __table_args__ = (
         Index("Account_provider_providerAccountId_key", "provider", "providerAccountId", unique=True),
     )
 
     user: Mapped["User"] = relationship(back_populates="accounts")
+
+class Session(Base):
+    __tablename__ = "Session"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    token: Mapped[str]
+    user_id: Mapped[int] = mapped_column("userId", ForeignKey("User.id", ondelete="CASCADE", onupdate="CASCADE", name="Session_userId_fkey"))
+    expires_at: Mapped[datetime] = mapped_column("expiresAt")
+    ip_address: Mapped[Optional[str]] = mapped_column("ipAddress")
+    user_agent: Mapped[Optional[str]] = mapped_column("userAgent")
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
+
+    __table_args__ = (
+        Index("Session_token_key", "token", unique=True),
+        Index("Session_userId_idx", "userId"),
+    )
+
+    user: Mapped["User"] = relationship(back_populates="sessions")
+
+class Verification(Base):
+    __tablename__ = "Verification"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    identifier: Mapped[str]
+    value: Mapped[str]
+    expires_at: Mapped[datetime] = mapped_column("expiresAt")
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
+
+    __table_args__ = (
+        Index("Verification_identifier_idx", "identifier"),
+    )
 
 class User(Base):
     __tablename__ = "User"
@@ -101,14 +136,13 @@ class User(Base):
     archive_as_pdf: Mapped[bool] = mapped_column("archiveAsPDF", default=True, server_default=text("true"))
     archive_as_readable: Mapped[bool] = mapped_column("archiveAsReadable", default=True, server_default=text("true"))
     archive_as_wayback_machine: Mapped[bool] = mapped_column("archiveAsWaybackMachine", default=False, server_default=text("false"))
+    hide_cookie_banners_and_ads: Mapped[bool] = mapped_column("hideCookieBannersAndAds", default=True, server_default=text("true"))
     referred_by: Mapped[Optional[str]] = mapped_column("referredBy")
     last_picked_at: Mapped[Optional[datetime]] = mapped_column("lastPickedAt")
     accept_promotional_emails: Mapped[bool] = mapped_column("acceptPromotionalEmails", default=False, server_default=text("false"))
     share_usage_analytics: Mapped[bool] = mapped_column("shareUsageAnalytics", default=True, server_default=text("true"))
     trial_end_email_sent: Mapped[bool] = mapped_column("trialEndEmailSent", default=False, server_default=text("false"))
     session_version: Mapped[int] = mapped_column("sessionVersion", default=0, server_default=text("0"))
-    password_retries: Mapped[int] = mapped_column("passwordRetries", default=0, server_default=text("0"))
-    password_retry_at: Mapped[Optional[datetime]] = mapped_column("passwordRetryAt")
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
 
@@ -120,6 +154,7 @@ class User(Base):
 
     parent_subscription: Mapped[Optional["Subscription"]] = relationship(foreign_keys="User.parent_subscription_id", back_populates="child_users")
     accounts: Mapped[list["Account"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
+    sessions: Mapped[list["Session"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     collections: Mapped[list["Collection"]] = relationship(foreign_keys="Collection.owner_id", cascade="all, delete", passive_deletes=True, back_populates="owner")
     tags: Mapped[list["Tag"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="owner")
     created_links: Mapped[list["Link"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="created_by")
@@ -257,6 +292,7 @@ class Link(Base):
     __table_args__ = (
         Index("Link_collectionId_idx", "collectionId"),
         Index("Link_collectionId_collectionOrder_id_idx", "collectionId", "collectionOrder", "id"),
+        Index("Link_createdById_idx", "createdById"),
     )
 
     created_by: Mapped[Optional["User"]] = relationship(back_populates="created_links")

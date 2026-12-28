@@ -327,7 +327,11 @@ export const impersonationAuditLogActionEnum = pgEnum('ImpersonationAuditLogActi
   'STOP',
 ])
 
-export const supportAccessModeEnum = pgEnum('SupportAccessMode', ['ALLOW', 'REQUIRES_REQUEST'])
+export const supportAccessModeEnum = pgEnum('SupportAccessMode', [
+  'ALLOW',
+  'REQUIRES_REQUEST',
+  'DISALLOW',
+])
 
 export const supportAccessRequestStatusEnum = pgEnum('SupportAccessRequestStatus', [
   'PENDING',
@@ -362,6 +366,20 @@ export const errorGroupStatusEnum = pgEnum('ErrorGroupStatus', [
 ])
 
 export const dataStoreKindEnum = pgEnum('DataStoreKind', ['CLICKHOUSE'])
+
+export const runQueuePlacementStateEnum = pgEnum('RunQueuePlacementState', [
+  'PLACING',
+  'STABLE',
+  'MOVING',
+  'RETIRED',
+])
+
+export const runQueuePlacementReasonEnum = pgEnum('RunQueuePlacementReason', [
+  'ENV_PIN',
+  'ORG_PIN',
+  'REBALANCE',
+  'DEFAULT_RULE',
+])
 
 export const user = pgTable(
   'User',
@@ -1005,11 +1023,18 @@ export const runtimeEnvironment = pgTable(
       .primaryKey()
       .$defaultFn(() => cuid()),
     slug: text('slug').notNull(),
-    apiKey: text('apiKey').notNull(),
+    apiKey: text('apiKey'),
     /** Non-null prevents the root API key from being returned to users. */
     rootApiKeyHiddenAt: timestamp('rootApiKeyHiddenAt', { precision: 3 }),
     /** Non-null disables automatic root key injection into new deployed attempts. */
     rootKeyInjectionDisabledAt: timestamp('rootKeyInjectionDisabledAt', { precision: 3 }),
+    /** Public ES256 JWK that verifies the environment's server-signed public JWTs. */
+    publicJwtVerificationKey: jsonb('publicJwtVerificationKey'),
+    /**
+     * The matching private key and the waitpoint callback secret, encrypted with the environment
+     * key. Created on first use together with `publicJwtVerificationKey`.
+     */
+    serverSigningSecrets: jsonb('serverSigningSecrets'),
     /** @deprecated was for v2 */
     pkApiKey: text('pkApiKey').notNull(),
     type: runtimeEnvironmentTypeEnum('type').notNull().default('DEVELOPMENT'),
@@ -2532,6 +2557,8 @@ export const waitpoint = pgTable(
       .primaryKey()
       .$defaultFn(() => cuid()),
     friendlyId: text('friendlyId').notNull(),
+    /** Only this run may wait on the token. Null for standalone and internal waitpoints. */
+    ownerRunId: text('ownerRunId'),
     type: waitpointTypeEnum('type').notNull(),
     status: waitpointStatusEnum('status').notNull().default('PENDING'),
     completedAt: timestamp('completedAt', { precision: 3 }),
@@ -3462,6 +3489,9 @@ export const environmentVariableValue = pgTable(
     isSecret: boolean('isSecret').notNull().default(false),
     isProxyOnly: boolean('isProxyOnly').notNull().default(false),
     proxyConfig: jsonb('proxyConfig'),
+    /** Read through `effectiveAvailability`, which applies Agent Vault and Development. */
+    availableInRuns: boolean('availableInRuns').notNull().default(true),
+    availableInBuilds: boolean('availableInBuilds').notNull().default(true),
     createdAt: timestamp('createdAt', { precision: 3 })
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`)
@@ -3715,6 +3745,8 @@ export const workerDeployment = pgTable(
      * EncryptedSecretValue envelope. Kept for the redeploy window, then cleared by a sweep.
      */
     buildEnvVars: jsonb('buildEnvVars'),
+    /** Names a variable sync in this deploy did not write, because builds cannot read them */
+    syncSkippedEnvVars: text('syncSkippedEnvVars').array().default([]),
     status: workerDeploymentStatusEnum('status').notNull().default('PENDING'),
     type: workerDeploymentTypeEnum('type').notNull().default('V1'),
     projectId: text('projectId').notNull(),
@@ -5346,6 +5378,34 @@ export const organizationDataStore = pgTable(
   ],
 )
 
+/**
+ * Run-queue partition of each environment placed away from today's node (partition 0).
+ * No row means partition 0, and so does a RETIRED row: routing ignores its `partition`.
+ * A row is created by a unique insert and changed only by
+ * compare-and-set on `epoch`.
+ * No foreign keys: the row is written before its RuntimeEnvironment row exists, so the
+ * environment is placed before its API key can reach any process. A row turns STABLE
+ * only after its RuntimeEnvironment row exists. The re-apply job completes or rolls back
+ * rows left in PLACING, including ones whose environment was never created.
+ */
+export const runQueuePlacement = pgTable(
+  'RunQueuePlacement',
+  {
+    environmentId: text('environmentId').primaryKey(),
+    organizationId: text('organizationId').notNull(),
+    partition: integer('partition').notNull(),
+    epoch: integer('epoch').notNull().default(1),
+    state: runQueuePlacementStateEnum('state').notNull(),
+    reason: runQueuePlacementReasonEnum('reason').notNull(),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
+  },
+  (table) => [index('RunQueuePlacement_updatedAt_idx').on(table.updatedAt)],
+)
+
 export const backgroundWorkerToBackgroundWorkerFile = pgTable(
   '_BackgroundWorkerToBackgroundWorkerFile',
   { A: text('A').notNull(), B: text('B').notNull() },
@@ -5541,6 +5601,7 @@ export const relations = defineRelations(
     errorGroupState,
     taskIdentifier,
     organizationDataStore,
+    runQueuePlacement,
     backgroundWorkerToBackgroundWorkerFile,
     backgroundWorkerToTaskQueue,
     waitpointRunConnections,

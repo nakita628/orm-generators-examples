@@ -33,6 +33,7 @@ defmodule LiteLLM.LiteLLMDeletedVerificationToken do
           budget_reset_at: DateTime.t() | nil,
           allowed_cache_controls: [String.t()],
           allowed_routes: [String.t()],
+          allowed_ips: [String.t()],
           key_type: String.t() | nil,
           policies: [String.t()],
           access_group_ids: [String.t()],
@@ -88,6 +89,7 @@ defmodule LiteLLM.LiteLLMDeletedVerificationToken do
     field(:budget_reset_at, LiteLLM.PrismaDateTime)
     field(:allowed_cache_controls, {:array, :string})
     field(:allowed_routes, {:array, :string})
+    field(:allowed_ips, {:array, :string})
     field(:key_type, :string)
     field(:policies, {:array, :string})
     field(:access_group_ids, {:array, :string})

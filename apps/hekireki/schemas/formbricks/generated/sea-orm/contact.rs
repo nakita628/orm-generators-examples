@@ -57,6 +57,8 @@ pub enum Relation {
     Attributes,
     #[sea_orm(has_many = "super::display::Entity")]
     Displays,
+    #[sea_orm(has_many = "super::survey_invite::Entity")]
+    SurveyInvites,
 }
 
 impl Related<super::workspace::Entity> for Entity {
@@ -86,6 +88,12 @@ impl Related<super::contact_attribute::Entity> for Entity {
 impl Related<super::display::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Displays.def()
+    }
+}
+
+impl Related<super::survey_invite::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::SurveyInvites.def()
     }
 }
 

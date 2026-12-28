@@ -45,6 +45,11 @@ class User extends Model
         return $this->hasOne(Analytics::class, 'userId');
     }
 
+    public function scratchpad(): HasOne
+    {
+        return $this->hasOne(Scratchpad::class, 'userId');
+    }
+
     public function settings(): HasOne
     {
         return $this->hasOne(Settings::class, 'userId');

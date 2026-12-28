@@ -1,3 +1,5 @@
+# sentByApiKeyId:: The API key that sent or scheduled the campaign; null when sent from the dashboard. No foreign
+#   key: key rows are never deleted. Campaign emails carry no key of their own.
 class Campaign < ApplicationRecord
   self.inheritance_column = nil
   self.implicit_order_column = "createdAt"
@@ -11,6 +13,7 @@ class Campaign < ApplicationRecord
   attribute :bouncedCount, default: 0
   attribute :complainedCount, default: 0
   attribute :unsubscribedCount, default: 0
+  attribute :untrackedCount, default: 0
   attribute :archived, default: false
   alias_attribute :created_at, :createdAt
   alias_attribute :updated_at, :updatedAt

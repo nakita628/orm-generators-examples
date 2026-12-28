@@ -37,6 +37,8 @@ class FeedbackSource < ApplicationRecord
   has_many :formbricks_mappings, class_name: "FeedbackSourceFormbricksMapping",
                                  foreign_key: [ :feedback_source_id, :workspaceId ], primary_key: [ :id, :workspaceId ],
                                  inverse_of: :feedback_source, dependent: :destroy
+  has_many :survey_scopes, class_name: "FeedbackSourceSurveyScope", foreign_key: [ :feedback_source_id, :workspaceId ],
+                           primary_key: [ :id, :workspaceId ], inverse_of: :feedback_source, dependent: :destroy
   has_many :field_mappings, class_name: "FeedbackSourceFieldMapping", foreign_key: [ :feedback_source_id, :workspaceId ],
                             primary_key: [ :id, :workspaceId ], inverse_of: :feedback_source, dependent: :destroy
 end

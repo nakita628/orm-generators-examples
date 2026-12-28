@@ -17,6 +17,9 @@ class WaitpointEntity(
     companion object : EntityClass<String, WaitpointEntity>(WaitpointTable)
 
     var friendlyId by WaitpointTable.friendlyId
+
+    /** Only this run may wait on the token. Null for standalone and internal waitpoints. */
+    var ownerRunId by WaitpointTable.ownerRunId
     var type by WaitpointTable.type
     var status by WaitpointTable.status
     var completedAt by WaitpointTable.completedAt

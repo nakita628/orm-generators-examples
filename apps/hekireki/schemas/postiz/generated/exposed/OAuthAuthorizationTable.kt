@@ -38,6 +38,7 @@ object OAuthAuthorizationTable : IdTable<String>("\"OAuthAuthorization\"") {
     val codeChallenge = text("codeChallenge").nullable()
     val codeChallengeMethod = text("codeChallengeMethod").nullable()
     val redirectUri = text("redirectUri").nullable()
+    val platform = text("platform").nullable()
     val revokedAt = pgTimestamp("revokedAt", 3).nullable()
     val createdAt = pgTimestamp("createdAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val updatedAt = pgTimestamp("updatedAt", 3).clientDefault { Instant.now().truncatedTo(ChronoUnit.MILLIS) }

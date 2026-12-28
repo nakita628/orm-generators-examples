@@ -26,6 +26,10 @@ public partial class TriggerSent
 
     public string? OpenIncidentKey { get; set; }
 
+    public string? GroupKey { get; set; }
+
+    public DateTime? SendPendingAt { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }

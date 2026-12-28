@@ -68,4 +68,8 @@ public partial class User
     public virtual ICollection<CaptureAuth> CaptureAuthorizations { get; set; } = new List<CaptureAuth>();
 
     public virtual ICollection<ConnectRequest> ConnectRequests { get; set; } = new List<ConnectRequest>();
+
+    public virtual ICollection<Invite> Invites { get; set; } = new List<Invite>();
+
+    public virtual InstallOwner? InstallOwner { get; set; }
 }

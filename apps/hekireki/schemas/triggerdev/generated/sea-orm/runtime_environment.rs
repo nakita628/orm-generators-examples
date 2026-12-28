@@ -15,7 +15,7 @@ pub struct Model {
     pub slug: String,
     #[sea_orm(unique)]
     #[sea_orm(column_name = "apiKey", column_type = "Text")]
-    pub api_key: String,
+    pub api_key: Option<String>,
     /// Non-null prevents the root API key from being returned to users.
     #[sea_orm(
         column_name = "rootApiKeyHiddenAt",
@@ -28,6 +28,13 @@ pub struct Model {
         column_type = "custom(\"timestamp(3)\")"
     )]
     pub root_key_injection_disabled_at: Option<DateTime>,
+    /// Public ES256 JWK that verifies the environment's server-signed public JWTs.
+    #[sea_orm(column_name = "publicJwtVerificationKey", column_type = "JsonBinary")]
+    pub public_jwt_verification_key: Option<Json>,
+    /// The matching private key and the waitpoint callback secret, encrypted with the environment
+    /// key. Created on first use together with `publicJwtVerificationKey`.
+    #[sea_orm(column_name = "serverSigningSecrets", column_type = "JsonBinary")]
+    pub server_signing_secrets: Option<Json>,
     /// @deprecated was for v2
     #[sea_orm(unique)]
     #[sea_orm(column_name = "pkApiKey", column_type = "Text")]

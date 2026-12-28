@@ -8,4 +8,7 @@ public enum MfaFactorType
 {
     [PgName("TOTP")]
     Totp,
+
+    [PgName("PASSKEY")]
+    Passkey,
 }

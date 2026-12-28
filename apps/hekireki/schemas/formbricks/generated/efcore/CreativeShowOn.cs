@@ -15,4 +15,7 @@ public enum CreativeShowOn
 
     [PgName("action")]
     Action,
+
+    [PgName("creative")]
+    Creative,
 }

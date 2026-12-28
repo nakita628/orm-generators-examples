@@ -85,6 +85,8 @@ public partial class OpenPanelContext : DbContext
 
     public virtual DbSet<ExportWatermark> ExportWatermarks { get; set; }
 
+    public virtual DbSet<ProfileDeletion> ProfileDeletions { get; set; }
+
     public virtual DbSet<ResetPassword> ResetPasswords { get; set; }
 
     public virtual DbSet<Import> Imports { get; set; }
@@ -107,6 +109,7 @@ public partial class OpenPanelContext : DbContext
         npgsql.MapEnum<ChartType>("ChartType");
         npgsql.MapEnum<Metric>("Metric");
         npgsql.MapEnum<IntegrationType>("IntegrationType");
+        npgsql.MapEnum<ProfileDeletionStatus>("ProfileDeletionStatus");
         npgsql.MapEnum<ImportStatus>("ImportStatus");
         npgsql.MapEnum<InsightState>("InsightState");
     }
@@ -121,6 +124,7 @@ public partial class OpenPanelContext : DbContext
         dataSource.MapEnum<ChartType>("ChartType");
         dataSource.MapEnum<Metric>("Metric");
         dataSource.MapEnum<IntegrationType>("IntegrationType");
+        dataSource.MapEnum<ProfileDeletionStatus>("ProfileDeletionStatus");
         dataSource.MapEnum<ImportStatus>("ImportStatus");
         dataSource.MapEnum<InsightState>("InsightState");
     }
@@ -143,6 +147,7 @@ public partial class OpenPanelContext : DbContext
         modelBuilder.HasPostgresEnum<ChartType>(name: "ChartType");
         modelBuilder.HasPostgresEnum<Metric>(name: "Metric");
         modelBuilder.HasPostgresEnum<IntegrationType>(name: "IntegrationType");
+        modelBuilder.HasPostgresEnum<ProfileDeletionStatus>(name: "ProfileDeletionStatus");
         modelBuilder.HasPostgresEnum<ImportStatus>(name: "ImportStatus");
         modelBuilder.HasPostgresEnum<InsightState>(name: "InsightState");
 
@@ -1618,6 +1623,70 @@ public partial class OpenPanelContext : DbContext
                 .HasConstraintName("export_watermarks_integrationId_fkey");
         });
 
+        modelBuilder.Entity<ProfileDeletion>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("profile_deletions_pkey");
+
+            entity.ToTable("profile_deletions");
+
+            entity.HasIndex(e => new { e.ProjectId, e.ProfileId }, "profile_deletions_projectId_profileId_idx");
+
+            entity.HasIndex(e => new { e.Status, e.RequestedAt }, "profile_deletions_status_requestedAt_idx");
+
+            entity.Property(e => e.Id)
+                .HasDefaultValueSql("gen_random_uuid()")
+                .HasColumnName("id");
+            entity.Property(e => e.ProjectId).HasColumnName("projectId");
+            entity.Property(e => e.ProfileId).HasColumnName("profileId");
+            entity.Property(e => e.Status)
+                .ValueGeneratedNever()
+                .HasDefaultValue(ProfileDeletionStatus.Pending)
+                .HasColumnName("status");
+            entity.Property(e => e.RequestedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("requestedAt");
+            entity.Property(e => e.SessionIds)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("sessionIds");
+            entity.Property(e => e.Attempts)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("attempts");
+            entity.Property(e => e.NextAttemptAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("nextAttemptAt");
+            entity.Property(e => e.HiddenAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("hiddenAt");
+            entity.Property(e => e.CompletedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("completedAt");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+            entity.Property(e => e.UpdatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
+
+            entity.HasOne(d => d.Project).WithMany(p => p.ProfileDeletions)
+                .HasForeignKey(d => d.ProjectId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("profile_deletions_projectId_fkey");
+        });
+
         modelBuilder.Entity<ResetPassword>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("reset_password_pkey");
@@ -2166,6 +2235,15 @@ public partial class OpenPanelContext : DbContext
         }
 
         foreach (var entry in ChangeTracker.Entries<ExportWatermark>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<ProfileDeletion>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))

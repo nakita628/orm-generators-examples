@@ -9,6 +9,7 @@ class CredentialsEntity(
 ) : Entity<String>(id) {
     companion object : EntityClass<String, CredentialsEntity>(CredentialsTable)
 
+    var refreshReservationId by CredentialsTable.refreshReservationId
     var createdAt by CredentialsTable.createdAt
     var workspaceId by CredentialsTable.workspaceId
     var data by CredentialsTable.data

@@ -11,6 +11,9 @@ object LangyMessageProjectionTable : IdTable<String>("\"LangyMessageProjection\"
     val messageId = text("messageId")
     val role = text("role")
     val parts = jsonb<String>("parts", { it }, { it })
+
+    /** Who sent the message; null for an answer, an import, or a row from before it was kept. */
+    val userId = text("userId").nullable()
     val sourceEventId = text("sourceEventId")
     val occurredAt = double("occurredAt")
     val acceptedAt = double("acceptedAt")

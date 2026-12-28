@@ -14,4 +14,6 @@ pub enum WorkflowRunStatus {
     Failed,
     #[sea_orm(string_value = "canceled")]
     Canceled,
+    #[sea_orm(string_value = "skipped")]
+    Skipped,
 }

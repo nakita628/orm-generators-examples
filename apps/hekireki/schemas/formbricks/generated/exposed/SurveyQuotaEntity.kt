@@ -38,6 +38,12 @@ class SurveyQuotaEntity(
     val quotaLinks by ResponseQuotaLinkEntity referrersOn ResponseQuotaLinkTable.quotaId
     var countPartialSubmissions by SurveyQuotaTable.countPartialSubmissions
 
+    /**
+     * The quota's screened-in links whose response counts (`countPartialSubmissions`, or a finished response),
+     * maintained on screening and setting changes. Enforcement still counts live links (ENG-3784).
+     */
+    var screenedInCount by SurveyQuotaTable.screenedInCount
+
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {
             if (!isWritten(SurveyQuotaTable.updatedAt)) {

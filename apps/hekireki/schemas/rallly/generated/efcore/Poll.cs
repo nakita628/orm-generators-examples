@@ -31,6 +31,12 @@ public partial class Poll
     public string? UserId { get; set; }
 
     /// <summary>
+    /// Unverified address a guest gave when creating the poll. Whoever logs in
+    /// with it can add the poll to their account; never shown or emailed.
+    /// </summary>
+    public string? RecoveryEmail { get; set; }
+
+    /// <summary>
     /// Zone the times were entered in. Null for date polls and legacy floating polls.
     /// </summary>
     public string? TimeZone { get; set; }
@@ -62,7 +68,14 @@ public partial class Poll
 
     public bool HideParticipants { get; set; } = false;
 
+    /// <summary>
+    /// Superseded by resultsVisibility and written alongside it until the code
+    /// that reads only this column is gone. Always true unless results are
+    /// always visible, so read the pair through getResultsVisibility.
+    /// </summary>
     public bool HideScores { get; set; } = false;
+
+    public ResultsVisibility ResultsVisibility { get; set; } = ResultsVisibility.Always;
 
     public bool DisableComments { get; set; } = true;
 

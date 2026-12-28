@@ -357,6 +357,7 @@ Enum ImpersonationAuditLogAction {
 Enum SupportAccessMode {
   ALLOW
   REQUIRES_REQUEST
+  DISALLOW
 }
 
 Enum SupportAccessRequestStatus {
@@ -396,6 +397,20 @@ Enum ErrorGroupStatus {
 
 Enum DataStoreKind {
   CLICKHOUSE
+}
+
+Enum RunQueuePlacementState {
+  PLACING
+  STABLE
+  MOVING
+  RETIRED
+}
+
+Enum RunQueuePlacementReason {
+  ENV_PIN
+  ORG_PIN
+  REBALANCE
+  DEFAULT_RULE
 }
 
 Table User {
@@ -669,9 +684,12 @@ here. Validation happens at write time (action) and read time
 Table RuntimeEnvironment {
   id String [pk]
   slug String [not null]
-  apiKey String [unique, not null]
+  apiKey String [unique]
   rootApiKeyHiddenAt DateTime [note: 'Non-null prevents the root API key from being returned to users.']
   rootKeyInjectionDisabledAt DateTime [note: 'Non-null disables automatic root key injection into new deployed attempts.']
+  publicJwtVerificationKey Json [note: 'Public ES256 JWK that verifies the environment\'s server-signed public JWTs.']
+  serverSigningSecrets Json [note: '''The matching private key and the waitpoint callback secret, encrypted with the environment
+key. Created on first use together with `publicJwtVerificationKey`.''']
   pkApiKey String [unique, not null, note: '@deprecated was for v2']
   type RuntimeEnvironmentType [default: 'DEVELOPMENT', not null]
   isBranchableEnvironment Boolean [default: false, not null, note: '''If true, this environment has branches and is treated differently in the dashboard/API
@@ -1354,6 +1372,7 @@ Table TaskRunCheckpoint {
 Table Waitpoint {
   id String [pk]
   friendlyId String [unique, not null]
+  ownerRunId String [note: 'Only this run may wait on the token. Null for standalone and internal waitpoints.']
   type WaitpointType [not null]
   status WaitpointStatus [default: 'PENDING', not null]
   completedAt DateTime
@@ -1730,6 +1749,8 @@ Table EnvironmentVariableValue {
   isSecret Boolean [default: false, not null, note: 'If true, the value is secret and cannot be revealed']
   isProxyOnly Boolean [default: false, not null]
   proxyConfig Json
+  availableInRuns Boolean [default: true, not null, note: 'Read through `effectiveAvailability`, which applies Agent Vault and Development.']
+  availableInBuilds Boolean [default: true, not null]
   createdAt DateTime [default: `now()`, not null]
   updatedAt DateTime [not null]
   version Int [default: 1, not null]
@@ -1807,6 +1828,7 @@ Table WorkerDeployment {
   buildServerMetadata Json
   buildEnvVars Json [note: '''Encrypted build-time env vars for pre-bundled (fromBundle) deploys, as an
 EncryptedSecretValue envelope. Kept for the redeploy window, then cleared by a sweep.''']
+  syncSkippedEnvVars String[] [not null, note: 'Names a variable sync in this deploy did not write, because builds cannot read them']
   status WorkerDeploymentStatus [default: 'PENDING', not null]
   type WorkerDeploymentType [default: 'V1', not null]
   projectId String [not null]
@@ -2424,6 +2446,26 @@ Table OrganizationDataStore {
 
   Note: '''Defines org-scoped data store overrides (e.g. dedicated ClickHouse for HIPAA orgs).
 Multiple organizations can share a single data store row via organizationIds.'''
+}
+
+Table RunQueuePlacement {
+  environmentId String [pk]
+  organizationId String [not null]
+  partition Int [not null]
+  epoch Int [default: 1, not null]
+  state RunQueuePlacementState [not null]
+  reason RunQueuePlacementReason [not null]
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [not null]
+
+  Note: '''Run-queue partition of each environment placed away from today\'s node (partition 0).
+No row means partition 0, and so does a RETIRED row: routing ignores its `partition`.
+A row is created by a unique insert and changed only by
+compare-and-set on `epoch`.
+No foreign keys: the row is written before its RuntimeEnvironment row exists, so the
+environment is placed before its API key can reach any process. A row turns STABLE
+only after its RuntimeEnvironment row exists. The re-apply job completes or rolls back
+rows left in PLACING, including ones whose environment was never created.'''
 }
 
 Table _BackgroundWorkerToBackgroundWorkerFile {

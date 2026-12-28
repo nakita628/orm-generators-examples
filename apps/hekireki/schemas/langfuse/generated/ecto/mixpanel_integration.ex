@@ -12,6 +12,8 @@ defmodule Langfuse.MixpanelIntegration do
           enabled: boolean(),
           export_source: atom(),
           backfill: boolean(),
+          last_error: String.t() | nil,
+          last_error_at: DateTime.t() | nil,
           inserted_at: DateTime.t(),
           project: Langfuse.Project.t() | nil
         }
@@ -23,6 +25,8 @@ defmodule Langfuse.MixpanelIntegration do
     field(:enabled, :boolean)
     field(:export_source, Ecto.Enum, values: [:TRACES_OBSERVATIONS, :TRACES_OBSERVATIONS_EVENTS, :EVENTS], default: :TRACES_OBSERVATIONS)
     field(:backfill, :boolean, default: true)
+    field(:last_error, :string)
+    field(:last_error_at, Langfuse.PrismaDateTime)
     field(:project_id, :string, primary_key: true)
     belongs_to(:project, Langfuse.Project, foreign_key: :project_id, define_field: false, type: :string)
     timestamps(inserted_at_source: :created_at, updated_at: false)

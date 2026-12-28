@@ -10,6 +10,8 @@
 # @property endingCardId - Optional ending card to show when quota is reached
 #
 # logic:: [SurveyQuotaLogic]
+# screenedInCount:: The quota's screened-in links whose response counts (`countPartialSubmissions`, or a finished response),
+#   maintained on screening and setting changes. Enforcement still counts live links (ENG-3784).
 class SurveyQuota < ApplicationRecord
   self.table_name = "SurveyQuota"
   self.implicit_order_column = "created_at"
@@ -17,6 +19,7 @@ class SurveyQuota < ApplicationRecord
   attribute :id, default: -> { Cuid.generate }
   attribute :logic, default: -> { JSON.parse("{}") }
   attribute :countPartialSubmissions, default: false
+  attribute :screenedInCount, default: 0
 
   enum :action, { end_survey: "endSurvey", continue_survey: "continueSurvey" }, validate: true
 

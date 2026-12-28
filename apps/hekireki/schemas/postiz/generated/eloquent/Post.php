@@ -45,6 +45,7 @@ class Post extends Model
         'lastMessageId',
         'intervalInDays',
         'error',
+        'note',
         'deletedAt',
     ];
 

@@ -24,6 +24,7 @@ class RuleEntity(
     var organizationRuleId by RuleTable.organizationRuleId
     var organizationRule by OrganizationRuleEntity optionalReferencedOn RuleTable.organizationRuleId
     var organizationRuleMemberEnabled by RuleTable.organizationRuleMemberEnabled
+    var organizationRuleAdminStopped by RuleTable.organizationRuleAdminStopped
     val executedRules by ExecutedRuleEntity optionalReferrersOn ExecutedRuleTable.ruleId
     val classificationFeedback by ClassificationFeedbackEntity referrersOn ClassificationFeedbackTable.ruleId
     var conditionalOperator by RuleTable.conditionalOperator

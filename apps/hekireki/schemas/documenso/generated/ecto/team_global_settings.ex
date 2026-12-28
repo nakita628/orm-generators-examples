@@ -14,6 +14,7 @@ defmodule Documenso.TeamGlobalSettings do
           document_timezone: String.t() | nil,
           document_date_format: String.t() | nil,
           delegate_document_ownership: boolean() | nil,
+          allow_document_rejection: boolean() | nil,
           include_sender_details: boolean() | nil,
           include_signing_certificate: boolean() | nil,
           include_audit_log: boolean() | nil,
@@ -43,6 +44,7 @@ defmodule Documenso.TeamGlobalSettings do
     field(:document_timezone, :string, source: :documentTimezone)
     field(:document_date_format, :string, source: :documentDateFormat)
     field(:delegate_document_ownership, :boolean, source: :delegateDocumentOwnership)
+    field(:allow_document_rejection, :boolean, source: :allowDocumentRejection)
     field(:include_sender_details, :boolean, source: :includeSenderDetails)
     field(:include_signing_certificate, :boolean, source: :includeSigningCertificate)
     field(:include_audit_log, :boolean, source: :includeAuditLog)

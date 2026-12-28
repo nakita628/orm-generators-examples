@@ -35,7 +35,7 @@ class WorkoutSet extends Model
         'setIndex' => 'integer',
         'type' => WorkoutSetType::class,
         'types' => AsPrismaList::class . ':' . WorkoutSetType::class,
-        'valuesInt' => AsPrismaList::class . ':int',
+        'valuesInt' => AsPrismaList::class . ':float',
         'valuesSec' => AsPrismaList::class . ':int',
         'units' => AsPrismaList::class . ':' . WorkoutSetUnit::class,
         'completed' => 'boolean',

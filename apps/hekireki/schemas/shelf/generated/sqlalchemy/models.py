@@ -171,7 +171,7 @@ class User(Base):
 
     last_selected_organization: Mapped[Optional["Organization"]] = relationship(foreign_keys="User.last_selected_organization_id", back_populates="users_with_last_selected")
     tier: Mapped["Tier"] = relationship(back_populates="subscribers")
-    assets: Mapped[list["Asset"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
+    assets: Mapped[list["Asset"]] = relationship(foreign_keys="Asset.user_id", cascade="all, delete", passive_deletes=True, back_populates="user")
     categories: Mapped[list["Category"]] = relationship(passive_deletes="all", back_populates="user")
     notes: Mapped[list["Note"]] = relationship(back_populates="user")
     booking_notes: Mapped[list["BookingNote"]] = relationship(back_populates="user")
@@ -191,6 +191,7 @@ class User(Base):
     bookings: Mapped[list["Booking"]] = relationship(foreign_keys="Booking.creator_id", cascade="all, delete", passive_deletes=True, back_populates="creator")
     custodies: Mapped[list["Booking"]] = relationship(foreign_keys="Booking.custodian_user_id", cascade="all, delete", passive_deletes=True, back_populates="custodian_user")
     approved_bookings: Mapped[list["Booking"]] = relationship(foreign_keys="Booking.approved_by_id", back_populates="approved_by")
+    out_of_service_assets: Mapped[list["Asset"]] = relationship(foreign_keys="Asset.out_of_service_by_id", back_populates="out_of_service_by")
     created_kits: Mapped[list["Kit"]] = relationship(passive_deletes="all", back_populates="created_by")
     asset_reminders: Mapped[list["AssetReminder"]] = relationship(passive_deletes="all", back_populates="created_by")
     audits_created: Mapped[list["AuditSession"]] = relationship(passive_deletes="all", back_populates="created_by")
@@ -294,6 +295,10 @@ class Asset(Base):
     available_to_book: Mapped[bool] = mapped_column("availableToBook", default=True, server_default=text("true"))
     sequential_id: Mapped[Optional[str]] = mapped_column("sequentialId")
     archived_at: Mapped[Optional[datetime]] = mapped_column("archivedAt", UtcDateTimeTz(precision=3))
+    out_of_service_at: Mapped[Optional[datetime]] = mapped_column("outOfServiceAt", UtcDateTimeTz(precision=3))
+    out_of_service_reason: Mapped[Optional[str]] = mapped_column("outOfServiceReason")
+    out_of_service_until: Mapped[Optional[date]] = mapped_column("outOfServiceUntil", Date)
+    out_of_service_by_id: Mapped[Optional[str]] = mapped_column("outOfServiceById", ForeignKey("User.id", ondelete="SET NULL", onupdate="CASCADE", name="Asset_outOfServiceById_fkey"))
     type: Mapped[str] = mapped_column(Enum("INDIVIDUAL", "QUANTITY_TRACKED", name="AssetType"), default="INDIVIDUAL", server_default=text("'INDIVIDUAL'"))
     asset_model_id: Mapped[Optional[str]] = mapped_column("assetModelId", ForeignKey("AssetModel.id", ondelete="SET NULL", onupdate="CASCADE", name="Asset_assetModelId_fkey"))
     quantity: Mapped[Optional[int]]
@@ -316,6 +321,7 @@ class Asset(Base):
         Index("Asset_organizationId_compound_idx", "organizationId", "title", "status", "availableToBook"),
         Index("Asset_status_organizationId_idx", "status", "organizationId"),
         Index("Asset_organizationId_archivedAt_idx", "organizationId", "archivedAt"),
+        Index("Asset_organizationId_outOfServiceAt_idx", "organizationId", "outOfServiceAt"),
         Index("Asset_createdAt_organizationId_idx", "createdAt", "organizationId"),
         Index("Asset_organizationId_createdAt_id_idx", "organizationId", literal_column("\"createdAt\"").desc(), "id"),
         Index("Asset_valuation_organizationId_idx", "value", "organizationId"),
@@ -323,11 +329,13 @@ class Asset(Base):
         Index("Asset_assetModelId_organizationId_idx", "assetModelId", "organizationId"),
         Index("Asset_sequentialId_idx", "sequentialId"),
         Index("Asset_userId_idx", "userId"),
+        Index("Asset_outOfServiceById_idx", "outOfServiceById"),
         Index("Asset_organizationId_sequentialId_key", "organizationId", "sequentialId", unique=True),
     )
 
+    out_of_service_by: Mapped[Optional["User"]] = relationship(foreign_keys="Asset.out_of_service_by_id", back_populates="out_of_service_assets")
     asset_model: Mapped[Optional["AssetModel"]] = relationship(back_populates="assets")
-    user: Mapped["User"] = relationship(back_populates="assets")
+    user: Mapped["User"] = relationship(foreign_keys="Asset.user_id", back_populates="assets")
     organization: Mapped["Organization"] = relationship(back_populates="assets")
     category: Mapped[Optional["Category"]] = relationship(back_populates="assets")
     preferred_barcode: Mapped[Optional["Barcode"]] = relationship(foreign_keys="Asset.preferred_barcode_id", back_populates="preferred_by_asset")
@@ -1253,6 +1261,7 @@ class ConsumptionLog(Base):
     booking_id: Mapped[Optional[str]] = mapped_column("bookingId", ForeignKey("Booking.id", ondelete="SET NULL", onupdate="CASCADE", name="ConsumptionLog_bookingId_fkey"))
     custodian_id: Mapped[Optional[str]] = mapped_column("custodianId", ForeignKey("TeamMember.id", ondelete="SET NULL", onupdate="CASCADE", name="ConsumptionLog_custodianId_fkey"))
     booking_asset_id: Mapped[Optional[str]] = mapped_column("bookingAssetId")
+    removed_from_booking_at: Mapped[Optional[datetime]] = mapped_column("removedFromBookingAt")
     location_id: Mapped[Optional[str]] = mapped_column("locationId", ForeignKey("Location.id", ondelete="SET NULL", onupdate="CASCADE", name="ConsumptionLog_locationId_fkey"))
     stock_change: Mapped[Optional[int]] = mapped_column("stockChange")
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
@@ -1293,6 +1302,8 @@ class BookingAsset(Base):
     checked_in_by_id: Mapped[Optional[str]] = mapped_column("checkedInById")
     checked_out_quantity: Mapped[int] = mapped_column("checkedOutQuantity", default=0, server_default=text("0"))
     source_location_id: Mapped[Optional[str]] = mapped_column("sourceLocationId")
+    source_allocation: Mapped[str] = mapped_column("sourceAllocation", Enum("LEGACY", "KIT", "AUTO", "MANUAL", name="BookingSourceAllocation"), default="LEGACY", server_default=text("'LEGACY'"))
+    sources_converted_at: Mapped[Optional[datetime]] = mapped_column("sourcesConvertedAt", UtcDateTimeTz(precision=3))
 
     __table_args__ = (
         Index("BookingAsset_assetId_idx", "assetId"),
@@ -1303,6 +1314,96 @@ class BookingAsset(Base):
 
     booking: Mapped["Booking"] = relationship(back_populates="booking_assets")
     asset: Mapped["Asset"] = relationship(back_populates="booking_assets")
+
+class BookingAssetSource(Base):
+    """*
+    * One source of a converted booking slice: how many of the slice's units are
+    * planned from, out from and released from one source (a location, the
+    * unplaced units, an unknown origin, no source yet, or the slice's kit).
+    * Kind rules: `locationId` is set if and only if `kind` is LOCATION. Counters
+    * are never negative and `outQuantity + releasedQuantity <= quantity`.
+    * Derived values: pending = `quantity - releasedQuantity - outQuantity`,
+    * history = `dispatchedTotal - outQuantity` = the shares on this row.
+    * Every column is a plain scalar with no Prisma `@relation`, because one more
+    * relation on `BookingAsset` (its grandparent `Booking` is a hub) or a
+    * back-relation on `Location` / `Organization` pushes the extended client's
+    * generics past TypeScript's recursion limit (TS2321). The migration SQL
+    * creates the foreign keys (`bookingAssetId` CASCADE, `locationId` NO ACTION,
+    * `organizationId` CASCADE), the CHECK constraints and the unique key
+    * `BookingAssetSource_slice_kind_location_key` on
+    * `(bookingAssetId, kind, locationId) NULLS NOT DISTINCT`, which Prisma
+    * cannot express. The foreign keys and the unique key are registered in
+    * `src/protected-indexes.ts`. Prisma does not model CHECK constraints and
+    * its schema diffs leave them alone, so they are not registered.
+    *
+    * Deferred constraint triggers, in raw SQL only (migration
+    * `20261112100100_booking_source_contract`), check the source contract at
+    * commit for every writer of `BookingAsset`, `BookingAssetSource`,
+    * `BookingDispositionShare` and `ConsumptionLog` (checks 1 to 10, listed at
+    * the top of that migration): for example a converted slice's rows sum to
+    * its quantity and its dispatches, and every disposition log of a converted
+    * group is fully shared. A write that breaks one fails the whole
+    * transaction. Read that migration before changing how any of those four
+    * tables is written.
+    """
+
+    __tablename__ = "BookingAssetSource"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    organization_id: Mapped[str] = mapped_column("organizationId")
+    booking_asset_id: Mapped[str] = mapped_column("bookingAssetId")
+    kind: Mapped[str] = mapped_column(Enum("LOCATION", "UNPLACED", "UNKNOWN", "UNASSIGNED", "KIT", name="BookingSourceKind"))
+    location_id: Mapped[Optional[str]] = mapped_column("locationId")
+    quantity: Mapped[int]
+    out_quantity: Mapped[int] = mapped_column("outQuantity", default=0, server_default=text("0"))
+    released_quantity: Mapped[int] = mapped_column("releasedQuantity", default=0, server_default=text("0"))
+    dispatched_total: Mapped[int] = mapped_column("dispatchedTotal", default=0, server_default=text("0"))
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
+
+    __table_args__ = (
+        Index("BookingAssetSource_locationId_idx", "locationId"),
+        Index("BookingAssetSource_organizationId_locationId_idx", "organizationId", "locationId"),
+    )
+
+class BookingDispositionShare(Base):
+    """*
+    * Quantity-level attribution of a disposition log in a converted
+    * (booking, asset) group: `quantity` units of `consumptionLogId` count against
+    * slice `bookingAssetId` and its source row `bookingAssetSourceId`.
+    * Every disposition log of a converted group is fully shared (the shares sum
+    * to the log's quantity). `bookingAssetId` NULL is an orphaned share: its
+    * slice was removed, or at conversion the quantity fitted no slice. It counts
+    * against nobody and is never redistributed. Several rows may carry the same
+    * (log, slice, source) tuple, so there is deliberately no uniqueness on it.
+    * Plain scalar columns with no Prisma `@relation`, for the same TS2321 reason
+    * as `BookingAssetSource`. The migration SQL creates the foreign keys
+    * (`consumptionLogId`, `bookingId`, `assetId`, `organizationId` CASCADE;
+    * `bookingAssetId`, `bookingAssetSourceId` SET NULL) and the `quantity > 0`
+    * CHECK; the foreign keys are registered in `src/protected-indexes.ts`.
+    """
+
+    __tablename__ = "BookingDispositionShare"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    organization_id: Mapped[str] = mapped_column("organizationId")
+    consumption_log_id: Mapped[str] = mapped_column("consumptionLogId")
+    booking_id: Mapped[str] = mapped_column("bookingId")
+    asset_id: Mapped[str] = mapped_column("assetId")
+    booking_asset_id: Mapped[Optional[str]] = mapped_column("bookingAssetId")
+    booking_asset_source_id: Mapped[Optional[str]] = mapped_column("bookingAssetSourceId")
+    quantity: Mapped[int]
+    origin: Mapped[str] = mapped_column(Enum("SEEDED", "RECORDED", "OVERFLOW", name="DispositionShareOrigin"))
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("BookingDispositionShare_consumptionLogId_idx", "consumptionLogId"),
+        Index("BookingDispositionShare_bookingAssetSourceId_idx", "bookingAssetSourceId"),
+        Index("BookingDispositionShare_bookingAssetId_idx", "bookingAssetId"),
+        Index("BookingDispositionShare_bookingId_assetId_idx", "bookingId", "assetId"),
+        Index("BookingDispositionShare_assetId_idx", "assetId"),
+        Index("BookingDispositionShare_organizationId_idx", "organizationId"),
+    )
 
 class Booking(Base):
     __tablename__ = "Booking"
@@ -2075,7 +2176,7 @@ class ActivityEvent(Base):
     occurred_at: Mapped[datetime] = mapped_column("occurredAt", UtcDateTimeTz(precision=3), default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     actor_user_id: Mapped[Optional[str]] = mapped_column("actorUserId")
     actor_snapshot: Mapped[Optional[dict[str, Any]]] = mapped_column("actorSnapshot", JSONB(none_as_null=True))
-    action: Mapped[str] = mapped_column(Enum("ASSET_CREATED", "ASSET_NAME_CHANGED", "ASSET_DESCRIPTION_CHANGED", "ASSET_CATEGORY_CHANGED", "ASSET_MODEL_CHANGED", "ASSET_KIT_CHANGED", "ASSET_LOCATION_CHANGED", "ASSET_TAGS_CHANGED", "ASSET_STATUS_CHANGED", "ASSET_VALUATION_CHANGED", "ASSET_QUANTITY_CHANGED", "ASSET_MIN_QUANTITY_CHANGED", "ASSET_CUSTOM_FIELD_CHANGED", "ASSET_PREFERRED_BARCODE_CHANGED", "ASSET_AVAILABLE_TO_BOOK_CHANGED", "ASSET_ARCHIVED", "ASSET_UNARCHIVED", "ASSET_DELETED", "ASSET_PROBLEM_REPORTED", "ASSET_PROBLEM_RESOLVED", "ASSET_PROBLEM_REOPENED", "CUSTODY_ASSIGNED", "CUSTODY_RELEASED", "BOOKING_CREATED", "BOOKING_STATUS_CHANGED", "BOOKING_DATES_CHANGED", "BOOKING_ASSETS_ADDED", "BOOKING_ASSETS_REMOVED", "BOOKING_CHECKED_OUT", "BOOKING_CHECKED_IN", "BOOKING_PARTIAL_CHECKIN", "BOOKING_PARTIAL_CHECKOUT", "BOOKING_CANCELLED", "BOOKING_ARCHIVED", "BOOKING_APPROVED", "BOOKING_MODEL_REQUESTED", "BOOKING_MODEL_REQUEST_CHANGED", "BOOKING_MODEL_REQUEST_REMOVED", "BOOKING_MODEL_REQUEST_FULFILLED", "AUDIT_CREATED", "AUDIT_STARTED", "AUDIT_ASSETS_ADDED", "AUDIT_ASSETS_REMOVED", "AUDIT_ASSET_SCANNED", "AUDIT_ASSET_SCAN_REMOVED", "AUDIT_DUE_DATE_CHANGED", "AUDIT_ASSIGNEE_ADDED", "AUDIT_ASSIGNEE_REMOVED", "AUDIT_UPDATED", "AUDIT_COMPLETED", "AUDIT_CANCELLED", "AUDIT_ARCHIVED", "LOCATION_CREATED", "LOCATION_UPDATED", "KIT_CREATED", "KIT_UPDATED", "ORGANIZATION_QR_ID_DISPLAY_PREFERENCE_CHANGED", name="ActivityAction"))
+    action: Mapped[str] = mapped_column(Enum("ASSET_CREATED", "ASSET_NAME_CHANGED", "ASSET_DESCRIPTION_CHANGED", "ASSET_CATEGORY_CHANGED", "ASSET_MODEL_CHANGED", "ASSET_KIT_CHANGED", "ASSET_LOCATION_CHANGED", "ASSET_TAGS_CHANGED", "ASSET_STATUS_CHANGED", "ASSET_VALUATION_CHANGED", "ASSET_QUANTITY_CHANGED", "ASSET_MIN_QUANTITY_CHANGED", "ASSET_CUSTOM_FIELD_CHANGED", "ASSET_PREFERRED_BARCODE_CHANGED", "ASSET_AVAILABLE_TO_BOOK_CHANGED", "ASSET_ARCHIVED", "ASSET_UNARCHIVED", "ASSET_OUT_OF_SERVICE", "ASSET_BACK_IN_SERVICE", "ASSET_DELETED", "ASSET_PROBLEM_REPORTED", "ASSET_PROBLEM_RESOLVED", "ASSET_PROBLEM_REOPENED", "CUSTODY_ASSIGNED", "CUSTODY_RELEASED", "BOOKING_CREATED", "BOOKING_STATUS_CHANGED", "BOOKING_DATES_CHANGED", "BOOKING_ASSETS_ADDED", "BOOKING_ASSETS_REMOVED", "BOOKING_CHECKED_OUT", "BOOKING_CHECKED_IN", "BOOKING_PARTIAL_CHECKIN", "BOOKING_PARTIAL_CHECKOUT", "BOOKING_CANCELLED", "BOOKING_ARCHIVED", "BOOKING_ASSET_SOURCES_CHANGED", "BOOKING_APPROVED", "BOOKING_MODEL_REQUESTED", "BOOKING_MODEL_REQUEST_CHANGED", "BOOKING_MODEL_REQUEST_REMOVED", "BOOKING_MODEL_REQUEST_FULFILLED", "AUDIT_CREATED", "AUDIT_STARTED", "AUDIT_ASSETS_ADDED", "AUDIT_ASSETS_REMOVED", "AUDIT_ASSET_SCANNED", "AUDIT_ASSET_SCAN_REMOVED", "AUDIT_DUE_DATE_CHANGED", "AUDIT_ASSIGNEE_ADDED", "AUDIT_ASSIGNEE_REMOVED", "AUDIT_UPDATED", "AUDIT_COMPLETED", "AUDIT_CANCELLED", "AUDIT_ARCHIVED", "LOCATION_CREATED", "LOCATION_UPDATED", "KIT_CREATED", "KIT_UPDATED", "ORGANIZATION_QR_ID_DISPLAY_PREFERENCE_CHANGED", name="ActivityAction"))
     entity_type: Mapped[str] = mapped_column("entityType", Enum("ASSET", "BOOKING", "AUDIT", "KIT", "LOCATION", "TEAM_MEMBER", "CUSTODY", "USER", "ORGANIZATION", name="ActivityEntity"))
     entity_id: Mapped[str] = mapped_column("entityId")
     asset_id: Mapped[Optional[str]] = mapped_column("assetId")

@@ -89,6 +89,8 @@ pub struct Model {
     pub archive_as_readable: bool,
     #[sea_orm(column_name = "archiveAsWaybackMachine", default_value = false)]
     pub archive_as_wayback_machine: bool,
+    #[sea_orm(column_name = "hideCookieBannersAndAds", default_value = true)]
+    pub hide_cookie_banners_and_ads: bool,
     #[sea_orm(column_name = "referredBy", column_type = "Text")]
     pub referred_by: Option<String>,
     #[sea_orm(column_name = "lastPickedAt", column_type = "custom(\"timestamp(3)\")")]
@@ -101,13 +103,6 @@ pub struct Model {
     pub trial_end_email_sent: bool,
     #[sea_orm(column_name = "sessionVersion", default_value = 0)]
     pub session_version: i32,
-    #[sea_orm(column_name = "passwordRetries", default_value = 0)]
-    pub password_retries: i32,
-    #[sea_orm(
-        column_name = "passwordRetryAt",
-        column_type = "custom(\"timestamp(3)\")"
-    )]
-    pub password_retry_at: Option<DateTime>,
     #[sea_orm(
         column_name = "createdAt",
         column_type = "custom(\"timestamp(3)\")",
@@ -135,6 +130,8 @@ pub enum Relation {
     ParentSubscription,
     #[sea_orm(has_many = "super::account::Entity")]
     Accounts,
+    #[sea_orm(has_many = "super::session::Entity")]
+    Sessions,
     #[sea_orm(
         has_many = "super::collection::Entity",
         from = "Column::Id",
@@ -176,6 +173,12 @@ impl Related<super::subscription::Entity> for Entity {
 impl Related<super::account::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Accounts.def()
+    }
+}
+
+impl Related<super::session::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Sessions.def()
     }
 }
 

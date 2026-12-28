@@ -1,8 +1,12 @@
+# evaluatorLabel:: The deploy label the evaluator runs at; null runs its latest version (ADR-285).
+# variables:: Which part of the call each evaluator variable reads: { name: "input" | "output" }.
+# usesMonitor:: Whether the evaluator's AS_GUARDRAIL monitor says what runs, as for every row before ADR-285.
 class GatewayGuardrail < ApplicationRecord
   self.table_name = "GatewayGuardrail"
   self.implicit_order_column = "createdAt"
 
   attribute :id, default: -> { Nanoid.generate }
+  attribute :usesMonitor, default: true
   alias_attribute :created_at, :createdAt
   alias_attribute :updated_at, :updatedAt
 

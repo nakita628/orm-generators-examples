@@ -496,6 +496,7 @@ erDiagram
         string membershipStamp "A new generation for each membership lifetime. Stamped USER grant facts must match the current active membership before they can be projected; removing and rejoining therefore cannot revive a delayed old attach."
         datetime fullSeatSince "When this membership started holding the full seat it holds now; null means createdAt. Anchors the 30-day seat hold (specs/licensing/seat-rotation.feature)."
         datetime seatPendingSince "Set when admission wrote this membership disabled because no seat was free: the person is waiting for one. Cleared when the membership is enabled."
+        boolean seatPendingLite "Set with seatPendingSince for a directory arrival the organization lands on a Lite Member seat: they wait for a Lite seat, so a freed full seat never admits them."
     }
     SeatHold {
         string id PK
@@ -527,16 +528,46 @@ erDiagram
         datetime createdAt
         datetime updatedAt
     }
+    OverseerAccessRequest {
+        string organizationId PK
+        string requestedByUserId
+        string reason
+        datetime requestedAt
+        datetime staffNotifiedAt "When LangWatch staff were told; null while they were not."
+    }
     OrganizationSeatLease {
         string organizationId PK
         string holder "Random per hold, so a release deletes only its own lease."
         datetime expiresAt
         datetime createdAt
     }
+    ClickHouseServerMove {
+        string organizationId PK
+        string label "The label of the staged route the organization moves to or back from."
+        int number "Grows with every change, so a process reports exactly the state it follows."
+        string phase "open | held"
+        datetime heldSince "When the hold began, and when any reader opens it again unless its driver renews it."
+        datetime heldUntil
+        string writeDatabase "The database of aliases its writes go through; null while no move is prepared."
+        string writeRole "On a managed server, which has no alias tables: the role its writes name instead."
+        string returnRole "The role its writes name once a hold ran out, while the user's default role is closed."
+        string direction "out | back: the way `copiedSince` was copied, kept when a move is undone; null once switched."
+        string note "Why the state last changed, for the operator who reads it."
+        datetime copiedSince "Every row written before this is on the other server; null until a full copy ended."
+        datetime createdAt
+        datetime updatedAt
+    }
+    ClickHouseServerMoveReport {
+        string organizationId PK
+        string processId PK "The process id of the serving roster: `<host>:<pid>:<role>`."
+        int number
+        int earlierWrites "Writes that started under an earlier number and still run."
+        datetime reportedAt
+    }
     OrganizationAccessNotice {
         string id PK
         string organizationId UK
-        string kind UK "seat_request | idp_refused"
+        string kind UK "seat_request | idp_refused | team_access"
         string email UK
         string name
         string idp
@@ -544,6 +575,9 @@ erDiagram
         boolean idpRefused "Whether the seat request it announces was also refused by the identity provider."
         datetime createdAt
         datetime mailedAt "Set once the notice was handed to the mailer; null if a send never started."
+        datetime deliveredAt "Set once the mail reached its recipients; a set mailedAt without it is a send in flight."
+        string projectSlug "The project link a team access ask named, null when it named none."
+        string[] mailedToUserIds "Recipients this notice's mail already reached, so a retry mails only the rest."
     }
     Team {
         string id PK
@@ -593,6 +627,7 @@ erDiagram
         string ssoProvider
         string domainJoin "How colleagues on a matching domain get in (D12, ADR-117): `off` (invisible to them entirely) | `request` (they ask, an admin approves) | `auto` (a verified colleague walks straight in).  `request` is the default for a self-serve organization; `auto` is never a default and never inferred - an administrator turns it on, names the domain in `joinDomains` while doing it, and the licence gate holds that value while letting `request` through."
         organizationuserrole joinerRole "The organisation role handed to a person admitted without an invitation: a self-service domain join (`domainJoin`) or an SSO-admitted login. `MEMBER` (default, a Full seat) or `DEVELOPER` (ADR-171). Set on the organisation settings page only; the join flow never asks, and an invitation always names its own role."
+        string directorySeat "The seat a SCIM create or a first single sign-on lands on while one is free: `FULL` (default, a full member seat) or `LITE` (a Lite Member seat, an admin promotes later). A Developer joiner seat and a directory group asserting the admin role are unaffected."
         string[] joinDomains "The domains an administrator NAMED when turning automatic joining on. Empty means automatic joining admits nobody whatever `domainJoin` says - which is what keeps a setting left on from admitting a domain nobody ever agreed to."
         boolean presenceEnabled
         boolean traceSharingEnabled "Org-level trace-sharing kill switch. Off = trace share links cannot be created in ANY project of this org, and existing links stop resolving — the org toggle is the global switch, the per-project `Project.traceSharingEnabled` scopes the kill to a single project (mirrors `presenceEnabled`). Effective sharing = org AND project. ADR-039."
@@ -611,6 +646,8 @@ erDiagram
         string instantEvalsEnabledByUserId "The member who switched them on, so the audit trail names a person and not just a moment."
         datetime piiRedactionModelAcceptedAt "When an organization admin accepted the PII Redaction Model's price, the organization's consent to be billed for it on LangWatch Cloud (ADR-201 decision 15). Null until then: Strict stays on the rule-based detector, unbilled, and billing counts no PII redaction spend from before it."
         string piiRedactionModelAcceptedByUserId "The admin who accepted it, so the record names a person."
+        datetime piiChecksPriceAcceptedAt "When an organization admin accepted the PII price for checks alone, or LangWatch staff set it: PII evaluators, guardrails and /v1/pii (ADR-201 decision 15). Traces keep waiting for the acceptance above. Billing counts from the earlier one."
+        string piiChecksPriceAcceptedByUserId "The admin who accepted it. Null beside a date: LangWatch staff set the charge, and can take it away until an admin accepts."
         datetime connectLastSyncAt "When the last license sync succeeded."
         string connectLastSyncError "The code of the failure the last sync ended on, cleared on the next success. Settings, Connect renders the copy for it."
     }
@@ -747,6 +784,7 @@ erDiagram
         string hashedToken UK "UNIQUE, and that is a tenancy boundary rather than tidiness.  The lookup that turns a bearer token into an organization is keyed on this column alone — it has to be, since the token is the only thing the caller presents. While every token was 32 random bytes a collision was impossible and the missing constraint cost nothing. An administrator may now supply a value they already hold, so two organizations CAN choose the same string, and without this the lookup would answer with whichever row the planner reached first: one customer's directory provisioning and deleting another customer's people."
         string hashScheme "How `hashedToken` was derived, so the two schemes can coexist while tokens minted under the old one are still in use.  `sha256` is a bare digest, which is correct for 32 random bytes and wrong for a value a person chose — a database dump of those is a wordlist away from live credentials. `hmac-sha256` is keyed on the deployment's own secret, so a dump on its own is inert. Every new row is the latter."
         string description
+        string mintedByApiKeyId "The API key that minted this token, null when a person minted it. A key never braids (ADR-201 §2), so a token it minted never adds anyone to a group that confers braids:manage. No relation: a revoked key leaves its token's ceiling as it was."
         datetime createdAt
         datetime lastUsedAt
     }
@@ -927,9 +965,118 @@ erDiagram
         datetime updatedAt
         datetime autoPausedAt
         string autoPausedReason
+        string autoPausedCause
         string evaluatorLabel
         string createdById
         string updatedById
+        string query
+        json endRule
+        json schedule
+        float dailyCapUsd
+        datetime cappedUntil
+        json matchPlan
+        boolean systemCreated
+        datetime batchStartsAt
+        datetime evaluatorSince
+        datetime piiEnabledAt
+        datetime piiPriceConfirmedAt
+        boolean preconditionsAfterQuery
+    }
+    OnlineEvaluationBatchWindow {
+        string id PK
+        string projectId UK
+        string monitorId UK
+        datetime periodStart
+        datetime periodEnd UK
+        string status "running, judged, capped, limited, failed or crashed"
+        int matched
+        int sent
+        string error
+        datetime startedAt
+        datetime finishedAt
+        datetime reportedAt "When the batch clock recorded that the window's results settled (ADR-263)"
+        datetime lateReadAt "Its late traces are judged up to this time (ADR-261); null on an older release's window"
+        string[] lateItems "The late traces, or their conversations, that matched and sent already count (ADR-261)"
+        string lateAfterTraceId "The last trace a full read of its late traces reached, and when the read began (ADR-261)"
+        datetime lateSinceAt
+        boolean byConversation "Whether its items are conversations; null on an older release's window: traces"
+    }
+    EvaluationReviewBatch {
+        string id PK
+        string projectId
+        string monitorId
+        int evaluatorVersion "The evaluator version every result in the batch was judged with; null when it has none"
+        json items "[{ evaluationId, traceId, passed, score, label }]"
+        json reviews "By evaluation id: { outcome, userId, annotationId, at }"
+        string createdById
+        datetime createdAt
+        datetime closedAt
+        string openMonitorId UK "The monitor's id while the batch is open and null after, so only one is open at a time"
+    }
+    EvaluationReviewCheck {
+        string id PK
+        string projectId
+        string monitorId UK
+        string kind UK "thumbs | rejudge"
+        string day UK "The UTC day it ran, YYYY-MM-DD"
+        int evaluatorVersion "The evaluator version it checked; null when the evaluation has none"
+        int compared
+        int agreed
+        string note "Why judging again ended early: budget | errors | no_model | no_results"
+        datetime createdAt
+    }
+    EvaluationAuditResult {
+        string id PK
+        string projectId UK
+        string monitorId
+        string evaluationId UK "The stored result that was judged again"
+        string traceId
+        int evaluatorVersion
+        string model
+        string day "The UTC day it was judged again, YYYY-MM-DD"
+        string agreement "agrees | differs | not_compared"
+        boolean passed
+        string label
+        string error
+        float costUsd
+        datetime createdAt
+    }
+    EvaluationAuditSwitch {
+        string monitorId PK
+        string projectId
+        string enabledById
+        datetime enabledAt
+    }
+    OnlineEvaluationBackfill {
+        string id PK
+        string projectId
+        string monitorId
+        string runningMonitorId UK "The evaluation while the backfill runs, null once it ended: one runs per evaluation at a time"
+        int evaluatorVersion "The evaluator version that judges, null for an evaluation with no saved evaluator"
+        datetime monitorRevision "The evaluation's updatedAt when the backfill started; an edit since stops it"
+        datetime fromAt
+        datetime toAt
+        string status "running, done or stopped"
+        string stopReason "user, amount, budget, changed, errors, limit, not_enabled, off, removed or stalled"
+        string stopDetail "The budget that stopped it by name, or the last error after 50 in a row"
+        datetime cursorAt "The last trace read, newest first; null before the first page"
+        string cursorTraceId
+        boolean readAll "Every page was read; it ends once the sent traces settled"
+        int expected "How many traces the preview said it would judge"
+        int checked
+        int matched
+        int alreadyJudged
+        int sent
+        int judged
+        int skipped
+        int failed
+        int errorStreak
+        float spentUsd
+        float limitUsd "The most it spends; null only for an evaluation that pays no judge"
+        string createdById
+        datetime createdAt
+        datetime progressedAt "When a page was read or a trace settled last"
+        datetime finishedAt
     }
     Cost {
         string id PK
@@ -954,6 +1101,27 @@ erDiagram
         float p95Distance
         boolean automaticallyGenerated
         string lastEventId "The `topics_recorded` event that recorded this topic (its id in the event log). Null means the row predates event ownership and has not been seeded onto the stream yet; the projection sets it on every row it writes."
+        datetime createdAt
+        datetime updatedAt
+    }
+    EvaluationTopic {
+        string id PK
+        string projectId
+        string monitorId
+        string name
+        json centroid
+        float p95Distance
+        string embeddingsModel
+        datetime createdAt
+    }
+    TopicDefaultEvaluation {
+        string projectId PK
+        string evaluatorId
+        string monitorId "The move's derived online evaluation id, written with the row; null once the move finished without one."
+        boolean monitorCreated "Whether the move created its online evaluation; it creates it only while this is false."
+        string backfillAfter "The backfill's window and last sent trace, `<since>..<before>|<ts>:<traceId>`; saved as `<since>..<before>|` when the evaluation is marked created, before the first page."
+        datetime movedAt
+        int version "Bumped by every write; a write lands only on the version its pass last read (ADR-266)."
         datetime createdAt
         datetime updatedAt
     }
@@ -1045,6 +1213,16 @@ erDiagram
         datetime createdAt
         datetime updatedAt
     }
+    DashboardSidebarPlacement {
+        string id PK
+        string userId UK
+        string organizationId UK
+        string homeProduct UK "The sidebar the placement is in: llm-ops or me (Coding agents)."
+        string dashboardId UK
+        string placement "#quot;added#quot; lists the board there for the member; #quot;removed#quot; leaves it out. The last write wins."
+        datetime createdAt
+        datetime updatedAt
+    }
     DashboardsV2 {
         string id PK
         string projectId "The project that owns the board; only there can it be edited."
@@ -1056,6 +1234,7 @@ erDiagram
         string homeProduct "The product whose sidebar lists it: llm-ops, me, gateway or governance (ADR-002, decision 8). Every board made before homes existed is llm-ops."
         string myDashboardOfUserId "The member whose own My dashboard this is, whatever it is named; null on every other board. Rows made before the column are filled by dashboard:mark-my-dashboards."
         json excludedOrigins "Deprecated: unused since each widget query names its own sources (dashboards-v2 AC200, 2026-10-28); dropped in a later migration, once no serving release reads it."
+        json dataFrom "Where every widget reads (ADR-003, decision 5): a project, a member's coding agents, Gateway or Governance, as JSON; null on a board whose Data from was never picked."
         datetime createdAt
         datetime updatedAt
     }
@@ -1103,6 +1282,11 @@ erDiagram
         json replayContext "The values in force when it was filed: `{ period, parameters }`."
         string ownerUserId "Whose insight it is: the one person who reads it. NULL on a row folded before the column existed, which is owned by whoever filed it (`filedByUserId`)."
         string findingKey "The stable key a daily run matches a repeated finding by, so it renews the insight and files no twin. NULL for an insight saved from a chat and on a row folded before the column existed."
+        json actions "Up to three `{ id, label, prompt }` a run proposed, the primary first. NULL on a row folded before the column existed, which reads as none."
+        json draft "`{ body, header }` the card previews; NULL when there is none."
+        string audience "person | team. A team insight is the project's, read by every reader, and its owner column is NULL; every row folded before the column existed is #quot;person#quot;."
+        json turnSource "`{ kind, ref }` of the Langy turn that filed it; NULL when that turn had none."
+        string turnSourceKey "`turnSource` as one exact-match text (kind, then ref sorted by key), so a lookup by source is an index probe and not a JSON comparison. NULL with `turnSource`."
     }
     InsightReaderProjection {
         string id PK
@@ -1112,6 +1296,11 @@ erDiagram
         float seenAt
         float archivedAt
         float keptAt
+        float postponedUntil "Out of the reader's Inbox until then; NULL when not postponed."
+        float postponedAt "When they postponed it; NULL when not postponed."
+        float actedAt "Their last press or comment on the card: when, action | comment, and the action a press named (NULL for a comment). NULL until they made one."
+        string actionKind
+        string actionId
         float createdAt
         float updatedAt
         float occurredAt
@@ -1131,6 +1320,7 @@ erDiagram
         int hour
         string timezone
         int maxInsights
+        string instructions "The person's writing notes for the run: plain text, at most 500 characters. NULL when they wrote none."
         string lastRunId "The last run that recorded an outcome. NULL until one did."
         float lastRunAt
         string lastRunOutcome "filed | nothing | failed | skipped"
@@ -1138,6 +1328,7 @@ erDiagram
         int lastRunFiled
         int lastRunRenewed "How many insights the run found still true and renewed."
         string lastRunConversationId
+        string conversationId "The Langy conversation a card's actions and comments post into: the first one a settled run named, kept. NULL until a run named one."
         int consecutiveSkips "The scheduled days in a row whose run ended skipped, and the slot of the newest counted."
         float skipStreakSlot
         float createdAt
@@ -1229,12 +1420,18 @@ erDiagram
         json actionParams
         json filters
         string filterQuery
+        string query
+        json matchPlan
+        string monitorId
+        json queryMigration
         float lastRunAt
         datetime createdAt
         datetime updatedAt
         boolean active
         string pausedReason
         datetime pausedAt
+        datetime queryRefusedAt
+        string savedById
         string message
         boolean deleted
         alerttype alertType
@@ -1334,6 +1531,22 @@ erDiagram
         json workbenchState
         int workbenchVersion
     }
+    ExperimentResultFeedback {
+        string id PK
+        string projectId UK
+        string experimentId UK
+        string resultKey UK "#quot;v1:#quot; + sha256 of the output judged; see experiment-result-feedback-key.rules.ts"
+        string runId "The run it was last given in; information only, not part of the identity."
+        int rowIndex "The run's row, not the board's."
+        string targetId
+        string traceId
+        string userId UK "Null once the author is erased."
+        string verdict "#quot;up#quot; or #quot;down#quot;, checked by Zod at the boundary."
+        string comment
+        string category "A short free-text label the author put on the output; checked for length by Zod."
+        datetime createdAt
+        datetime updatedAt
+    }
     ExperimentVersion {
         string id PK
         string experimentId UK
@@ -1365,6 +1578,7 @@ erDiagram
         string anchorKind
         string anchorId
         string anchorPath
+        json correction
     }
     ModelProvider {
         string id PK
@@ -1474,6 +1688,8 @@ erDiagram
         string Title
         langyprojectiontitlesource TitleSource "derived | auto | user — governs auto-title precedence (user is sticky)."
         string Origin "Who started the conversation: `interactive` for the person in the panel, `run` for a module acting for them with nobody at the keyboard. A row folded before the column existed reads as interactive."
+        string ScopeType "The kind of project the conversation belongs to (ADR-232): llm_ops_project, gateway_project, governance_project or personal_project. Null when none was recorded, so the project decides it."
+        string Visibility "team or private (ADR-232). Null on a row folded before the column, which reads as private."
         string Status
         boolean IsShared
         float SharedAt
@@ -1558,6 +1774,7 @@ erDiagram
         string MessageId UK
         string Role
         json Parts
+        string UserId "Who sent the message; null for an answer, an import, or a row from before it was kept."
         string SourceEventId UK
         float OccurredAt
         float AcceptedAt
@@ -1582,6 +1799,8 @@ erDiagram
         string projectId FK
         datetime resolvedAt
         string openIncidentKey UK
+        string groupKey
+        datetime sendPendingAt
         datetime createdAt
         datetime updatedAt
     }
@@ -1789,6 +2008,26 @@ erDiagram
         datetime createdAt
         datetime updatedAt
     }
+    PrivateModelEndpoint {
+        string id PK
+        string organizationId
+        string name
+        string region
+        string[] addresses
+        int port
+        string createdById
+        datetime createdAt
+        datetime updatedAt
+    }
+    PrivateModelEndpointBinding {
+        string id PK
+        string organizationId UK
+        string endpointId
+        string hostname UK
+        string createdById
+        datetime createdAt
+        datetime updatedAt
+    }
     Workflow {
         string id PK
         string projectId FK
@@ -1962,8 +2201,12 @@ erDiagram
         string slug UK
         string type
         json config
+        json engine "How the evaluator judges (evaluatorEngineSchema, ADR-234); null until a write records it."
         string workflowId FK
+        string workflowVersionId "The workflow version a workflow evaluator runs; null runs the published one."
         string copiedFromEvaluatorId FK
+        string templateId "The shipped template this evaluator was made from and its version (ADR-265); never re-synced."
+        int templateVersion
         datetime archivedAt
         datetime createdAt
         datetime updatedAt
@@ -1978,7 +2221,9 @@ erDiagram
         string name
         string type
         json config
+        json engine "The engine this version snapshots (ADR-234); null for versions written before it."
         string workflowId
+        string workflowVersionId "The workflow version this version runs; null runs the published one."
         string commitMessage
         string authorId
         string authorKind "#quot;user#quot;, #quot;api_key#quot; or #quot;system#quot;: who wrote the version when authorId is null."
@@ -2047,6 +2292,7 @@ erDiagram
         string judgeModel
         int traceQuietPeriodMs
         int traceWaitTimeoutMs
+        int maxParallel
         string kind
         json scope
         json fields
@@ -2467,6 +2713,9 @@ erDiagram
         string name
         string description
         string evaluatorId FK
+        string evaluatorLabel "The deploy label the evaluator runs at; null runs its latest version (ADR-285)."
+        json variables "Which part of the call each evaluator variable reads: { name: #quot;input#quot; | #quot;output#quot; }."
+        boolean usesMonitor "Whether the evaluator's AS_GUARDRAIL monitor says what runs, as for every row before ADR-285."
         gatewayguardraildirection direction
         gatewayguardrailfailuremode failureMode
         datetime archivedAt
@@ -3199,6 +3448,88 @@ erDiagram
         datetime createdAt
         datetime notifiedAt "When the admin was emailed; null while the change still waits."
     }
+    CreditPurchase {
+        string id PK
+        string organizationId
+        int amountUsdCents "The credit bought, in US cents, whatever currency the card was charged in."
+        int chargedAmountMinor "What the card was charged before VAT, in the minor unit of `chargedCurrency` (the same number in EUR as in USD)."
+        string chargedCurrency "#quot;USD#quot; or #quot;EUR#quot;."
+        string stripeCheckoutSessionId UK "One purchase per paid checkout: a replayed webhook finds this row."
+        string stripePaymentIntentId
+        string stripeInvoiceId
+        string purchasedByUserId
+        datetime purchasedAt "When our webhook recorded the paid checkout, never Stripe's event time."
+        datetime expiresAt "purchasedAt plus 12 calendar months."
+        string state "#quot;paid#quot;, #quot;disputed#quot;, #quot;kept#quot; (a dispute we won) or #quot;refunded_by_stripe#quot;."
+        datetime disputedAt
+        datetime keptAt
+        datetime refundedAt
+        datetime depletionNoticeSentAt "When #quot;Your credits ran out#quot; went out for this, the newest purchase."
+        datetime createdAt
+        datetime updatedAt
+    }
+    CreditPurchaseDispute {
+        string id PK
+        string organizationId
+        string creditPurchaseId UK
+        string stripePaymentIntentId
+        string stripeDisputeId UK "Stripe's dispute id (dp_...)."
+        datetime disputedAt "When we recorded the chargeback, or the win when its opening was never seen."
+        datetime keptAt "When we recorded the win; null while the dispute stops the credit."
+        datetime createdAt
+        datetime updatedAt
+    }
+    CreditAutoTopUpAgreement {
+        string id PK
+        string organizationId
+        string status "#quot;on#quot;, #quot;paused#quot; (a top-up waits for the cardholder) or #quot;ended#quot;."
+        int amountUsdCents "The credit each top-up adds, in US cents: the purchase's amount."
+        int chargedAmountMinor "What each top-up charges before tax, in the minor unit of `chargedCurrency`."
+        string chargedCurrency
+        int thresholdUsdCents
+        int monthlyLimitUsdCents
+        string stripeCustomerId
+        string stripePaymentMethodId "The card saved at the checkout that turned it on."
+        string cardBrand
+        string cardLast4
+        string termsVersion
+        string termsText "The exact wording shown beside the box and above Pay."
+        string agreedByUserId
+        datetime agreedAt
+        string stripeCheckoutSessionId UK "The paid checkout that turned it on: a replayed webhook finds this row."
+        string inFlightAttemptId "The one top-up charging now, claimed by a conditional write."
+        datetime pausedAt
+        boolean confirmMailPending "The pause's #quot;confirm this payment#quot; email is still to be sent; the sweep sends it again."
+        string limitNoticeMonth "The UTC month (#quot;2026-12#quot;) the #quot;monthly limit reached#quot; email went out for."
+        datetime endedAt
+        string endReason "#quot;turned_off#quot;, #quot;declined#quot;, #quot;not_confirmed#quot;, #quot;not_chargeable#quot;, #quot;disputed#quot;, #quot;refunded#quot; or #quot;replaced#quot;."
+        string endedByUserId
+        datetime createdAt
+        datetime updatedAt
+    }
+    CreditAutoTopUpAttempt {
+        string id PK
+        string agreementId
+        string organizationId
+        int amountUsdCents
+        int chargedAmountMinor
+        string chargedCurrency
+        string status "#quot;claimed#quot; (not yet sent), #quot;charging#quot;, #quot;paid#quot;, #quot;needs_confirmation#quot;, #quot;declined#quot; or #quot;voided#quot;."
+        string stripeInvoiceId UK
+        string confirmUrl "The invoice's page, where the cardholder confirms a payment the bank asked about."
+        string failureCode
+        datetime startedAt
+        datetime settledAt
+        datetime createdAt
+        datetime updatedAt
+    }
+    CreditPaymentFailureNotice {
+        string id PK
+        string organizationId
+        string stripeCheckoutSessionId UK
+        datetime claimedAt "When the email was claimed, just before it was sent."
+        datetime createdAt
+    }
     InstanceIdentity {
         string id PK "Fixed, so this table holds one row. A second insert loses the race on the primary key and re-reads the winner's id."
         string instanceId UK "A random UUID. Carries nothing about the customer."
@@ -3496,6 +3827,28 @@ erDiagram
         datetime settledAt "When an operator or an agent accepted it; null while it waits or when it never waited."
         datetime createdAt
     }
+    SignUpCard {
+        string cardKey PK "A random id, the card's aggregate id in the event log: nothing links it to a person once this row is erased."
+        string inbox UK "The inbox the card is found by (`cardInboxOf`): every alias of one inbox shares it."
+        string email "The first address seen for this inbox."
+        json details "Each event's personal details (address, company and organisation names), by event key."
+        json state "The card lane's fold: verdict, chips, thread lines, applied keys, announcement. Null until then."
+        string verdict "The verdict word, beside the state, for the flood count and the digest."
+        string announcement "null not shown yet, `held` for the flood digest, `digest`, or `card` shown."
+        string[] userIds "Live card: every account linked to its inbox. Tombstone or account marker: the accounts it refuses (ADR-228 v4 bot review)."
+        string[] postedLineKeys "Event keys whose thread line Slack has."
+        string[] scrubbedLineKeys "Line keys of an erased account scrubbed from a live card, for its lane to delete in Slack."
+        int scrubs "Counts scrubs of an erased account: a lane's save from before one fails and is retried."
+        string pendingLineKey "The line being posted when a run stopped; looked up in the thread before it is posted again."
+        string slackChannel
+        string slackTs
+        datetime erasedAt "Set when the person was erased: the row is a tombstone (no address, no details) that stops a late event recreating the card, until the 90-day sweep."
+        datetime announcedAt "When the card last turned shown or held; the flood counts refusals by it."
+        json unsent "Events whose send failed in their request, by event key: the digest run sends them again."
+        json erasedPost "On a tombstone: the message key and attempt time of a post whose id was never saved, so a retried lane can find that message and delete it."
+        datetime createdAt
+        datetime updatedAt
+    }
     PlusAddressDomain {
         string id PK
         string domain UK "Lowercase ASCII, no leading `@` or dot, at least two labels."
@@ -3510,6 +3863,35 @@ erDiagram
         string organizationId PK
         string outcome PK
         int batches
+        datetime updatedAt
+    }
+    PiiRedactionDailyUsage {
+        datetime day PK
+        string organizationId PK
+        string use PK
+        string outcome PK
+        int batches
+        bigint texts
+        bigint characters
+        bigint calls
+        bigint heldTexts
+        bigint heldCalls
+        int oversizedBatches
+        bigint freeCharacters
+        bigint freeCostNanoUsd
+        datetime updatedAt
+    }
+    PiiModelFinancing {
+        string organizationId PK
+        datetime endedAt
+        string endedByUserId
+        boolean keptFree
+        datetime capNoticedMonth
+        bigint checksFreeMonthlyNanoUsd "Staff keep PII checks free up to this much a month at list price; null when not."
+        bigint checksMaximumNanoUsd "The monthly maximum staff set on PII checks; null for the default."
+        datetime checksNoticedMonth "The last maximum notice sent for checks, kept as capNoticedMonth is."
+        bigint checksNoticedMaximumNanoUsd "The maximum that notice named, and whether the checks were paid for; another has its own."
+        boolean checksNoticedCharged
         datetime updatedAt
     }
 ```

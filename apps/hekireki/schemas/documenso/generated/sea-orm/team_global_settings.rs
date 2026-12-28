@@ -19,6 +19,8 @@ pub struct Model {
     pub document_date_format: Option<String>,
     #[sea_orm(column_name = "delegateDocumentOwnership")]
     pub delegate_document_ownership: Option<bool>,
+    #[sea_orm(column_name = "allowDocumentRejection")]
+    pub allow_document_rejection: Option<bool>,
     #[sea_orm(column_name = "includeSenderDetails")]
     pub include_sender_details: Option<bool>,
     #[sea_orm(column_name = "includeSigningCertificate")]

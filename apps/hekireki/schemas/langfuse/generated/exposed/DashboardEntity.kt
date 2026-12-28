@@ -24,6 +24,7 @@ class DashboardEntity(
     var description by DashboardTable.description
     var definition by DashboardTable.definition
     var filters by DashboardTable.filters
+    var defaultDateRange by DashboardTable.defaultDateRange
     val homeDashboardProjects by ProjectEntity optionalReferrersOn ProjectTable.homeDashboardId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {

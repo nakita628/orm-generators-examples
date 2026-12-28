@@ -41,6 +41,7 @@ erDiagram
     LiteLLM_ObjectPermissionTable |o--o{ LiteLLM_ProjectTable : "(object_permission_id) - (object_permission_id)"
     LiteLLM_OrganizationTable |o--o{ LiteLLM_UserTable : "(organization_id) - (organization_id)"
     LiteLLM_ObjectPermissionTable |o--o{ LiteLLM_UserTable : "(object_permission_id) - (object_permission_id)"
+    LiteLLM_UserTable ||--o| LiteLLM_RoleAssignment : "(user_id) - (user_id)"
     LiteLLM_BudgetTable |o--o{ LiteLLM_VerificationToken : "(budget_id) - (budget_id)"
     LiteLLM_OrganizationTable |o--o{ LiteLLM_VerificationToken : "(organization_id) - (organization_id)"
     LiteLLM_ProjectTable |o--o{ LiteLLM_VerificationToken : "(project_id) - (project_id)"
@@ -50,7 +51,6 @@ erDiagram
     LiteLLM_ObjectPermissionTable |o--o{ LiteLLM_EndUserTable : "(object_permission_id) - (object_permission_id)"
     LiteLLM_BudgetTable |o--o{ LiteLLM_ModelAccessGroupBudgetTable : "(budget_id) - (budget_id)"
     LiteLLM_BudgetTable |o--o{ LiteLLM_TagTable : "(budget_id) - (budget_id)"
-    LiteLLM_BudgetTable ||--o{ LiteLLM_BudgetScope : "(budget_id) - (budget_id)"
     LiteLLM_BudgetTable |o--o{ LiteLLM_TeamMembership : "(budget_id) - (budget_id)"
     LiteLLM_UserTable ||--o{ LiteLLM_OrganizationMembership : "(user_id) - (user_id)"
     LiteLLM_OrganizationTable ||--o{ LiteLLM_OrganizationMembership : "(organization_id) - (organization_id)"
@@ -61,9 +61,20 @@ erDiagram
     LiteLLM_ClaudeCodePluginTable ||--o{ LiteLLM_ClaudeCodePluginVersion : "(id) - (plugin_id)"
     LiteLLM_ClaudeCodePluginTable ||--o{ LiteLLM_ClaudeCodePluginDownload : "(id) - (plugin_id)"
     LiteLLM_ClaudeCodePluginTable ||--o| LiteLLM_ClaudeCodePluginUpload : "(name) - (plugin_name)"
+    LiteLLM_UserTable ||--o{ LiteLLM_ArtifactTable : "(user_id) - (user_id)"
+    LiteLLM_TeamTable |o--o{ LiteLLM_ArtifactTable : "(team_id) - (team_id)"
+    LiteLLM_ArtifactTable ||--o{ LiteLLM_ArtifactPageTable : "(artifact_id) - (artifact_id)"
+    LiteLLM_ArtifactTable ||--o{ LiteLLM_ArtifactShareTable : "(artifact_id) - (artifact_id)"
+    LiteLLM_UserTable ||--o{ LiteLLM_ArtifactShareTable : "(user_id) - (user_id)"
+    LiteLLM_ArtifactTable ||--o{ LiteLLM_ArtifactCommentTable : "(artifact_id) - (artifact_id)"
+    LiteLLM_UserTable |o--o{ LiteLLM_ArtifactCommentTable : "(user_id) - (user_id)"
+    LiteLLM_ArtifactCommentTable |o--o{ LiteLLM_ArtifactCommentTable : "(artifact_id) - (artifact_id)"
     LiteLLM_WorkflowRun ||--o{ LiteLLM_WorkflowEvent : "(run_id) - (run_id)"
     LiteLLM_WorkflowRun ||--o{ LiteLLM_WorkflowMessage : "(run_id) - (run_id)"
     LiteLLM_Lens ||--o{ LiteLLM_LensReview : "(id) - (lens_id)"
+    LiteLLM_OrganizationTable ||--o{ LiteLLM_OrganizationBudgetEmail : "(organization_id) - (organization_id)"
+    LiteLLM_ChatUIConversation ||--o{ LiteLLM_ChatUIMessage : "(id) - (conversation_id)"
+    LiteLLM_ResourceDiscoverySource ||--o{ LiteLLM_ResourceDiscoveryInventory : "(source_id) - (source_id)"
     LiteLLM_BudgetTable {
         float rollover_max_budget
         string budget_id PK
@@ -248,6 +259,24 @@ erDiagram
         datetime updated_at
         string updated_by
     }
+    LiteLLM_AgentRevision {
+        string id PK
+        string resource_type UK
+        string resource_id UK
+        string team_id
+        datetime team_created_at
+        string kind
+        int made_from
+        int version UK
+        int restored_from
+        string status
+        string created_by
+        datetime created_at
+        string decided_by
+        datetime decided_at
+        string note
+        string config
+    }
     LiteLLM_AgentIdentity {
         string agent_id PK, FK
         boolean active
@@ -426,6 +455,23 @@ erDiagram
         datetime created_at
         datetime updated_at
     }
+    LiteLLM_Role {
+        string role_id PK
+        string name UK
+        string description
+        string[] permissions
+        int version
+        datetime created_at
+        string created_by
+        datetime updated_at
+        string updated_by
+    }
+    LiteLLM_RoleAssignment {
+        string user_id PK, FK
+        string role_id PK
+        string assigned_by
+        datetime created_at
+    }
     LiteLLM_ObjectPermissionTable {
         string object_permission_id PK
         string[] mcp_servers
@@ -581,6 +627,7 @@ erDiagram
         datetime budget_reset_at
         string[] allowed_cache_controls
         string[] allowed_routes
+        string[] allowed_ips
         string key_type
         string[] policies
         string[] access_group_ids
@@ -652,6 +699,7 @@ erDiagram
         datetime budget_reset_at
         string[] allowed_cache_controls
         string[] allowed_routes
+        string[] allowed_ips
         string key_type
         string[] policies
         string[] access_group_ids
@@ -716,21 +764,8 @@ erDiagram
         datetime last_run_at
         bigint reload_revision
     }
-    LiteLLM_BudgetScope {
-        string scope_id PK
-        string budget_id FK
-        string anchor_type
-        string anchor_id
-        json match
-        string[] group_by
-        datetime created_at
-        string created_by
-        datetime updated_at
-        string updated_by
-    }
     LiteLLM_SpendLogs {
         string request_id PK
-        string ai_tool
         string call_type
         string api_key
         float spend
@@ -1029,8 +1064,6 @@ erDiagram
     LiteLLM_DailyTeamSpend {
         string id PK
         string team_id UK
-        string user_id UK
-        string ai_tool UK
         string date UK
         string api_key UK
         string model UK
@@ -1095,6 +1128,12 @@ erDiagram
         string hostname
         datetime started_at
         datetime last_heartbeat_at
+        string newest_migration
+        datetime newest_migration_stable_since
+    }
+    LiteLLM_DestructiveMigration {
+        string migration_name PK
+        datetime applied_at
     }
     LiteLLM_CronJob {
         string cronjob_id PK
@@ -1184,6 +1223,7 @@ erDiagram
     LiteLLM_GuardrailsTable {
         string guardrail_id PK
         string guardrail_name UK
+        string activated_mounted_class
         json litellm_params
         json guardrail_info
         string team_id
@@ -1202,6 +1242,8 @@ erDiagram
         bigint flagged_count
         float avg_score
         float avg_latency_ms
+        float total_latency_ms
+        bigint latency_count
         datetime created_at
         datetime updated_at
     }
@@ -1507,6 +1549,11 @@ erDiagram
         bytes content
     }
     LiteLLM_MemoryTable {
+        string vector_key
+        string embedding_model
+        float[] embedding
+        string scope
+        string scope_id
         string memory_id PK
         string key UK
         string value
@@ -1517,6 +1564,38 @@ erDiagram
         string created_by
         datetime updated_at
         string updated_by
+    }
+    LiteLLM_ArtifactTable {
+        string artifact_id PK
+        string user_id FK
+        string team_id FK
+        string title
+        string visibility
+        string format
+        string storage_url
+        datetime created_at
+        datetime updated_at
+    }
+    LiteLLM_ArtifactPageTable {
+        string artifact_id PK, FK
+        string content
+    }
+    LiteLLM_ArtifactShareTable {
+        string artifact_id PK, FK
+        string user_id PK, FK
+    }
+    LiteLLM_ArtifactCommentTable {
+        string artifact_id PK, FK
+        string comment_id PK
+        string user_id FK
+        string parent_id FK
+        string body
+        string content_hash
+        int quote_start
+        int quote_end
+        string quote
+        boolean resolved
+        datetime created_at
     }
     LiteLLM_AdaptiveRouterState {
         string router_name PK
@@ -1827,6 +1906,17 @@ erDiagram
         string last_error
         datetime created_at
     }
+    LiteLLM_OrganizationBudgetEmail {
+        string organization_id PK, FK
+        string period PK
+        string percentage PK
+        datetime budget_reset_at
+        float spend
+        float max_budget
+        string[] pending
+        datetime next_attempt_at
+        int attempt
+    }
     LiteLLM_SubscriptionAccountTable {
         string subscription_account_id PK
         string custom_llm_provider UK
@@ -1870,5 +1960,67 @@ erDiagram
         string start_after
         datetime completed_at
         datetime updated_at
+    }
+    LiteLLM_ChatUIConversation {
+        string id PK
+        string owner
+        string title
+        string default_model
+        string a2a_agent_id
+        boolean pinned
+        boolean archived
+        int revision
+        string a2a_context_id
+        string a2a_task_id
+        json active
+        datetime created_at
+        datetime updated_at
+    }
+    LiteLLM_ChatUIMessage {
+        string conversation_id PK, FK
+        int seq PK
+        string id
+        string role
+        json parts
+        json model
+        string a2a_agent_id
+        string status
+        datetime created_at
+    }
+    LiteLLM_ResourceDiscoverySource {
+        string source_id PK
+        string name
+        string credential_name
+        string scope
+        string provider
+        string resource_type
+        string account
+        string project
+        string region
+        string project_number
+        bigint revision
+        bigint inventory_revision
+        int interval_seconds
+        int crashes
+        int failures
+        string state
+        datetime due
+        datetime retry_after
+        string scan_id
+        datetime expires
+        datetime attempted
+        datetime successful_finish
+        string result
+        string error
+    }
+    LiteLLM_ResourceDiscoveryInventory {
+        string source_id PK, FK
+        string resource_type PK
+        string external_id PK
+        string name
+        string version
+        datetime first_seen
+        datetime last_seen
+        datetime missing_since
     }
 ```

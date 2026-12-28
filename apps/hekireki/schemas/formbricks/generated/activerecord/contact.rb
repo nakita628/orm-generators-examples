@@ -19,4 +19,5 @@ class Contact < ApplicationRecord
   has_many :responses, foreign_key: "contactId", inverse_of: :contact, dependent: :destroy
   has_many :contact_attributes, foreign_key: "contactId", inverse_of: :contact, dependent: :destroy
   has_many :displays, foreign_key: "contactId", inverse_of: :contact, dependent: :destroy
+  has_many :survey_invites, foreign_key: "contactId", inverse_of: :contact, dependent: :destroy
 end

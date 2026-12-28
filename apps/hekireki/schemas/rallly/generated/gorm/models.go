@@ -37,6 +37,7 @@ type Subscription struct {
 	APIAddonTier         *string   `gorm:"column:api_addon_tier" json:"api_addon_tier"`
 	APIPollRetainedTier  *string   `gorm:"column:api_poll_retained_tier" json:"api_poll_retained_tier"`
 	APIPollRetainedUntil *DateTime `gorm:"column:api_poll_retained_until;type:timestamp(3)" json:"api_poll_retained_until"`
+	SyncedAt             *DateTime `gorm:"column:synced_at;type:timestamp(3)" json:"synced_at"`
 	User                 *User     `gorm:"belongsTo"`
 	Space                *Space    `gorm:"belongsTo"`
 }
@@ -124,7 +125,7 @@ type Contact struct {
 	SpaceID string `gorm:"column:space_id;uniqueIndex:contacts_space_id_email_key,priority:1;not null" json:"space_id"`
 	Email   string `gorm:"column:email;uniqueIndex:contacts_space_id_email_key,priority:2;not null" json:"email"`
 	Name    string `gorm:"column:name;not null" json:"name"`
-	// How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations
+	// How the contact came to exist (`manual`, `import`, `response`); typed by the feature, not a DB enum, so the vocabulary grows without migrations
 	Source string `gorm:"column:source;not null" json:"source"`
 	// The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them
 	CreatedByID *string              `gorm:"column:created_by_id;index:contacts_created_by_id_idx" json:"created_by_id"`
@@ -332,14 +333,16 @@ type ScheduledEvent struct {
 	UpdatedAt    DateTime       `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
 	Status       string         `gorm:"column:status;index:scheduled_events_space_id_status_start_idx,priority:2;default:'confirmed';not null" json:"status"`
 	// Venue / anchor timezone for in-person or hybrid events. Null means no fixed venue (e.g. remote-only).
-	TimeZone         *string                `gorm:"column:time_zone" json:"time_zone"`
-	Start            DateTime               `gorm:"column:start;index:scheduled_events_space_id_status_start_idx,priority:3;type:timestamp(3);not null" json:"start"`
-	End              DateTime               `gorm:"column:end;type:timestamp(3);not null" json:"end"`
-	AllDay           bool                   `gorm:"column:all_day;default:false;not null" json:"all_day"`
-	DeletedAt        *DateTime              `gorm:"column:deleted_at;type:timestamp(3)" json:"deleted_at"`
-	Sequence         int                    `gorm:"column:sequence;size:32;default:0;not null" json:"sequence"`
-	UID              string                 `gorm:"column:uid;uniqueIndex:scheduled_events_uid_key;not null" json:"uid"`
-	HideAttendees    bool                   `gorm:"column:hide_attendees;default:false;not null" json:"hide_attendees"`
+	TimeZone      *string   `gorm:"column:time_zone" json:"time_zone"`
+	Start         DateTime  `gorm:"column:start;index:scheduled_events_space_id_status_start_idx,priority:3;type:timestamp(3);not null" json:"start"`
+	End           DateTime  `gorm:"column:end;type:timestamp(3);not null" json:"end"`
+	AllDay        bool      `gorm:"column:all_day;default:false;not null" json:"all_day"`
+	DeletedAt     *DateTime `gorm:"column:deleted_at;type:timestamp(3)" json:"deleted_at"`
+	Sequence      int       `gorm:"column:sequence;size:32;default:0;not null" json:"sequence"`
+	UID           string    `gorm:"column:uid;uniqueIndex:scheduled_events_uid_key;not null" json:"uid"`
+	HideAttendees bool      `gorm:"column:hide_attendees;default:false;not null" json:"hide_attendees"`
+	// Whether anyone with the link can register. Closed unless a host opens it, so an event made by finalizing a poll never opens to strangers
+	RegistrationOpen bool                   `gorm:"column:registration_open;default:false;not null" json:"registration_open"`
 	User             *User                  `gorm:"belongsTo"`
 	Space            *Space                 `gorm:"belongsTo"`
 	EventType        *EventType             `gorm:"belongsTo"`
@@ -347,6 +350,7 @@ type ScheduledEvent struct {
 	RescheduledDates []RescheduledEventDate `gorm:"foreignKey:ScheduledEventID;constraint:rescheduled_event_dates_scheduled_event_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Invites          []ScheduledEventInvite `gorm:"foreignKey:ScheduledEventID;constraint:scheduled_event_invites_scheduled_event_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Polls            []Poll                 `gorm:"foreignKey:ScheduledEventID;constraint:polls_scheduled_event_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	CalendarEntry    *CalendarEntry         `gorm:"foreignKey:ScheduledEventID;constraint:calendar_entries_scheduled_event_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (ScheduledEvent) TableName() string {
@@ -368,6 +372,64 @@ func (m *ScheduledEvent) BeforeCreate(tx *gorm.DB) error {
 }
 
 func (*ScheduledEvent) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// The copy of an event in its host's own calendar. The calendar provider
+// invites the guests from it.
+type CalendarEntry struct {
+	ID               string `gorm:"column:id;primaryKey" json:"id"`
+	ScheduledEventID string `gorm:"column:scheduled_event_id;uniqueIndex:calendar_entries_scheduled_event_id_key;not null" json:"scheduled_event_id"`
+	// Whose calendar it is in: the poll owner at booking, not whoever booked
+	UserID   string `gorm:"column:user_id;index:calendar_entries_user_id_idx;not null" json:"user_id"`
+	Provider string `gorm:"column:provider;not null" json:"provider"`
+	// The account rather than the connection, so an account that is disconnected and connected again can still remove the event
+	ProviderAccountID  string `gorm:"column:provider_account_id;not null" json:"provider_account_id"`
+	ProviderCalendarID string `gorm:"column:provider_calendar_id;not null" json:"provider_calendar_id"`
+	// Chosen by Rallly before the request, so a repeated create cannot make a second event
+	ProviderEventID string `gorm:"column:provider_event_id;not null" json:"provider_event_id"`
+	// Anchors a floating time, fixed at booking so the event matches the meeting
+	TimeZone *string `gorm:"column:time_zone" json:"time_zone"`
+	// Where the host opens it. Set once the provider confirmed the event
+	URL    *string `gorm:"column:url" json:"url"`
+	Status string  `gorm:"column:status;index:calendar_entries_status_next_attempt_at_idx,priority:1;default:'pending';not null" json:"status"`
+	// Why it could not be created. Set means the guests got Rallly's invites
+	FailureReason *string `gorm:"column:failure_reason" json:"failure_reason"`
+	// Whether the provider tells the guests when the event is removed
+	NotifyGuests *bool `gorm:"column:notify_guests;default:true;not null" json:"notify_guests"`
+	// Tries at removing it
+	Attempts       int             `gorm:"column:attempts;size:32;default:0;not null" json:"attempts"`
+	NextAttemptAt  *DateTime       `gorm:"column:next_attempt_at;index:calendar_entries_status_next_attempt_at_idx,priority:2;type:timestamp(3)" json:"next_attempt_at"`
+	ClaimedAt      *DateTime       `gorm:"column:claimed_at;type:timestamp(3)" json:"claimed_at"`
+	CreatedAt      DateTime        `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt      DateTime        `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
+	ScheduledEvent *ScheduledEvent `gorm:"belongsTo"`
+	User           *User           `gorm:"belongsTo"`
+}
+
+func (CalendarEntry) TableName() string {
+	return "calendar_entries"
+}
+
+func (m *CalendarEntry) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*CalendarEntry) BeforeUpdate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if !tx.Statement.Changed("UpdatedAt") {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
@@ -401,19 +463,23 @@ func (m *RescheduledEventDate) BeforeCreate(tx *gorm.DB) error {
 }
 
 type ScheduledEventInvite struct {
-	ID               string          `gorm:"column:id;primaryKey" json:"id"`
-	UID              string          `gorm:"column:uid;uniqueIndex:scheduled_event_invites_uid_key;not null" json:"uid"`
-	ScheduledEventID string          `gorm:"column:scheduled_event_id;uniqueIndex:scheduled_event_invites_scheduled_event_id_invitee_email_key,priority:1;not null" json:"scheduled_event_id"`
-	InviteeName      string          `gorm:"column:invitee_name;not null" json:"invitee_name"`
-	InviteeEmail     string          `gorm:"column:invitee_email;uniqueIndex:scheduled_event_invites_scheduled_event_id_invitee_email_key,priority:2;index:scheduled_event_invites_invitee_email_idx;not null" json:"invitee_email"`
-	InviteeID        *string         `gorm:"column:invitee_id;index:scheduled_event_invites_invitee_id_idx" json:"invitee_id"`
-	InviteeTimeZone  *string         `gorm:"column:invitee_time_zone" json:"invitee_time_zone"`
-	InviteeLocale    *string         `gorm:"column:invitee_locale" json:"invitee_locale"`
-	Status           string          `gorm:"column:status;default:'pending';not null" json:"status"`
-	CreatedAt        DateTime        `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
-	UpdatedAt        DateTime        `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
-	ScheduledEvent   *ScheduledEvent `gorm:"belongsTo"`
-	User             *User           `gorm:"foreignKey:InviteeID;belongsTo"`
+	ID  string `gorm:"column:id;primaryKey" json:"id"`
+	UID string `gorm:"column:uid;uniqueIndex:scheduled_event_invites_uid_key;not null" json:"uid"`
+	// Per registration link: grants access to this registration without a session. App minted at creation, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet), never a DB default so a code path that forgets to mint is caught. Rows that predate minting were backfilled with gen_random_uuid() hex
+	Token            string  `gorm:"column:token;uniqueIndex:scheduled_event_invites_token_key;not null" json:"token"`
+	ScheduledEventID string  `gorm:"column:scheduled_event_id;uniqueIndex:scheduled_event_invites_scheduled_event_id_invitee_email_key,priority:1;not null" json:"scheduled_event_id"`
+	InviteeName      string  `gorm:"column:invitee_name;not null" json:"invitee_name"`
+	InviteeEmail     string  `gorm:"column:invitee_email;uniqueIndex:scheduled_event_invites_scheduled_event_id_invitee_email_key,priority:2;index:scheduled_event_invites_invitee_email_idx;not null" json:"invitee_email"`
+	InviteeID        *string `gorm:"column:invitee_id;index:scheduled_event_invites_invitee_id_idx" json:"invitee_id"`
+	InviteeTimeZone  *string `gorm:"column:invitee_time_zone" json:"invitee_time_zone"`
+	InviteeLocale    *string `gorm:"column:invitee_locale" json:"invitee_locale"`
+	// The host chose to invite this person when booking. An event has an invite for every participant with an email, including those the host left out, so only these may be named to other guests or added to a calendar event
+	OnGuestList    bool            `gorm:"column:on_guest_list;default:false;not null" json:"on_guest_list"`
+	Status         string          `gorm:"column:status;default:'pending';not null" json:"status"`
+	CreatedAt      DateTime        `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt      DateTime        `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
+	ScheduledEvent *ScheduledEvent `gorm:"belongsTo"`
+	User           *User           `gorm:"foreignKey:InviteeID;belongsTo"`
 }
 
 func (ScheduledEventInvite) TableName() string {
@@ -786,24 +852,31 @@ type Poll struct {
 	// themselves.
 	Conferencing datatypes.JSON `gorm:"column:conferencing" json:"conferencing"`
 	UserID       *string        `gorm:"column:user_id;index:polls_user_id_idx" json:"user_id"`
+	// Unverified address a guest gave when creating the poll. Whoever logs in
+	// with it can add the poll to their account; never shown or emailed.
+	RecoveryEmail *string `gorm:"column:recovery_email" json:"recovery_email"`
 	// Zone the times were entered in. Null for date polls and legacy floating polls.
 	TimeZone *string `gorm:"column:time_zone" json:"time_zone"`
 	// set: every viewer starts in this zone; null: each viewer's own zone.
 	DisplayTimeZone *string `gorm:"column:display_time_zone" json:"display_time_zone"`
 	// Legacy time polls whose options are wall times stored as UTC; temporary,
 	// dropped once none remain.
-	Floating                bool      `gorm:"column:floating;default:false;not null" json:"floating"`
-	Status                  string    `gorm:"column:status;default:'open';not null" json:"status"`
-	ClosedReason            *string   `gorm:"column:closed_reason" json:"closed_reason"`
-	Kind                    string    `gorm:"column:kind;default:'date';not null" json:"kind"`
-	Deleted                 bool      `gorm:"column:deleted;default:false;not null" json:"deleted"`
-	DeletedAt               *DateTime `gorm:"column:deleted_at;type:timestamp(3)" json:"deleted_at"`
-	EventID                 *string   `gorm:"column:event_id;uniqueIndex:polls_event_id_key" json:"event_id"`
-	ScheduledEventID        *string   `gorm:"column:scheduled_event_id" json:"scheduled_event_id"`
-	HideParticipants        bool      `gorm:"column:hide_participants;default:false;not null" json:"hide_participants"`
-	HideScores              bool      `gorm:"column:hide_scores;default:false;not null" json:"hide_scores"`
-	DisableComments         *bool     `gorm:"column:disable_comments;default:true;not null" json:"disable_comments"`
-	RequireParticipantEmail bool      `gorm:"column:require_participant_email;default:false;not null" json:"require_participant_email"`
+	Floating         bool      `gorm:"column:floating;default:false;not null" json:"floating"`
+	Status           string    `gorm:"column:status;default:'open';not null" json:"status"`
+	ClosedReason     *string   `gorm:"column:closed_reason" json:"closed_reason"`
+	Kind             string    `gorm:"column:kind;default:'date';not null" json:"kind"`
+	Deleted          bool      `gorm:"column:deleted;default:false;not null" json:"deleted"`
+	DeletedAt        *DateTime `gorm:"column:deleted_at;type:timestamp(3)" json:"deleted_at"`
+	EventID          *string   `gorm:"column:event_id;uniqueIndex:polls_event_id_key" json:"event_id"`
+	ScheduledEventID *string   `gorm:"column:scheduled_event_id" json:"scheduled_event_id"`
+	HideParticipants bool      `gorm:"column:hide_participants;default:false;not null" json:"hide_participants"`
+	// Superseded by resultsVisibility and written alongside it until the code
+	// that reads only this column is gone. Always true unless results are
+	// always visible, so read the pair through getResultsVisibility.
+	HideScores              bool   `gorm:"column:hide_scores;default:false;not null" json:"hide_scores"`
+	ResultsVisibility       string `gorm:"column:results_visibility;default:'always';not null" json:"results_visibility"`
+	DisableComments         *bool  `gorm:"column:disable_comments;default:true;not null" json:"disable_comments"`
+	RequireParticipantEmail bool   `gorm:"column:require_participant_email;default:false;not null" json:"require_participant_email"`
 	// Whether participants may cast the tentative "if need be" vote. Positive
 	// flag so a future vote-type expansion adds columns rather than inverting a
 	// negative. Turning it off only blocks new tentative votes; existing ones
@@ -1580,6 +1653,7 @@ type User struct {
 	HostedEventTypes             []EventType                  `gorm:"foreignKey:HostID;constraint:event_types_host_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	HostedSheets                 []Sheet                      `gorm:"foreignKey:HostID;constraint:sheets_host_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	CalendarConnections          []CalendarConnection         `gorm:"foreignKey:UserID;constraint:calendar_connections_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	CalendarEntries              []CalendarEntry              `gorm:"foreignKey:UserID;constraint:calendar_entries_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	ConferencingConnections      []ConferencingConnection     `gorm:"foreignKey:UserID;constraint:conferencing_connections_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Credentials                  []Credential                 `gorm:"foreignKey:UserID;constraint:credentials_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Sessions                     []Session                    `gorm:"foreignKey:UserID;constraint:sessions_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`

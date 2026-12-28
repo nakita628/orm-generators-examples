@@ -2,6 +2,7 @@ pub use super::audit_log::Entity as AuditLog;
 pub use super::configuration_object::Entity as ConfigurationObject;
 pub use super::configuration_object_link::Entity as ConfigurationObjectLink;
 pub use super::connector_package::Entity as ConnectorPackage;
+pub use super::domain_claim::Entity as DomainClaim;
 pub use super::email_log::Entity as EmailLog;
 pub use super::functions_server::Entity as FunctionsServer;
 pub use super::global_props::Entity as GlobalProps;

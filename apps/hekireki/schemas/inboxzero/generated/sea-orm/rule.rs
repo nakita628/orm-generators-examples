@@ -34,6 +34,8 @@ pub struct Model {
     pub organization_rule_id: Option<String>,
     #[sea_orm(column_name = "organizationRuleMemberEnabled")]
     pub organization_rule_member_enabled: Option<bool>,
+    #[sea_orm(column_name = "organizationRuleAdminStopped", default_value = false)]
+    pub organization_rule_admin_stopped: bool,
     #[sea_orm(column_name = "conditionalOperator", default_value = "AND")]
     pub conditional_operator: LogicalOperator,
     #[sea_orm(column_type = "Text")]

@@ -111,4 +111,19 @@ class LiteLLMUserTable extends Model
     {
         return $this->hasMany(LiteLLMInvitationLink::class, 'user_id');
     }
+
+    public function artifacts(): HasMany
+    {
+        return $this->hasMany(LiteLLMArtifactTable::class, 'user_id');
+    }
+
+    public function artifact_shares(): HasMany
+    {
+        return $this->hasMany(LiteLLMArtifactShareTable::class, 'user_id');
+    }
+
+    public function artifact_comments(): HasMany
+    {
+        return $this->hasMany(LiteLLMArtifactCommentTable::class, 'user_id');
+    }
 }

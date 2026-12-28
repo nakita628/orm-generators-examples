@@ -7,6 +7,8 @@ class Chat < ApplicationRecord
   alias_attribute :created_at, :createdAt
   alias_attribute :updated_at, :updatedAt
 
+  validates :teamsThreadId, uniqueness: { allow_nil: true }
+
   belongs_to :email_account, foreign_key: "emailAccountId", inverse_of: :chats
   has_many :messages, class_name: "ChatMessage", foreign_key: "chatId", inverse_of: :chat, dependent: :destroy
   has_many :compactions, class_name: "ChatCompaction", foreign_key: "chatId", inverse_of: :chat, dependent: :destroy

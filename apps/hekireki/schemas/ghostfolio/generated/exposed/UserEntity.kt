@@ -24,6 +24,7 @@ class UserEntity(
     var createdAt by UserTable.createdAt
     var provider by UserTable.provider
     var role by UserTable.role
+    val scratchpad by ScratchpadEntity optionalBackReferencedOn ScratchpadTable.id
     val settings by SettingsEntity optionalBackReferencedOn SettingsTable.id
     val subscriptions by SubscriptionEntity referrersOn SubscriptionTable.userId
     val tags by TagEntity optionalReferrersOn TagTable.userId

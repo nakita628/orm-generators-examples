@@ -20,6 +20,7 @@ defmodule Formbricks.BrandKit do
           favicon_url: String.t() | nil,
           link_preview_image_url: String.t() | nil,
           logo_placement: atom(),
+          email: map() | list() | String.t() | number() | boolean() | nil,
           availability: atom(),
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
@@ -27,6 +28,7 @@ defmodule Formbricks.BrandKit do
           default_for_organization: Formbricks.Organization.t() | nil,
           workspaces: [Formbricks.BrandKitWorkspace.t()],
           surveys: [Formbricks.Survey.t()],
+          creatives: [Formbricks.Creative.t()],
           default_for_workspaces: [Formbricks.Workspace.t()],
           retained_files: [Formbricks.BrandKitRetainedFile.t()]
         }
@@ -49,6 +51,9 @@ defmodule Formbricks.BrandKit do
     field(:link_preview_image_url, :string, source: :linkPreviewImageUrl)
     # Where link surveys show the logo (ENG-7668). Upgraded kits keep today's position, top left.
     field(:logo_placement, Ecto.Enum, values: [:topLeft, :topCenter, :topRight, :card], default: :topLeft, source: :logoPlacement)
+    # The kit's email style (ADR 0099), as `ZBrandKitEmailStyle` in apps/web: only the fields an owner set
+    # (logo, six colors, footer HTML). null or an absent field = follow the kit's survey style.
+    field(:email, Formbricks.PrismaJson)
     # All workspaces, or only the workspaces in `workspaces` (the `McpGrant` pattern).
     field(:availability, Ecto.Enum, values: [:all, :workspaces], default: :all)
     field(:organization_id, :string, source: :organizationId)
@@ -56,6 +61,7 @@ defmodule Formbricks.BrandKit do
     has_one(:default_for_organization, Formbricks.Organization, foreign_key: :default_brand_kit_id, references: :id)
     has_many(:workspaces, Formbricks.BrandKitWorkspace, foreign_key: :brand_kit_id, references: :id)
     has_many(:surveys, Formbricks.Survey, foreign_key: :brand_kit_id, references: :id)
+    has_many(:creatives, Formbricks.Creative, foreign_key: :brand_kit_id, references: :id)
     has_many(:default_for_workspaces, Formbricks.Workspace, foreign_key: :default_brand_kit_id, references: :id)
     has_many(:retained_files, Formbricks.BrandKitRetainedFile, foreign_key: :brand_kit_id, references: :id)
     timestamps(inserted_at_source: :created_at)

@@ -51,6 +51,8 @@ pub struct Model {
     pub api_poll_retained_tier: Option<String>,
     #[sea_orm(column_type = "custom(\"timestamp(3)\")")]
     pub api_poll_retained_until: Option<DateTime>,
+    #[sea_orm(column_type = "custom(\"timestamp(3)\")")]
+    pub synced_at: Option<DateTime>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

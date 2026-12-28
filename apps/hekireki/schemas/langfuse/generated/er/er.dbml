@@ -89,6 +89,14 @@ Enum GatewayGuardrailScope {
   ENTIRE_INPUT_AND_OUTPUT
 }
 
+Enum GatewayGuardrailTarget {
+  LAST_TURN
+  ENTIRE_INPUT
+  OUTPUT
+  TOOL_CALL_ARGUMENTS
+  TOOL_CALL_RESULTS
+}
+
 Enum GatewayGuardrailAssignmentScope {
   ORGANIZATION
   API_KEY
@@ -112,9 +120,45 @@ Enum GatewayReasoningLevel {
   MAX
 }
 
+Enum GatewayPolicyType {
+  MODEL_ACCESS
+  MODEL_RATE_LIMIT
+  MCP_ACCESS
+}
+
+Enum GatewayPolicyAssignmentScope {
+  ORGANIZATION
+  GROUP
+  USER
+  API_KEY
+}
+
+Enum GatewayMcpAuthType {
+  NONE
+  API_KEY_SHARED
+  API_KEY_USER
+  OAUTH_USER
+  OAUTH_CLIENT_CREDENTIALS
+}
+
+Enum GatewayMcpCapability {
+  TOOLS
+  PROMPTS
+  RESOURCES
+}
+
+Enum GatewayMcpServerType {
+  REMOTE
+  VIRTUAL
+}
+
 Enum InAppAgentConversationVisibilityScope {
   PERSONAL
   PROJECT
+}
+
+Enum HaloAutomationTriggerType {
+  SCHEDULE
 }
 
 Enum GroupSource {
@@ -249,6 +293,11 @@ Enum StorageIntegrationAuthType {
   ROLE_ARN
 }
 
+Enum BlobStorageIntegrationScope {
+  PROJECT
+  ORGANIZATION
+}
+
 Enum BlobStorageExportMode {
   FULL_HISTORY
   FROM_TODAY
@@ -359,6 +408,11 @@ Enum SurveyName {
 Enum EncryptionKeyStatus {
   ACTIVE
   DECRYPT_ONLY
+}
+
+Enum report_visibility {
+  PRIVATE
+  PROJECT
 }
 
 Table Account {
@@ -577,6 +631,7 @@ Table gateway_guardrails {
   type GatewayGuardrailType [default: 'REGEX', not null]
   action GatewayGuardrailAction [not null]
   scope GatewayGuardrailScope [default: 'LAST_TURN', not null]
+  targets GatewayGuardrailTarget[] [not null]
   config Json [default: '{}', not null]
   encrypted_credentials String
   external_id String
@@ -601,14 +656,62 @@ Table gateway_guardrail_assignments {
   created_at DateTime [default: `now()`, not null]
 }
 
-Table gateway_model_access_policies {
+Table gateway_policies {
   id String [pk]
   organization_id String [not null]
+  type GatewayPolicyType [not null]
   name String [not null]
-  allowed_models Json [default: '[]', not null]
-  only_priced_models Boolean [default: false, not null]
-  allow_fast_mode Boolean [default: true, not null]
-  max_reasoning_level GatewayReasoningLevel
+  config Json [default: '{}', not null]
+  created_by String
+  created_at DateTime [default: `now()`, not null]
+  updated_at DateTime [default: `now()`, not null]
+
+  indexes {
+    (id, type) [unique]
+    (organization_id, type, name) [unique]
+  }
+}
+
+Table gateway_policy_assignments {
+  id String [pk]
+  policy_id String [not null]
+  policy_type GatewayPolicyType [not null]
+  organization_id String [not null]
+  scope GatewayPolicyAssignmentScope [not null]
+  api_key_id String
+  user_id String
+  group_id String
+  created_at DateTime [default: `now()`, not null]
+}
+
+Table gateway_virtual_models {
+  id String [pk]
+  organization_id String [not null]
+  slug String [not null]
+  steps Json [default: '[]', not null]
+  created_by String
+  created_at DateTime [default: `now()`, not null]
+  updated_at DateTime [default: `now()`, not null]
+
+  indexes {
+    (organization_id, slug) [unique]
+  }
+}
+
+Table gateway_mcp_servers {
+  id String [pk]
+  organization_id String [not null]
+  type GatewayMcpServerType [default: 'REMOTE', not null]
+  name String [not null]
+  url String
+  auth_type GatewayMcpAuthType [default: 'NONE', not null]
+  auth_header_name String
+  auth_header_prefix String
+  oauth_config Json
+  encrypted_credential String
+  disabled_capabilities GatewayMcpCapability[] [not null]
+  instructions String
+  virtual_sources Json
   created_by String
   created_at DateTime [default: `now()`, not null]
   updated_at DateTime [default: `now()`, not null]
@@ -618,15 +721,65 @@ Table gateway_model_access_policies {
   }
 }
 
-Table gateway_model_access_policy_assignments {
+Table gateway_mcp_user_credentials {
   id String [pk]
-  policy_id String [not null]
   organization_id String [not null]
-  scope GatewayModelAccessAssignmentScope [not null]
-  api_key_id String
-  user_id String
-  group_id String
+  server_id String [not null]
+  user_id String [not null]
+  encrypted_credential String [not null]
+  display_secret_key String
+  expires_at DateTime
   created_at DateTime [default: `now()`, not null]
+  updated_at DateTime [default: `now()`, not null]
+
+  indexes {
+    (organization_id, server_id, user_id) [unique]
+  }
+}
+
+Table halo_automations {
+  id String [pk]
+  project_id String [not null]
+  created_by_user_id String
+  name String [not null]
+  instruction String [not null]
+  schedule_cursor DateTime [not null]
+  paused_at DateTime
+  deleted_at DateTime
+  created_at DateTime [default: `now()`, not null]
+  updated_at DateTime [not null]
+}
+
+Table halo_automation_triggers {
+  id String [pk]
+  automation_id String [not null]
+  type HaloAutomationTriggerType [not null]
+  position Int [not null]
+  cron String [not null]
+  time_zone String [not null]
+
+  indexes {
+    (automation_id, type, position) [unique]
+  }
+}
+
+Table halo_automation_runs {
+  id String [pk]
+  automation_id String [not null]
+  occurrence_key String
+  scheduled_at DateTime
+  manually_triggered_by_user_id String
+  instruction String [not null]
+  status String [not null]
+  reason String
+  created_at DateTime [default: `now()`, not null]
+  agent_run_id String
+  agent_run_project_id String
+
+  indexes {
+    (automation_id, occurrence_key) [unique]
+    (agent_run_id, agent_run_project_id) [unique]
+  }
 }
 
 Table in_app_agent_conversations {
@@ -1191,6 +1344,15 @@ Table evaluators {
   block_message String
 }
 
+Table facet_evaluator_output_configs {
+  evaluator_id String [pk]
+  project_id String [not null]
+  clustering Json [default: '{}', not null]
+  display Json [default: '{}', not null]
+  created_at DateTime [default: `now()`, not null]
+  updated_at DateTime [default: `now()`, not null]
+}
+
 Table evaluator_versions {
   id String [pk]
   created_at DateTime [default: `now()`, not null]
@@ -1258,6 +1420,7 @@ Table tracing_readiness_settings {
   created_by String
   updated_by String
   trace_idle_ms Int
+  session_idle_ms Int
 }
 
 Table evaluation_rule_evaluator_assignments {
@@ -1312,18 +1475,22 @@ Table topic_configs {
   updated_at DateTime [default: `now()`, not null]
   created_by String
   updated_by String
-  project_id String [unique, not null]
+  project_id String [unique]
+  organization_id String [unique]
+  max_sampling_rate Float
   enabled Boolean [default: false, not null]
   blocked_at DateTime
   block_reason EvaluatorBlockReason
   block_message String
   summary_llm_api_key_id String
   summary_model String
+  summary_model_params Json
   embedding_llm_api_key_id String
   embedding_model String
   embedding_dimensions Int [default: 1024, not null]
   clustering_llm_api_key_id String
   clustering_model String
+  clustering_model_params Json
 }
 
 Table sso_configs {
@@ -1371,10 +1538,15 @@ Table mixpanel_integrations {
   created_at DateTime [default: `now()`, not null]
   export_source AnalyticsIntegrationExportSource [default: 'TRACES_OBSERVATIONS', not null]
   backfill Boolean [default: true, not null]
+  last_error String
+  last_error_at DateTime
 }
 
 Table blob_storage_integrations {
-  project_id String [pk]
+  id String [pk]
+  scope BlobStorageIntegrationScope [default: 'PROJECT', not null]
+  project_id String [unique]
+  org_id String [unique]
   type BlobStorageIntegrationType [not null]
   bucket_name String [not null]
   prefix String [not null]
@@ -1393,7 +1565,7 @@ Table blob_storage_integrations {
   file_type BlobStorageIntegrationFileType [default: 'CSV', not null]
   export_mode BlobStorageExportMode [default: 'FULL_HISTORY', not null]
   export_start_date DateTime
-  export_source AnalyticsIntegrationExportSource [default: 'TRACES_OBSERVATIONS', not null]
+  export_source AnalyticsIntegrationExportSource
   export_field_groups String[] [not null]
   compressed Boolean [default: true, not null]
   export_tuning Json
@@ -1595,6 +1767,7 @@ Table dashboards {
   description String [not null]
   definition Json [not null]
   filters Json [default: '[]', not null]
+  default_date_range String
 }
 
 Table dashboard_widgets {
@@ -1743,6 +1916,7 @@ Table monitors {
   severity_changed_at DateTime
   no_data Json [not null]
   renotify Json [not null]
+  notify_on_recovery Boolean [default: true, not null]
   status MonitorStatus [default: 'ACTIVE', not null]
   scheduler_batch_id BigInt [not null]
   next_run_at DateTime
@@ -1825,6 +1999,43 @@ Table encryption_keys {
   status EncryptionKeyStatus [default: 'ACTIVE', not null]
 }
 
+Table reports {
+  id String [pk]
+  project_id String [not null]
+  owner_id String
+  visibility report_visibility [default: 'PRIVATE', not null]
+  title String [not null]
+  created_at DateTime [default: `now()`, not null]
+  updated_at DateTime [not null]
+}
+
+Table report_versions {
+  report_id String [not null]
+  version Int [not null]
+  author_id String
+  edited_at DateTime
+  layout Json [default: '{"kind":"default"}', not null]
+
+  indexes {
+    (report_id, version) [pk]
+  }
+}
+
+Table report_version_documents {
+  report_id String [not null]
+  document_id String [not null]
+  report_version Int [not null]
+  title String [not null]
+  properties Json [default: '{}', not null]
+  blocks Json [not null]
+  deleted Boolean [default: false, not null, note: '''Tombstone: if this is the latest row at or before the requested revision,
+omit the document rather than falling back to an older row.''']
+
+  indexes {
+    (report_id, report_version, document_id) [pk]
+  }
+}
+
 Ref Account_user_id_fk: Account.user_id > users.id [delete: cascade]
 
 Ref Session_user_id_fk: Session.user_id > users.id [delete: cascade]
@@ -1887,19 +2098,45 @@ Ref gateway_guardrail_assignments_user_id_fk: gateway_guardrail_assignments.user
 
 Ref gateway_guardrail_assignments_group_id_fk: gateway_guardrail_assignments.group_id > groups.id [delete: cascade]
 
-Ref gateway_model_access_policies_organization_id_fk: gateway_model_access_policies.organization_id > organizations.id [delete: cascade]
+Ref gateway_policies_organization_id_fk: gateway_policies.organization_id > organizations.id [delete: cascade]
 
-Ref gateway_model_access_policies_created_by_fk: gateway_model_access_policies.created_by > users.id [delete: set null]
+Ref gateway_policies_created_by_fk: gateway_policies.created_by > users.id [delete: set null]
 
-Ref gateway_model_access_policy_assignments_policy_id_fk: gateway_model_access_policy_assignments.policy_id > gateway_model_access_policies.id [delete: cascade]
+Ref gateway_policy_assignments_(policy_id, policy_type)_fk: gateway_policy_assignments.(policy_id, policy_type) > gateway_policies.(id, type) [delete: cascade]
 
-Ref gateway_model_access_policy_assignments_organization_id_fk: gateway_model_access_policy_assignments.organization_id > organizations.id [delete: cascade]
+Ref gateway_policy_assignments_organization_id_fk: gateway_policy_assignments.organization_id > organizations.id [delete: cascade]
 
-Ref gateway_model_access_policy_assignments_api_key_id_fk: gateway_model_access_policy_assignments.api_key_id > api_keys.id [delete: cascade]
+Ref gateway_policy_assignments_api_key_id_fk: gateway_policy_assignments.api_key_id > api_keys.id [delete: cascade]
 
-Ref gateway_model_access_policy_assignments_user_id_fk: gateway_model_access_policy_assignments.user_id > users.id [delete: cascade]
+Ref gateway_policy_assignments_user_id_fk: gateway_policy_assignments.user_id > users.id [delete: cascade]
 
-Ref gateway_model_access_policy_assignments_group_id_fk: gateway_model_access_policy_assignments.group_id > groups.id [delete: cascade]
+Ref gateway_policy_assignments_group_id_fk: gateway_policy_assignments.group_id > groups.id [delete: cascade]
+
+Ref gateway_virtual_models_organization_id_fk: gateway_virtual_models.organization_id > organizations.id [delete: cascade]
+
+Ref gateway_virtual_models_created_by_fk: gateway_virtual_models.created_by > users.id [delete: set null]
+
+Ref gateway_mcp_servers_organization_id_fk: gateway_mcp_servers.organization_id > organizations.id [delete: cascade]
+
+Ref gateway_mcp_servers_created_by_fk: gateway_mcp_servers.created_by > users.id [delete: set null]
+
+Ref gateway_mcp_user_credentials_organization_id_fk: gateway_mcp_user_credentials.organization_id > organizations.id [delete: cascade]
+
+Ref gateway_mcp_user_credentials_server_id_fk: gateway_mcp_user_credentials.server_id > gateway_mcp_servers.id [delete: cascade]
+
+Ref gateway_mcp_user_credentials_user_id_fk: gateway_mcp_user_credentials.user_id > users.id [delete: cascade]
+
+Ref halo_automations_project_id_fk: halo_automations.project_id > projects.id [delete: cascade]
+
+Ref halo_automations_created_by_user_id_fk: halo_automations.created_by_user_id > users.id [delete: set null]
+
+Ref halo_automation_triggers_automation_id_fk: halo_automation_triggers.automation_id > halo_automations.id [delete: cascade]
+
+Ref halo_automation_runs_automation_id_fk: halo_automation_runs.automation_id > halo_automations.id [delete: cascade]
+
+Ref halo_automation_runs_manually_triggered_by_user_id_fk: halo_automation_runs.manually_triggered_by_user_id > users.id [delete: set null]
+
+Ref halo_automation_runs_(agent_run_id, agent_run_project_id)_fk: halo_automation_runs.(agent_run_id, agent_run_project_id) - in_app_agent_runs.(id, project_id) [delete: set null]
 
 Ref in_app_agent_conversations_project_id_fk: in_app_agent_conversations.project_id > projects.id [delete: cascade]
 
@@ -2023,6 +2260,10 @@ Ref evaluators_project_id_fk: evaluators.project_id > projects.id [delete: casca
 
 Ref evaluators_created_by_user_id_fk: evaluators.created_by_user_id > users.id [delete: set null]
 
+Ref facet_evaluator_output_configs_evaluator_id_fk: facet_evaluator_output_configs.evaluator_id - evaluators.id [delete: cascade]
+
+Ref facet_evaluator_output_configs_project_id_fk: facet_evaluator_output_configs.project_id > projects.id [delete: cascade]
+
 Ref evaluator_versions_evaluator_id_fk: evaluator_versions.evaluator_id > evaluators.id [delete: cascade]
 
 Ref evaluator_versions_created_by_user_id_fk: evaluator_versions.created_by_user_id > users.id [delete: set null]
@@ -2059,6 +2300,8 @@ Ref topic_configs_updated_by_fk: topic_configs.updated_by > users.id [delete: se
 
 Ref topic_configs_project_id_fk: topic_configs.project_id - projects.id [delete: cascade]
 
+Ref topic_configs_organization_id_fk: topic_configs.organization_id - organizations.id [delete: cascade]
+
 Ref topic_configs_summary_llm_api_key_id_fk: topic_configs.summary_llm_api_key_id > llm_api_keys.id [delete: set null]
 
 Ref topic_configs_embedding_llm_api_key_id_fk: topic_configs.embedding_llm_api_key_id > llm_api_keys.id [delete: set null]
@@ -2072,6 +2315,8 @@ Ref posthog_integrations_project_id_fk: posthog_integrations.project_id > projec
 Ref mixpanel_integrations_project_id_fk: mixpanel_integrations.project_id > projects.id [delete: cascade]
 
 Ref blob_storage_integrations_project_id_fk: blob_storage_integrations.project_id > projects.id [delete: cascade]
+
+Ref blob_storage_integrations_org_id_fk: blob_storage_integrations.org_id - organizations.id [delete: cascade]
 
 Ref external_media_storage_integrations_project_id_fk: external_media_storage_integrations.project_id - projects.id [delete: cascade]
 
@@ -2156,3 +2401,11 @@ Ref cloud_spend_alerts_org_id_fk: cloud_spend_alerts.org_id > organizations.id [
 Ref topic_clustering_runs_project_id_fk: topic_clustering_runs.project_id > projects.id [delete: cascade]
 
 Ref topic_clustering_runs_(facet_id, facet_version)_fk: topic_clustering_runs.(facet_id, facet_version) > evaluator_versions.(evaluator_id, version) [delete: cascade]
+
+Ref reports_project_id_fk: reports.project_id > projects.id [delete: cascade]
+
+Ref reports_owner_id_fk: reports.owner_id > users.id [delete: set null]
+
+Ref report_versions_report_id_fk: report_versions.report_id > reports.id [delete: cascade]
+
+Ref report_version_documents_(report_id, report_version)_fk: report_version_documents.(report_id, report_version) > report_versions.(report_id, version) [delete: cascade]

@@ -39,13 +39,17 @@ class OrganizationEntity(
     val gatewaySpendLimits by GatewaySpendLimitEntity referrersOn GatewaySpendLimitTable.organizationId
     val gatewayGuardrails by GatewayGuardrailEntity referrersOn GatewayGuardrailTable.organizationId
     val gatewayGuardrailAssignments by GatewayGuardrailAssignmentEntity referrersOn GatewayGuardrailAssignmentTable.organizationId
-    val gatewayModelAccessPolicies by GatewayModelAccessPolicyEntity referrersOn GatewayModelAccessPolicyTable.organizationId
-    val gatewayModelAccessPolicyAssignments by GatewayModelAccessPolicyAssignmentEntity referrersOn
-        GatewayModelAccessPolicyAssignmentTable.organizationId
+    val gatewayPolicies by GatewayPolicyEntity referrersOn GatewayPolicyTable.organizationId
+    val gatewayPolicyAssignments by GatewayPolicyAssignmentEntity referrersOn GatewayPolicyAssignmentTable.organizationId
+    val gatewayVirtualModels by GatewayVirtualModelEntity referrersOn GatewayVirtualModelTable.organizationId
+    val gatewayMcpServers by GatewayMcpServerEntity referrersOn GatewayMcpServerTable.organizationId
+    val gatewayMcpUserCredentials by GatewayMcpUserCredentialEntity referrersOn GatewayMcpUserCredentialTable.organizationId
     val organizationLlmApiKeys by LlmApiKeysEntity optionalReferrersOn LlmApiKeysTable.organizationId
+    val topicConfig by TopicConfigEntity optionalBackReferencedOn TopicConfigTable.organizationId
     val models by ModelEntity optionalReferrersOn ModelTable.organizationId
     val roleAssignments by RoleAssignmentEntity referrersOn RoleAssignmentTable.orgId
     val groups by GroupEntity referrersOn GroupTable.orgId
+    val blobStorageIntegration by BlobStorageIntegrationEntity optionalBackReferencedOn BlobStorageIntegrationTable.orgId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

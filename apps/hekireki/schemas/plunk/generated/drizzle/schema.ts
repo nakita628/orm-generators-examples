@@ -1,5 +1,7 @@
 import {
+  bigint,
   boolean,
+  customType,
   foreignKey,
   index,
   integer,
@@ -12,6 +14,10 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
 import { defineRelations, sql } from 'drizzle-orm'
+
+const bytea = customType<{ data: Uint8Array }>({
+  dataType: () => 'bytea',
+})
 
 const utcNow = (() => {
   let now: Date | undefined
@@ -30,6 +36,7 @@ export const projectDisabledReasonEnum = pgEnum('ProjectDisabledReason', [
   'PAYMENT_FAILED',
   'EMAIL_REPUTATION',
   'PHISHING_DETECTED',
+  'COLD_OUTREACH',
   'CARD_VERIFICATION_FAILED',
   'CARD_VERIFICATION_REQUIRED',
   'MANUAL',
@@ -42,9 +49,16 @@ export const cardVerificationStatusEnum = pgEnum('CardVerificationStatus', [
   'FAILED',
 ])
 
-export const mfaFactorTypeEnum = pgEnum('MfaFactorType', ['TOTP'])
+export const apiKeyFormatEnum = pgEnum('ApiKeyFormat', ['LEGACY', 'V1'])
 
-export const authMethodEnum = pgEnum('AuthMethod', ['PASSWORD', 'GOOGLE_OAUTH', 'GITHUB_OAUTH'])
+export const mfaFactorTypeEnum = pgEnum('MfaFactorType', ['TOTP', 'PASSKEY'])
+
+export const authMethodEnum = pgEnum('AuthMethod', [
+  'PASSWORD',
+  'GOOGLE_OAUTH',
+  'GITHUB_OAUTH',
+  'AUTHENTIK_OAUTH',
+])
 
 export const roleEnum = pgEnum('Role', ['OWNER', 'ADMIN', 'MEMBER'])
 
@@ -149,8 +163,8 @@ export const users = pgTable(
 
 /**
  * A second factor a user signs in with. Kept off the User row because UserService caches whole
- * users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be
- * added later as another type with their own columns.
+ * users in Redis, and secrets must not be copied there. One row per factor: at most one
+ * authenticator app, and any number of passkeys.
  */
 export const mfaFactors = pgTable(
   'mfa_factors',
@@ -162,6 +176,11 @@ export const mfaFactors = pgTable(
     type: mfaFactorTypeEnum('type').notNull(),
     secret: text('secret'),
     lastUsedStep: integer('lastUsedStep'),
+    credentialId: text('credentialId'),
+    publicKey: bytea('publicKey'),
+    counter: bigint('counter', { mode: 'bigint' }),
+    transports: text('transports').array(),
+    name: text('name'),
     verifiedAt: timestamp('verifiedAt', { precision: 3 }),
     lastUsedAt: timestamp('lastUsedAt', { precision: 3 }),
     createdAt: timestamp('createdAt', { precision: 3 })
@@ -170,6 +189,7 @@ export const mfaFactors = pgTable(
       .$defaultFn(utcNow),
   },
   (table) => [
+    uniqueIndex('mfa_factors_credentialId_key').on(table.credentialId),
     index('mfa_factors_userId_idx').on(table.userId),
     foreignKey({
       name: 'mfa_factors_userId_fkey',
@@ -221,7 +241,6 @@ export const projects = pgTable(
       .$defaultFn(() => crypto.randomUUID()),
     name: text('name').notNull(),
     public: text('public').notNull(),
-    secret: text('secret').notNull(),
     disabled: boolean('disabled').notNull().default(false),
     disabledReason: projectDisabledReasonEnum('disabledReason'),
     customer: text('customer'),
@@ -247,7 +266,6 @@ export const projects = pgTable(
   },
   (table) => [
     uniqueIndex('projects_public_key').on(table.public),
-    uniqueIndex('projects_secret_key').on(table.secret),
     uniqueIndex('projects_customer_key').on(table.customer),
     uniqueIndex('projects_subscription_key').on(table.subscription),
     index('projects_cardVerification_cardVerificationAt_idx').on(
@@ -374,6 +392,7 @@ export const templates = pgTable(
     fromName: text('fromName'),
     replyTo: text('replyTo'),
     type: templateTypeEnum('type').notNull().default('MARKETING'),
+    tracking: boolean('tracking'),
     projectId: text('projectId').notNull(),
     createdAt: timestamp('createdAt', { precision: 3 })
       .notNull()
@@ -479,10 +498,16 @@ export const campaigns = pgTable(
     fromName: text('fromName'),
     replyTo: text('replyTo'),
     type: templateTypeEnum('type').notNull().default('MARKETING'),
+    tracking: boolean('tracking'),
     audienceType: campaignAudienceTypeEnum('audienceType').notNull().default('ALL'),
     audienceCondition: jsonb('audienceCondition'),
     segmentId: text('segmentId'),
     scheduledFor: timestamp('scheduledFor', { precision: 3 }),
+    /**
+     * The API key that sent or scheduled the campaign; null when sent from the dashboard. No foreign
+     * key: key rows are never deleted. Campaign emails carry no key of their own.
+     */
+    sentByApiKeyId: text('sentByApiKeyId'),
     totalRecipients: integer('totalRecipients').notNull().default(0),
     sentCount: integer('sentCount').notNull().default(0),
     deliveredCount: integer('deliveredCount').notNull().default(0),
@@ -491,6 +516,7 @@ export const campaigns = pgTable(
     bouncedCount: integer('bouncedCount').notNull().default(0),
     complainedCount: integer('complainedCount').notNull().default(0),
     unsubscribedCount: integer('unsubscribedCount').notNull().default(0),
+    untrackedCount: integer('untrackedCount').notNull().default(0),
     archived: boolean('archived').notNull().default(false),
     projectId: text('projectId').notNull(),
     sentAt: timestamp('sentAt', { precision: 3 }),
@@ -751,6 +777,17 @@ export const emails = pgTable(
     campaignId: text('campaignId'),
     workflowExecutionId: text('workflowExecutionId'),
     workflowStepExecutionId: text('workflowStepExecutionId'),
+    /**
+     * The `tracking` field of the `POST /v1/send` call that created this email. Null leaves the
+     * decision to the template (or campaign), then the project's TrackingMode.
+     */
+    trackingOverride: boolean('trackingOverride'),
+    /**
+     * Whether this email went out with open and click tracking, stamped when SES accepts it, so
+     * later setting changes do not rewrite history. Null until it is sent, and for emails sent
+     * before this was recorded; reports count those as tracked.
+     */
+    tracked: boolean('tracked'),
     status: emailStatusEnum('status').notNull().default('PENDING'),
     /**
      * When a transactional email sent with `delivery.at` is due. Only meaningful while the
@@ -786,6 +823,11 @@ export const emails = pgTable(
      */
     simulated: boolean('simulated').notNull().default(false),
     error: text('error'),
+    /**
+     * The API key behind a transactional send (`/v1/send` or SMTP). No foreign key: key rows are
+     * never deleted. Not indexed yet.
+     */
+    apiKeyId: text('apiKeyId'),
     projectId: text('projectId').notNull(),
     createdAt: timestamp('createdAt', { precision: 3 })
       .notNull()
@@ -1005,6 +1047,194 @@ export const throttleClaims = pgTable(
   ],
 )
 
+/**
+ * A secret API key. Only the sha256 of the key is stored; the key itself is shown once. Rows are
+ * never deleted: revoked keys keep who revoked them and why, and requests and emails point here.
+ */
+export const apiKeys = pgTable(
+  'api_keys',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    projectId: text('projectId').notNull(),
+    name: text('name').notNull(),
+    hash: text('hash').notNull(),
+    lastFour: text('lastFour').notNull(),
+    format: apiKeyFormatEnum('format').notNull(),
+    /**
+     * fullAccess ignores `permissions` and includes future resources. Otherwise `permissions` maps
+     * resource -> "read" | "write"; a missing resource means no access.
+     */
+    fullAccess: boolean('fullAccess').notNull().default(true),
+    permissions: jsonb('permissions').notNull().default({}),
+    /** A separate flag so deleting the last allowed domain blocks the key instead of opening it up */
+    domainRestricted: boolean('domainRestricted').notNull().default(false),
+    expiresAt: timestamp('expiresAt', { precision: 3 }),
+    expiryWarnedAt: timestamp('expiryWarnedAt', { precision: 3 }),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    createdById: text('createdById'),
+    createdByEmail: text('createdByEmail'),
+    lastUsedAt: timestamp('lastUsedAt', { precision: 3 }),
+    revokedAt: timestamp('revokedAt', { precision: 3 }),
+    revokedById: text('revokedById'),
+    revokedByEmail: text('revokedByEmail'),
+    revokeReason: text('revokeReason'),
+    /** Set on the old key when it is rolled */
+    replacedById: text('replacedById'),
+    updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
+  },
+  (table) => [
+    uniqueIndex('api_keys_hash_key').on(table.hash),
+    uniqueIndex('api_keys_replacedById_key').on(table.replacedById),
+    index('api_keys_projectId_revokedAt_idx').on(table.projectId, table.revokedAt),
+    index('api_keys_expiresAt_idx').on(table.expiresAt),
+    foreignKey({
+      name: 'api_keys_projectId_fkey',
+      columns: [table.projectId],
+      foreignColumns: [projects.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'api_keys_createdById_fkey',
+      columns: [table.createdById],
+      foreignColumns: [users.id],
+    })
+      .onDelete('set null')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'api_keys_revokedById_fkey',
+      columns: [table.revokedById],
+      foreignColumns: [users.id],
+    })
+      .onDelete('set null')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'api_keys_replacedById_fkey',
+      columns: [table.replacedById],
+      foreignColumns: [table.id],
+    })
+      .onDelete('set null')
+      .onUpdate('cascade'),
+  ],
+)
+
+export const apiKeyDomains = pgTable(
+  'api_key_domains',
+  { apiKeyId: text('apiKeyId').notNull(), domainId: text('domainId').notNull() },
+  (table) => [
+    primaryKey({ name: 'api_key_domains_pkey', columns: [table.apiKeyId, table.domainId] }),
+    index('api_key_domains_domainId_idx').on(table.domainId),
+    foreignKey({
+      name: 'api_key_domains_apiKeyId_fkey',
+      columns: [table.apiKeyId],
+      foreignColumns: [apiKeys.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'api_key_domains_domainId_fkey',
+      columns: [table.domainId],
+      foreignColumns: [domains.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+/**
+ * What the OAuth server behind the hosted MCP endpoint stores: clients, grants, codes and tokens.
+ * `id` is "<model>:<sha256 of the token or id>", so a copy of this table contains no usable token.
+ */
+export const oauthRecords = pgTable(
+  'oauth_records',
+  {
+    id: text('id').primaryKey(),
+    model: text('model').notNull(),
+    payload: jsonb('payload').notNull(),
+    grantId: text('grantId'),
+    expiresAt: timestamp('expiresAt', { precision: 3 }),
+    consumedAt: timestamp('consumedAt', { precision: 3 }),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    index('oauth_records_grantId_idx').on(table.grantId),
+    index('oauth_records_expiresAt_idx').on(table.expiresAt),
+  ],
+)
+
+/**
+ * An AI app a user signed in to Plunk from, and what they allowed it to do. Their own role in each
+ * project still applies on top, and is checked on every request.
+ */
+export const mcpConnections = pgTable(
+  'mcp_connections',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    grantId: text('grantId').notNull(),
+    userId: text('userId').notNull(),
+    clientId: text('clientId').notNull(),
+    clientName: text('clientName').notNull(),
+    /** allProjects includes projects the user joins or creates later. Otherwise only `projects`. */
+    allProjects: boolean('allProjects').notNull().default(false),
+    readOnly: boolean('readOnly').notNull().default(false),
+    canCreateProjects: boolean('canCreateProjects').notNull().default(false),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    lastUsedAt: timestamp('lastUsedAt', { precision: 3 }),
+    revokedAt: timestamp('revokedAt', { precision: 3 }),
+  },
+  (table) => [
+    uniqueIndex('mcp_connections_grantId_key').on(table.grantId),
+    index('mcp_connections_userId_revokedAt_idx').on(table.userId, table.revokedAt),
+    index('mcp_connections_clientId_idx').on(table.clientId),
+    foreignKey({
+      name: 'mcp_connections_userId_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+export const mcpConnectionProjects = pgTable(
+  'mcp_connection_projects',
+  { connectionId: text('connectionId').notNull(), projectId: text('projectId').notNull() },
+  (table) => [
+    primaryKey({
+      name: 'mcp_connection_projects_pkey',
+      columns: [table.connectionId, table.projectId],
+    }),
+    index('mcp_connection_projects_projectId_idx').on(table.projectId),
+    foreignKey({
+      name: 'mcp_connection_projects_connectionId_fkey',
+      columns: [table.connectionId],
+      foreignColumns: [mcpConnections.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'mcp_connection_projects_projectId_fkey',
+      columns: [table.projectId],
+      foreignColumns: [projects.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
 export const apiRequests = pgTable(
   'api_requests',
   {
@@ -1016,6 +1246,13 @@ export const apiRequests = pgTable(
     projectId: text('projectId'),
     userId: text('userId'),
     authType: text('authType'),
+    /**
+     * Secret key that made the request. No foreign key: key rows are never deleted. Its index
+     * (apiKeyId, createdAt DESC) is built by the background index builder.
+     */
+    apiKeyId: text('apiKeyId'),
+    /** AI app connection that made the request. No foreign key, like apiKeyId. */
+    mcpConnectionId: text('mcpConnectionId'),
     ip: text('ip'),
     userAgent: text('userAgent'),
     errorCode: text('errorCode'),
@@ -1079,6 +1316,11 @@ export const relations = defineRelations(
     events,
     idempotencyKeys,
     throttleClaims,
+    apiKeys,
+    apiKeyDomains,
+    oauthRecords,
+    mcpConnections,
+    mcpConnectionProjects,
     apiRequests,
   },
   (r) => ({
@@ -1086,6 +1328,9 @@ export const relations = defineRelations(
       memberships: r.many.memberships(),
       mfaFactors: r.many.mfaFactors(),
       mfaRecoveryCodes: r.many.mfaRecoveryCodes(),
+      apiKeysCreated: r.many.apiKeys({ alias: 'ApiKeyCreatedBy' }),
+      apiKeysRevoked: r.many.apiKeys({ alias: 'ApiKeyRevokedBy' }),
+      mcpConnections: r.many.mcpConnections(),
     },
     mfaFactors: {
       user: r.one.users({ from: r.mfaFactors.userId, to: r.users.id, optional: false }),
@@ -1104,6 +1349,8 @@ export const relations = defineRelations(
       events: r.many.events(),
       domains: r.many.domains(),
       apiRequests: r.many.apiRequests(),
+      apiKeys: r.many.apiKeys(),
+      mcpConnections: r.many.mcpConnectionProjects(),
       idempotencyKeys: r.many.idempotencyKeys(),
       throttleClaims: r.many.throttleClaims(),
     },
@@ -1116,6 +1363,7 @@ export const relations = defineRelations(
       }),
     },
     domains: {
+      apiKeys: r.many.apiKeyDomains(),
       project: r.one.projects({ from: r.domains.projectId, to: r.projects.id, optional: false }),
     },
     contacts: {
@@ -1251,6 +1499,50 @@ export const relations = defineRelations(
       }),
       contact: r.one.contacts({ from: r.throttleClaims.contactId, to: r.contacts.id }),
       workflow: r.one.workflows({ from: r.throttleClaims.workflowId, to: r.workflows.id }),
+    },
+    apiKeys: {
+      project: r.one.projects({ from: r.apiKeys.projectId, to: r.projects.id, optional: false }),
+      domains: r.many.apiKeyDomains(),
+      createdBy: r.one.users({
+        from: r.apiKeys.createdById,
+        to: r.users.id,
+        alias: 'ApiKeyCreatedBy',
+      }),
+      revokedBy: r.one.users({
+        from: r.apiKeys.revokedById,
+        to: r.users.id,
+        alias: 'ApiKeyRevokedBy',
+      }),
+      replacedBy: r.one.apiKeys({
+        from: r.apiKeys.replacedById,
+        to: r.apiKeys.id,
+        alias: 'ApiKeyRoll',
+      }),
+      replaces: r.one.apiKeys({
+        from: r.apiKeys.id,
+        to: r.apiKeys.replacedById,
+        alias: 'ApiKeyRoll',
+      }),
+    },
+    apiKeyDomains: {
+      apiKey: r.one.apiKeys({ from: r.apiKeyDomains.apiKeyId, to: r.apiKeys.id, optional: false }),
+      domain: r.one.domains({ from: r.apiKeyDomains.domainId, to: r.domains.id, optional: false }),
+    },
+    mcpConnections: {
+      user: r.one.users({ from: r.mcpConnections.userId, to: r.users.id, optional: false }),
+      projects: r.many.mcpConnectionProjects(),
+    },
+    mcpConnectionProjects: {
+      connection: r.one.mcpConnections({
+        from: r.mcpConnectionProjects.connectionId,
+        to: r.mcpConnections.id,
+        optional: false,
+      }),
+      project: r.one.projects({
+        from: r.mcpConnectionProjects.projectId,
+        to: r.projects.id,
+        optional: false,
+      }),
     },
     apiRequests: { project: r.one.projects({ from: r.apiRequests.projectId, to: r.projects.id }) },
   }),

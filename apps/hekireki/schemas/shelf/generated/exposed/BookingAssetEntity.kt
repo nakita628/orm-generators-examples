@@ -28,4 +28,6 @@ class BookingAssetEntity(
     var checkedInById by BookingAssetTable.checkedInById
     var checkedOutQuantity by BookingAssetTable.checkedOutQuantity
     var sourceLocationId by BookingAssetTable.sourceLocationId
+    var sourceAllocation by BookingAssetTable.sourceAllocation
+    var sourcesConvertedAt by BookingAssetTable.sourcesConvertedAt
 }

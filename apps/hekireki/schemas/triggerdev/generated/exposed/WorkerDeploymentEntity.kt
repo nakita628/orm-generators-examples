@@ -41,6 +41,9 @@ class WorkerDeploymentEntity(
      * EncryptedSecretValue envelope. Kept for the redeploy window, then cleared by a sweep.
      */
     var buildEnvVars by WorkerDeploymentTable.buildEnvVars
+
+    /** Names a variable sync in this deploy did not write, because builds cannot read them */
+    var syncSkippedEnvVars by WorkerDeploymentTable.syncSkippedEnvVars
     var status by WorkerDeploymentTable.status
     var type by WorkerDeploymentTable.type
     var project by ProjectEntity referencedOn WorkerDeploymentTable.projectId

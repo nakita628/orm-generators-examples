@@ -19,10 +19,21 @@ pub struct Model {
     pub r#type: String,
     #[sea_orm(column_type = "JsonBinary")]
     pub config: Json,
+    /// How the evaluator judges (evaluatorEngineSchema, ADR-234); null until a write records it.
+    #[sea_orm(column_type = "JsonBinary")]
+    pub engine: Option<Json>,
     #[sea_orm(column_name = "workflowId", column_type = "Text")]
     pub workflow_id: Option<String>,
+    /// The workflow version a workflow evaluator runs; null runs the published one.
+    #[sea_orm(column_name = "workflowVersionId", column_type = "Text")]
+    pub workflow_version_id: Option<String>,
     #[sea_orm(column_name = "copiedFromEvaluatorId", column_type = "Text")]
     pub copied_from_evaluator_id: Option<String>,
+    /// The shipped template this evaluator was made from and its version (ADR-265); never re-synced.
+    #[sea_orm(column_name = "templateId", column_type = "Text")]
+    pub template_id: Option<String>,
+    #[sea_orm(column_name = "templateVersion")]
+    pub template_version: Option<i32>,
     #[sea_orm(column_name = "archivedAt", column_type = "custom(\"timestamp(3)\")")]
     pub archived_at: Option<DateTime>,
     #[sea_orm(

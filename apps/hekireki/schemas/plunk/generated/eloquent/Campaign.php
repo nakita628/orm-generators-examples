@@ -7,6 +7,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property string|null $sentByApiKeyId The API key that sent or scheduled the campaign; null when sent from the dashboard. No foreign
+ * key: key rows are never deleted. Campaign emails carry no key of their own.
+ */
 class Campaign extends Model
 {
     use HasVersion4Uuids;
@@ -31,10 +35,12 @@ class Campaign extends Model
         'fromName',
         'replyTo',
         'type',
+        'tracking',
         'audienceType',
         'audienceCondition',
         'segmentId',
         'scheduledFor',
+        'sentByApiKeyId',
         'totalRecipients',
         'sentCount',
         'deliveredCount',
@@ -43,6 +49,7 @@ class Campaign extends Model
         'bouncedCount',
         'complainedCount',
         'unsubscribedCount',
+        'untrackedCount',
         'archived',
         'projectId',
         'sentAt',
@@ -60,12 +67,14 @@ class Campaign extends Model
         'bouncedCount' => 0,
         'complainedCount' => 0,
         'unsubscribedCount' => 0,
+        'untrackedCount' => 0,
         'archived' => false,
     ];
 
     protected $casts = [
         'status' => CampaignStatus::class,
         'type' => TemplateType::class,
+        'tracking' => 'boolean',
         'audienceType' => CampaignAudienceType::class,
         'audienceCondition' => 'array',
         'scheduledFor' => 'datetime',
@@ -77,6 +86,7 @@ class Campaign extends Model
         'bouncedCount' => 'integer',
         'complainedCount' => 'integer',
         'unsubscribedCount' => 'integer',
+        'untrackedCount' => 'integer',
         'archived' => 'boolean',
         'sentAt' => 'datetime',
     ];

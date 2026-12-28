@@ -42,6 +42,14 @@ pub struct Model {
     pub workflow_execution_id: Option<String>,
     #[sea_orm(column_name = "workflowStepExecutionId", column_type = "Text")]
     pub workflow_step_execution_id: Option<String>,
+    /// The `tracking` field of the `POST /v1/send` call that created this email. Null leaves the
+    /// decision to the template (or campaign), then the project's TrackingMode.
+    #[sea_orm(column_name = "trackingOverride")]
+    pub tracking_override: Option<bool>,
+    /// Whether this email went out with open and click tracking, stamped when SES accepts it, so
+    /// later setting changes do not rewrite history. Null until it is sent, and for emails sent
+    /// before this was recorded; reports count those as tracked.
+    pub tracked: Option<bool>,
     #[sea_orm(default_value = "PENDING")]
     pub status: EmailStatus,
     /// When a transactional email sent with `delivery.at` is due. Only meaningful while the
@@ -87,6 +95,10 @@ pub struct Model {
     pub simulated: bool,
     #[sea_orm(column_type = "Text")]
     pub error: Option<String>,
+    /// The API key behind a transactional send (`/v1/send` or SMTP). No foreign key: key rows are
+    /// never deleted. Not indexed yet.
+    #[sea_orm(column_name = "apiKeyId", column_type = "Text")]
+    pub api_key_id: Option<String>,
     #[sea_orm(column_name = "projectId", column_type = "Text")]
     pub project_id: String,
     #[sea_orm(

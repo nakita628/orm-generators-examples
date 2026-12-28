@@ -14,6 +14,7 @@ class OrganisationGlobalSettings < ApplicationRecord
   attribute :includeAuditLog, default: false
   attribute :documentDateFormat, default: "yyyy-MM-dd hh:mm a"
   attribute :delegateDocumentOwnership, default: false
+  attribute :allowDocumentRejection, default: true
   attribute :typedSignatureEnabled, default: true
   attribute :uploadSignatureEnabled, default: true
   attribute :drawSignatureEnabled, default: true

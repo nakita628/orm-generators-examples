@@ -12,7 +12,20 @@ public partial class WebhookCall
 
     public string Url { get; set; } = null!;
 
-    public WebhookTriggerEvents Event { get; set; }
+    /// <summary>
+    /// Version 1 calls only.
+    /// </summary>
+    public WebhookTriggerEvents? Event { get; set; }
+
+    /// <summary>
+    /// Version 2 calls only, such as `recipient.external_2fa_requested`.
+    /// </summary>
+    public string? EventType { get; set; }
+
+    /// <summary>
+    /// Version 2 calls only. The `id` of the event, sent in the `webhook-id` header.
+    /// </summary>
+    public string? EventId { get; set; }
 
     public string RequestBody { get; set; } = null!;
 

@@ -15,6 +15,9 @@ public enum ProjectDisabledReason
     [PgName("PHISHING_DETECTED")]
     PhishingDetected,
 
+    [PgName("COLD_OUTREACH")]
+    ColdOutreach,
+
     [PgName("CARD_VERIFICATION_FAILED")]
     CardVerificationFailed,
 

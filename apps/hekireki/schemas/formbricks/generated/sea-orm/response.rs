@@ -92,6 +92,20 @@ pub struct Model {
     #[sea_orm(unique)]
     #[sea_orm(column_name = "displayId", column_type = "Text")]
     pub display_id: Option<String>,
+    /// The survey invite whose link created this response (ADR 0094). Set only by the server, never from
+    /// API or browser input. Unique, so an invite is answered once; the response goes when its invite
+    /// does. Omitted from reads without a `select` (PRISMA_GLOBAL_OMIT): no response payload carries it yet.
+    /// Its unique index is built concurrently in a migration of its own.
+    #[sea_orm(unique)]
+    #[sea_orm(column_name = "inviteId", column_type = "Text")]
+    pub invite_id: Option<String>,
+    /// The distribution whose link the response came through (ADR 0113). Set by the server after it checks
+    /// the distribution; null on app surveys, and on a link survey's responses from before the backfill,
+    /// which count under its Survey link. `NoAction` blocks deleting a distribution that has responses,
+    /// but, checked at the end of the statement, lets a survey or workspace delete remove both. Omitted
+    /// from reads without a `select` (PRISMA_GLOBAL_OMIT). Its index is in ONLINE_INDEXES.
+    #[sea_orm(column_name = "distributionId", column_type = "Text")]
+    pub distribution_id: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -123,6 +137,24 @@ pub enum Relation {
         fk_name = "Response_displayId_fkey"
     )]
     Display,
+    #[sea_orm(
+        belongs_to = "super::survey_invite::Entity",
+        from = "Column::InviteId",
+        to = "super::survey_invite::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Cascade",
+        fk_name = "Response_inviteId_fkey"
+    )]
+    Invite,
+    #[sea_orm(
+        belongs_to = "super::distribution::Entity",
+        from = "Column::DistributionId",
+        to = "super::distribution::Column::Id",
+        on_update = "Cascade",
+        on_delete = "NoAction",
+        fk_name = "Response_distributionId_fkey"
+    )]
+    Distribution,
     #[sea_orm(has_many = "super::tags_on_responses::Entity")]
     Tags,
     #[sea_orm(has_many = "super::response_quota_link::Entity")]
@@ -146,6 +178,18 @@ impl Related<super::contact::Entity> for Entity {
 impl Related<super::display::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Display.def()
+    }
+}
+
+impl Related<super::survey_invite::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Invite.def()
+    }
+}
+
+impl Related<super::distribution::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Distribution.def()
     }
 }
 

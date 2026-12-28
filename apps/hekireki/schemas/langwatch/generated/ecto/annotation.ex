@@ -15,6 +15,7 @@ defmodule LangWatch.Annotation do
           anchor_kind: String.t() | nil,
           anchor_id: String.t() | nil,
           anchor_path: String.t() | nil,
+          correction: map() | list() | String.t() | number() | boolean() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           project: LangWatch.Project.t() | nil,
@@ -32,6 +33,7 @@ defmodule LangWatch.Annotation do
     field(:anchor_kind, :string, source: :anchorKind)
     field(:anchor_id, :string, source: :anchorId)
     field(:anchor_path, :string, source: :anchorPath)
+    field(:correction, LangWatch.PrismaJson)
     field(:project_id, :string, source: :projectId)
     field(:user_id, :string, source: :userId)
     belongs_to(:project, LangWatch.Project, foreign_key: :project_id, define_field: false, type: :string)

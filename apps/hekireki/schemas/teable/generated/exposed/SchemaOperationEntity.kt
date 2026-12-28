@@ -13,6 +13,7 @@ class SchemaOperationEntity(
     companion object : EntityClass<String, SchemaOperationEntity>(SchemaOperationTable)
 
     var type by SchemaOperationTable.type
+    var workerLane by SchemaOperationTable.workerLane
     var status by SchemaOperationTable.status
     var phase by SchemaOperationTable.phase
     var resourceType by SchemaOperationTable.resourceType

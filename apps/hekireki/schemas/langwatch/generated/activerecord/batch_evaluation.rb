@@ -9,8 +9,6 @@ class BatchEvaluation < ApplicationRecord
 
   validates :id, uniqueness: true
   validates :status, presence: true
-  validates :score, presence: true
-  validates :passed, inclusion: { in: [ true, false ] }
   validates :details, presence: true
   validates :cost, presence: true
   validates :datasetSlug, presence: true

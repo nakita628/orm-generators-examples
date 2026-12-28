@@ -25,6 +25,8 @@ public partial class Template
 
     public TemplateType Type { get; set; } = TemplateType.Marketing;
 
+    public bool? Tracking { get; set; }
+
     public virtual Project Project { get; set; } = null!;
 
     public string ProjectId { get; set; } = null!;

@@ -38,11 +38,19 @@ pub enum Relation {
         fk_name = "domains_projectId_fkey"
     )]
     Project,
+    #[sea_orm(has_many = "super::api_key_domain::Entity")]
+    ApiKeys,
 }
 
 impl Related<super::project::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Project.def()
+    }
+}
+
+impl Related<super::api_key_domain::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ApiKeys.def()
     }
 }
 

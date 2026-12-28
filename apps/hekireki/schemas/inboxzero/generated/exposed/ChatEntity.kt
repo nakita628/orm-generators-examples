@@ -16,6 +16,7 @@ class ChatEntity(
     var updatedAt by ChatTable.updatedAt
     var deletedAt by ChatTable.deletedAt
     var name by ChatTable.name
+    var teamsThreadId by ChatTable.teamsThreadId
     var compactionCount by ChatTable.compactionCount
     var lastSeenRulesRevision by ChatTable.lastSeenRulesRevision
     var activeStreamId by ChatTable.activeStreamId

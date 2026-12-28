@@ -22,6 +22,13 @@ pub struct Model {
     #[sea_orm(unique)]
     #[sea_orm(column_name = "openIncidentKey", column_type = "Text")]
     pub open_incident_key: Option<String>,
+    #[sea_orm(column_name = "groupKey", column_type = "Text")]
+    pub group_key: Option<String>,
+    #[sea_orm(
+        column_name = "sendPendingAt",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub send_pending_at: Option<DateTime>,
     #[sea_orm(
         column_name = "createdAt",
         column_type = "custom(\"timestamp(3)\")",

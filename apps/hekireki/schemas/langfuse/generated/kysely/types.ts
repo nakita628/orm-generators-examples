@@ -68,13 +68,33 @@ export type GatewayGuardrailScope =
   | 'LAST_TURN_AND_OUTPUT'
   | 'ENTIRE_INPUT_AND_OUTPUT'
 
+export type GatewayGuardrailTarget =
+  | 'LAST_TURN'
+  | 'ENTIRE_INPUT'
+  | 'OUTPUT'
+  | 'TOOL_CALL_ARGUMENTS'
+  | 'TOOL_CALL_RESULTS'
+
 export type GatewayGuardrailAssignmentScope = 'ORGANIZATION' | 'API_KEY' | 'USER' | 'GROUP'
 
-export type GatewayModelAccessAssignmentScope = 'ORGANIZATION' | 'GROUP' | 'USER' | 'API_KEY'
+export type GatewayPolicyType = 'MODEL_ACCESS' | 'MODEL_RATE_LIMIT' | 'MCP_ACCESS'
 
-export type GatewayReasoningLevel = 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH' | 'XHIGH' | 'MAX'
+export type GatewayPolicyAssignmentScope = 'ORGANIZATION' | 'GROUP' | 'USER' | 'API_KEY'
+
+export type GatewayMcpAuthType =
+  | 'NONE'
+  | 'API_KEY_SHARED'
+  | 'API_KEY_USER'
+  | 'OAUTH_USER'
+  | 'OAUTH_CLIENT_CREDENTIALS'
+
+export type GatewayMcpCapability = 'TOOLS' | 'PROMPTS' | 'RESOURCES'
+
+export type GatewayMcpServerType = 'REMOTE' | 'VIRTUAL'
 
 export type InAppAgentConversationVisibilityScope = 'PERSONAL' | 'PROJECT'
+
+export type HaloAutomationTriggerType = 'SCHEDULE'
 
 export type GroupSource = 'SCIM' | 'MANUAL'
 
@@ -131,6 +151,8 @@ export type BlobStorageIntegrationType =
 export type ExternalMediaStorageIntegrationType = 'S3' | 'S3_COMPATIBLE'
 
 export type StorageIntegrationAuthType = 'ACCESS_KEYS' | 'ROLE_ARN'
+
+export type BlobStorageIntegrationScope = 'PROJECT' | 'ORGANIZATION'
 
 export type BlobStorageExportMode = 'FULL_HISTORY' | 'FROM_TODAY' | 'FROM_CUSTOM_DATE'
 
@@ -190,6 +212,8 @@ export type MonitorStatus = 'PAUSED' | 'ACTIVE' | 'ERROR_BAD_QUERY'
 export type SurveyName = 'org_onboarding' | 'user_onboarding' | 'org_cancellation'
 
 export type EncryptionKeyStatus = 'ACTIVE' | 'DECRYPT_ONLY'
+
+export type ReportVisibility = 'PRIVATE' | 'PROJECT'
 
 export interface Account {
   id: string
@@ -376,6 +400,7 @@ export interface GatewayGuardrail {
   type: Generated<GatewayGuardrailType>
   action: GatewayGuardrailAction
   scope: Generated<GatewayGuardrailScope>
+  targets: Generated<ColumnType<string, GatewayGuardrailTarget[], GatewayGuardrailTarget[]>>
   config: Generated<unknown>
   encrypted_credentials: string | null
   external_id: string | null
@@ -396,28 +421,106 @@ export interface GatewayGuardrailAssignment {
   created_at: Generated<Timestamp>
 }
 
-export interface GatewayModelAccessPolicy {
+export interface GatewayPolicy {
   id: string
   organization_id: string
+  type: GatewayPolicyType
   name: string
-  allowed_models: Generated<unknown>
-  only_priced_models: Generated<boolean>
-  allow_fast_mode: Generated<boolean>
-  max_reasoning_level: GatewayReasoningLevel | null
+  config: Generated<unknown>
   created_by: string | null
   created_at: Generated<Timestamp>
   updated_at: Generated<Timestamp>
 }
 
-export interface GatewayModelAccessPolicyAssignment {
+export interface GatewayPolicyAssignment {
   id: string
   policy_id: string
+  policy_type: GatewayPolicyType
   organization_id: string
-  scope: GatewayModelAccessAssignmentScope
+  scope: GatewayPolicyAssignmentScope
   api_key_id: string | null
   user_id: string | null
   group_id: string | null
   created_at: Generated<Timestamp>
+}
+
+export interface GatewayVirtualModel {
+  id: string
+  organization_id: string
+  slug: string
+  steps: Generated<unknown>
+  created_by: string | null
+  created_at: Generated<Timestamp>
+  updated_at: Generated<Timestamp>
+}
+
+export interface GatewayMcpServer {
+  id: string
+  organization_id: string
+  type: Generated<GatewayMcpServerType>
+  name: string
+  url: string | null
+  auth_type: Generated<GatewayMcpAuthType>
+  auth_header_name: string | null
+  auth_header_prefix: string | null
+  oauth_config: unknown
+  encrypted_credential: string | null
+  disabled_capabilities: Generated<
+    ColumnType<string, GatewayMcpCapability[], GatewayMcpCapability[]>
+  >
+  instructions: string | null
+  virtual_sources: unknown
+  created_by: string | null
+  created_at: Generated<Timestamp>
+  updated_at: Generated<Timestamp>
+}
+
+export interface GatewayMcpUserCredential {
+  id: string
+  organization_id: string
+  server_id: string
+  user_id: string
+  encrypted_credential: string
+  display_secret_key: string | null
+  expires_at: Timestamp | null
+  created_at: Generated<Timestamp>
+  updated_at: Generated<Timestamp>
+}
+
+export interface HaloAutomation {
+  id: string
+  project_id: string
+  created_by_user_id: string | null
+  name: string
+  instruction: string
+  schedule_cursor: Timestamp
+  paused_at: Timestamp | null
+  deleted_at: Timestamp | null
+  created_at: Generated<Timestamp>
+  updated_at: Timestamp
+}
+
+export interface HaloAutomationTrigger {
+  id: string
+  automation_id: string
+  type: HaloAutomationTriggerType
+  position: number
+  cron: string
+  time_zone: string
+}
+
+export interface HaloAutomationRun {
+  id: string
+  automation_id: string
+  occurrence_key: string | null
+  scheduled_at: Timestamp | null
+  manually_triggered_by_user_id: string | null
+  instruction: string
+  status: string
+  reason: string | null
+  created_at: Generated<Timestamp>
+  agent_run_id: string | null
+  agent_run_project_id: string | null
 }
 
 export interface InAppAgentConversation {
@@ -870,6 +973,15 @@ export interface Evaluator {
   block_message: string | null
 }
 
+export interface FacetEvaluatorOutputConfig {
+  evaluator_id: string
+  project_id: string
+  clustering: Generated<unknown>
+  display: Generated<unknown>
+  created_at: Generated<Timestamp>
+  updated_at: Generated<Timestamp>
+}
+
 export interface EvaluatorVersion {
   id: string
   created_at: Generated<Timestamp>
@@ -933,6 +1045,7 @@ export interface TracingReadinessSettings {
   created_by: string | null
   updated_by: string | null
   trace_idle_ms: number | null
+  session_idle_ms: number | null
 }
 
 export interface EvaluationRuleEvaluatorAssignment {
@@ -983,18 +1096,22 @@ export interface TopicConfig {
   updated_at: Generated<Timestamp>
   created_by: string | null
   updated_by: string | null
-  project_id: string
+  project_id: string | null
+  organization_id: string | null
+  max_sampling_rate: number | null
   enabled: Generated<boolean>
   blocked_at: Timestamp | null
   block_reason: EvaluatorBlockReason | null
   block_message: string | null
   summary_llm_api_key_id: string | null
   summary_model: string | null
+  summary_model_params: unknown
   embedding_llm_api_key_id: string | null
   embedding_model: string | null
   embedding_dimensions: Generated<number>
   clustering_llm_api_key_id: string | null
   clustering_model: string | null
+  clustering_model_params: unknown
 }
 
 export interface SsoConfig {
@@ -1038,10 +1155,15 @@ export interface MixpanelIntegration {
   created_at: Generated<Timestamp>
   export_source: Generated<AnalyticsIntegrationExportSource>
   backfill: Generated<boolean>
+  last_error: string | null
+  last_error_at: Timestamp | null
 }
 
 export interface BlobStorageIntegration {
-  project_id: string
+  id: Generated<string>
+  scope: Generated<BlobStorageIntegrationScope>
+  project_id: string | null
+  org_id: string | null
   type: BlobStorageIntegrationType
   bucket_name: string
   prefix: string
@@ -1060,7 +1182,7 @@ export interface BlobStorageIntegration {
   file_type: Generated<BlobStorageIntegrationFileType>
   export_mode: Generated<BlobStorageExportMode>
   export_start_date: Timestamp | null
-  export_source: Generated<AnalyticsIntegrationExportSource>
+  export_source: AnalyticsIntegrationExportSource | null
   export_field_groups: Generated<string[]>
   compressed: Generated<boolean>
   export_tuning: unknown
@@ -1233,6 +1355,7 @@ export interface Dashboard {
   description: string
   definition: unknown
   filters: Generated<unknown>
+  default_date_range: string | null
 }
 
 export interface DashboardWidget {
@@ -1370,6 +1493,7 @@ export interface Monitor {
   severity_changed_at: Timestamp | null
   no_data: unknown
   renotify: unknown
+  notify_on_recovery: Generated<boolean>
   status: Generated<MonitorStatus>
   scheduler_batch_id: ColumnType<string, bigint | number | string, bigint | number | string>
   next_run_at: Timestamp | null
@@ -1452,6 +1576,38 @@ export interface EncryptionKey {
   status: Generated<EncryptionKeyStatus>
 }
 
+export interface Report {
+  id: string
+  project_id: string
+  owner_id: string | null
+  visibility: Generated<ReportVisibility>
+  title: string
+  created_at: Generated<Timestamp>
+  updated_at: Timestamp
+}
+
+export interface ReportVersion {
+  report_id: string
+  version: number
+  author_id: string | null
+  edited_at: Timestamp | null
+  layout: Generated<unknown>
+}
+
+export interface ReportVersionDocument {
+  report_id: string
+  document_id: string
+  report_version: number
+  title: string
+  properties: Generated<unknown>
+  blocks: unknown
+  /**
+   * Tombstone: if this is the latest row at or before the requested revision,
+   * omit the document rather than falling back to an older row.
+   */
+  deleted: Generated<boolean>
+}
+
 export interface DB {
   Account: Account
   Session: Session
@@ -1468,8 +1624,14 @@ export interface DB {
   gateway_spend_limit_alerts: GatewaySpendLimitAlert
   gateway_guardrails: GatewayGuardrail
   gateway_guardrail_assignments: GatewayGuardrailAssignment
-  gateway_model_access_policies: GatewayModelAccessPolicy
-  gateway_model_access_policy_assignments: GatewayModelAccessPolicyAssignment
+  gateway_policies: GatewayPolicy
+  gateway_policy_assignments: GatewayPolicyAssignment
+  gateway_virtual_models: GatewayVirtualModel
+  gateway_mcp_servers: GatewayMcpServer
+  gateway_mcp_user_credentials: GatewayMcpUserCredential
+  halo_automations: HaloAutomation
+  halo_automation_triggers: HaloAutomationTrigger
+  halo_automation_runs: HaloAutomationRun
   in_app_agent_conversations: InAppAgentConversation
   in_app_agent_events: InAppAgentEvent
   in_app_agent_runs: InAppAgentRun
@@ -1506,6 +1668,7 @@ export interface DB {
   audit_log_staging: AuditLogStaging
   eval_templates: EvalTemplate
   evaluators: Evaluator
+  facet_evaluator_output_configs: FacetEvaluatorOutputConfig
   evaluator_versions: EvaluatorVersion
   job_configurations: JobConfiguration
   evaluation_rules: EvaluationRule
@@ -1547,4 +1710,7 @@ export interface DB {
   cloud_spend_alerts: CloudSpendAlert
   topic_clustering_runs: TopicClusteringRun
   encryption_keys: EncryptionKey
+  reports: Report
+  report_versions: ReportVersion
+  report_version_documents: ReportVersionDocument
 }

@@ -50,6 +50,13 @@ class ScimTokenEntity(
      */
     var hashScheme by ScimTokenTable.hashScheme
     var description by ScimTokenTable.description
+
+    /**
+     * The API key that minted this token, null when a person minted it. A key never
+     * braids (ADR-201 §2), so a token it minted never adds anyone to a group that
+     * confers braids:manage. No relation: a revoked key leaves its token's ceiling as it was.
+     */
+    var mintedByApiKeyId by ScimTokenTable.mintedByApiKeyId
     var createdAt by ScimTokenTable.createdAt
     var lastUsedAt by ScimTokenTable.lastUsedAt
 }

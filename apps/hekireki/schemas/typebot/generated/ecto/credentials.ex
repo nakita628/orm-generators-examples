@@ -6,6 +6,7 @@ defmodule Typebot.Credentials do
 
   @type t :: %__MODULE__{
           id: String.t(),
+          refresh_reservation_id: String.t() | nil,
           data: String.t(),
           name: String.t(),
           type: String.t(),
@@ -16,6 +17,7 @@ defmodule Typebot.Credentials do
 
   schema "Credentials" do
     field(:id, :string, primary_key: true)
+    field(:refresh_reservation_id, :string, source: :refreshReservationId)
     field(:data, :string)
     field(:name, :string)
     field(:type, :string)

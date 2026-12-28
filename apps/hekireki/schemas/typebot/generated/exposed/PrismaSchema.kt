@@ -20,6 +20,8 @@ object PrismaSchema {
             UserTable,
             ApiTokenTable,
             WorkspaceTable,
+            PendingFileDeletionTable,
+            PendingWorkspaceCleanupTable,
             SpaceTable,
             MemberInWorkspaceTable,
             WorkspaceInvitationTable,

@@ -436,6 +436,17 @@ class Property(models.Model):
         db_table = "Property"
 
 
+class Scratchpad(models.Model):
+    content = models.TextField()
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    user = models.OneToOneField("User", on_delete=models.CASCADE, related_name="scratchpad", primary_key=True, db_column="userId")
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "Scratchpad"
+
+
 class Settings(models.Model):
     settings = models.JSONField(null=True)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)

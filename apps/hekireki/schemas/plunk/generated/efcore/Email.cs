@@ -49,6 +49,19 @@ public partial class Email
 
     public string? WorkflowStepExecutionId { get; set; }
 
+    /// <summary>
+    /// The `tracking` field of the `POST /v1/send` call that created this email. Null leaves the
+    /// decision to the template (or campaign), then the project's TrackingMode.
+    /// </summary>
+    public bool? TrackingOverride { get; set; }
+
+    /// <summary>
+    /// Whether this email went out with open and click tracking, stamped when SES accepts it, so
+    /// later setting changes do not rewrite history. Null until it is sent, and for emails sent
+    /// before this was recorded; reports count those as tracked.
+    /// </summary>
+    public bool? Tracked { get; set; }
+
     public EmailStatus Status { get; set; } = EmailStatus.Pending;
 
     /// <summary>
@@ -96,6 +109,12 @@ public partial class Email
     public bool Simulated { get; set; } = false;
 
     public string? Error { get; set; }
+
+    /// <summary>
+    /// The API key behind a transactional send (`/v1/send` or SMTP). No foreign key: key rows are
+    /// never deleted. Not indexed yet.
+    /// </summary>
+    public string? ApiKeyId { get; set; }
 
     public virtual Project Project { get; set; } = null!;
 

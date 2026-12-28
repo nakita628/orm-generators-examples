@@ -58,6 +58,8 @@ pub struct Model {
     pub allowed_cache_controls: Vec<String>,
     #[sea_orm(column_type = "Array(RcOrArc::new(ColumnType::Text))")]
     pub allowed_routes: Vec<String>,
+    #[sea_orm(column_type = "Array(RcOrArc::new(ColumnType::Text))")]
+    pub allowed_ips: Vec<String>,
     #[sea_orm(column_type = "Text")]
     pub key_type: Option<String>,
     #[sea_orm(column_type = "Array(RcOrArc::new(ColumnType::Text))")]

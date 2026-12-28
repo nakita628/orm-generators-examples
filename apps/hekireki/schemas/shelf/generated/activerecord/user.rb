@@ -56,6 +56,8 @@ class User < ApplicationRecord
                        dependent: :destroy
   has_many :approved_bookings, class_name: "Booking", foreign_key: "approvedById", inverse_of: :approved_by,
                                dependent: :nullify
+  has_many :out_of_service_assets, class_name: "Asset", foreign_key: "outOfServiceById", inverse_of: :out_of_service_by,
+                                   dependent: :nullify
   has_many :created_kits, class_name: "Kit", foreign_key: "createdById", inverse_of: :created_by,
                           dependent: :restrict_with_error
   has_many :asset_reminders, foreign_key: "createdById", inverse_of: :created_by, dependent: :restrict_with_error

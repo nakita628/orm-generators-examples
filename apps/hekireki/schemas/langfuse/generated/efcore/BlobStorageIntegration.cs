@@ -7,9 +7,17 @@ namespace Langfuse.Models;
 
 public partial class BlobStorageIntegration
 {
-    public string ProjectId { get; set; } = null!;
+    public string Id { get; set; } = null!;
 
-    public virtual Project Project { get; set; } = null!;
+    public BlobStorageIntegrationScope Scope { get; set; } = BlobStorageIntegrationScope.Project;
+
+    public string? ProjectId { get; set; }
+
+    public virtual Project? Project { get; set; }
+
+    public string? OrgId { get; set; }
+
+    public virtual Organization? Org { get; set; }
 
     public BlobStorageIntegrationType Type { get; set; }
 
@@ -47,7 +55,7 @@ public partial class BlobStorageIntegration
 
     public DateTime? ExportStartDate { get; set; }
 
-    public AnalyticsIntegrationExportSource ExportSource { get; set; } = AnalyticsIntegrationExportSource.TracesObservations;
+    public AnalyticsIntegrationExportSource? ExportSource { get; set; }
 
     public List<string>? ExportFieldGroups { get; set; } = new List<string> { "core", "basic", "time", "io", "metadata", "model", "usage", "prompt", "metrics", "tools", "trace_context" };
 

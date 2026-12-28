@@ -18,7 +18,7 @@ pub struct Model {
     pub email: String,
     #[sea_orm(column_type = "Text")]
     pub name: String,
-    /// How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations
+    /// How the contact came to exist (`manual`, `import`, `response`); typed by the feature, not a DB enum, so the vocabulary grows without migrations
     #[sea_orm(column_type = "Text")]
     pub source: String,
     /// The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them

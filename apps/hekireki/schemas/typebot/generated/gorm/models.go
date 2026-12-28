@@ -201,6 +201,50 @@ func (*Workspace) BeforeUpdate(tx *gorm.DB) error {
 	return nil
 }
 
+type PendingFileDeletion struct {
+	ID            string         `gorm:"column:id;primaryKey" json:"id"`
+	WorkspaceID   string         `gorm:"column:workspaceId;not null" json:"workspaceId"`
+	TypebotID     string         `gorm:"column:typebotId;index:PendingFileDeletion_typebotId_idx;not null" json:"typebotId"`
+	ResultIds     datatypes.JSON `gorm:"column:resultIds;not null" json:"resultIds"`
+	DeleteBot     bool           `gorm:"column:deleteBot;not null" json:"deleteBot"`
+	ExportVersion *string        `gorm:"column:exportVersion" json:"exportVersion"`
+	Stores        datatypes.JSON `gorm:"column:stores;not null" json:"stores"`
+	Recheck       bool           `gorm:"column:recheck;default:false;not null" json:"recheck"`
+	NextAttemptAt DateTime       `gorm:"column:nextAttemptAt;index:PendingFileDeletion_nextAttemptAt_idx;type:timestamp(3);default:CURRENT_TIMESTAMP;not null" json:"nextAttemptAt"`
+}
+
+func (PendingFileDeletion) TableName() string {
+	return "PendingFileDeletion"
+}
+
+func (m *PendingFileDeletion) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.NextAttemptAt.IsZero() {
+		m.NextAttemptAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+type PendingWorkspaceCleanup struct {
+	WorkspaceID           string         `gorm:"column:workspaceId;primaryKey" json:"workspaceId"`
+	RequestedByID         *string        `gorm:"column:requestedById" json:"requestedById"`
+	ClaimableCustomPlanID *string        `gorm:"column:claimableCustomPlanId;uniqueIndex:PendingWorkspaceCleanup_claimableCustomPlanId_key" json:"claimableCustomPlanId"`
+	CheckoutExpiresAt     DateTime       `gorm:"column:checkoutExpiresAt;type:timestamp(3);not null" json:"checkoutExpiresAt"`
+	StripeIds             datatypes.JSON `gorm:"column:stripeIds;not null" json:"stripeIds"`
+	StripeIDToRecheck     *string        `gorm:"column:stripeIdToRecheck" json:"stripeIdToRecheck"`
+	StripeRecheckAt       *DateTime      `gorm:"column:stripeRecheckAt;type:timestamp(3)" json:"stripeRecheckAt"`
+	HasFilesToDelete      bool           `gorm:"column:hasFilesToDelete;not null" json:"hasFilesToDelete"`
+	WorkflowID            *string        `gorm:"column:workflowId" json:"workflowId"`
+	ClaimedUntil          *DateTime      `gorm:"column:claimedUntil;index:PendingWorkspaceCleanup_claimedUntil_idx;type:timestamp(3)" json:"claimedUntil"`
+}
+
+func (PendingWorkspaceCleanup) TableName() string {
+	return "PendingWorkspaceCleanup"
+}
+
 type Space struct {
 	ID          string     `gorm:"column:id;primaryKey;uniqueIndex:Space_id_workspaceId_key,priority:1" json:"id"`
 	CreatedAt   DateTime   `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
@@ -327,14 +371,15 @@ func (m *CustomDomain) BeforeCreate(tx *gorm.DB) error {
 }
 
 type Credentials struct {
-	ID          string     `gorm:"column:id;primaryKey" json:"id"`
-	CreatedAt   DateTime   `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	WorkspaceID string     `gorm:"column:workspaceId;not null" json:"workspaceId"`
-	Data        string     `gorm:"column:data;not null" json:"data"`
-	Name        string     `gorm:"column:name;not null" json:"name"`
-	Type        string     `gorm:"column:type;not null" json:"type"`
-	Iv          string     `gorm:"column:iv;not null" json:"iv"`
-	Workspace   *Workspace `gorm:"belongsTo"`
+	ID                   string     `gorm:"column:id;primaryKey" json:"id"`
+	RefreshReservationID *string    `gorm:"column:refreshReservationId" json:"refreshReservationId"`
+	CreatedAt            DateTime   `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	WorkspaceID          string     `gorm:"column:workspaceId;not null" json:"workspaceId"`
+	Data                 string     `gorm:"column:data;not null" json:"data"`
+	Name                 string     `gorm:"column:name;not null" json:"name"`
+	Type                 string     `gorm:"column:type;not null" json:"type"`
+	Iv                   string     `gorm:"column:iv;not null" json:"iv"`
+	Workspace            *Workspace `gorm:"belongsTo"`
 }
 
 func (Credentials) TableName() string {
@@ -353,14 +398,15 @@ func (m *Credentials) BeforeCreate(tx *gorm.DB) error {
 }
 
 type UserCredentials struct {
-	ID        string   `gorm:"column:id;primaryKey" json:"id"`
-	CreatedAt DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	UserID    string   `gorm:"column:userId;not null" json:"userId"`
-	Data      string   `gorm:"column:data;type:text;not null" json:"data"`
-	Name      string   `gorm:"column:name;not null" json:"name"`
-	Type      string   `gorm:"column:type;not null" json:"type"`
-	Iv        string   `gorm:"column:iv;not null" json:"iv"`
-	User      *User    `gorm:"belongsTo"`
+	ID                   string   `gorm:"column:id;primaryKey" json:"id"`
+	RefreshReservationID *string  `gorm:"column:refreshReservationId" json:"refreshReservationId"`
+	CreatedAt            DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UserID               string   `gorm:"column:userId;not null" json:"userId"`
+	Data                 string   `gorm:"column:data;type:text;not null" json:"data"`
+	Name                 string   `gorm:"column:name;not null" json:"name"`
+	Type                 string   `gorm:"column:type;not null" json:"type"`
+	Iv                   string   `gorm:"column:iv;not null" json:"iv"`
+	User                 *User    `gorm:"belongsTo"`
 }
 
 func (UserCredentials) TableName() string {
@@ -447,6 +493,7 @@ type Typebot struct {
 	PublicID                *string                   `gorm:"column:publicId;uniqueIndex:Typebot_publicId_key" json:"publicId"`
 	CustomDomain            *string                   `gorm:"column:customDomain;uniqueIndex:Typebot_customDomain_key" json:"customDomain"`
 	WorkspaceID             string                    `gorm:"column:workspaceId;index:Typebot_workspaceId_idx;not null" json:"workspaceId"`
+	ResultsExportVersion    *string                   `gorm:"column:resultsExportVersion" json:"resultsExportVersion"`
 	ResultsTablePreferences datatypes.JSON            `gorm:"column:resultsTablePreferences" json:"resultsTablePreferences"`
 	IsArchived              bool                      `gorm:"column:isArchived;index:Typebot_isArchived_createdAt_idx,priority:1;default:false;not null" json:"isArchived"`
 	IsClosed                bool                      `gorm:"column:isClosed;default:false;not null" json:"isClosed"`
@@ -722,7 +769,7 @@ type AnswerV2 struct {
 	BlockID          string         `gorm:"column:blockId;index:AnswerV2_blockId_idx;not null" json:"blockId"`
 	Content          string         `gorm:"column:content;not null" json:"content"`
 	AttachedFileUrls datatypes.JSON `gorm:"column:attachedFileUrls" json:"attachedFileUrls"`
-	ResultID         string         `gorm:"column:resultId;not null" json:"resultId"`
+	ResultID         string         `gorm:"column:resultId;index:AnswerV2_resultId_idx;not null" json:"resultId"`
 	Result           *Result        `gorm:"belongsTo"`
 }
 

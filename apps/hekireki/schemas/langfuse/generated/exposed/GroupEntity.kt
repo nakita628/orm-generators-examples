@@ -23,8 +23,7 @@ class GroupEntity(
     val roleAssignments by RoleAssignmentEntity optionalReferrersOn RoleAssignmentTable.groupId
     val gatewaySpendLimits by GatewaySpendLimitEntity optionalReferrersOn GatewaySpendLimitTable.groupId
     val gatewayGuardrailAssignments by GatewayGuardrailAssignmentEntity optionalReferrersOn GatewayGuardrailAssignmentTable.groupId
-    val gatewayModelAccessPolicyAssignments by GatewayModelAccessPolicyAssignmentEntity optionalReferrersOn
-        GatewayModelAccessPolicyAssignmentTable.groupId
+    val gatewayPolicyAssignments by GatewayPolicyAssignmentEntity optionalReferrersOn GatewayPolicyAssignmentTable.groupId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

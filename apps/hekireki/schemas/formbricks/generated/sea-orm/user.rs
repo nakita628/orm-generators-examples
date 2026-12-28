@@ -123,8 +123,12 @@ pub enum Relation {
         to = "super::survey::Column::OwnerId"
     )]
     OwnedSurveys,
+    #[sea_orm(has_many = "super::survey_user_collaborator::Entity")]
+    SurveyCollaborations,
     #[sea_orm(has_many = "super::chart::Entity")]
     Charts,
+    #[sea_orm(has_many = "super::api_key::Entity")]
+    ApiKeysCreated,
     #[sea_orm(has_many = "super::dashboard::Entity")]
     Dashboards,
     #[sea_orm(has_many = "super::creative::Entity")]
@@ -221,9 +225,21 @@ impl Related<super::survey::Entity> for Entity {
     }
 }
 
+impl Related<super::survey_user_collaborator::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::SurveyCollaborations.def()
+    }
+}
+
 impl Related<super::chart::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Charts.def()
+    }
+}
+
+impl Related<super::api_key::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ApiKeysCreated.def()
     }
 }
 

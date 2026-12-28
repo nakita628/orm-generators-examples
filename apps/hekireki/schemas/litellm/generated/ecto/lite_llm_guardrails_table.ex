@@ -8,6 +8,7 @@ defmodule LiteLLM.LiteLLMGuardrailsTable do
   @type t :: %__MODULE__{
           id: String.t(),
           guardrail_name: String.t(),
+          activated_mounted_class: String.t() | nil,
           litellm_params: map() | list() | String.t() | number() | boolean(),
           guardrail_info: map() | list() | String.t() | number() | boolean() | nil,
           team_id: String.t() | nil,
@@ -20,6 +21,7 @@ defmodule LiteLLM.LiteLLMGuardrailsTable do
 
   schema "LiteLLM_GuardrailsTable" do
     field(:guardrail_name, :string)
+    field(:activated_mounted_class, :string)
     field(:litellm_params, LiteLLM.PrismaJson)
     field(:guardrail_info, LiteLLM.PrismaJson)
     field(:team_id, :string)

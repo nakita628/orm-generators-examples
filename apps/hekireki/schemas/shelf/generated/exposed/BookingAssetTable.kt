@@ -37,6 +37,11 @@ object BookingAssetTable : IdTable<String>("\"BookingAsset\"") {
     val checkedInById = text("checkedInById").nullable()
     val checkedOutQuantity = integer("checkedOutQuantity").default(0)
     val sourceLocationId = text("sourceLocationId").nullable()
+    val sourceAllocation =
+        pgEnum("sourceAllocation", "\"BookingSourceAllocation\"", BookingSourceAllocation.entries, BookingSourceAllocation::dbName).default(
+            BookingSourceAllocation.LEGACY,
+        )
+    val sourcesConvertedAt = pgTimestamptz("sourcesConvertedAt", 3).nullable()
     override val primaryKey = PrimaryKey(id, name = "\"BookingAsset_pkey\"")
 
     init {

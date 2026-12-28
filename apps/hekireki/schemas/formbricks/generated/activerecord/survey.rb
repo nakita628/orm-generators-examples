@@ -43,6 +43,7 @@
 # customCss:: [CustomCssStored] Survey custom CSS (ENG-2949): source plus trusted compiled output, written only
 #   by the shared custom CSS save service. null = no survey CSS. Kept outside `styling` (M2.07).
 # creatives:: Creatives whose Destination is this survey (ENG-3993).
+# distributions:: The ways this link survey is shared, its Survey link among them.
 # attachment_exports:: Background attachment ZIP exports of this survey (ENG-6862).
 # showConditions:: [SurveyShowConditions] App surveys: conditions checked in the browser when a trigger fires
 #   (ENG-3873). null = no conditions, which is what every existing survey keeps.
@@ -60,6 +61,7 @@ class Survey < ApplicationRecord
   attribute :visibilityVersion, default: 0
   attribute :visibilityProjectedVersion, default: 0
   attribute :visibilityPending, default: false
+  attribute :highestQuestionNumber, default: 0
   attribute :welcomeCard, default: -> { JSON.parse("{\"enabled\": false}") }
   attribute :questions, default: -> { JSON.parse("[]") }
   attribute :blocks, default: -> { [] }
@@ -92,9 +94,16 @@ class Survey < ApplicationRecord
   belongs_to :owner, class_name: "User", foreign_key: "ownerId", optional: true, inverse_of: :owned_surveys
   belongs_to :segment, foreign_key: "segmentId", optional: true, inverse_of: :surveys
   belongs_to :brand_kit, foreign_key: "brandKitId", inverse_of: :surveys
+  has_one :preview_link, class_name: "SurveyPreviewLink", foreign_key: "surveyId", inverse_of: :survey,
+                         dependent: :destroy
   has_one :retention_restore, class_name: "RetentionSurveyRestore", foreign_key: "surveyId", inverse_of: :survey,
                               dependent: :destroy
+  has_many :team_collaborators, class_name: "SurveyTeamCollaborator", foreign_key: [ :surveyId, :workspaceId ],
+                                primary_key: [ :id, :workspaceId ], inverse_of: :survey, dependent: :destroy
+  has_many :user_collaborators, class_name: "SurveyUserCollaborator", foreign_key: [ :surveyId, :workspaceId ],
+                                primary_key: [ :id, :workspaceId ], inverse_of: :survey, dependent: :destroy
   has_many :responses, foreign_key: "surveyId", inverse_of: :survey, dependent: :destroy
+  has_many :survey_invites, foreign_key: "surveyId", inverse_of: :survey, dependent: :destroy
   has_many :quotas, class_name: "SurveyQuota", foreign_key: "surveyId", inverse_of: :survey, dependent: :destroy
   has_many :triggers, class_name: "SurveyTrigger", foreign_key: "surveyId", inverse_of: :survey, dependent: :destroy
   has_many :attribute_filters, class_name: "SurveyAttributeFilter", foreign_key: "surveyId", inverse_of: :survey,
@@ -109,10 +118,14 @@ class Survey < ApplicationRecord
   has_many :feedback_source_mappings, class_name: "FeedbackSourceFormbricksMapping",
                                       foreign_key: [ :surveyId, :workspaceId ], primary_key: [ :id, :workspaceId ],
                                       inverse_of: :survey, dependent: :destroy
+  has_many :feedback_source_scopes, class_name: "FeedbackSourceSurveyScope", foreign_key: [ :surveyId, :workspaceId ],
+                                    primary_key: [ :id, :workspaceId ], inverse_of: :survey, dependent: :destroy
   has_many :retention_exemptions, foreign_key: "surveyId", inverse_of: :survey, dependent: :destroy
   has_many :retention_notices, foreign_key: "surveyId", inverse_of: :survey, dependent: :destroy
   has_many :creatives, foreign_key: [ :surveyId, :workspaceId ], primary_key: [ :id, :workspaceId ], inverse_of: :survey,
                        dependent: :restrict_with_error
+  has_many :distributions, foreign_key: [ :surveyId, :workspaceId ], primary_key: [ :id, :workspaceId ],
+                           inverse_of: :survey, dependent: :destroy
   has_many :attachment_exports, foreign_key: [ :surveyId, :workspaceId ], primary_key: [ :id, :workspaceId ],
                                 inverse_of: :survey, dependent: :destroy
 end

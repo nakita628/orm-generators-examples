@@ -41,6 +41,9 @@ class WorkflowRunEntity(
     var finishedAt by WorkflowRunTable.finishedAt
     val logs by WorkflowRunLogEntity referrersOn WorkflowRunLogTable.runId
 
+    /** The schedule whose last run this is, read to skip a firing while it is unfinished (ADR 0084). */
+    val lastRunOfSchedules by WorkflowScheduleEntity optionalReferrersOn WorkflowScheduleTable.lastRunId
+
     /** The caller's IP for a run started by a Webhook Secret URL call; shown in run detail. */
     var callerIp by WorkflowRunTable.callerIp
 

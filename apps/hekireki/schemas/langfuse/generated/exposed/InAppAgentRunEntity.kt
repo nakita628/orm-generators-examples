@@ -29,6 +29,7 @@ class InAppAgentRunEntity(
     var request by InAppAgentRunTable.request
     var claimedAt by InAppAgentRunTable.claimedAt
     var heartbeatAt by InAppAgentRunTable.heartbeatAt
+    val haloAutomationRun by HaloAutomationRunEntity optionalBackReferencedOn HaloAutomationRunTable
     var cancelRequestedAt by InAppAgentRunTable.cancelRequestedAt
     var createdAt by InAppAgentRunTable.createdAt
     var updatedAt by InAppAgentRunTable.updatedAt

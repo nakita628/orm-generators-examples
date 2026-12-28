@@ -5,6 +5,11 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property WebhookTriggerEvents|null $event Version 1 calls only.
+ * @property string|null $eventType Version 2 calls only, such as `recipient.external_2fa_requested`.
+ * @property string|null $eventId Version 2 calls only. The `id` of the event, sent in the `webhook-id` header.
+ */
 class WebhookCall extends Model
 {
     use PrismaDates;
@@ -23,6 +28,8 @@ class WebhookCall extends Model
         'status',
         'url',
         'event',
+        'eventType',
+        'eventId',
         'requestBody',
         'responseCode',
         'responseHeaders',

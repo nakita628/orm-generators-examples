@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * A second factor a user signs in with. Kept off the User row because UserService caches whole
- * users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be
- * added later as another type with their own columns.
+ * users in Redis, and secrets must not be copied there. One row per factor: at most one
+ * authenticator app, and any number of passkeys.
  */
 class MfaFactor extends Model
 {
@@ -30,6 +30,11 @@ class MfaFactor extends Model
         'type',
         'secret',
         'lastUsedStep',
+        'credentialId',
+        'publicKey',
+        'counter',
+        'transports',
+        'name',
         'verifiedAt',
         'lastUsedAt',
     ];
@@ -37,6 +42,9 @@ class MfaFactor extends Model
     protected $casts = [
         'type' => MfaFactorType::class,
         'lastUsedStep' => 'integer',
+        'publicKey' => AsBytes::class,
+        'counter' => 'integer',
+        'transports' => AsPrismaList::class,
         'verifiedAt' => 'datetime',
         'lastUsedAt' => 'datetime',
     ];

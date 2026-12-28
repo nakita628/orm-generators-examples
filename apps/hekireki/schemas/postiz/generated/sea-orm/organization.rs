@@ -36,6 +36,8 @@ pub struct Model {
     pub is_trailing: bool,
     #[sea_orm(default_value = "ASK")]
     pub shortlink: ShortLinkPreference,
+    #[sea_orm(column_name = "autoLinkPreview", default_value = false)]
+    pub auto_link_preview: bool,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

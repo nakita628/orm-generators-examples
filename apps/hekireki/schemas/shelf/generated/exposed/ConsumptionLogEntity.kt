@@ -28,6 +28,7 @@ class ConsumptionLogEntity(
     var custodian by TeamMemberEntity optionalReferencedOn ConsumptionLogTable.custodianId
     var custodianId by ConsumptionLogTable.custodianId
     var bookingAssetId by ConsumptionLogTable.bookingAssetId
+    var removedFromBookingAt by ConsumptionLogTable.removedFromBookingAt
     var location by LocationEntity optionalReferencedOn ConsumptionLogTable.locationId
     var locationId by ConsumptionLogTable.locationId
     var stockChange by ConsumptionLogTable.stockChange

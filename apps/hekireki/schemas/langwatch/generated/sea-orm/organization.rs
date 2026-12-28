@@ -173,6 +173,16 @@ pub struct Model {
     /// invitation always names its own role.
     #[sea_orm(column_name = "joinerRole", default_value = "MEMBER")]
     pub joiner_role: OrganizationUserRole,
+    /// The seat a SCIM create or a first single sign-on lands on while one is
+    /// free: `FULL` (default, a full member seat) or `LITE` (a Lite Member seat,
+    /// an admin promotes later). A Developer joiner seat and a directory group
+    /// asserting the admin role are unaffected.
+    #[sea_orm(
+        column_name = "directorySeat",
+        column_type = "Text",
+        default_value = "FULL"
+    )]
+    pub directory_seat: String,
     /// The domains an administrator NAMED when turning automatic joining on.
     /// Empty means automatic joining admits nobody whatever `domainJoin` says -
     /// which is what keeps a setting left on from admitting a domain nobody
@@ -271,6 +281,19 @@ pub struct Model {
         column_type = "Text"
     )]
     pub pii_redaction_model_accepted_by_user_id: Option<String>,
+    /// When an organization admin accepted the PII price for checks alone, or
+    /// LangWatch staff set it: PII evaluators, guardrails and /v1/pii (ADR-201
+    /// decision 15). Traces keep waiting for the acceptance above. Billing
+    /// counts from the earlier one.
+    #[sea_orm(
+        column_name = "piiChecksPriceAcceptedAt",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub pii_checks_price_accepted_at: Option<DateTime>,
+    /// The admin who accepted it. Null beside a date: LangWatch staff set the
+    /// charge, and can take it away until an admin accepts.
+    #[sea_orm(column_name = "piiChecksPriceAcceptedByUserId", column_type = "Text")]
+    pub pii_checks_price_accepted_by_user_id: Option<String>,
     /// When the last license sync succeeded.
     #[sea_orm(
         column_name = "connectLastSyncAt",

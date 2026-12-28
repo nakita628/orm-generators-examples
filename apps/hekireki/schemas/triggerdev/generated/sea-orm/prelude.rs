@@ -59,6 +59,7 @@ pub use super::prompt::Entity as Prompt;
 pub use super::prompt_version::Entity as PromptVersion;
 pub use super::realtime_stream_chunk::Entity as RealtimeStreamChunk;
 pub use super::revoked_api_key::Entity as RevokedApiKey;
+pub use super::run_queue_placement::Entity as RunQueuePlacement;
 pub use super::runtime_environment::Entity as RuntimeEnvironment;
 pub use super::runtime_environment_session::Entity as RuntimeEnvironmentSession;
 pub use super::secret_reference::Entity as SecretReference;

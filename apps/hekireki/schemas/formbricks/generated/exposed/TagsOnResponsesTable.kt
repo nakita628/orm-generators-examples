@@ -32,5 +32,6 @@ object TagsOnResponsesTable : CompositeIdTable("\"TagsOnResponses\"") {
     init {
         addIdColumn(responseId)
         addIdColumn(tagId)
+        index("\"TagsOnResponses_tagId_responseId_idx\"", false, tagId, responseId)
     }
 }

@@ -4,6 +4,7 @@ from datetime import timezone as dt_timezone
 from typing import Any, TypeVar
 
 from django.conf import settings
+from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 from django.db.backends.base.base import BaseDatabaseWrapper
@@ -95,6 +96,7 @@ class ProjectDisabledReason(models.TextChoices):
     PAYMENT_FAILED = "PAYMENT_FAILED"
     EMAIL_REPUTATION = "EMAIL_REPUTATION"
     PHISHING_DETECTED = "PHISHING_DETECTED"
+    COLD_OUTREACH = "COLD_OUTREACH"
     CARD_VERIFICATION_FAILED = "CARD_VERIFICATION_FAILED"
     CARD_VERIFICATION_REQUIRED = "CARD_VERIFICATION_REQUIRED"
     MANUAL = "MANUAL"
@@ -107,14 +109,21 @@ class CardVerificationStatus(models.TextChoices):
     FAILED = "FAILED"
 
 
+class ApiKeyFormat(models.TextChoices):
+    LEGACY = "LEGACY"
+    V1 = "V1"
+
+
 class MfaFactorType(models.TextChoices):
     TOTP = "TOTP"
+    PASSKEY = "PASSKEY"
 
 
 class AuthMethod(models.TextChoices):
     PASSWORD = "PASSWORD"
     GOOGLE_OAUTH = "GOOGLE_OAUTH"
     GITHUB_OAUTH = "GITHUB_OAUTH"
+    AUTHENTIK_OAUTH = "AUTHENTIK_OAUTH"
 
 
 class Role(models.TextChoices):
@@ -230,8 +239,8 @@ class User(models.Model):
 
 class MfaFactor(models.Model):
     """A second factor a user signs in with. Kept off the User row because UserService caches whole
-    users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be
-    added later as another type with their own columns.
+    users in Redis, and secrets must not be copied there. One row per factor: at most one
+    authenticator app, and any number of passkeys.
     """
 
     id = models.TextField(primary_key=True, default=uuid4_str)
@@ -239,6 +248,11 @@ class MfaFactor(models.Model):
     type = models.TextField(choices=MfaFactorType.choices)
     secret = models.TextField(null=True)
     last_used_step = models.IntegerField(null=True, db_column="lastUsedStep")
+    credential_id = models.TextField(null=True, unique=True, db_column="credentialId")
+    public_key = models.BinaryField(null=True, db_column="publicKey")
+    counter = models.BigIntegerField(null=True)
+    transports = ArrayField(models.TextField())
+    name = models.TextField(null=True)
     verified_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="verifiedAt")
     last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastUsedAt")
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
@@ -273,7 +287,6 @@ class Project(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
     name = models.TextField()
     public = models.TextField(unique=True)
-    secret = models.TextField(unique=True)
     disabled = models.BooleanField(default=False, db_default=False)
     disabled_reason = models.TextField(choices=ProjectDisabledReason.choices, null=True, db_column="disabledReason")
     customer = models.TextField(null=True, unique=True)
@@ -378,6 +391,7 @@ class Template(models.Model):
     from_name = models.TextField(null=True, db_column="fromName")
     reply_to = models.TextField(null=True, db_column="replyTo")
     type = models.TextField(choices=TemplateType.choices, default=TemplateType.MARKETING, db_default=TemplateType.MARKETING)
+    tracking = models.BooleanField(null=True)
     project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="templates", db_column="projectId", db_index=False)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
@@ -442,10 +456,15 @@ class Campaign(models.Model):
     from_name = models.TextField(null=True, db_column="fromName")
     reply_to = models.TextField(null=True, db_column="replyTo")
     type = models.TextField(choices=TemplateType.choices, default=TemplateType.MARKETING, db_default=TemplateType.MARKETING)
+    tracking = models.BooleanField(null=True)
     audience_type = models.TextField(choices=CampaignAudienceType.choices, db_column="audienceType", default=CampaignAudienceType.ALL, db_default=CampaignAudienceType.ALL)
     audience_condition = models.JSONField(null=True, db_column="audienceCondition")
     segment = models.ForeignKey("Segment", on_delete=models.SET_NULL, related_name="campaigns", db_column="segmentId", null=True, db_index=False)
     scheduled_for = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="scheduledFor")
+    sent_by_api_key_id = models.TextField(null=True, db_column="sentByApiKeyId")
+    """The API key that sent or scheduled the campaign; null when sent from the dashboard. No foreign
+    key: key rows are never deleted. Campaign emails carry no key of their own.
+    """
     total_recipients = models.IntegerField(db_column="totalRecipients", default=0, db_default=0)
     sent_count = models.IntegerField(db_column="sentCount", default=0, db_default=0)
     delivered_count = models.IntegerField(db_column="deliveredCount", default=0, db_default=0)
@@ -454,6 +473,7 @@ class Campaign(models.Model):
     bounced_count = models.IntegerField(db_column="bouncedCount", default=0, db_default=0)
     complained_count = models.IntegerField(db_column="complainedCount", default=0, db_default=0)
     unsubscribed_count = models.IntegerField(db_column="unsubscribedCount", default=0, db_default=0)
+    untracked_count = models.IntegerField(db_column="untrackedCount", default=0, db_default=0)
     archived = models.BooleanField(default=False, db_default=False)
     project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="campaigns", db_column="projectId", db_index=False)
     sent_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="sentAt")
@@ -599,6 +619,15 @@ class Email(models.Model):
     campaign = models.ForeignKey("Campaign", on_delete=models.CASCADE, related_name="emails", db_column="campaignId", null=True, db_index=False)
     workflow_execution = models.ForeignKey("WorkflowExecution", on_delete=models.CASCADE, related_name="emails", db_column="workflowExecutionId", null=True, db_index=False)
     workflow_step_execution = models.ForeignKey("WorkflowStepExecution", on_delete=models.CASCADE, related_name="emails", db_column="workflowStepExecutionId", null=True, db_index=False)
+    tracking_override = models.BooleanField(null=True, db_column="trackingOverride")
+    """The `tracking` field of the `POST /v1/send` call that created this email. Null leaves the
+    decision to the template (or campaign), then the project's TrackingMode.
+    """
+    tracked = models.BooleanField(null=True)
+    """Whether this email went out with open and click tracking, stamped when SES accepts it, so
+    later setting changes do not rewrite history. Null until it is sent, and for emails sent
+    before this was recorded; reports count those as tracked.
+    """
     status = models.TextField(choices=EmailStatus.choices, default=EmailStatus.PENDING, db_default=EmailStatus.PENDING)
     scheduled_for = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="scheduledFor")
     """When a transactional email sent with `delivery.at` is due. Only meaningful while the
@@ -631,6 +660,10 @@ class Email(models.Model):
     activity feed shows the bounce, the contact is still suppressed.
     """
     error = models.TextField(null=True)
+    api_key_id = models.TextField(null=True, db_column="apiKeyId")
+    """The API key behind a transactional send (`/v1/send` or SMTP). No foreign key: key rows are
+    never deleted. Not indexed yet.
+    """
     project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="emails", db_column="projectId", db_index=False)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
@@ -735,6 +768,118 @@ class ThrottleClaim(models.Model):
         ]
 
 
+class ApiKey(models.Model):
+    """A secret API key. Only the sha256 of the key is stored; the key itself is shown once. Rows are
+    never deleted: revoked keys keep who revoked them and why, and requests and emails point here.
+    """
+
+    id = models.TextField(primary_key=True, default=uuid4_str)
+    project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="api_keys", db_column="projectId", db_index=False)
+    name = models.TextField()
+    hash = models.TextField(unique=True)
+    last_four = models.TextField(db_column="lastFour")
+    format = models.TextField(choices=ApiKeyFormat.choices)
+    full_access = models.BooleanField(db_column="fullAccess", default=True, db_default=True)
+    """fullAccess ignores `permissions` and includes future resources. Otherwise `permissions` maps
+    resource -> "read" | "write"; a missing resource means no access.
+    """
+    permissions = models.JSONField(default=dict)
+    domain_restricted = models.BooleanField(db_column="domainRestricted", default=False, db_default=False)
+    """A separate flag so deleting the last allowed domain blocks the key instead of opening it up"""
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="expiresAt")
+    expiry_warned_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="expiryWarnedAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    created_by = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="api_keys_created", db_column="createdById", null=True, db_index=False)
+    created_by_email = models.TextField(null=True, db_column="createdByEmail")
+    last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastUsedAt")
+    revoked_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="revokedAt")
+    revoked_by = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="api_keys_revoked", db_column="revokedById", null=True, db_index=False)
+    revoked_by_email = models.TextField(null=True, db_column="revokedByEmail")
+    revoke_reason = models.TextField(null=True, db_column="revokeReason")
+    replaced_by = models.OneToOneField("self", on_delete=models.SET_NULL, related_name="replaces", db_column="replacedById", null=True)
+    """Set on the old key when it is rolled"""
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "api_keys"
+        indexes = [
+            models.Index(fields=["project", "revoked_at"]),
+            models.Index(fields=["expires_at"]),
+        ]
+
+
+class ApiKeyDomain(models.Model):
+    pk = models.CompositePrimaryKey("api_key_id", "domain_id")
+    api_key = models.ForeignKey("ApiKey", on_delete=models.CASCADE, related_name="domains", db_column="apiKeyId", db_index=False)
+    domain = models.ForeignKey("Domain", on_delete=models.CASCADE, related_name="api_keys", db_column="domainId", db_index=False)
+
+    class Meta:
+        db_table = "api_key_domains"
+        indexes = [
+            models.Index(fields=["domain"]),
+        ]
+
+
+class OauthRecord(models.Model):
+    """What the OAuth server behind the hosted MCP endpoint stores: clients, grants, codes and tokens.
+    `id` is "<model>:<sha256 of the token or id>", so a copy of this table contains no usable token.
+    """
+
+    id = models.TextField(primary_key=True, default=None)
+    model = models.TextField()
+    payload = models.JSONField()
+    grant_id = models.TextField(null=True, db_column="grantId")
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="expiresAt")
+    consumed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="consumedAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+
+    class Meta:
+        db_table = "oauth_records"
+        indexes = [
+            models.Index(fields=["grant_id"]),
+            models.Index(fields=["expires_at"]),
+        ]
+
+
+class McpConnection(models.Model):
+    """An AI app a user signed in to Plunk from, and what they allowed it to do. Their own role in each
+    project still applies on top, and is checked on every request.
+    """
+
+    id = models.TextField(primary_key=True, default=uuid4_str)
+    grant_id = models.TextField(unique=True, db_column="grantId")
+    user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="mcp_connections", db_column="userId", db_index=False)
+    client_id = models.TextField(db_column="clientId")
+    client_name = models.TextField(db_column="clientName")
+    all_projects = models.BooleanField(db_column="allProjects", default=False, db_default=False)
+    """allProjects includes projects the user joins or creates later. Otherwise only `projects`."""
+    read_only = models.BooleanField(db_column="readOnly", default=False, db_default=False)
+    can_create_projects = models.BooleanField(db_column="canCreateProjects", default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastUsedAt")
+    revoked_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="revokedAt")
+
+    class Meta:
+        db_table = "mcp_connections"
+        indexes = [
+            models.Index(fields=["user", "revoked_at"]),
+            models.Index(fields=["client_id"]),
+        ]
+
+
+class McpConnectionProject(models.Model):
+    pk = models.CompositePrimaryKey("connection_id", "project_id")
+    connection = models.ForeignKey("McpConnection", on_delete=models.CASCADE, related_name="projects", db_column="connectionId", db_index=False)
+    project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="mcp_connections", db_column="projectId", db_index=False)
+
+    class Meta:
+        db_table = "mcp_connection_projects"
+        indexes = [
+            models.Index(fields=["project"]),
+        ]
+
+
 class ApiRequest(models.Model):
     id = models.TextField(primary_key=True, default=None)
     method = models.TextField()
@@ -744,6 +889,12 @@ class ApiRequest(models.Model):
     project = models.ForeignKey("Project", on_delete=models.SET_NULL, related_name="api_requests", db_column="projectId", null=True, db_index=False)
     user_id = models.TextField(null=True, db_column="userId")
     auth_type = models.TextField(null=True, db_column="authType")
+    api_key_id = models.TextField(null=True, db_column="apiKeyId")
+    """Secret key that made the request. No foreign key: key rows are never deleted. Its index
+    (apiKeyId, createdAt DESC) is built by the background index builder.
+    """
+    mcp_connection_id = models.TextField(null=True, db_column="mcpConnectionId")
+    """AI app connection that made the request. No foreign key, like apiKeyId."""
     ip = models.TextField(null=True)
     user_agent = models.TextField(null=True, db_column="userAgent")
     error_code = models.TextField(null=True, db_column="errorCode")

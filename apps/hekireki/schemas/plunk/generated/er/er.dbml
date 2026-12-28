@@ -2,6 +2,7 @@ Enum ProjectDisabledReason {
   PAYMENT_FAILED
   EMAIL_REPUTATION
   PHISHING_DETECTED
+  COLD_OUTREACH
   CARD_VERIFICATION_FAILED
   CARD_VERIFICATION_REQUIRED
   MANUAL
@@ -14,14 +15,21 @@ Enum CardVerificationStatus {
   FAILED
 }
 
+Enum ApiKeyFormat {
+  LEGACY
+  V1
+}
+
 Enum MfaFactorType {
   TOTP
+  PASSKEY
 }
 
 Enum AuthMethod {
   PASSWORD
   GOOGLE_OAUTH
   GITHUB_OAUTH
+  AUTHENTIK_OAUTH
 }
 
 Enum Role {
@@ -137,13 +145,18 @@ Table mfa_factors {
   type MfaFactorType [not null]
   secret String
   lastUsedStep Int
+  credentialId String [unique]
+  publicKey Bytes
+  counter BigInt
+  transports String[] [not null]
+  name String
   verifiedAt DateTime
   lastUsedAt DateTime
   createdAt DateTime [default: `now()`, not null]
 
   Note: '''A second factor a user signs in with. Kept off the User row because UserService caches whole
-users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be
-added later as another type with their own columns.'''
+users in Redis, and secrets must not be copied there. One row per factor: at most one
+authenticator app, and any number of passkeys.'''
 }
 
 Table mfa_recovery_codes {
@@ -162,7 +175,6 @@ Table projects {
   id String [pk]
   name String [not null]
   public String [unique, not null]
-  secret String [unique, not null]
   disabled Boolean [default: false, not null]
   disabledReason ProjectDisabledReason
   customer String [unique]
@@ -241,6 +253,7 @@ Table templates {
   fromName String
   replyTo String
   type TemplateType [default: 'MARKETING', not null]
+  tracking Boolean
   projectId String [not null]
   createdAt DateTime [default: `now()`, not null]
   updatedAt DateTime [not null]
@@ -283,10 +296,13 @@ Table campaigns {
   fromName String
   replyTo String
   type TemplateType [default: 'MARKETING', not null]
+  tracking Boolean
   audienceType CampaignAudienceType [default: 'ALL', not null]
   audienceCondition Json
   segmentId String
   scheduledFor DateTime
+  sentByApiKeyId String [note: '''The API key that sent or scheduled the campaign; null when sent from the dashboard. No foreign
+key: key rows are never deleted. Campaign emails carry no key of their own.''']
   totalRecipients Int [default: 0, not null]
   sentCount Int [default: 0, not null]
   deliveredCount Int [default: 0, not null]
@@ -295,6 +311,7 @@ Table campaigns {
   bouncedCount Int [default: 0, not null]
   complainedCount Int [default: 0, not null]
   unsubscribedCount Int [default: 0, not null]
+  untrackedCount Int [default: 0, not null]
   archived Boolean [default: false, not null]
   projectId String [not null]
   sentAt DateTime
@@ -385,6 +402,11 @@ Table emails {
   campaignId String
   workflowExecutionId String
   workflowStepExecutionId String
+  trackingOverride Boolean [note: '''The `tracking` field of the `POST /v1/send` call that created this email. Null leaves the
+decision to the template (or campaign), then the project\'s TrackingMode.''']
+  tracked Boolean [note: '''Whether this email went out with open and click tracking, stamped when SES accepts it, so
+later setting changes do not rewrite history. Null until it is sent, and for emails sent
+before this was recorded; reports count those as tracked.''']
   status EmailStatus [default: 'PENDING', not null]
   scheduledFor DateTime [note: '''When a transactional email sent with `delivery.at` is due. Only meaningful while the
 status is SCHEDULED; the delayed queue job is the timer and the scheduled-email sweep
@@ -411,6 +433,8 @@ and reputation metrics, so Plunk\'s security rates exclude it from both the nume
 and the denominator. The events themselves are untouched: the webhook fires, the
 activity feed shows the bounce, the contact is still suppressed.''']
   error String
+  apiKeyId String [note: '''The API key behind a transactional send (`/v1/send` or SMTP). No foreign key: key rows are
+never deleted. Not indexed yet.''']
   projectId String [not null]
   createdAt DateTime [default: `now()`, not null]
   updatedAt DateTime [not null]
@@ -467,6 +491,82 @@ moment the send is accepted, re-anchored to the real send time once SES has the 
 and released when the email never gets there (cancelled, or failed before sending).'''
 }
 
+Table api_keys {
+  id String [pk]
+  projectId String [not null]
+  name String [not null]
+  hash String [unique, not null]
+  lastFour String [not null]
+  format ApiKeyFormat [not null]
+  fullAccess Boolean [default: true, not null, note: '''fullAccess ignores `permissions` and includes future resources. Otherwise `permissions` maps
+resource -> "read" | "write"; a missing resource means no access.''']
+  permissions Json [default: '{}', not null]
+  domainRestricted Boolean [default: false, not null, note: 'A separate flag so deleting the last allowed domain blocks the key instead of opening it up']
+  expiresAt DateTime
+  expiryWarnedAt DateTime
+  createdAt DateTime [default: `now()`, not null]
+  createdById String
+  createdByEmail String
+  lastUsedAt DateTime
+  revokedAt DateTime
+  revokedById String
+  revokedByEmail String
+  revokeReason String
+  replacedById String [unique, note: 'Set on the old key when it is rolled']
+  updatedAt DateTime [not null]
+
+  Note: '''A secret API key. Only the sha256 of the key is stored; the key itself is shown once. Rows are
+never deleted: revoked keys keep who revoked them and why, and requests and emails point here.'''
+}
+
+Table api_key_domains {
+  apiKeyId String [not null]
+  domainId String [not null]
+
+  indexes {
+    (apiKeyId, domainId) [pk]
+  }
+}
+
+Table oauth_records {
+  id String [pk]
+  model String [not null]
+  payload Json [not null]
+  grantId String
+  expiresAt DateTime
+  consumedAt DateTime
+  createdAt DateTime [default: `now()`, not null]
+
+  Note: '''What the OAuth server behind the hosted MCP endpoint stores: clients, grants, codes and tokens.
+`id` is "<model>:<sha256 of the token or id>", so a copy of this table contains no usable token.'''
+}
+
+Table mcp_connections {
+  id String [pk]
+  grantId String [unique, not null]
+  userId String [not null]
+  clientId String [not null]
+  clientName String [not null]
+  allProjects Boolean [default: false, not null, note: 'allProjects includes projects the user joins or creates later. Otherwise only `projects`.']
+  readOnly Boolean [default: false, not null]
+  canCreateProjects Boolean [default: false, not null]
+  createdAt DateTime [default: `now()`, not null]
+  lastUsedAt DateTime
+  revokedAt DateTime
+
+  Note: '''An AI app a user signed in to Plunk from, and what they allowed it to do. Their own role in each
+project still applies on top, and is checked on every request.'''
+}
+
+Table mcp_connection_projects {
+  connectionId String [not null]
+  projectId String [not null]
+
+  indexes {
+    (connectionId, projectId) [pk]
+  }
+}
+
 Table api_requests {
   id String [pk]
   method String [not null]
@@ -476,6 +576,9 @@ Table api_requests {
   projectId String
   userId String
   authType String
+  apiKeyId String [note: '''Secret key that made the request. No foreign key: key rows are never deleted. Its index
+(apiKeyId, createdAt DESC) is built by the background index builder.''']
+  mcpConnectionId String [note: 'AI app connection that made the request. No foreign key, like apiKeyId.']
   ip String
   userAgent String
   errorCode String
@@ -554,5 +657,23 @@ Ref throttle_claims_projectId_fk: throttle_claims.projectId > projects.id [delet
 Ref throttle_claims_contactId_fk: throttle_claims.contactId > contacts.id [delete: cascade]
 
 Ref throttle_claims_workflowId_fk: throttle_claims.workflowId > workflows.id [delete: cascade]
+
+Ref api_keys_projectId_fk: api_keys.projectId > projects.id [delete: cascade]
+
+Ref api_keys_createdById_fk: api_keys.createdById > users.id [delete: set null]
+
+Ref api_keys_revokedById_fk: api_keys.revokedById > users.id [delete: set null]
+
+Ref api_keys_replacedById_fk: api_keys.replacedById - api_keys.id
+
+Ref api_key_domains_apiKeyId_fk: api_key_domains.apiKeyId > api_keys.id [delete: cascade]
+
+Ref api_key_domains_domainId_fk: api_key_domains.domainId > domains.id [delete: cascade]
+
+Ref mcp_connections_userId_fk: mcp_connections.userId > users.id [delete: cascade]
+
+Ref mcp_connection_projects_connectionId_fk: mcp_connection_projects.connectionId > mcp_connections.id [delete: cascade]
+
+Ref mcp_connection_projects_projectId_fk: mcp_connection_projects.projectId > projects.id [delete: cascade]
 
 Ref api_requests_projectId_fk: api_requests.projectId > projects.id [delete: set null]

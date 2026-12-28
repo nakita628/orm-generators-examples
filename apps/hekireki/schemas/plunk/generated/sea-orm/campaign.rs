@@ -30,6 +30,7 @@ pub struct Model {
     pub reply_to: Option<String>,
     #[sea_orm(default_value = "MARKETING")]
     pub r#type: TemplateType,
+    pub tracking: Option<bool>,
     #[sea_orm(column_name = "audienceType", default_value = "ALL")]
     pub audience_type: CampaignAudienceType,
     #[sea_orm(column_name = "audienceCondition", column_type = "JsonBinary")]
@@ -38,6 +39,10 @@ pub struct Model {
     pub segment_id: Option<String>,
     #[sea_orm(column_name = "scheduledFor", column_type = "custom(\"timestamp(3)\")")]
     pub scheduled_for: Option<DateTime>,
+    /// The API key that sent or scheduled the campaign; null when sent from the dashboard. No foreign
+    /// key: key rows are never deleted. Campaign emails carry no key of their own.
+    #[sea_orm(column_name = "sentByApiKeyId", column_type = "Text")]
+    pub sent_by_api_key_id: Option<String>,
     #[sea_orm(column_name = "totalRecipients", default_value = 0)]
     pub total_recipients: i32,
     #[sea_orm(column_name = "sentCount", default_value = 0)]
@@ -54,6 +59,8 @@ pub struct Model {
     pub complained_count: i32,
     #[sea_orm(column_name = "unsubscribedCount", default_value = 0)]
     pub unsubscribed_count: i32,
+    #[sea_orm(column_name = "untrackedCount", default_value = 0)]
+    pub untracked_count: i32,
     #[sea_orm(default_value = false)]
     pub archived: bool,
     #[sea_orm(column_name = "projectId", column_type = "Text")]

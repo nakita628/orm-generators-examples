@@ -71,6 +71,8 @@ pub enum Relation {
     WorkspaceParsedFiles,
     #[sea_orm(has_many = "super::memories::Entity")]
     Memories,
+    #[sea_orm(has_many = "super::workspace_chat_summaries::Entity")]
+    WorkspaceChatSummaries,
 }
 
 impl Related<super::workspace_chats::Entity> for Entity {
@@ -166,6 +168,12 @@ impl Related<super::workspace_parsed_files::Entity> for Entity {
 impl Related<super::memories::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Memories.def()
+    }
+}
+
+impl Related<super::workspace_chat_summaries::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::WorkspaceChatSummaries.def()
     }
 }
 

@@ -105,8 +105,8 @@ pub enum Relation {
     GatewaySpendLimits,
     #[sea_orm(has_many = "super::gateway_guardrail_assignment::Entity")]
     GatewayGuardrailAssignments,
-    #[sea_orm(has_many = "super::gateway_model_access_policy_assignment::Entity")]
-    GatewayModelAccessPolicyAssignments,
+    #[sea_orm(has_many = "super::gateway_policy_assignment::Entity")]
+    GatewayPolicyAssignments,
     #[sea_orm(has_many = "super::role_assignment::Entity")]
     RoleAssignments,
     #[sea_orm(has_one = "super::gateway_api_key_association::Entity")]
@@ -149,9 +149,9 @@ impl Related<super::gateway_guardrail_assignment::Entity> for Entity {
     }
 }
 
-impl Related<super::gateway_model_access_policy_assignment::Entity> for Entity {
+impl Related<super::gateway_policy_assignment::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::GatewayModelAccessPolicyAssignments.def()
+        Relation::GatewayPolicyAssignments.def()
     }
 }
 

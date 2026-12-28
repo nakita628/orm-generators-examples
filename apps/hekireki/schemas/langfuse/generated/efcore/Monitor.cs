@@ -49,6 +49,8 @@ public partial class Monitor
 
     public string Renotify { get; set; } = null!;
 
+    public bool NotifyOnRecovery { get; set; } = true;
+
     public MonitorStatus Status { get; set; } = MonitorStatus.Active;
 
     public long SchedulerBatchId { get; set; }

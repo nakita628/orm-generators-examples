@@ -535,6 +535,7 @@ erDiagram
         string emailAccountId FK, UK
         string organizationRuleId FK, UK
         boolean organizationRuleMemberEnabled
+        boolean organizationRuleAdminStopped
         logicaloperator conditionalOperator
         string instructions
         string groupId FK, UK
@@ -1000,6 +1001,7 @@ erDiagram
         datetime updatedAt
         datetime deletedAt
         string name
+        string teamsThreadId UK
         int compactionCount
         int lastSeenRulesRevision
         string activeStreamId

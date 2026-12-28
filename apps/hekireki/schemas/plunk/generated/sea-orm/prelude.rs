@@ -1,3 +1,5 @@
+pub use super::api_key::Entity as ApiKey;
+pub use super::api_key_domain::Entity as ApiKeyDomain;
 pub use super::api_request::Entity as ApiRequest;
 pub use super::campaign::Entity as Campaign;
 pub use super::contact::Entity as Contact;
@@ -5,9 +7,12 @@ pub use super::domain::Entity as Domain;
 pub use super::email::Entity as Email;
 pub use super::event::Entity as Event;
 pub use super::idempotency_key::Entity as IdempotencyKey;
+pub use super::mcp_connection::Entity as McpConnection;
+pub use super::mcp_connection_project::Entity as McpConnectionProject;
 pub use super::membership::Entity as Membership;
 pub use super::mfa_factor::Entity as MfaFactor;
 pub use super::mfa_recovery_code::Entity as MfaRecoveryCode;
+pub use super::oauth_record::Entity as OauthRecord;
 pub use super::project::Entity as Project;
 pub use super::segment::Entity as Segment;
 pub use super::segment_membership::Entity as SegmentMembership;

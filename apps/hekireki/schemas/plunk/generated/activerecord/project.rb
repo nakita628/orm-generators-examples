@@ -8,7 +8,7 @@ class Project < ApplicationRecord
   alias_attribute :created_at, :createdAt
   alias_attribute :updated_at, :updatedAt
 
-  enum :disabledReason, { payment_failed: "PAYMENT_FAILED", email_reputation: "EMAIL_REPUTATION", phishing_detected: "PHISHING_DETECTED", card_verification_failed: "CARD_VERIFICATION_FAILED", card_verification_required: "CARD_VERIFICATION_REQUIRED", manual: "MANUAL" },
+  enum :disabledReason, { payment_failed: "PAYMENT_FAILED", email_reputation: "EMAIL_REPUTATION", phishing_detected: "PHISHING_DETECTED", cold_outreach: "COLD_OUTREACH", card_verification_failed: "CARD_VERIFICATION_FAILED", card_verification_required: "CARD_VERIFICATION_REQUIRED", manual: "MANUAL" },
        validate: { allow_nil: true }
   enum :cardVerification, { pending: "PENDING", verified: "VERIFIED", requires_action: "REQUIRES_ACTION", failed: "FAILED" },
        validate: { allow_nil: true }
@@ -17,7 +17,6 @@ class Project < ApplicationRecord
 
   validates :name, presence: true
   validates :public, presence: true, uniqueness: true
-  validates :secret, presence: true, uniqueness: true
   validates :customer, uniqueness: { allow_nil: true }
   validates :subscription, uniqueness: { allow_nil: true }
 
@@ -31,6 +30,9 @@ class Project < ApplicationRecord
   has_many :events, foreign_key: "projectId", inverse_of: :project, dependent: :destroy
   has_many :domains, foreign_key: "projectId", inverse_of: :project, dependent: :destroy
   has_many :api_requests, foreign_key: "projectId", inverse_of: :project, dependent: :nullify
+  has_many :api_keys, foreign_key: "projectId", inverse_of: :project, dependent: :destroy
+  has_many :mcp_connections, class_name: "McpConnectionProject", foreign_key: "projectId", inverse_of: :project,
+                             dependent: :destroy
   has_many :idempotency_keys, foreign_key: "projectId", inverse_of: :project, dependent: :destroy
   has_many :throttle_claims, foreign_key: "projectId", inverse_of: :project, dependent: :destroy
 end

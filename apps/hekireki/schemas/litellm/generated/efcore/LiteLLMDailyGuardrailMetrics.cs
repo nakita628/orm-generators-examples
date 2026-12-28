@@ -22,6 +22,10 @@ public partial class LiteLLMDailyGuardrailMetrics
 
     public double? AvgLatencyMs { get; set; }
 
+    public double TotalLatencyMs { get; set; } = 0.0;
+
+    public long LatencyCount { get; set; } = 0L;
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }

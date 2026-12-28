@@ -1,6 +1,7 @@
 ```mermaid
 erDiagram
     User ||--o{ Account : "(id) - (userId)"
+    User ||--o{ Session : "(id) - (userId)"
     Subscription |o--o{ User : "(id) - (parentSubscriptionId)"
     Collection |o--o{ Collection : "(id) - (parentId)"
     User ||--o{ Collection : "(id) - (ownerId)"
@@ -27,11 +28,31 @@ erDiagram
         string providerAccountId UK
         string refresh_token
         string access_token
-        int expires_at
-        string token_type
         string scope
         string id_token
-        string session_state
+        datetime accessTokenExpiresAt
+        datetime refreshTokenExpiresAt
+        string password
+        datetime createdAt
+        datetime updatedAt
+    }
+    Session {
+        string id PK
+        string token UK
+        int userId FK
+        datetime expiresAt
+        string ipAddress
+        string userAgent
+        datetime createdAt
+        datetime updatedAt
+    }
+    Verification {
+        string id PK
+        string identifier
+        string value
+        datetime expiresAt
+        datetime createdAt
+        datetime updatedAt
     }
     User {
         int id PK
@@ -62,14 +83,13 @@ erDiagram
         boolean archiveAsPDF
         boolean archiveAsReadable
         boolean archiveAsWaybackMachine
+        boolean hideCookieBannersAndAds
         string referredBy
         datetime lastPickedAt
         boolean acceptPromotionalEmails
         boolean shareUsageAnalytics
         boolean trialEndEmailSent
         int sessionVersion
-        int passwordRetries
-        datetime passwordRetryAt
         datetime createdAt
         datetime updatedAt
     }

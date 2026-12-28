@@ -14,6 +14,8 @@ pub enum ProjectDisabledReason {
     EmailReputation,
     #[sea_orm(string_value = "PHISHING_DETECTED")]
     PhishingDetected,
+    #[sea_orm(string_value = "COLD_OUTREACH")]
+    ColdOutreach,
     #[sea_orm(string_value = "CARD_VERIFICATION_FAILED")]
     CardVerificationFailed,
     #[sea_orm(string_value = "CARD_VERIFICATION_REQUIRED")]

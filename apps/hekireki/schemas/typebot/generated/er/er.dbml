@@ -114,6 +114,31 @@ Table Workspace {
   lastActivityAt DateTime
 }
 
+Table PendingFileDeletion {
+  id String [pk]
+  workspaceId String [not null]
+  typebotId String [not null]
+  resultIds Json [not null]
+  deleteBot Boolean [not null]
+  exportVersion String
+  stores Json [not null]
+  recheck Boolean [default: false, not null]
+  nextAttemptAt DateTime [default: `now()`, not null]
+}
+
+Table PendingWorkspaceCleanup {
+  workspaceId String [pk]
+  requestedById String
+  claimableCustomPlanId String [unique]
+  checkoutExpiresAt DateTime [not null]
+  stripeIds Json [not null]
+  stripeIdToRecheck String
+  stripeRecheckAt DateTime
+  hasFilesToDelete Boolean [not null]
+  workflowId String
+  claimedUntil DateTime
+}
+
 Table Space {
   id String [pk]
   createdAt DateTime [default: `now()`, not null]
@@ -156,6 +181,7 @@ Table CustomDomain {
 
 Table Credentials {
   id String [pk]
+  refreshReservationId String
   createdAt DateTime [default: `now()`, not null]
   workspaceId String [not null]
   data String [not null]
@@ -166,6 +192,7 @@ Table Credentials {
 
 Table UserCredentials {
   id String [pk]
+  refreshReservationId String
   createdAt DateTime [default: `now()`, not null]
   userId String [not null]
   data String [not null]
@@ -213,6 +240,7 @@ Table Typebot {
   publicId String [unique]
   customDomain String [unique]
   workspaceId String [not null]
+  resultsExportVersion String
   resultsTablePreferences Json
   isArchived Boolean [default: false, not null]
   isClosed Boolean [default: false, not null]

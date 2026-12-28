@@ -16,7 +16,7 @@ public partial class WorkoutSet
 
     public List<WorkoutSetType>? Types { get; set; } = new List<WorkoutSetType>();
 
-    public List<int>? ValuesInt { get; set; } = new List<int>();
+    public List<double>? ValuesInt { get; set; } = new List<double>();
 
     public List<int>? ValuesSec { get; set; } = new List<int>();
 

@@ -111,6 +111,12 @@ pub enum Relation {
         to = "super::lite_llm_invitation_link::Column::UserId"
     )]
     InvitationsUser,
+    #[sea_orm(has_many = "super::lite_llm_artifact_table::Entity")]
+    Artifacts,
+    #[sea_orm(has_many = "super::lite_llm_artifact_share_table::Entity")]
+    ArtifactShares,
+    #[sea_orm(has_many = "super::lite_llm_artifact_comment_table::Entity")]
+    ArtifactComments,
 }
 
 impl Related<super::lite_llm_organization_table::Entity> for Entity {
@@ -140,6 +146,24 @@ impl Related<super::lite_llm_organization_membership::Entity> for Entity {
 impl Related<super::lite_llm_invitation_link::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::InvitationsCreated.def()
+    }
+}
+
+impl Related<super::lite_llm_artifact_table::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Artifacts.def()
+    }
+}
+
+impl Related<super::lite_llm_artifact_share_table::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ArtifactShares.def()
+    }
+}
+
+impl Related<super::lite_llm_artifact_comment_table::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ArtifactComments.def()
     }
 }
 

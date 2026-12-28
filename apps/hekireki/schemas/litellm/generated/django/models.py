@@ -414,6 +414,38 @@ class LiteLLMAgentsTable(models.Model):
         db_table = "LiteLLM_AgentsTable"
 
 
+class LiteLLMAgentRevision(models.Model):
+    id = models.TextField(primary_key=True, default=uuid4_str)
+    resource_type = models.TextField(default="agent", db_default="agent")
+    resource_id = models.TextField()
+    team_id = models.TextField(null=True)
+    team_created_at = NativeDateTimeField(db_column_type="timestamptz(3)", null=True)
+    kind = models.TextField()
+    made_from = models.IntegerField(null=True)
+    version = models.IntegerField(null=True)
+    restored_from = models.IntegerField(null=True)
+    status = models.TextField()
+    created_by = models.TextField()
+    created_at = NativeDateTimeField(db_column_type="timestamptz(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    decided_by = models.TextField(null=True)
+    decided_at = NativeDateTimeField(db_column_type="timestamptz(3)", null=True)
+    note = models.CharField(max_length=2000, null=True)
+    config = models.TextField(null=True)
+
+    class Meta:
+        db_table = "LiteLLM_AgentRevision"
+        constraints = [
+            models.UniqueConstraint(fields=["resource_type", "resource_id", "version"], name="LiteLLM_AgentRevision_resource_type_resource_id_version_key"),
+        ]
+        indexes = [
+            models.Index(fields=["kind", "created_at", "id"]),
+            models.Index(fields=["kind", "status", "created_at", "id"]),
+            models.Index(fields=["kind", "created_by", "created_at", "id"]),
+            models.Index(fields=["kind", "created_by", "status", "created_at", "id"]),
+            models.Index(fields=["kind", "resource_id", "created_at", "id"]),
+        ]
+
+
 class LiteLLMAgentIdentity(models.Model):
     agent = models.OneToOneField("LiteLLMAgentsTable", on_delete=models.CASCADE, related_name="identity", primary_key=True)
     active = models.BooleanField(default=True, db_default=True)
@@ -663,6 +695,35 @@ class LiteLLMUserTable(models.Model):
         db_table = "LiteLLM_UserTable"
 
 
+class LiteLLMRole(models.Model):
+    role_id = models.TextField(primary_key=True, default=uuid4_str)
+    name = models.TextField(unique=True)
+    description = models.TextField(default="", db_default="")
+    permissions = ArrayField(models.TextField(), default=list, db_default=[])
+    version = models.IntegerField(default=1, db_default=1)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    created_by = models.TextField()
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_by = models.TextField()
+
+    class Meta:
+        db_table = "LiteLLM_Role"
+
+
+class LiteLLMRoleAssignment(models.Model):
+    pk = models.CompositePrimaryKey("user_id", "role_id")
+    user = models.ForeignKey("LiteLLMUserTable", on_delete=models.CASCADE, related_name="+", db_index=False)
+    role_id = models.TextField()
+    assigned_by = models.TextField()
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+
+    class Meta:
+        db_table = "LiteLLM_RoleAssignment"
+        indexes = [
+            models.Index(fields=["role_id"]),
+        ]
+
+
 class LiteLLMObjectPermissionTable(models.Model):
     object_permission_id = models.TextField(primary_key=True, default=uuid4_str)
     mcp_servers = ArrayField(models.TextField(), default=list, db_default=[])
@@ -876,6 +937,7 @@ class LiteLLMVerificationToken(models.Model):
     budget_reset_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     allowed_cache_controls = ArrayField(models.TextField(), default=list, db_default=[])
     allowed_routes = ArrayField(models.TextField(), default=list, db_default=[])
+    allowed_ips = ArrayField(models.TextField(), default=list, db_default=[])
     key_type = models.TextField(null=True)
     policies = ArrayField(models.TextField(), default=list, db_default=[])
     access_group_ids = ArrayField(models.TextField(), default=list, db_default=[])
@@ -905,6 +967,8 @@ class LiteLLMVerificationToken(models.Model):
             models.Index(fields=["user_id", "team_id"]),
             models.Index(fields=["team_id"]),
             models.Index(fields=["budget_reset_at", "expires"]),
+            models.Index(fields=["key_alias"]),
+            models.Index(fields=["litellm_project_table"]),
         ]
 
 
@@ -979,6 +1043,7 @@ class LiteLLMDeletedVerificationToken(models.Model):
     budget_reset_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     allowed_cache_controls = ArrayField(models.TextField(), default=list, db_default=[])
     allowed_routes = ArrayField(models.TextField(), default=list, db_default=[])
+    allowed_ips = ArrayField(models.TextField(), default=list, db_default=[])
     key_type = models.TextField(null=True)
     policies = ArrayField(models.TextField(), default=list, db_default=[])
     access_group_ids = ArrayField(models.TextField(), default=list, db_default=[])
@@ -1015,6 +1080,7 @@ class LiteLLMDeletedVerificationToken(models.Model):
             models.Index(fields=["organization_id"]),
             models.Index(fields=["key_alias"]),
             models.Index(fields=["created_at"]),
+            models.Index(fields=["project_id"]),
         ]
 
 
@@ -1074,30 +1140,8 @@ class LiteLLMConfig(models.Model):
         db_table = "LiteLLM_Config"
 
 
-class LiteLLMBudgetScope(models.Model):
-    scope_id = models.TextField(primary_key=True, default=uuid4_str)
-    budget = models.ForeignKey("LiteLLMBudgetTable", on_delete=models.RESTRICT, related_name="scopes", db_index=False)
-    anchor_type = models.TextField()
-    anchor_id = models.TextField()
-    match = models.JSONField()
-    group_by = ArrayField(models.TextField(), default=list, db_default=[])
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
-    created_by = models.TextField()
-    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
-    updated_by = models.TextField()
-    objects = AutoNowQuerySet.as_manager()
-
-    class Meta:
-        db_table = "LiteLLM_BudgetScope"
-        indexes = [
-            models.Index(fields=["anchor_type", "anchor_id"]),
-            models.Index(fields=["budget"]),
-        ]
-
-
 class LiteLLMSpendLogs(models.Model):
     request_id = models.TextField(primary_key=True, default=None)
-    ai_tool = models.TextField(null=True)
     call_type = models.TextField()
     api_key = models.TextField(default="", db_default="")
     spend = models.FloatField(default=0, db_default=0)
@@ -1540,8 +1584,6 @@ class LiteLLMDailyAgentSpend(models.Model):
 class LiteLLMDailyTeamSpend(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
     team_id = models.TextField(null=True)
-    user_id = models.TextField(default="", db_default="")
-    ai_tool = models.TextField(default="", db_default="")
     date = models.TextField()
     api_key = models.TextField()
     model = models.TextField(null=True)
@@ -1574,7 +1616,7 @@ class LiteLLMDailyTeamSpend(models.Model):
     class Meta:
         db_table = "LiteLLM_DailyTeamSpend"
         constraints = [
-            models.UniqueConstraint(fields=["team_id", "date", "api_key", "model", "custom_llm_provider", "mcp_namespaced_tool_name", "endpoint", "user_id", "ai_tool"], name="LiteLLM_DailyTeamSpend_dimensions_key"),
+            models.UniqueConstraint(fields=["team_id", "date", "api_key", "model", "custom_llm_provider", "mcp_namespaced_tool_name", "endpoint"], name="LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_llm_provider_mcp_namespaced_tool_name_endpoint_key"),
         ]
         indexes = [
             models.Index(fields=["date"]),
@@ -1638,9 +1680,19 @@ class LiteLLMProxyWorkerHeartbeat(models.Model):
     hostname = models.TextField()
     started_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     last_heartbeat_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    newest_migration = models.TextField(null=True)
+    newest_migration_stable_since = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
 
     class Meta:
         db_table = "LiteLLM_ProxyWorkerHeartbeat"
+
+
+class LiteLLMDestructiveMigration(models.Model):
+    migration_name = models.TextField(primary_key=True, default=None)
+    applied_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+
+    class Meta:
+        db_table = "LiteLLM_DestructiveMigration"
 
 
 class LiteLLMCronJob(models.Model):
@@ -1786,6 +1838,7 @@ class LiteLLMManagedVectorStoresTable(models.Model):
 class LiteLLMGuardrailsTable(models.Model):
     guardrail_id = models.TextField(primary_key=True, default=uuid4_str)
     guardrail_name = models.TextField(unique=True)
+    activated_mounted_class = models.TextField(null=True)
     litellm_params = models.JSONField()
     guardrail_info = models.JSONField(null=True)
     team_id = models.TextField(null=True)
@@ -1813,6 +1866,8 @@ class LiteLLMDailyGuardrailMetrics(models.Model):
     flagged_count = models.BigIntegerField(default=0, db_default=0)
     avg_score = models.FloatField(null=True)
     avg_latency_ms = models.FloatField(null=True)
+    total_latency_ms = models.FloatField(default=0, db_default=0)
+    latency_count = models.BigIntegerField(default=0, db_default=0)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
@@ -2332,6 +2387,11 @@ class LiteLLMClaudeCodePluginUpload(models.Model):
 
 
 class LiteLLMMemoryTable(models.Model):
+    vector_key = models.TextField(null=True)
+    embedding_model = models.TextField(null=True)
+    embedding = ArrayField(models.FloatField(), default=list, db_default=[])
+    scope = models.TextField(null=True)
+    scope_id = models.TextField(null=True)
     memory_id = models.TextField(primary_key=True, default=uuid4_str)
     key = models.TextField(unique=True)
     value = models.TextField()
@@ -2347,8 +2407,71 @@ class LiteLLMMemoryTable(models.Model):
     class Meta:
         db_table = "LiteLLM_MemoryTable"
         indexes = [
+            models.Index(fields=["scope", "scope_id", "updated_at"]),
             models.Index(fields=["user_id"]),
             models.Index(fields=["team_id"]),
+        ]
+
+
+class LiteLLMArtifactTable(models.Model):
+    artifact_id = models.TextField(primary_key=True, default=uuid4_str)
+    owner = models.ForeignKey("LiteLLMUserTable", on_delete=models.CASCADE, related_name="artifacts", db_column="user_id", db_index=False)
+    team = models.ForeignKey("LiteLLMTeamTable", on_delete=models.SET_NULL, related_name="artifacts", null=True, db_index=False)
+    title = models.TextField()
+    visibility = models.TextField(default="private", db_default="private")
+    format = models.TextField(default="html", db_default="html")
+    storage_url = models.TextField(null=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "LiteLLM_ArtifactTable"
+        indexes = [
+            models.Index(fields=["owner"]),
+            models.Index(fields=["team"]),
+        ]
+
+
+class LiteLLMArtifactPageTable(models.Model):
+    artifact = models.ForeignKey("LiteLLMArtifactTable", on_delete=models.CASCADE, related_name="pages", primary_key=True, db_index=False)
+    content = models.TextField(db_column="html")
+
+    class Meta:
+        db_table = "LiteLLM_ArtifactPageTable"
+
+
+class LiteLLMArtifactShareTable(models.Model):
+    pk = models.CompositePrimaryKey("artifact_id", "user_id")
+    artifact = models.ForeignKey("LiteLLMArtifactTable", on_delete=models.CASCADE, related_name="shares", db_index=False)
+    user = models.ForeignKey("LiteLLMUserTable", on_delete=models.CASCADE, related_name="artifact_shares", db_index=False)
+
+    class Meta:
+        db_table = "LiteLLM_ArtifactShareTable"
+        indexes = [
+            models.Index(fields=["user"]),
+        ]
+
+
+class LiteLLMArtifactCommentTable(models.Model):
+    pk = models.CompositePrimaryKey("artifact_id", "comment_id")
+    artifact = models.ForeignKey("LiteLLMArtifactTable", on_delete=models.CASCADE, related_name="comments", db_index=False)
+    comment_id = models.TextField(default=uuid4_str)
+    author = models.ForeignKey("LiteLLMUserTable", on_delete=models.SET_NULL, related_name="artifact_comments", db_column="user_id", null=True, db_index=False)
+    parent_id = models.TextField(null=True)
+    body = models.TextField(null=True)
+    content_hash = models.TextField(null=True)
+    quote_start = models.IntegerField(null=True)
+    quote_end = models.IntegerField(null=True)
+    quote = models.TextField(null=True)
+    resolved = models.BooleanField(default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+
+    class Meta:
+        db_table = "LiteLLM_ArtifactCommentTable"
+        indexes = [
+            models.Index(fields=["artifact", "parent_id", "created_at"], name="artifact_comment_thread_idx"),
+            models.Index(fields=["author"]),
         ]
 
 
@@ -2842,6 +2965,25 @@ class LiteLLMSpendLogDelivery(models.Model):
         ]
 
 
+class LiteLLMOrganizationBudgetEmail(models.Model):
+    pk = models.CompositePrimaryKey("organization_id", "period", "percentage")
+    organization = models.ForeignKey("LiteLLMOrganizationTable", on_delete=models.CASCADE, related_name="threshold_emails", db_index=False)
+    period = models.TextField()
+    percentage = models.TextField()
+    budget_reset_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    spend = models.FloatField()
+    max_budget = models.FloatField()
+    pending = ArrayField(models.TextField())
+    next_attempt_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    attempt = models.IntegerField(default=0, db_default=0)
+
+    class Meta:
+        db_table = "LiteLLM_OrganizationBudgetEmail"
+        indexes = [
+            models.Index(fields=["next_attempt_at", "budget_reset_at"]),
+        ]
+
+
 class LiteLLMSubscriptionAccountTable(models.Model):
     subscription_account_id = models.TextField(primary_key=True, default=uuid4_str)
     custom_llm_provider = models.TextField()
@@ -2905,3 +3047,90 @@ class LiteLLMPerformanceAlertState(models.Model):
 
     class Meta:
         db_table = "LiteLLM_PerformanceAlertState"
+
+
+class LiteLLMChatUIConversation(models.Model):
+    id = models.TextField(primary_key=True, default=None)
+    owner = models.TextField()
+    title = models.TextField()
+    default_model = models.TextField(null=True)
+    a2a_agent_id = models.TextField(null=True)
+    pinned = models.BooleanField(default=False, db_default=False)
+    archived = models.BooleanField(default=False, db_default=False)
+    revision = models.IntegerField(default=0, db_default=0)
+    a2a_context_id = models.TextField(null=True)
+    a2a_task_id = models.TextField(null=True)
+    active = models.JSONField(null=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "LiteLLM_ChatUIConversation"
+        indexes = [
+            models.Index(fields=["owner", "id"]),
+        ]
+
+
+class LiteLLMChatUIMessage(models.Model):
+    pk = models.CompositePrimaryKey("conversation_id", "seq")
+    conversation = models.ForeignKey("LiteLLMChatUIConversation", on_delete=models.CASCADE, related_name="messages", db_index=False)
+    seq = models.IntegerField()
+    id = models.TextField()
+    role = models.TextField()
+    parts = models.JSONField()
+    model = models.JSONField(null=True)
+    a2a_agent_id = models.TextField(null=True)
+    status = models.TextField()
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+
+    class Meta:
+        db_table = "LiteLLM_ChatUIMessage"
+
+
+class LiteLLMResourceDiscoverySource(models.Model):
+    source_id = models.UUIDField(primary_key=True)
+    name = models.TextField()
+    credential_name = models.TextField()
+    scope = models.TextField()
+    provider = models.TextField()
+    resource_type = models.TextField()
+    account = models.TextField(null=True)
+    project = models.TextField(null=True)
+    region = models.TextField(null=True)
+    project_number = models.TextField(null=True)
+    revision = models.BigIntegerField(default=1, db_default=1)
+    inventory_revision = models.BigIntegerField(default=0, db_default=0)
+    interval_seconds = models.IntegerField()
+    crashes = models.IntegerField(default=0, db_default=0)
+    failures = models.IntegerField(default=0, db_default=0)
+    state = models.TextField(default="active", db_default="active")
+    due = models.DateTimeField()
+    retry_after = models.DateTimeField(null=True)
+    scan_id = models.UUIDField(null=True)
+    expires = models.DateTimeField(null=True)
+    attempted = models.DateTimeField(null=True)
+    successful_finish = models.DateTimeField(null=True)
+    result = models.TextField(null=True)
+    error = models.TextField(null=True)
+
+    class Meta:
+        db_table = "LiteLLM_ResourceDiscoverySource"
+
+
+class LiteLLMResourceDiscoveryInventory(models.Model):
+    pk = models.CompositePrimaryKey("source_id", "resource_type", "external_id")
+    source = models.ForeignKey("LiteLLMResourceDiscoverySource", on_delete=models.RESTRICT, related_name="inventory", db_index=False)
+    resource_type = models.TextField()
+    external_id = models.TextField()
+    name = models.TextField()
+    version = models.TextField(null=True)
+    first_seen = models.DateTimeField()
+    last_seen = models.DateTimeField()
+    missing_since = models.DateTimeField(null=True)
+
+    class Meta:
+        db_table = "LiteLLM_ResourceDiscoveryInventory"
+        indexes = [
+            models.Index(fields=["source", "resource_type", "missing_since"], name="discovery_missing"),
+        ]

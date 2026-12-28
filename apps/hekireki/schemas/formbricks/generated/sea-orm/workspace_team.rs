@@ -50,6 +50,8 @@ pub enum Relation {
         fk_name = "WorkspaceTeam_teamId_fkey"
     )]
     Team,
+    #[sea_orm(has_many = "super::survey_team_collaborator::Entity")]
+    SurveyCollaborators,
 }
 
 impl Related<super::workspace::Entity> for Entity {
@@ -61,6 +63,12 @@ impl Related<super::workspace::Entity> for Entity {
 impl Related<super::team::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Team.def()
+    }
+}
+
+impl Related<super::survey_team_collaborator::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::SurveyCollaborators.def()
     }
 }
 

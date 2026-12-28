@@ -36,6 +36,15 @@
 #   webhook or integration.
 #   [ResponseNotShown]
 # contactAttributes:: [ResponseContactAttributes]
+# inviteId:: The survey invite whose link created this response (ADR 0094). Set only by the server, never from
+#   API or browser input. Unique, so an invite is answered once; the response goes when its invite
+#   does. Omitted from reads without a `select` (PRISMA_GLOBAL_OMIT): no response payload carries it yet.
+#   Its unique index is built concurrently in a migration of its own.
+# distributionId:: The distribution whose link the response came through (ADR 0113). Set by the server after it checks
+#   the distribution; null on app surveys, and on a link survey's responses from before the backfill,
+#   which count under its Survey link. `NoAction` blocks deleting a distribution that has responses,
+#   but, checked at the end of the statement, lets a survey or workspace delete remove both. Omitted
+#   from reads without a `select` (PRISMA_GLOBAL_OMIT). Its index is in ONLINE_INDEXES.
 class Response < ApplicationRecord
   self.table_name = "Response"
   self.implicit_order_column = "created_at"
@@ -51,10 +60,13 @@ class Response < ApplicationRecord
 
   validates :singleUseId, uniqueness: { scope: :surveyId, allow_nil: true }
   validates :displayId, uniqueness: { allow_nil: true }
+  validates :inviteId, uniqueness: { allow_nil: true }
 
   belongs_to :survey, foreign_key: "surveyId", inverse_of: :responses
   belongs_to :contact, foreign_key: "contactId", optional: true, inverse_of: :responses
   belongs_to :display, foreign_key: "displayId", optional: true, inverse_of: :response
+  belongs_to :invite, class_name: "SurveyInvite", foreign_key: "inviteId", optional: true, inverse_of: :response
+  belongs_to :distribution, foreign_key: "distributionId", optional: true, inverse_of: :responses
   has_many :tags, class_name: "TagsOnResponses", foreign_key: "responseId", inverse_of: :response, dependent: :destroy
   has_many :quota_links, class_name: "ResponseQuotaLink", foreign_key: "responseId", inverse_of: :response,
                          dependent: :destroy

@@ -45,6 +45,7 @@ object LiteLLMVerificationTokenTable : IdTable<String>("\"LiteLLM_VerificationTo
     val budgetResetAt = pgTimestamp("budget_reset_at", 3).nullable()
     val allowedCacheControls = array("allowed_cache_controls", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
     val allowedRoutes = array("allowed_routes", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
+    val allowedIps = array("allowed_ips", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
     val keyType = text("key_type").nullable()
     val policies = array("policies", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
     val accessGroupIds = array("access_group_ids", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
@@ -95,5 +96,7 @@ object LiteLLMVerificationTokenTable : IdTable<String>("\"LiteLLM_VerificationTo
         index("\"LiteLLM_VerificationToken_user_id_team_id_idx\"", false, userId, teamId)
         index("\"LiteLLM_VerificationToken_team_id_idx\"", false, teamId)
         index("\"LiteLLM_VerificationToken_budget_reset_at_expires_idx\"", false, budgetResetAt, expires)
+        index("\"LiteLLM_VerificationToken_key_alias_idx\"", false, keyAlias)
+        index("\"LiteLLM_VerificationToken_project_id_idx\"", false, projectId)
     }
 }

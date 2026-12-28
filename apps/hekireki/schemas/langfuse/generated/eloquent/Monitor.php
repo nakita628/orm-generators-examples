@@ -31,6 +31,7 @@ class Monitor extends \Illuminate\Database\Eloquent\Model
         'severity_changed_at',
         'no_data',
         'renotify',
+        'notify_on_recovery',
         'status',
         'scheduler_batch_id',
         'next_run_at',
@@ -45,6 +46,7 @@ class Monitor extends \Illuminate\Database\Eloquent\Model
 
     protected $attributes = [
         'severity' => 'UNKNOWN',
+        'notify_on_recovery' => true,
         'status' => 'ACTIVE',
     ];
 
@@ -61,6 +63,7 @@ class Monitor extends \Illuminate\Database\Eloquent\Model
         'severity_changed_at' => 'datetime',
         'no_data' => 'array',
         'renotify' => 'array',
+        'notify_on_recovery' => 'boolean',
         'status' => MonitorStatus::class,
         'scheduler_batch_id' => 'integer',
         'next_run_at' => 'datetime',

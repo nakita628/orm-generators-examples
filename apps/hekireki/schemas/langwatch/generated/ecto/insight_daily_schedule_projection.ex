@@ -21,6 +21,7 @@ defmodule LangWatch.InsightDailyScheduleProjection do
           hour: integer() | nil,
           timezone: String.t() | nil,
           max_insights: integer() | nil,
+          instructions: String.t() | nil,
           last_run_id: String.t() | nil,
           last_run_at: float() | nil,
           last_run_outcome: String.t() | nil,
@@ -28,6 +29,7 @@ defmodule LangWatch.InsightDailyScheduleProjection do
           last_run_filed: integer() | nil,
           last_run_renewed: integer() | nil,
           last_run_conversation_id: String.t() | nil,
+          conversation_id: String.t() | nil,
           consecutive_skips: integer(),
           skip_streak_slot: float() | nil,
           created_at: float(),
@@ -55,6 +57,9 @@ defmodule LangWatch.InsightDailyScheduleProjection do
     field(:hour, :integer)
     field(:timezone, :string)
     field(:max_insights, :integer, source: :maxInsights)
+    # The person's writing notes for the run: plain text, at most 500 characters. NULL when
+    # they wrote none.
+    field(:instructions, :string)
     # The last run that recorded an outcome. NULL until one did.
     field(:last_run_id, :string, source: :lastRunId)
     field(:last_run_at, :float, source: :lastRunAt)
@@ -65,6 +70,9 @@ defmodule LangWatch.InsightDailyScheduleProjection do
     # How many insights the run found still true and renewed.
     field(:last_run_renewed, :integer, source: :lastRunRenewed)
     field(:last_run_conversation_id, :string, source: :lastRunConversationId)
+    # The Langy conversation a card's actions and comments post into: the first one a settled
+    # run named, kept. NULL until a run named one.
+    field(:conversation_id, :string, source: :conversationId)
     # The scheduled days in a row whose run ended skipped, and the slot of the newest counted.
     field(:consecutive_skips, :integer, default: 0, source: :consecutiveSkips)
     field(:skip_streak_slot, :float, source: :skipStreakSlot)

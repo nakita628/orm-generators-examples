@@ -48,6 +48,7 @@ erDiagram
     projects |o--o{ integrations : "(id) - (projectId)"
     projects ||--o{ export_watermarks : "(id) - (projectId)"
     integrations ||--o{ export_watermarks : "(id) - (integrationId)"
+    projects ||--o{ profile_deletions : "(id) - (projectId)"
     accounts ||--o{ reset_password : "(id) - (accountId)"
     projects ||--o{ imports : "(id) - (projectId)"
     project_insights ||--o{ insight_events : "(id) - (insightId)"
@@ -419,6 +420,20 @@ erDiagram
         string integrationId FK, UK
         datetime lastInsertedAt
         string lastEventId
+        datetime createdAt
+        datetime updatedAt
+    }
+    profile_deletions {
+        string id PK
+        string projectId FK
+        string profileId
+        profiledeletionstatus status
+        datetime requestedAt
+        string[] sessionIds
+        int attempts
+        datetime nextAttemptAt
+        datetime hiddenAt
+        datetime completedAt
         datetime createdAt
         datetime updatedAt
     }

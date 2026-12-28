@@ -31,6 +31,8 @@ public partial class Organization
 
     public ShortLinkPreference Shortlink { get; set; } = ShortLinkPreference.Ask;
 
+    public bool AutoLinkPreview { get; set; } = false;
+
     public virtual ICollection<AutoPost> AutoPost { get; set; } = new List<AutoPost>();
 
     public virtual ICollection<Comments> Comments { get; set; } = new List<Comments>();

@@ -19,6 +19,8 @@ pub use super::audit_session::Entity as AuditSession;
 pub use super::barcode::Entity as Barcode;
 pub use super::booking::Entity as Booking;
 pub use super::booking_asset::Entity as BookingAsset;
+pub use super::booking_asset_source::Entity as BookingAssetSource;
+pub use super::booking_disposition_share::Entity as BookingDispositionShare;
 pub use super::booking_model_request::Entity as BookingModelRequest;
 pub use super::booking_note::Entity as BookingNote;
 pub use super::booking_settings::Entity as BookingSettings;

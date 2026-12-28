@@ -189,7 +189,7 @@ export type TrustedDeployScope = 'ANY' | 'BRANCH' | 'TAG' | 'ENVIRONMENT'
 
 export type ImpersonationAuditLogAction = 'START' | 'STOP'
 
-export type SupportAccessMode = 'ALLOW' | 'REQUIRES_REQUEST'
+export type SupportAccessMode = 'ALLOW' | 'REQUIRES_REQUEST' | 'DISALLOW'
 
 export type SupportAccessRequestStatus = 'PENDING' | 'APPROVED' | 'CANCELLED'
 
@@ -204,6 +204,10 @@ export type PlatformNotificationScope = 'USER' | 'PROJECT' | 'ORGANIZATION' | 'G
 export type ErrorGroupStatus = 'UNRESOLVED' | 'RESOLVED' | 'IGNORED'
 
 export type DataStoreKind = 'CLICKHOUSE'
+
+export type RunQueuePlacementState = 'PLACING' | 'STABLE' | 'MOVING' | 'RETIRED'
+
+export type RunQueuePlacementReason = 'ENV_PIN' | 'ORG_PIN' | 'REBALANCE' | 'DEFAULT_RULE'
 
 export interface User {
   id: string
@@ -507,11 +511,18 @@ export interface OrgMemberInvite {
 export interface RuntimeEnvironment {
   id: string
   slug: string
-  apiKey: string
+  apiKey: string | null
   /** Non-null prevents the root API key from being returned to users. */
   rootApiKeyHiddenAt: Timestamp | null
   /** Non-null disables automatic root key injection into new deployed attempts. */
   rootKeyInjectionDisabledAt: Timestamp | null
+  /** Public ES256 JWK that verifies the environment's server-signed public JWTs. */
+  publicJwtVerificationKey: unknown
+  /**
+   * The matching private key and the waitpoint callback secret, encrypted with the environment
+   * key. Created on first use together with `publicJwtVerificationKey`.
+   */
+  serverSigningSecrets: unknown
   /** @deprecated was for v2 */
   pkApiKey: string
   type: Generated<RuntimeEnvironmentType>
@@ -1276,6 +1287,8 @@ export interface TaskRunCheckpoint {
 export interface Waitpoint {
   id: string
   friendlyId: string
+  /** Only this run may wait on the token. Null for standalone and internal waitpoints. */
+  ownerRunId: string | null
   type: WaitpointType
   status: Generated<WaitpointStatus>
   completedAt: Timestamp | null
@@ -1670,6 +1683,9 @@ export interface EnvironmentVariableValue {
   isSecret: Generated<boolean>
   isProxyOnly: Generated<boolean>
   proxyConfig: unknown
+  /** Read through `effectiveAvailability`, which applies Agent Vault and Development. */
+  availableInRuns: Generated<boolean>
+  availableInBuilds: Generated<boolean>
   createdAt: Generated<Timestamp>
   updatedAt: Timestamp
   version: Generated<number>
@@ -1747,6 +1763,8 @@ export interface WorkerDeployment {
    * EncryptedSecretValue envelope. Kept for the redeploy window, then cleared by a sweep.
    */
   buildEnvVars: unknown
+  /** Names a variable sync in this deploy did not write, because builds cannot read them */
+  syncSkippedEnvVars: Generated<string[]>
   status: Generated<WorkerDeploymentStatus>
   type: Generated<WorkerDeploymentType>
   projectId: string
@@ -2418,6 +2436,27 @@ export interface OrganizationDataStore {
   updatedAt: Timestamp
 }
 
+/**
+ * Run-queue partition of each environment placed away from today's node (partition 0).
+ * No row means partition 0, and so does a RETIRED row: routing ignores its `partition`.
+ * A row is created by a unique insert and changed only by
+ * compare-and-set on `epoch`.
+ * No foreign keys: the row is written before its RuntimeEnvironment row exists, so the
+ * environment is placed before its API key can reach any process. A row turns STABLE
+ * only after its RuntimeEnvironment row exists. The re-apply job completes or rolls back
+ * rows left in PLACING, including ones whose environment was never created.
+ */
+export interface RunQueuePlacement {
+  environmentId: string
+  organizationId: string
+  partition: number
+  epoch: Generated<number>
+  state: RunQueuePlacementState
+  reason: RunQueuePlacementReason
+  createdAt: Generated<Timestamp>
+  updatedAt: Timestamp
+}
+
 export interface BackgroundWorkerToBackgroundWorkerFile {
   A: string
   B: string
@@ -2537,6 +2576,7 @@ export interface DB {
   ErrorGroupState: ErrorGroupState
   TaskIdentifier: TaskIdentifier
   OrganizationDataStore: OrganizationDataStore
+  RunQueuePlacement: RunQueuePlacement
   _BackgroundWorkerToBackgroundWorkerFile: BackgroundWorkerToBackgroundWorkerFile
   _BackgroundWorkerToTaskQueue: BackgroundWorkerToTaskQueue
   _WaitpointRunConnections: WaitpointRunConnections

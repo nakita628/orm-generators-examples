@@ -22,16 +22,38 @@ export type AppMigrationStatus = 'APPLIED' | 'PENDING' | 'FAILED'
 export interface Account {
   id: string
   userId: number
-  type: string
+  type: Generated<string>
   provider: string
   providerAccountId: string
   refresh_token: string | null
   access_token: string | null
-  expires_at: number | null
-  token_type: string | null
   scope: string | null
   id_token: string | null
-  session_state: string | null
+  accessTokenExpiresAt: Timestamp | null
+  refreshTokenExpiresAt: Timestamp | null
+  password: string | null
+  createdAt: Generated<Timestamp>
+  updatedAt: Generated<Timestamp>
+}
+
+export interface Session {
+  id: string
+  token: string
+  userId: number
+  expiresAt: Timestamp
+  ipAddress: string | null
+  userAgent: string | null
+  createdAt: Generated<Timestamp>
+  updatedAt: Generated<Timestamp>
+}
+
+export interface Verification {
+  id: string
+  identifier: string
+  value: string
+  expiresAt: Timestamp
+  createdAt: Generated<Timestamp>
+  updatedAt: Generated<Timestamp>
 }
 
 export interface User {
@@ -63,14 +85,13 @@ export interface User {
   archiveAsPDF: Generated<boolean>
   archiveAsReadable: Generated<boolean>
   archiveAsWaybackMachine: Generated<boolean>
+  hideCookieBannersAndAds: Generated<boolean>
   referredBy: string | null
   lastPickedAt: Timestamp | null
   acceptPromotionalEmails: Generated<boolean>
   shareUsageAnalytics: Generated<boolean>
   trialEndEmailSent: Generated<boolean>
   sessionVersion: Generated<number>
-  passwordRetries: Generated<number>
-  passwordRetryAt: Timestamp | null
   createdAt: Generated<Timestamp>
   updatedAt: Generated<Timestamp>
 }
@@ -252,6 +273,8 @@ export interface LinkToTag {
 
 export interface DB {
   Account: Account
+  Session: Session
+  Verification: Verification
   User: User
   VerificationToken: VerificationToken
   EmailVerificationCode: EmailVerificationCode

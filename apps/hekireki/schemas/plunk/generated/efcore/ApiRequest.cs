@@ -24,6 +24,17 @@ public partial class ApiRequest
 
     public string? AuthType { get; set; }
 
+    /// <summary>
+    /// Secret key that made the request. No foreign key: key rows are never deleted. Its index
+    /// (apiKeyId, createdAt DESC) is built by the background index builder.
+    /// </summary>
+    public string? ApiKeyId { get; set; }
+
+    /// <summary>
+    /// AI app connection that made the request. No foreign key, like apiKeyId.
+    /// </summary>
+    public string? McpConnectionId { get; set; }
+
     public string? Ip { get; set; }
 
     public string? UserAgent { get; set; }

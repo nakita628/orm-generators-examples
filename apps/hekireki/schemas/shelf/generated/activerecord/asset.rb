@@ -17,6 +17,8 @@ class Asset < ApplicationRecord
   validates :sequentialId, uniqueness: { scope: :organizationId, allow_nil: true }
   validates :preferredBarcodeId, uniqueness: { allow_nil: true }
 
+  belongs_to :out_of_service_by, class_name: "User", foreign_key: "outOfServiceById", optional: true,
+                                 inverse_of: :out_of_service_assets
   belongs_to :asset_model, foreign_key: "assetModelId", optional: true, inverse_of: :assets
   belongs_to :user, foreign_key: "userId", inverse_of: :assets
   belongs_to :organization, foreign_key: "organizationId", inverse_of: :assets

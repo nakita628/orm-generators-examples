@@ -38,6 +38,9 @@ object OrganizationTable : IdTable<String>("\"Organization\"") {
      */
     val linkSurveyBranding = bool("linkSurveyBranding").default(true)
     val inAppSurveyBranding = bool("inAppSurveyBranding").default(true)
+
+    /** Respondent email branding; hiding it requires the remove-branding licence (ADR 0098). */
+    val emailBranding = bool("emailBranding").default(true)
     val defaultBrandKitId =
         optReference(
             "defaultBrandKitId",

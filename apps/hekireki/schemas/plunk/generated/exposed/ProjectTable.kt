@@ -9,7 +9,6 @@ object ProjectTable : IdTable<String>("projects") {
     override val id = text("id").clientDefault { UUID.randomUUID().toString() }.entityId()
     val name = text("name")
     val public = text("public").uniqueIndex("projects_public_key")
-    val secret = text("secret").uniqueIndex("projects_secret_key")
     val disabled = bool("disabled").default(false)
     val disabledReason =
         pgEnum("disabledReason", "\"ProjectDisabledReason\"", ProjectDisabledReason.entries, ProjectDisabledReason::dbName).nullable()

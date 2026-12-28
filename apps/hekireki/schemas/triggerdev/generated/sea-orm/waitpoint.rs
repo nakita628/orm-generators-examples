@@ -16,6 +16,9 @@ pub struct Model {
     #[sea_orm(unique)]
     #[sea_orm(column_name = "friendlyId", column_type = "Text")]
     pub friendly_id: String,
+    /// Only this run may wait on the token. Null for standalone and internal waitpoints.
+    #[sea_orm(column_name = "ownerRunId", column_type = "Text")]
+    pub owner_run_id: Option<String>,
     pub r#type: WaitpointType,
     #[sea_orm(default_value = "PENDING")]
     pub status: WaitpointStatus,

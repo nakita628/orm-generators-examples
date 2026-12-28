@@ -466,6 +466,28 @@ export const property = pgTable('Property', {
   value: text('value').notNull(),
 })
 
+export const scratchpad = pgTable(
+  'Scratchpad',
+  {
+    content: text('content').notNull(),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
+    userId: text('userId').primaryKey(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'Scratchpad_userId_fkey',
+      columns: [table.userId],
+      foreignColumns: [user.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
 export const settings = pgTable(
   'Settings',
   {
@@ -693,6 +715,7 @@ export const relations = defineRelations(
     order,
     platform,
     property,
+    scratchpad,
     settings,
     symbolProfile,
     subscription,
@@ -760,6 +783,7 @@ export const relations = defineRelations(
       }),
     },
     platform: { accounts: r.many.account() },
+    scratchpad: { user: r.one.user({ from: r.scratchpad.userId, to: r.user.id, optional: false }) },
     settings: { user: r.one.user({ from: r.settings.userId, to: r.user.id, optional: false }) },
     symbolProfile: {
       activities: r.many.order(),
@@ -805,6 +829,7 @@ export const relations = defineRelations(
       analytics: r.one.analytics({ from: r.user.id, to: r.analytics.userId }),
       apiKeys: r.many.apiKey(),
       authDevices: r.many.authDevice(),
+      scratchpad: r.one.scratchpad({ from: r.user.id, to: r.scratchpad.userId }),
       settings: r.one.settings({ from: r.user.id, to: r.settings.userId }),
       subscriptions: r.many.subscription(),
       tags: r.many.tag(),

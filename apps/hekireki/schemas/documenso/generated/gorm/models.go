@@ -224,18 +224,23 @@ func (m *VerificationToken) BeforeCreate(tx *gorm.DB) error {
 }
 
 type Webhook struct {
-	ID            string             `gorm:"column:id;primaryKey" json:"id"`
-	WebhookURL    string             `gorm:"column:webhookUrl;not null" json:"webhookUrl"`
+	ID         string `gorm:"column:id;primaryKey" json:"id"`
+	WebhookURL string `gorm:"column:webhookUrl;not null" json:"webhookUrl"`
+	// 1 sends the legacy payload with the raw secret header. 2 sends signed Standard Webhooks requests.
+	Version *int `gorm:"column:version;size:32;default:1;not null" json:"version"`
+	// Version 1 subscriptions.
 	EventTriggers ScalarList[string] `gorm:"column:eventTriggers;type:text[]" json:"eventTriggers"`
-	Secret        *string            `gorm:"column:secret" json:"secret"`
-	Enabled       *bool              `gorm:"column:enabled;default:true;not null" json:"enabled"`
-	CreatedAt     DateTime           `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	UpdatedAt     DateTime           `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
-	UserID        int                `gorm:"column:userId;size:32;not null" json:"userId"`
-	TeamID        int                `gorm:"column:teamId;size:32;not null" json:"teamId"`
-	User          *User              `gorm:"belongsTo"`
-	Team          *Team              `gorm:"belongsTo"`
-	WebhookCalls  []WebhookCall      `gorm:"foreignKey:WebhookID;constraint:WebhookCall_webhookId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	// Version 2 subscriptions, as dot-delimited event types such as `recipient.external_2fa_requested`.
+	Events       ScalarList[string] `gorm:"column:events;type:text[]" json:"events"`
+	Secret       *string            `gorm:"column:secret" json:"secret"`
+	Enabled      *bool              `gorm:"column:enabled;default:true;not null" json:"enabled"`
+	CreatedAt    DateTime           `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt    DateTime           `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
+	UserID       int                `gorm:"column:userId;size:32;not null" json:"userId"`
+	TeamID       int                `gorm:"column:teamId;size:32;not null" json:"teamId"`
+	User         *User              `gorm:"belongsTo"`
+	Team         *Team              `gorm:"belongsTo"`
+	WebhookCalls []WebhookCall      `gorm:"foreignKey:WebhookID;constraint:WebhookCall_webhookId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (Webhook) TableName() string {
@@ -265,10 +270,15 @@ func (*Webhook) BeforeUpdate(tx *gorm.DB) error {
 }
 
 type WebhookCall struct {
-	ID              string         `gorm:"column:id;primaryKey" json:"id"`
-	Status          string         `gorm:"column:status;not null" json:"status"`
-	URL             string         `gorm:"column:url;not null" json:"url"`
-	Event           string         `gorm:"column:event;not null" json:"event"`
+	ID     string `gorm:"column:id;primaryKey" json:"id"`
+	Status string `gorm:"column:status;not null" json:"status"`
+	URL    string `gorm:"column:url;not null" json:"url"`
+	// Version 1 calls only.
+	Event *string `gorm:"column:event" json:"event"`
+	// Version 2 calls only, such as `recipient.external_2fa_requested`.
+	EventType *string `gorm:"column:eventType" json:"eventType"`
+	// Version 2 calls only. The `id` of the event, sent in the `webhook-id` header.
+	EventID         *string        `gorm:"column:eventId" json:"eventId"`
 	RequestBody     datatypes.JSON `gorm:"column:requestBody;not null" json:"requestBody"`
 	ResponseCode    int            `gorm:"column:responseCode;size:32;not null" json:"responseCode"`
 	ResponseHeaders datatypes.JSON `gorm:"column:responseHeaders" json:"responseHeaders"`
@@ -793,8 +803,9 @@ type DocumentMeta struct {
 	// [EnvelopeExpirationPeriod] @zod.custom.use(ZEnvelopeExpirationPeriodSchema)
 	EnvelopeExpirationPeriod datatypes.JSON `gorm:"column:envelopeExpirationPeriod" json:"envelopeExpirationPeriod"`
 	// [EnvelopeReminderSettings] @zod.custom.use(ZEnvelopeReminderSettingsSchema)
-	ReminderSettings datatypes.JSON `gorm:"column:reminderSettings" json:"reminderSettings"`
-	Envelope         *Envelope      `gorm:"foreignKey:DocumentMetaID;constraint:Envelope_documentMetaId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
+	ReminderSettings       datatypes.JSON `gorm:"column:reminderSettings" json:"reminderSettings"`
+	AllowDocumentRejection *bool          `gorm:"column:allowDocumentRejection;default:true;not null" json:"allowDocumentRejection"`
+	Envelope               *Envelope      `gorm:"foreignKey:DocumentMetaID;constraint:Envelope_documentMetaId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 }
 
 func (DocumentMeta) TableName() string {
@@ -1270,6 +1281,7 @@ type OrganisationGlobalSettings struct {
 	DocumentTimezone          *string `gorm:"column:documentTimezone" json:"documentTimezone"`
 	DocumentDateFormat        *string `gorm:"column:documentDateFormat;default:'yyyy-MM-dd hh:mm a';not null" json:"documentDateFormat"`
 	DelegateDocumentOwnership bool    `gorm:"column:delegateDocumentOwnership;default:false;not null" json:"delegateDocumentOwnership"`
+	AllowDocumentRejection    *bool   `gorm:"column:allowDocumentRejection;default:true;not null" json:"allowDocumentRejection"`
 	TypedSignatureEnabled     *bool   `gorm:"column:typedSignatureEnabled;default:true;not null" json:"typedSignatureEnabled"`
 	UploadSignatureEnabled    *bool   `gorm:"column:uploadSignatureEnabled;default:true;not null" json:"uploadSignatureEnabled"`
 	DrawSignatureEnabled      *bool   `gorm:"column:drawSignatureEnabled;default:true;not null" json:"drawSignatureEnabled"`
@@ -1307,6 +1319,7 @@ type TeamGlobalSettings struct {
 	DocumentTimezone          *string `gorm:"column:documentTimezone" json:"documentTimezone"`
 	DocumentDateFormat        *string `gorm:"column:documentDateFormat" json:"documentDateFormat"`
 	DelegateDocumentOwnership *bool   `gorm:"column:delegateDocumentOwnership" json:"delegateDocumentOwnership"`
+	AllowDocumentRejection    *bool   `gorm:"column:allowDocumentRejection" json:"allowDocumentRejection"`
 	IncludeSenderDetails      *bool   `gorm:"column:includeSenderDetails" json:"includeSenderDetails"`
 	IncludeSigningCertificate *bool   `gorm:"column:includeSigningCertificate" json:"includeSigningCertificate"`
 	IncludeAuditLog           *bool   `gorm:"column:includeAuditLog" json:"includeAuditLog"`

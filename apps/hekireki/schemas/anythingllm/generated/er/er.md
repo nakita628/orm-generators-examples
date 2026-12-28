@@ -7,6 +7,9 @@ erDiagram
     users |o--o{ workspace_threads : "(id) - (user_id)"
     workspaces ||--o{ workspace_suggested_messages : "(id) - (workspaceId)"
     users |o--o{ workspace_chats : "(id) - (user_id)"
+    workspaces ||--o{ workspace_chat_summaries : "(id) - (workspaceId)"
+    workspace_threads |o--o{ workspace_chat_summaries : "(id) - (threadId)"
+    users |o--o{ workspace_chat_summaries : "(id) - (userId)"
     users |o--o{ workspace_agent_invocations : "(id) - (user_id)"
     workspaces ||--o{ workspace_agent_invocations : "(id) - (workspace_id)"
     workspaces ||--o{ workspace_users : "(id) - (workspace_id)"
@@ -35,6 +38,8 @@ erDiagram
         int id PK
         string name
         string secret UK
+        string scope
+        string scopeConfig
         int createdBy
         datetime createdAt
         datetime lastUpdatedAt
@@ -57,8 +62,17 @@ erDiagram
         string status
         int claimedBy
         string workspaceIds
+        string role
         datetime createdAt
         int createdBy
+        datetime lastUpdatedAt
+    }
+    roles {
+        int id PK
+        string name UK
+        string label
+        string permissions
+        datetime createdAt
         datetime lastUpdatedAt
     }
     system_settings {
@@ -109,7 +123,7 @@ erDiagram
         string vectorTag
         datetime createdAt
         float openAiTemp
-        int openAiHistory
+        string messageHistoryOverflow
         datetime lastUpdatedAt
         string openAiPrompt
         float similarityThreshold
@@ -154,6 +168,19 @@ erDiagram
         datetime lastUpdatedAt
         boolean feedbackScore
         boolean memoryProcessed
+    }
+    workspace_chat_summaries {
+        int id PK
+        int workspaceId FK
+        int threadId FK
+        int userId FK
+        string summary
+        int lastChatId
+        int markerChatId
+        int chatCount
+        int originalTokens
+        int summaryTokens
+        datetime createdAt
     }
     workspace_agent_invocations {
         int id PK
@@ -209,6 +236,7 @@ erDiagram
         string connection_information
         int embed_id FK
         int usersId FK
+        boolean feedbackScore
         datetime createdAt
     }
     event_logs {

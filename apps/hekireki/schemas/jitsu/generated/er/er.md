@@ -401,6 +401,19 @@ erDiagram
         bigint processed_bytes
         string error
     }
+    DomainClaim {
+        string id PK
+        string workspaceId UK
+        string domain UK
+        string status
+        datetime verifiedAt
+        string verifiedVia
+        string verifiedValue
+        datetime lastCheckedAt
+        string lastError
+        datetime createdAt
+        datetime updatedAt
+    }
     FunctionsServer {
         string workspaceId PK
         string class PK

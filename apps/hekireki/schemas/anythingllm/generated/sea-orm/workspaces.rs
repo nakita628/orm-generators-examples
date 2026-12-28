@@ -20,8 +20,8 @@ pub struct Model {
     pub created_at: PrismaDateTime,
     #[sea_orm(column_name = "openAiTemp")]
     pub open_ai_temp: Option<f64>,
-    #[sea_orm(column_name = "openAiHistory", default_value = 20)]
-    pub open_ai_history: i32,
+    #[sea_orm(column_name = "messageHistoryOverflow", column_type = "Text")]
+    pub message_history_overflow: Option<String>,
     #[sea_orm(
         column_name = "lastUpdatedAt",
         default_expr = "Expr::current_timestamp()"
@@ -76,6 +76,8 @@ pub enum Relation {
     WorkspaceParsedFiles,
     #[sea_orm(has_many = "super::memories::Entity")]
     Memories,
+    #[sea_orm(has_many = "super::workspace_chat_summaries::Entity")]
+    WorkspaceChatSummaries,
 }
 
 impl Related<super::workspace_users::Entity> for Entity {
@@ -129,6 +131,12 @@ impl Related<super::workspace_parsed_files::Entity> for Entity {
 impl Related<super::memories::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Memories.def()
+    }
+}
+
+impl Related<super::workspace_chat_summaries::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::WorkspaceChatSummaries.def()
     }
 }
 

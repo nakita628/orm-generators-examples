@@ -36,6 +36,7 @@ class Typebot extends Model
         'publicId',
         'customDomain',
         'workspaceId',
+        'resultsExportVersion',
         'resultsTablePreferences',
         'isArchived',
         'isClosed',

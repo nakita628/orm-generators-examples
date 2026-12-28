@@ -210,6 +210,25 @@ export interface LiteLLM_AgentsTable {
   updated_by: string
 }
 
+export interface LiteLLM_AgentRevision {
+  id: string
+  resource_type: Generated<string>
+  resource_id: string
+  team_id: string | null
+  team_created_at: Timestamp | null
+  kind: string
+  made_from: number | null
+  version: number | null
+  restored_from: number | null
+  status: string
+  created_by: string
+  created_at: Generated<Timestamp>
+  decided_by: string | null
+  decided_at: Timestamp | null
+  note: string | null
+  config: string | null
+}
+
 export interface LiteLLM_AgentIdentity {
   agent_id: string
   active: Generated<boolean>
@@ -398,6 +417,25 @@ export interface LiteLLM_UserTable {
   updated_at: Generated<ColumnType<Date | null, Date | string, Date | string | null>>
 }
 
+export interface LiteLLM_Role {
+  role_id: string
+  name: string
+  description: Generated<string>
+  permissions: Generated<string[]>
+  version: Generated<number>
+  created_at: Generated<Timestamp>
+  created_by: string
+  updated_at: Generated<Timestamp>
+  updated_by: string
+}
+
+export interface LiteLLM_RoleAssignment {
+  user_id: string
+  role_id: string
+  assigned_by: string
+  created_at: Generated<Timestamp>
+}
+
 export interface LiteLLM_ObjectPermissionTable {
   object_permission_id: string
   mcp_servers: Generated<string[]>
@@ -561,6 +599,7 @@ export interface LiteLLM_VerificationToken {
   budget_reset_at: Timestamp | null
   allowed_cache_controls: Generated<string[]>
   allowed_routes: Generated<string[]>
+  allowed_ips: Generated<string[]>
   key_type: string | null
   policies: Generated<string[]>
   access_group_ids: Generated<string[]>
@@ -635,6 +674,7 @@ export interface LiteLLM_DeletedVerificationToken {
   budget_reset_at: Timestamp | null
   allowed_cache_controls: Generated<string[]>
   allowed_routes: Generated<string[]>
+  allowed_ips: Generated<string[]>
   key_type: string | null
   policies: Generated<string[]>
   access_group_ids: Generated<string[]>
@@ -704,22 +744,8 @@ export interface LiteLLM_Config {
   reload_revision: Generated<ColumnType<string, bigint | number | string, bigint | number | string>>
 }
 
-export interface LiteLLM_BudgetScope {
-  scope_id: string
-  budget_id: string
-  anchor_type: string
-  anchor_id: string
-  match: unknown
-  group_by: Generated<string[]>
-  created_at: Generated<Timestamp>
-  created_by: string
-  updated_at: Generated<Timestamp>
-  updated_by: string
-}
-
 export interface LiteLLM_SpendLogs {
   request_id: string
-  ai_tool: string | null
   call_type: string
   api_key: Generated<string>
   spend: Generated<number>
@@ -1107,8 +1133,6 @@ export interface LiteLLM_DailyAgentSpend {
 export interface LiteLLM_DailyTeamSpend {
   id: string
   team_id: string | null
-  user_id: Generated<string>
-  ai_tool: Generated<string>
   date: string
   api_key: string
   model: string | null
@@ -1199,6 +1223,13 @@ export interface LiteLLM_ProxyWorkerHeartbeat {
   hostname: string
   started_at: Generated<Timestamp>
   last_heartbeat_at: Generated<Timestamp>
+  newest_migration: string | null
+  newest_migration_stable_since: Timestamp | null
+}
+
+export interface LiteLLM_DestructiveMigration {
+  migration_name: string
+  applied_at: Generated<Timestamp>
 }
 
 export interface LiteLLM_CronJob {
@@ -1296,6 +1327,7 @@ export interface LiteLLM_ManagedVectorStoresTable {
 export interface LiteLLM_GuardrailsTable {
   guardrail_id: string
   guardrail_name: string
+  activated_mounted_class: string | null
   litellm_params: unknown
   guardrail_info: unknown
   team_id: string | null
@@ -1317,6 +1349,8 @@ export interface LiteLLM_DailyGuardrailMetrics {
   flagged_count: Generated<ColumnType<string, bigint | number | string, bigint | number | string>>
   avg_score: number | null
   avg_latency_ms: number | null
+  total_latency_ms: Generated<number>
+  latency_count: Generated<ColumnType<string, bigint | number | string, bigint | number | string>>
   created_at: Generated<Timestamp>
   updated_at: Timestamp
 }
@@ -1662,6 +1696,11 @@ export interface LiteLLM_ClaudeCodePluginUpload {
 }
 
 export interface LiteLLM_MemoryTable {
+  vector_key: string | null
+  embedding_model: string | null
+  embedding: Generated<number[]>
+  scope: string | null
+  scope_id: string | null
   memory_id: string
   key: string
   value: string
@@ -1672,6 +1711,42 @@ export interface LiteLLM_MemoryTable {
   created_by: string | null
   updated_at: Generated<Timestamp>
   updated_by: string | null
+}
+
+export interface LiteLLM_ArtifactTable {
+  artifact_id: string
+  user_id: string
+  team_id: string | null
+  title: string
+  visibility: Generated<string>
+  format: Generated<string>
+  storage_url: string | null
+  created_at: Generated<Timestamp>
+  updated_at: Generated<Timestamp>
+}
+
+export interface LiteLLM_ArtifactPageTable {
+  artifact_id: string
+  html: string
+}
+
+export interface LiteLLM_ArtifactShareTable {
+  artifact_id: string
+  user_id: string
+}
+
+export interface LiteLLM_ArtifactCommentTable {
+  artifact_id: string
+  comment_id: string
+  user_id: string | null
+  parent_id: string | null
+  body: string | null
+  content_hash: string | null
+  quote_start: number | null
+  quote_end: number | null
+  quote: string | null
+  resolved: Generated<boolean>
+  created_at: Generated<Timestamp>
 }
 
 export interface LiteLLM_AdaptiveRouterState {
@@ -2011,6 +2086,18 @@ export interface LiteLLM_SpendLogDelivery {
   created_at: Generated<Timestamp>
 }
 
+export interface LiteLLM_OrganizationBudgetEmail {
+  organization_id: string
+  period: string
+  percentage: string
+  budget_reset_at: Timestamp | null
+  spend: number
+  max_budget: number
+  pending: string[]
+  next_attempt_at: Generated<Timestamp | null>
+  attempt: Generated<number>
+}
+
 export interface LiteLLM_SubscriptionAccountTable {
   subscription_account_id: string
   custom_llm_provider: string
@@ -2058,6 +2145,74 @@ export interface LiteLLM_PerformanceAlertState {
   updated_at: Generated<Timestamp>
 }
 
+export interface LiteLLM_ChatUIConversation {
+  id: string
+  owner: string
+  title: string
+  default_model: string | null
+  a2a_agent_id: string | null
+  pinned: Generated<boolean>
+  archived: Generated<boolean>
+  revision: Generated<number>
+  a2a_context_id: string | null
+  a2a_task_id: string | null
+  active: unknown
+  created_at: Generated<Timestamp>
+  updated_at: Generated<Timestamp>
+}
+
+export interface LiteLLM_ChatUIMessage {
+  conversation_id: string
+  seq: number
+  id: string
+  role: string
+  parts: unknown
+  model: unknown
+  a2a_agent_id: string | null
+  status: string
+  created_at: Generated<Timestamp>
+}
+
+export interface LiteLLM_ResourceDiscoverySource {
+  source_id: string
+  name: string
+  credential_name: string
+  scope: string
+  provider: string
+  resource_type: string
+  account: string | null
+  project: string | null
+  region: string | null
+  project_number: string | null
+  revision: Generated<ColumnType<string, bigint | number | string, bigint | number | string>>
+  inventory_revision: Generated<
+    ColumnType<string, bigint | number | string, bigint | number | string>
+  >
+  interval_seconds: number
+  crashes: Generated<number>
+  failures: Generated<number>
+  state: Generated<string>
+  due: Timestamp
+  retry_after: Timestamp | null
+  scan_id: string | null
+  expires: Timestamp | null
+  attempted: Timestamp | null
+  successful_finish: Timestamp | null
+  result: string | null
+  error: string | null
+}
+
+export interface LiteLLM_ResourceDiscoveryInventory {
+  source_id: string
+  resource_type: string
+  external_id: string
+  name: string
+  version: string | null
+  first_seen: Timestamp
+  last_seen: Timestamp
+  missing_since: Timestamp | null
+}
+
 export interface DB {
   LiteLLM_BudgetTable: LiteLLM_BudgetTable
   LiteLLM_AppGroupTable: LiteLLM_AppGroupTable
@@ -2072,6 +2227,7 @@ export interface DB {
   LiteLLM_CredentialsTable: LiteLLM_CredentialsTable
   LiteLLM_ProxyModelTable: LiteLLM_ProxyModelTable
   LiteLLM_AgentsTable: LiteLLM_AgentsTable
+  LiteLLM_AgentRevision: LiteLLM_AgentRevision
   LiteLLM_AgentIdentity: LiteLLM_AgentIdentity
   LiteLLM_RetiredAgentIdentity: LiteLLM_RetiredAgentIdentity
   LiteLLM_RetiredAgent: LiteLLM_RetiredAgent
@@ -2082,6 +2238,8 @@ export interface DB {
   LiteLLM_ProjectTable: LiteLLM_ProjectTable
   LiteLLM_DeletedTeamTable: LiteLLM_DeletedTeamTable
   LiteLLM_UserTable: LiteLLM_UserTable
+  LiteLLM_Role: LiteLLM_Role
+  LiteLLM_RoleAssignment: LiteLLM_RoleAssignment
   LiteLLM_ObjectPermissionTable: LiteLLM_ObjectPermissionTable
   LiteLLM_MCPServerTable: LiteLLM_MCPServerTable
   LiteLLM_MCPToolsetTable: LiteLLM_MCPToolsetTable
@@ -2098,7 +2256,6 @@ export interface DB {
   LiteLLM_ModelAccessGroupBudgetTable: LiteLLM_ModelAccessGroupBudgetTable
   LiteLLM_TagTable: LiteLLM_TagTable
   LiteLLM_Config: LiteLLM_Config
-  LiteLLM_BudgetScope: LiteLLM_BudgetScope
   LiteLLM_SpendLogs: LiteLLM_SpendLogs
   LiteLLM_BudgetWindowSpend: LiteLLM_BudgetWindowSpend
   LiteLLM_ErrorLogs: LiteLLM_ErrorLogs
@@ -2117,6 +2274,7 @@ export interface DB {
   LiteLLM_DailyTeamSpend: LiteLLM_DailyTeamSpend
   LiteLLM_DailyTagSpend: LiteLLM_DailyTagSpend
   LiteLLM_ProxyWorkerHeartbeat: LiteLLM_ProxyWorkerHeartbeat
+  LiteLLM_DestructiveMigration: LiteLLM_DestructiveMigration
   LiteLLM_CronJob: LiteLLM_CronJob
   LiteLLM_ScheduledJobRun: LiteLLM_ScheduledJobRun
   LiteLLM_ManagedFileTable: LiteLLM_ManagedFileTable
@@ -2154,6 +2312,10 @@ export interface DB {
   LiteLLM_ClaudeCodePluginDownload: LiteLLM_ClaudeCodePluginDownload
   LiteLLM_ClaudeCodePluginUpload: LiteLLM_ClaudeCodePluginUpload
   LiteLLM_MemoryTable: LiteLLM_MemoryTable
+  LiteLLM_ArtifactTable: LiteLLM_ArtifactTable
+  LiteLLM_ArtifactPageTable: LiteLLM_ArtifactPageTable
+  LiteLLM_ArtifactShareTable: LiteLLM_ArtifactShareTable
+  LiteLLM_ArtifactCommentTable: LiteLLM_ArtifactCommentTable
   LiteLLM_AdaptiveRouterState: LiteLLM_AdaptiveRouterState
   LiteLLM_AdaptiveRouterSession: LiteLLM_AdaptiveRouterSession
   LiteLLM_AutoRouterBaselineComparison: LiteLLM_AutoRouterBaselineComparison
@@ -2180,7 +2342,12 @@ export interface DB {
   LiteLLM_LensTraceSignal: LiteLLM_LensTraceSignal
   LiteLLM_TelemetryReport: LiteLLM_TelemetryReport
   LiteLLM_SpendLogDelivery: LiteLLM_SpendLogDelivery
+  LiteLLM_OrganizationBudgetEmail: LiteLLM_OrganizationBudgetEmail
   LiteLLM_SubscriptionAccountTable: LiteLLM_SubscriptionAccountTable
   LiteLLM_Alert: LiteLLM_Alert
   LiteLLM_PerformanceAlertState: LiteLLM_PerformanceAlertState
+  LiteLLM_ChatUIConversation: LiteLLM_ChatUIConversation
+  LiteLLM_ChatUIMessage: LiteLLM_ChatUIMessage
+  LiteLLM_ResourceDiscoverySource: LiteLLM_ResourceDiscoverySource
+  LiteLLM_ResourceDiscoveryInventory: LiteLLM_ResourceDiscoveryInventory
 }

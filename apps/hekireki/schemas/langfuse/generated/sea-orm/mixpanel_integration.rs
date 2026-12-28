@@ -26,6 +26,10 @@ pub struct Model {
     pub export_source: AnalyticsIntegrationExportSource,
     #[sea_orm(default_value = true)]
     pub backfill: bool,
+    #[sea_orm(column_type = "Text")]
+    pub last_error: Option<String>,
+    #[sea_orm(column_type = "custom(\"timestamp(3)\")")]
+    pub last_error_at: Option<DateTime>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

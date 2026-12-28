@@ -32,6 +32,9 @@ class WorkspaceEntity(
     var organization by OrganizationEntity referencedOn WorkspaceTable.organizationId
     var organizationId by WorkspaceTable.organizationId
 
+    /** The insert trigger supplies the organization's default for old and new writers. */
+    var knowledgeGraphId by WorkspaceTable.knowledgeGraphId
+
     /** [WorkspaceConfig] */
     var config by WorkspaceTable.config
     var recontactDays by WorkspaceTable.recontactDays
@@ -52,6 +55,7 @@ class WorkspaceEntity(
     val dashboards by DashboardEntity referrersOn DashboardTable.workspaceId
     val embeddedFieldLabels by EmbeddedFieldLabelEntity referrersOn EmbeddedFieldLabelTable.workspaceId
     val creatives by CreativeEntity referrersOn CreativeTable.workspaceId
+    val distributions by DistributionEntity referrersOn DistributionTable.workspaceId
     val attachmentExports by AttachmentExportEntity referrersOn AttachmentExportTable.workspaceId
     var contactDirectory by ContactDirectoryEntity optionalReferencedOn WorkspaceTable.contactDirectoryId
     var contactDirectoryId by WorkspaceTable.contactDirectoryId
@@ -75,7 +79,9 @@ class WorkspaceEntity(
     val apiKeyWorkspaces by ApiKeyWorkspaceEntity referrersOn ApiKeyWorkspaceTable.workspaceId
     val feedbackSources by FeedbackSourceEntity referrersOn FeedbackSourceTable.workspaceId
     val workflows by WorkflowEntity referrersOn WorkflowTable.workspaceId
+    val surveyInvites by SurveyInviteEntity referrersOn SurveyInviteTable.workspaceId
     val workflowRuns by WorkflowRunEntity referrersOn WorkflowRunTable.workspaceId
+    val workflowSchedules by WorkflowScheduleEntity referrersOn WorkflowScheduleTable.workspaceId
     val mcpGrants by McpGrantWorkspaceEntity referrersOn McpGrantWorkspaceTable.workspaceId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {

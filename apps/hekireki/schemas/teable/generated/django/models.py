@@ -5,10 +5,10 @@ from typing import Any, TypeVar
 import cuid  # type: ignore[import-untyped, unused-ignore]
 from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
-from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.indexes import GinIndex, HashIndex
 from django.db import models
 from django.db.backends.base.base import BaseDatabaseWrapper
-from django.db.models.expressions import RawSQL
+from django.db.models.expressions import DatabaseDefault, RawSQL
 from django.utils import timezone
 
 
@@ -99,6 +99,38 @@ class AutoNowDateTimeField(NativeDateTimeField):
         value = self.stamp()
         setattr(model_instance, self.attname, value)
         return value
+
+
+class BigAutoIncrementField(models.BigIntegerField):  # type: ignore[type-arg]
+    db_returning = True
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        kwargs["blank"] = True
+        kwargs["default"] = None
+        super().__init__(*args, **kwargs)
+
+    def deconstruct(self) -> Any:
+        name, path, args, kwargs = super().deconstruct()
+        del kwargs["blank"]
+        kwargs.pop("default", None)
+        return name, path, args, kwargs
+
+    def get_internal_type(self) -> str:
+        return "BigAutoField"
+
+    def get_db_prep_value(self, value: Any, connection: BaseDatabaseWrapper, prepared: bool = False) -> Any:
+        return value if prepared else self.get_prep_value(value)
+
+    def db_type_suffix(self, connection: BaseDatabaseWrapper) -> str | None:
+        return None if connection.vendor == "sqlite" else connection.data_types_suffix.get(self.get_internal_type())
+
+    def pre_save(self, model_instance: models.Model, add: bool) -> Any:
+        value = super().pre_save(model_instance, add)
+        if value is not None and not isinstance(value, DatabaseDefault):
+            return value
+        if add:
+            return DatabaseDefault(models.Value(None), output_field=self)
+        return models.F(self.attname)
 
 
 _M = TypeVar("_M", bound=models.Model)
@@ -422,6 +454,7 @@ class TableQueryObservationShard(models.Model):
 class SchemaOperation(models.Model):
     id = models.TextField(primary_key=True, default=None)
     type = models.TextField()
+    worker_lane = models.TextField(default="production", db_default="production")
     status = models.TextField()
     phase = models.TextField()
     resource_type = models.TextField()
@@ -447,9 +480,33 @@ class SchemaOperation(models.Model):
         db_table = "schema_operation"
         indexes = [
             models.Index(fields=["status", "next_run_at"]),
+            models.Index(fields=["worker_lane", "status", "next_run_at"]),
             models.Index(fields=["resource_type", "resource_id", "status"]),
             models.Index(fields=["base_id", "status"]),
             models.Index(fields=["table_id", "status"]),
+        ]
+
+
+class ProvisionAttempt(models.Model):
+    """Durable ownership evidence for one in-flight v1 provisioning attempt.
+    A stale row is the only proof the reconciler accepts that the writer which
+    left a resource `pending` is gone; a `pending` resource without one has an
+    unknown owner and is never converged automatically.
+    """
+
+    pk = models.CompositePrimaryKey("resource_type", "resource_id")
+    resource_type = models.TextField()
+    resource_id = models.TextField()
+    base_id = models.TextField(null=True)
+    attempt_id = models.TextField()
+    owner = models.TextField()
+    started_time = models.DateTimeField(default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    heartbeat_time = models.DateTimeField(default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+
+    class Meta:
+        db_table = "provision_attempt"
+        indexes = [
+            models.Index(fields=["started_time"]),
         ]
 
 
@@ -1265,6 +1322,57 @@ class TableTrash(models.Model):
         db_table = "table_trash"
         indexes = [
             models.Index(fields=["table_id"]),
+        ]
+
+
+class RecordTrashMember(models.Model):
+    pk = models.CompositePrimaryKey("operation_id", "record_id")
+    operation = models.ForeignKey("TableTrash", on_delete=models.CASCADE, related_name="members", db_index=False)
+    record_id = models.TextField()
+    table_id = models.TextField()
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+
+    class Meta:
+        db_table = "record_trash_member"
+        indexes = [
+            models.Index(fields=["table_id", "record_id"]),
+        ]
+
+
+class RecordTrashAction(models.Model):
+    pk = models.CompositePrimaryKey("table_id", "id")
+    table_id = models.TextField()
+    id = models.TextField()
+    sequence = BigAutoIncrementField()
+    kind = models.TextField()
+    actor_id = models.TextField()
+    window_id = models.TextField(null=True)
+    state = models.TextField()
+    fence = models.TextField(null=True)
+    lease_until = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    finished_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    result = models.JSONField(null=True)
+
+    class Meta:
+        db_table = "record_trash_action"
+        indexes = [
+            models.Index(fields=["table_id", "state", "sequence"]),
+        ]
+
+
+class RecordTrashReceipt(models.Model):
+    pk = models.CompositePrimaryKey("table_id", "action_id", "record_id", "deletion_id")
+    table_id = models.TextField()
+    action_id = models.TextField()
+    deletion_id = models.TextField()
+    record_id = models.TextField()
+    outcome = models.TextField()
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+
+    class Meta:
+        db_table = "record_trash_receipt"
+        indexes = [
+            HashIndex(fields=["record_id"]),
         ]
 
 

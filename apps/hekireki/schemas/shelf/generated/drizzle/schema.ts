@@ -331,6 +331,30 @@ export const bookingStatusEnum = pgEnum('BookingStatus', [
   'CANCELLED',
 ])
 
+/** How a booking slice's units are attributed to source locations. */
+export const bookingSourceAllocationEnum = pgEnum('BookingSourceAllocation', [
+  'LEGACY',
+  'KIT',
+  'AUTO',
+  'MANUAL',
+])
+
+/** Where a `BookingAssetSource` row's units come from. */
+export const bookingSourceKindEnum = pgEnum('BookingSourceKind', [
+  'LOCATION',
+  'UNPLACED',
+  'UNKNOWN',
+  'UNASSIGNED',
+  'KIT',
+])
+
+/** How a `BookingDispositionShare` row was made. Audit only. */
+export const dispositionShareOriginEnum = pgEnum('DispositionShareOrigin', [
+  'SEEDED',
+  'RECORDED',
+  'OVERFLOW',
+])
+
 /** The operating system a companion-app push token was issued for. */
 export const devicePlatformEnum = pgEnum('DevicePlatform', ['IOS', 'ANDROID'])
 
@@ -431,6 +455,8 @@ export const activityActionEnum = pgEnum('ActivityAction', [
   'ASSET_AVAILABLE_TO_BOOK_CHANGED',
   'ASSET_ARCHIVED',
   'ASSET_UNARCHIVED',
+  'ASSET_OUT_OF_SERVICE',
+  'ASSET_BACK_IN_SERVICE',
   'ASSET_DELETED',
   'ASSET_PROBLEM_REPORTED',
   'ASSET_PROBLEM_RESOLVED',
@@ -448,6 +474,7 @@ export const activityActionEnum = pgEnum('ActivityAction', [
   'BOOKING_PARTIAL_CHECKOUT',
   'BOOKING_CANCELLED',
   'BOOKING_ARCHIVED',
+  'BOOKING_ASSET_SOURCES_CHANGED',
   'BOOKING_APPROVED',
   'BOOKING_MODEL_REQUESTED',
   'BOOKING_MODEL_REQUEST_CHANGED',
@@ -662,6 +689,10 @@ export const asset = pgTable(
     availableToBook: boolean('availableToBook').notNull().default(true),
     sequentialId: text('sequentialId'),
     archivedAt: timestamp('archivedAt', { withTimezone: true, precision: 3 }),
+    outOfServiceAt: timestamp('outOfServiceAt', { withTimezone: true, precision: 3 }),
+    outOfServiceReason: text('outOfServiceReason'),
+    outOfServiceUntil: utcDate('outOfServiceUntil'),
+    outOfServiceById: text('outOfServiceById'),
     type: assetTypeEnum('type').notNull().default('INDIVIDUAL'),
     assetModelId: text('assetModelId'),
     quantity: integer('quantity'),
@@ -696,6 +727,7 @@ export const asset = pgTable(
     ),
     index('Asset_status_organizationId_idx').on(table.status, table.organizationId),
     index('Asset_organizationId_archivedAt_idx').on(table.organizationId, table.archivedAt),
+    index('Asset_organizationId_outOfServiceAt_idx').on(table.organizationId, table.outOfServiceAt),
     index('Asset_createdAt_organizationId_idx').on(table.createdAt, table.organizationId),
     index('Asset_organizationId_createdAt_id_idx').on(
       table.organizationId,
@@ -707,10 +739,18 @@ export const asset = pgTable(
     index('Asset_assetModelId_organizationId_idx').on(table.assetModelId, table.organizationId),
     index('Asset_sequentialId_idx').on(table.sequentialId),
     index('Asset_userId_idx').on(table.userId),
+    index('Asset_outOfServiceById_idx').on(table.outOfServiceById),
     uniqueIndex('Asset_organizationId_sequentialId_key').on(
       table.organizationId,
       table.sequentialId,
     ),
+    foreignKey({
+      name: 'Asset_outOfServiceById_fkey',
+      columns: [table.outOfServiceById],
+      foreignColumns: [user.id],
+    })
+      .onDelete('set null')
+      .onUpdate('cascade'),
     foreignKey({
       name: 'Asset_assetModelId_fkey',
       columns: [table.assetModelId],
@@ -2149,6 +2189,7 @@ export const consumptionLog = pgTable(
     bookingId: text('bookingId'),
     custodianId: text('custodianId'),
     bookingAssetId: text('bookingAssetId'),
+    removedFromBookingAt: timestamp('removedFromBookingAt', { precision: 3 }),
     locationId: text('locationId'),
     stockChange: integer('stockChange'),
     createdAt: timestamp('createdAt', { precision: 3 })
@@ -2224,6 +2265,8 @@ export const bookingAsset = pgTable(
     checkedInById: text('checkedInById'),
     checkedOutQuantity: integer('checkedOutQuantity').notNull().default(0),
     sourceLocationId: text('sourceLocationId'),
+    sourceAllocation: bookingSourceAllocationEnum('sourceAllocation').notNull().default('LEGACY'),
+    sourcesConvertedAt: timestamp('sourcesConvertedAt', { withTimezone: true, precision: 3 }),
   },
   (table) => [
     index('BookingAsset_assetId_idx').on(table.assetId),
@@ -2244,6 +2287,111 @@ export const bookingAsset = pgTable(
     })
       .onDelete('cascade')
       .onUpdate('cascade'),
+  ],
+)
+
+/**
+ * *
+ * * One source of a converted booking slice: how many of the slice's units are
+ * * planned from, out from and released from one source (a location, the
+ * * unplaced units, an unknown origin, no source yet, or the slice's kit).
+ * * Kind rules: `locationId` is set if and only if `kind` is LOCATION. Counters
+ * * are never negative and `outQuantity + releasedQuantity <= quantity`.
+ * * Derived values: pending = `quantity - releasedQuantity - outQuantity`,
+ * * history = `dispatchedTotal - outQuantity` = the shares on this row.
+ * * Every column is a plain scalar with no Prisma `@relation`, because one more
+ * * relation on `BookingAsset` (its grandparent `Booking` is a hub) or a
+ * * back-relation on `Location` / `Organization` pushes the extended client's
+ * * generics past TypeScript's recursion limit (TS2321). The migration SQL
+ * * creates the foreign keys (`bookingAssetId` CASCADE, `locationId` NO ACTION,
+ * * `organizationId` CASCADE), the CHECK constraints and the unique key
+ * * `BookingAssetSource_slice_kind_location_key` on
+ * * `(bookingAssetId, kind, locationId) NULLS NOT DISTINCT`, which Prisma
+ * * cannot express. The foreign keys and the unique key are registered in
+ * * `src/protected-indexes.ts`. Prisma does not model CHECK constraints and
+ * * its schema diffs leave them alone, so they are not registered.
+ * *
+ * * Deferred constraint triggers, in raw SQL only (migration
+ * * `20261112100100_booking_source_contract`), check the source contract at
+ * * commit for every writer of `BookingAsset`, `BookingAssetSource`,
+ * * `BookingDispositionShare` and `ConsumptionLog` (checks 1 to 10, listed at
+ * * the top of that migration): for example a converted slice's rows sum to
+ * * its quantity and its dispatches, and every disposition log of a converted
+ * * group is fully shared. A write that breaks one fails the whole
+ * * transaction. Read that migration before changing how any of those four
+ * * tables is written.
+ */
+export const bookingAssetSource = pgTable(
+  'BookingAssetSource',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    organizationId: text('organizationId').notNull(),
+    bookingAssetId: text('bookingAssetId').notNull(),
+    kind: bookingSourceKindEnum('kind').notNull(),
+    locationId: text('locationId'),
+    quantity: integer('quantity').notNull(),
+    outQuantity: integer('outQuantity').notNull().default(0),
+    releasedQuantity: integer('releasedQuantity').notNull().default(0),
+    dispatchedTotal: integer('dispatchedTotal').notNull().default(0),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
+  },
+  (table) => [
+    index('BookingAssetSource_locationId_idx').on(table.locationId),
+    index('BookingAssetSource_organizationId_locationId_idx').on(
+      table.organizationId,
+      table.locationId,
+    ),
+  ],
+)
+
+/**
+ * *
+ * * Quantity-level attribution of a disposition log in a converted
+ * * (booking, asset) group: `quantity` units of `consumptionLogId` count against
+ * * slice `bookingAssetId` and its source row `bookingAssetSourceId`.
+ * * Every disposition log of a converted group is fully shared (the shares sum
+ * * to the log's quantity). `bookingAssetId` NULL is an orphaned share: its
+ * * slice was removed, or at conversion the quantity fitted no slice. It counts
+ * * against nobody and is never redistributed. Several rows may carry the same
+ * * (log, slice, source) tuple, so there is deliberately no uniqueness on it.
+ * * Plain scalar columns with no Prisma `@relation`, for the same TS2321 reason
+ * * as `BookingAssetSource`. The migration SQL creates the foreign keys
+ * * (`consumptionLogId`, `bookingId`, `assetId`, `organizationId` CASCADE;
+ * * `bookingAssetId`, `bookingAssetSourceId` SET NULL) and the `quantity > 0`
+ * * CHECK; the foreign keys are registered in `src/protected-indexes.ts`.
+ */
+export const bookingDispositionShare = pgTable(
+  'BookingDispositionShare',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    organizationId: text('organizationId').notNull(),
+    consumptionLogId: text('consumptionLogId').notNull(),
+    bookingId: text('bookingId').notNull(),
+    assetId: text('assetId').notNull(),
+    bookingAssetId: text('bookingAssetId'),
+    bookingAssetSourceId: text('bookingAssetSourceId'),
+    quantity: integer('quantity').notNull(),
+    origin: dispositionShareOriginEnum('origin').notNull(),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    index('BookingDispositionShare_consumptionLogId_idx').on(table.consumptionLogId),
+    index('BookingDispositionShare_bookingAssetSourceId_idx').on(table.bookingAssetSourceId),
+    index('BookingDispositionShare_bookingAssetId_idx').on(table.bookingAssetId),
+    index('BookingDispositionShare_bookingId_assetId_idx').on(table.bookingId, table.assetId),
+    index('BookingDispositionShare_assetId_idx').on(table.assetId),
+    index('BookingDispositionShare_organizationId_idx').on(table.organizationId),
   ],
 )
 
@@ -3786,6 +3934,8 @@ export const relations = defineRelations(
     announcement,
     consumptionLog,
     bookingAsset,
+    bookingAssetSource,
+    bookingDispositionShare,
     booking,
     bookingSettings,
     partialBookingCheckin,
@@ -3843,7 +3993,7 @@ export const relations = defineRelations(
         to: r.organization.id,
         alias: 'lastSelectedOrg',
       }),
-      assets: r.many.asset(),
+      assets: r.many.asset({ alias: 'AssetToUser' }),
       categories: r.many.category(),
       notes: r.many.note(),
       bookingNotes: r.many.bookingNote(),
@@ -3867,6 +4017,7 @@ export const relations = defineRelations(
       bookings: r.many.booking({ alias: 'creator' }),
       custodies: r.many.booking({ alias: 'custodian' }),
       approvedBookings: r.many.booking({ alias: 'bookingApprover' }),
+      outOfServiceAssets: r.many.asset({ alias: 'assetOutOfServiceBy' }),
       createdKits: r.many.kit(),
       tier: r.one.tier({ from: r.user.tierId, to: r.tier.id, optional: false }),
       assetReminders: r.many.assetReminder(),
@@ -3907,8 +4058,18 @@ export const relations = defineRelations(
       user: r.one.user({ from: r.userBusinessIntel.userId, to: r.user.id, optional: false }),
     },
     asset: {
+      outOfServiceBy: r.one.user({
+        from: r.asset.outOfServiceById,
+        to: r.user.id,
+        alias: 'assetOutOfServiceBy',
+      }),
       assetModel: r.one.assetModel({ from: r.asset.assetModelId, to: r.assetModel.id }),
-      user: r.one.user({ from: r.asset.userId, to: r.user.id, optional: false }),
+      user: r.one.user({
+        from: r.asset.userId,
+        to: r.user.id,
+        optional: false,
+        alias: 'AssetToUser',
+      }),
       organization: r.one.organization({
         from: r.asset.organizationId,
         to: r.organization.id,

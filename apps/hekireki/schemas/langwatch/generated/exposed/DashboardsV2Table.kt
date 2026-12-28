@@ -49,6 +49,12 @@ object DashboardsV2Table : IdTable<String>("\"DashboardsV2\"") {
      * 2026-10-28); dropped in a later migration, once no serving release reads it.
      */
     val excludedOrigins = jsonb<String>("excludedOrigins", { it }, { it }).nullable()
+
+    /**
+     * Where every widget reads (ADR-003, decision 5): a project, a member's coding agents,
+     * Gateway or Governance, as JSON; null on a board whose Data from was never picked.
+     */
+    val dataFrom = jsonb<String>("dataFrom", { it }, { it }).nullable()
     val createdAt = pgTimestamp("createdAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val updatedAt = pgTimestamp("updatedAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     override val primaryKey = PrimaryKey(id, name = "\"DashboardsV2_pkey\"")

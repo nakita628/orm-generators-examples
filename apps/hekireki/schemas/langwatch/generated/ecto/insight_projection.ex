@@ -39,7 +39,12 @@ defmodule LangWatch.InsightProjection do
           replay_granularity_seconds: integer() | nil,
           replay_context: map() | list() | String.t() | number() | boolean() | nil,
           owner_user_id: String.t() | nil,
-          finding_key: String.t() | nil
+          finding_key: String.t() | nil,
+          actions: map() | list() | String.t() | number() | boolean() | nil,
+          draft: map() | list() | String.t() | number() | boolean() | nil,
+          audience: String.t(),
+          turn_source: map() | list() | String.t() | number() | boolean() | nil,
+          turn_source_key: String.t() | nil
         }
 
   schema "InsightProjection" do
@@ -86,5 +91,18 @@ defmodule LangWatch.InsightProjection do
     # and files no twin. NULL for an insight saved from a chat and on a row folded before
     # the column existed.
     field(:finding_key, :string, source: :findingKey)
+    # Up to three `{ id, label, prompt }` a run proposed, the primary first. NULL on a row
+    # folded before the column existed, which reads as none.
+    field(:actions, LangWatch.PrismaJson)
+    # `{ body, header }` the card previews; NULL when there is none.
+    field(:draft, LangWatch.PrismaJson)
+    # person | team. A team insight is the project's, read by every reader, and its owner
+    # column is NULL; every row folded before the column existed is "person".
+    field(:audience, :string, default: "person")
+    # `{ kind, ref }` of the Langy turn that filed it; NULL when that turn had none.
+    field(:turn_source, LangWatch.PrismaJson, source: :turnSource)
+    # `turnSource` as one exact-match text (kind, then ref sorted by key), so a lookup by
+    # source is an index probe and not a JSON comparison. NULL with `turnSource`.
+    field(:turn_source_key, :string, source: :turnSourceKey)
   end
 end

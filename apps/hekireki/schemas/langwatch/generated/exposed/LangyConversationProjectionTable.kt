@@ -25,6 +25,16 @@ object LangyConversationProjectionTable : IdTable<String>("\"LangyConversationPr
      * existed reads as interactive.
      */
     val origin = text("origin").default("interactive")
+
+    /**
+     * The kind of project the conversation belongs to (ADR-232): llm_ops_project,
+     * gateway_project, governance_project or personal_project. Null when none was recorded,
+     * so the project decides it.
+     */
+    val scopeType = text("scopeType").nullable()
+
+    /** team or private (ADR-232). Null on a row folded before the column, which reads as private. */
+    val visibility = text("visibility").nullable()
     val status = text("status")
     val isShared = bool("isShared").default(false)
     val sharedAt = double("sharedAt").nullable()

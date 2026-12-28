@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class BlobStorageIntegration extends \Illuminate\Database\Eloquent\Model
@@ -10,14 +11,13 @@ class BlobStorageIntegration extends \Illuminate\Database\Eloquent\Model
 
     protected $table = 'blob_storage_integrations';
 
-    protected $primaryKey = 'project_id';
-
     protected $keyType = 'string';
 
-    public $incrementing = false;
-
     protected $fillable = [
+        'id',
+        'scope',
         'project_id',
+        'org_id',
         'type',
         'bucket_name',
         'prefix',
@@ -48,15 +48,16 @@ class BlobStorageIntegration extends \Illuminate\Database\Eloquent\Model
     ];
 
     protected $attributes = [
+        'scope' => 'PROJECT',
         'auth_type' => 'ACCESS_KEYS',
         'file_type' => 'CSV',
         'export_mode' => 'FULL_HISTORY',
-        'export_source' => 'TRACES_OBSERVATIONS',
         'compressed' => true,
         'backfill' => true,
     ];
 
     protected $casts = [
+        'scope' => BlobStorageIntegrationScope::class,
         'type' => BlobStorageIntegrationType::class,
         'auth_type' => StorageIntegrationAuthType::class,
         'force_path_style' => 'boolean',
@@ -76,8 +77,27 @@ class BlobStorageIntegration extends \Illuminate\Database\Eloquent\Model
         'last_failure_notification_sent_at' => 'datetime',
     ];
 
+    protected function insertAndSetId(Builder $query, $attributes)
+    {
+        $base = $query->getQuery();
+        $base->applyBeforeQueryCallbacks();
+        $connection = $base->getConnection();
+        $connection->recordsHaveBeenModified();
+        $keyName = $this->getKeyName();
+        $row = $connection->selectFromWriteConnection(
+            $base->getGrammar()->compileInsertGetId($base, $attributes, $keyName),
+            $base->cleanBindings($attributes),
+        )[0];
+        $this->setAttribute($keyName, is_object($row) ? $row->{$keyName} : $row[$keyName]);
+    }
+
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class, 'project_id');
+    }
+
+    public function org(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class, 'org_id');
     }
 }

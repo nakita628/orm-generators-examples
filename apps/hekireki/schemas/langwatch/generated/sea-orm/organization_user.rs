@@ -81,6 +81,10 @@ pub struct Model {
         column_type = "custom(\"timestamp(3)\")"
     )]
     pub seat_pending_since: Option<DateTime>,
+    /// Set with seatPendingSince for a directory arrival the organization lands on a Lite Member
+    /// seat: they wait for a Lite seat, so a freed full seat never admits them.
+    #[sea_orm(column_name = "seatPendingLite", default_value = false)]
+    pub seat_pending_lite: bool,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

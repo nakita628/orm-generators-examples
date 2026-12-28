@@ -20,7 +20,7 @@ defmodule LangWatch.Cost do
 
   schema "Cost" do
     field(:id, :string, primary_key: true)
-    field(:cost_type, Ecto.Enum, values: [:TRACE_CHECK, :GUARDRAIL, :CLUSTERING, :BATCH_EVALUATION], source: :costType)
+    field(:cost_type, Ecto.Enum, values: [:TRACE_CHECK, :GUARDRAIL, :CLUSTERING, :BATCH_EVALUATION, :EVALUATION_TEST], source: :costType)
     field(:cost_name, :string, source: :costName)
     field(:reference_type, Ecto.Enum, values: [:CHECK, :TRACE, :PROJECT, :BATCH], source: :referenceType)
     field(:reference_id, :string, source: :referenceId)

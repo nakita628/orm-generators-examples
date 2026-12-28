@@ -49,6 +49,8 @@ pub struct Model {
     pub no_data: Json,
     #[sea_orm(column_type = "JsonBinary")]
     pub renotify: Json,
+    #[sea_orm(default_value = true)]
+    pub notify_on_recovery: bool,
     #[sea_orm(default_value = "ACTIVE")]
     pub status: MonitorStatus,
     pub scheduler_batch_id: i64,

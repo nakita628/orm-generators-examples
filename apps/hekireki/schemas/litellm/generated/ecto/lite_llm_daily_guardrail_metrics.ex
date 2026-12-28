@@ -13,6 +13,8 @@ defmodule LiteLLM.LiteLLMDailyGuardrailMetrics do
           flagged_count: integer(),
           avg_score: float() | nil,
           avg_latency_ms: float() | nil,
+          total_latency_ms: float(),
+          latency_count: integer(),
           inserted_at: DateTime.t(),
           updated_at: DateTime.t()
         }
@@ -26,6 +28,8 @@ defmodule LiteLLM.LiteLLMDailyGuardrailMetrics do
     field(:flagged_count, :integer, default: 0)
     field(:avg_score, :float)
     field(:avg_latency_ms, :float)
+    field(:total_latency_ms, :float, default: 0.0)
+    field(:latency_count, :integer, default: 0)
     timestamps(inserted_at_source: :created_at)
   end
 end

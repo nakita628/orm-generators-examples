@@ -55,6 +55,9 @@ pub struct Model {
     pub uid: String,
     #[sea_orm(default_value = false)]
     pub hide_attendees: bool,
+    /// Whether anyone with the link can register. Closed unless a host opens it, so an event made by finalizing a poll never opens to strangers
+    #[sea_orm(default_value = false)]
+    pub registration_open: bool,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -101,6 +104,8 @@ pub enum Relation {
     Invites,
     #[sea_orm(has_many = "super::poll::Entity")]
     Polls,
+    #[sea_orm(has_one = "super::calendar_entry::Entity")]
+    CalendarEntry,
 }
 
 impl Related<super::user::Entity> for Entity {
@@ -142,6 +147,12 @@ impl Related<super::scheduled_event_invite::Entity> for Entity {
 impl Related<super::poll::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Polls.def()
+    }
+}
+
+impl Related<super::calendar_entry::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::CalendarEntry.def()
     }
 }
 

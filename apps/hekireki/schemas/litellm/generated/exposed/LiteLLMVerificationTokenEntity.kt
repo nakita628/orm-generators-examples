@@ -39,6 +39,7 @@ class LiteLLMVerificationTokenEntity(
     var budgetResetAt by LiteLLMVerificationTokenTable.budgetResetAt
     var allowedCacheControls by LiteLLMVerificationTokenTable.allowedCacheControls
     var allowedRoutes by LiteLLMVerificationTokenTable.allowedRoutes
+    var allowedIps by LiteLLMVerificationTokenTable.allowedIps
     var keyType by LiteLLMVerificationTokenTable.keyType
     var policies by LiteLLMVerificationTokenTable.policies
     var accessGroupIds by LiteLLMVerificationTokenTable.accessGroupIds

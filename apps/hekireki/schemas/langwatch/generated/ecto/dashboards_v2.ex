@@ -21,6 +21,7 @@ defmodule LangWatch.DashboardsV2 do
           home_product: String.t(),
           my_dashboard_of_user_id: String.t() | nil,
           excluded_origins: map() | list() | String.t() | number() | boolean() | nil,
+          data_from: map() | list() | String.t() | number() | boolean() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t()
         }
@@ -48,6 +49,9 @@ defmodule LangWatch.DashboardsV2 do
     # Deprecated: unused since each widget query names its own sources (dashboards-v2 AC200,
     # 2026-10-28); dropped in a later migration, once no serving release reads it.
     field(:excluded_origins, LangWatch.PrismaJson, source: :excludedOrigins)
+    # Where every widget reads (ADR-003, decision 5): a project, a member's coding agents,
+    # Gateway or Governance, as JSON; null on a board whose Data from was never picked.
+    field(:data_from, LangWatch.PrismaJson, source: :dataFrom)
     timestamps(inserted_at_source: :createdAt, updated_at_source: :updatedAt)
   end
 end

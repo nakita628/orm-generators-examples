@@ -35,6 +35,8 @@ public partial class SimulationSuite
 
     public int? TraceWaitTimeoutMs { get; set; }
 
+    public int? MaxParallel { get; set; }
+
     public string Kind { get; set; } = "run_plan";
 
     public string? Scope { get; set; }

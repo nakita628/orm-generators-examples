@@ -1294,9 +1294,12 @@ type OrganizationUser struct {
 	FullSeatSince *DateTime `gorm:"column:fullSeatSince;type:timestamp(3)" json:"fullSeatSince"`
 	// Set when admission wrote this membership disabled because no seat was free: the person
 	// is waiting for one. Cleared when the membership is enabled.
-	SeatPendingSince *DateTime     `gorm:"column:seatPendingSince;type:timestamp(3)" json:"seatPendingSince"`
-	User             *User         `gorm:"belongsTo"`
-	Organization     *Organization `gorm:"belongsTo"`
+	SeatPendingSince *DateTime `gorm:"column:seatPendingSince;type:timestamp(3)" json:"seatPendingSince"`
+	// Set with seatPendingSince for a directory arrival the organization lands on a Lite Member
+	// seat: they wait for a Lite seat, so a freed full seat never admits them.
+	SeatPendingLite bool          `gorm:"column:seatPendingLite;default:false;not null" json:"seatPendingLite"`
+	User            *User         `gorm:"belongsTo"`
+	Organization    *Organization `gorm:"belongsTo"`
 }
 
 func (OrganizationUser) TableName() string {
@@ -1409,6 +1412,21 @@ func (*SeatRequest) BeforeUpdate(tx *gorm.DB) error {
 	return nil
 }
 
+// An admin asked for overseer access to the organization's personal projects (modules/organization/
+// specs/overseer-access-request.feature). One row per organization; it never turns access on.
+type OverseerAccessRequest struct {
+	OrganizationID    string   `gorm:"column:organizationId;primaryKey" json:"organizationId"`
+	RequestedByUserID string   `gorm:"column:requestedByUserId;not null" json:"requestedByUserId"`
+	Reason            *string  `gorm:"column:reason" json:"reason"`
+	RequestedAt       DateTime `gorm:"column:requestedAt;type:timestamp(3);not null" json:"requestedAt"`
+	// When LangWatch staff were told; null while they were not.
+	StaffNotifiedAt *DateTime `gorm:"column:staffNotifiedAt;type:timestamp(3)" json:"staffNotifiedAt"`
+}
+
+func (OverseerAccessRequest) TableName() string {
+	return "OverseerAccessRequest"
+}
+
 // Held by the one seat-taking write running on an organization (seat-requests.feature). A
 // row past expiresAt is free to take; a holder deletes its own row when its write is done.
 type OrganizationSeatLease struct {
@@ -1431,12 +1449,81 @@ func (m *OrganizationSeatLease) BeforeCreate(tx *gorm.DB) error {
 	return nil
 }
 
+// An organization's move between ClickHouse servers, owned by process-stores: one row per
+// organization that ever moved. Which server serves it is `Organization.privateClickHouseLabel`.
+// Spec: specs/private-dataplane/clickhouse-live-switch.feature.
+type ClickHouseServerMove struct {
+	OrganizationID string `gorm:"column:organizationId;primaryKey" json:"organizationId"`
+	// The label of the staged route the organization moves to or back from.
+	Label string `gorm:"column:label;not null" json:"label"`
+	// Grows with every change, so a process reports exactly the state it follows.
+	Number int `gorm:"column:number;size:32;not null" json:"number"`
+	// open | held
+	Phase string `gorm:"column:phase;not null" json:"phase"`
+	// When the hold began, and when any reader opens it again unless its driver renews it.
+	HeldSince *DateTime `gorm:"column:heldSince;type:timestamp(3)" json:"heldSince"`
+	HeldUntil *DateTime `gorm:"column:heldUntil;type:timestamp(3)" json:"heldUntil"`
+	// The database of aliases its writes go through; null while no move is prepared.
+	WriteDatabase *string `gorm:"column:writeDatabase" json:"writeDatabase"`
+	// On a managed server, which has no alias tables: the role its writes name instead.
+	WriteRole *string `gorm:"column:writeRole" json:"writeRole"`
+	// The role its writes name once a hold ran out, while the user's default role is closed.
+	ReturnRole *string `gorm:"column:returnRole" json:"returnRole"`
+	// out | back: the way `copiedSince` was copied, kept when a move is undone; null once switched.
+	Direction *string `gorm:"column:direction" json:"direction"`
+	// Why the state last changed, for the operator who reads it.
+	Note *string `gorm:"column:note" json:"note"`
+	// Every row written before this is on the other server; null until a full copy ended.
+	CopiedSince *DateTime `gorm:"column:copiedSince;type:timestamp(3)" json:"copiedSince"`
+	CreatedAt   DateTime  `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt   DateTime  `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
+}
+
+func (ClickHouseServerMove) TableName() string {
+	return "ClickHouseServerMove"
+}
+
+func (m *ClickHouseServerMove) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+// What each serving process follows of a move, stamped by the database's clock. A process that
+// serves (the upgrade ledger's roster) with no report here does not follow moves.
+type ClickHouseServerMoveReport struct {
+	OrganizationID string `gorm:"column:organizationId;primaryKey" json:"organizationId"`
+	// The process id of the serving roster: `<host>:<pid>:<role>`.
+	ProcessID string `gorm:"column:processId;primaryKey" json:"processId"`
+	Number    int    `gorm:"column:number;size:32;not null" json:"number"`
+	// Writes that started under an earlier number and still run.
+	EarlierWrites int      `gorm:"column:earlierWrites;size:32;not null" json:"earlierWrites"`
+	ReportedAt    DateTime `gorm:"column:reportedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;not null" json:"reportedAt"`
+}
+
+func (ClickHouseServerMoveReport) TableName() string {
+	return "ClickHouseServerMoveReport"
+}
+
+func (m *ClickHouseServerMoveReport) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ReportedAt.IsZero() {
+		m.ReportedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
 // The mail log for seat requests and refused sign-ins: at most one row per organization,
 // kind, address and UTC day, each mailed at once.
 type OrganizationAccessNotice struct {
 	ID             string `gorm:"column:id;primaryKey" json:"id"`
 	OrganizationID string `gorm:"column:organizationId;uniqueIndex:OrganizationAccessNotice_organizationId_kind_email_dayKey_key,priority:1;not null" json:"organizationId"`
-	// seat_request | idp_refused
+	// seat_request | idp_refused | team_access
 	Kind  string  `gorm:"column:kind;uniqueIndex:OrganizationAccessNotice_organizationId_kind_email_dayKey_key,priority:2;not null" json:"kind"`
 	Email string  `gorm:"column:email;uniqueIndex:OrganizationAccessNotice_organizationId_kind_email_dayKey_key,priority:3;not null" json:"email"`
 	Name  *string `gorm:"column:name" json:"name"`
@@ -1448,6 +1535,12 @@ type OrganizationAccessNotice struct {
 	CreatedAt  DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
 	// Set once the notice was handed to the mailer; null if a send never started.
 	MailedAt *DateTime `gorm:"column:mailedAt;type:timestamp(3)" json:"mailedAt"`
+	// Set once the mail reached its recipients; a set mailedAt without it is a send in flight.
+	DeliveredAt *DateTime `gorm:"column:deliveredAt;type:timestamp(3)" json:"deliveredAt"`
+	// The project link a team access ask named, null when it named none.
+	ProjectSlug *string `gorm:"column:projectSlug" json:"projectSlug"`
+	// Recipients this notice's mail already reached, so a retry mails only the rest.
+	MailedToUserIds ScalarList[string] `gorm:"column:mailedToUserIds;type:text[]" json:"mailedToUserIds"`
 }
 
 func (OrganizationAccessNotice) TableName() string {
@@ -1614,6 +1707,11 @@ type Organization struct {
 	// organisation settings page only; the join flow never asks, and an
 	// invitation always names its own role.
 	JoinerRole string `gorm:"column:joinerRole;default:'MEMBER';not null" json:"joinerRole"`
+	// The seat a SCIM create or a first single sign-on lands on while one is
+	// free: `FULL` (default, a full member seat) or `LITE` (a Lite Member seat,
+	// an admin promotes later). A Developer joiner seat and a directory group
+	// asserting the admin role are unaffected.
+	DirectorySeat *string `gorm:"column:directorySeat;default:'FULL';not null" json:"directorySeat"`
 	// The domains an administrator NAMED when turning automatic joining on.
 	// Empty means automatic joining admits nobody whatever `domainJoin` says -
 	// which is what keeps a setting left on from admitting a domain nobody
@@ -1672,6 +1770,14 @@ type Organization struct {
 	PiiRedactionModelAcceptedAt *DateTime `gorm:"column:piiRedactionModelAcceptedAt;type:timestamp(3)" json:"piiRedactionModelAcceptedAt"`
 	// The admin who accepted it, so the record names a person.
 	PiiRedactionModelAcceptedByUserID *string `gorm:"column:piiRedactionModelAcceptedByUserId" json:"piiRedactionModelAcceptedByUserId"`
+	// When an organization admin accepted the PII price for checks alone, or
+	// LangWatch staff set it: PII evaluators, guardrails and /v1/pii (ADR-201
+	// decision 15). Traces keep waiting for the acceptance above. Billing
+	// counts from the earlier one.
+	PiiChecksPriceAcceptedAt *DateTime `gorm:"column:piiChecksPriceAcceptedAt;type:timestamp(3)" json:"piiChecksPriceAcceptedAt"`
+	// The admin who accepted it. Null beside a date: LangWatch staff set the
+	// charge, and can take it away until an admin accepts.
+	PiiChecksPriceAcceptedByUserID *string `gorm:"column:piiChecksPriceAcceptedByUserId" json:"piiChecksPriceAcceptedByUserId"`
 	// When the last license sync succeeded.
 	ConnectLastSyncAt *DateTime `gorm:"column:connectLastSyncAt;type:timestamp(3)" json:"connectLastSyncAt"`
 	// The code of the failure the last sync ended on, cleared on the next
@@ -2172,11 +2278,15 @@ type ScimToken struct {
 	// for a value a person chose — a database dump of those is a wordlist away
 	// from live credentials. `hmac-sha256` is keyed on the deployment's own
 	// secret, so a dump on its own is inert. Every new row is the latter.
-	HashScheme   *string       `gorm:"column:hashScheme;default:'sha256';not null" json:"hashScheme"`
-	Description  *string       `gorm:"column:description" json:"description"`
-	CreatedAt    DateTime      `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	LastUsedAt   *DateTime     `gorm:"column:lastUsedAt;type:timestamp(3)" json:"lastUsedAt"`
-	Organization *Organization `gorm:"belongsTo"`
+	HashScheme  *string `gorm:"column:hashScheme;default:'sha256';not null" json:"hashScheme"`
+	Description *string `gorm:"column:description" json:"description"`
+	// The API key that minted this token, null when a person minted it. A key never
+	// braids (ADR-201 §2), so a token it minted never adds anyone to a group that
+	// confers braids:manage. No relation: a revoked key leaves its token's ceiling as it was.
+	MintedByAPIKeyID *string       `gorm:"column:mintedByApiKeyId" json:"mintedByApiKeyId"`
+	CreatedAt        DateTime      `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	LastUsedAt       *DateTime     `gorm:"column:lastUsedAt;type:timestamp(3)" json:"lastUsedAt"`
+	Organization     *Organization `gorm:"belongsTo"`
 }
 
 func (ScimToken) TableName() string {
@@ -2751,31 +2861,44 @@ func (*OrganizationInvite) BeforeUpdate(tx *gorm.DB) error {
 }
 
 type Monitor struct {
-	ID                string         `gorm:"column:id;primaryKey" json:"id"`
-	ProjectID         string         `gorm:"column:projectId;uniqueIndex:Monitor_projectId_slug_key,priority:1;index:Monitor_projectId_idx;not null" json:"projectId"`
-	ExperimentID      *string        `gorm:"column:experimentId;uniqueIndex:Monitor_experimentId_key" json:"experimentId"`
-	EvaluatorID       *string        `gorm:"column:evaluatorId;index:Monitor_evaluatorId_idx" json:"evaluatorId"`
-	CheckType         string         `gorm:"column:checkType;not null" json:"checkType"`
-	Name              string         `gorm:"column:name;not null" json:"name"`
-	Slug              string         `gorm:"column:slug;uniqueIndex:Monitor_projectId_slug_key,priority:2;not null" json:"slug"`
-	ExecutionMode     string         `gorm:"column:executionMode;default:'ON_MESSAGE';not null" json:"executionMode"`
-	Enabled           *bool          `gorm:"column:enabled;default:true;not null" json:"enabled"`
-	Preconditions     datatypes.JSON `gorm:"column:preconditions;not null" json:"preconditions"`
-	Parameters        datatypes.JSON `gorm:"column:parameters;not null" json:"parameters"`
-	Mappings          datatypes.JSON `gorm:"column:mappings" json:"mappings"`
-	Sample            *float64       `gorm:"column:sample;type:double precision;default:1;not null" json:"sample"`
-	Level             *string        `gorm:"column:level;default:'trace';not null" json:"level"`
-	ThreadIdleTimeout *int           `gorm:"column:threadIdleTimeout;size:32" json:"threadIdleTimeout"`
-	CreatedAt         DateTime       `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	UpdatedAt         DateTime       `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
-	AutoPausedAt      *DateTime      `gorm:"column:autoPausedAt;type:timestamp(3)" json:"autoPausedAt"`
-	AutoPausedReason  *string        `gorm:"column:autoPausedReason" json:"autoPausedReason"`
-	EvaluatorLabel    *string        `gorm:"column:evaluatorLabel" json:"evaluatorLabel"`
-	CreatedByID       *string        `gorm:"column:createdById" json:"createdById"`
-	UpdatedByID       *string        `gorm:"column:updatedById" json:"updatedById"`
-	Project           *Project       `gorm:"belongsTo"`
-	Experiment        *Experiment    `gorm:"belongsTo"`
-	Evaluator         *Evaluator     `gorm:"belongsTo"`
+	ID                      string         `gorm:"column:id;primaryKey" json:"id"`
+	ProjectID               string         `gorm:"column:projectId;uniqueIndex:Monitor_projectId_slug_key,priority:1;index:Monitor_projectId_idx;not null" json:"projectId"`
+	ExperimentID            *string        `gorm:"column:experimentId;uniqueIndex:Monitor_experimentId_key" json:"experimentId"`
+	EvaluatorID             *string        `gorm:"column:evaluatorId;index:Monitor_evaluatorId_idx" json:"evaluatorId"`
+	CheckType               string         `gorm:"column:checkType;not null" json:"checkType"`
+	Name                    string         `gorm:"column:name;not null" json:"name"`
+	Slug                    string         `gorm:"column:slug;uniqueIndex:Monitor_projectId_slug_key,priority:2;not null" json:"slug"`
+	ExecutionMode           string         `gorm:"column:executionMode;default:'ON_MESSAGE';not null" json:"executionMode"`
+	Enabled                 *bool          `gorm:"column:enabled;default:true;not null" json:"enabled"`
+	Preconditions           datatypes.JSON `gorm:"column:preconditions;not null" json:"preconditions"`
+	Parameters              datatypes.JSON `gorm:"column:parameters;not null" json:"parameters"`
+	Mappings                datatypes.JSON `gorm:"column:mappings" json:"mappings"`
+	Sample                  *float64       `gorm:"column:sample;type:double precision;default:1;not null" json:"sample"`
+	Level                   *string        `gorm:"column:level;default:'trace';not null" json:"level"`
+	ThreadIdleTimeout       *int           `gorm:"column:threadIdleTimeout;size:32" json:"threadIdleTimeout"`
+	CreatedAt               DateTime       `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt               DateTime       `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
+	AutoPausedAt            *DateTime      `gorm:"column:autoPausedAt;type:timestamp(3)" json:"autoPausedAt"`
+	AutoPausedReason        *string        `gorm:"column:autoPausedReason" json:"autoPausedReason"`
+	AutoPausedCause         *string        `gorm:"column:autoPausedCause" json:"autoPausedCause"`
+	EvaluatorLabel          *string        `gorm:"column:evaluatorLabel" json:"evaluatorLabel"`
+	CreatedByID             *string        `gorm:"column:createdById" json:"createdById"`
+	UpdatedByID             *string        `gorm:"column:updatedById" json:"updatedById"`
+	Query                   *string        `gorm:"column:query" json:"query"`
+	EndRule                 datatypes.JSON `gorm:"column:endRule" json:"endRule"`
+	Schedule                datatypes.JSON `gorm:"column:schedule" json:"schedule"`
+	DailyCapUsd             *float64       `gorm:"column:dailyCapUsd;type:double precision" json:"dailyCapUsd"`
+	CappedUntil             *DateTime      `gorm:"column:cappedUntil;type:timestamp(3)" json:"cappedUntil"`
+	MatchPlan               datatypes.JSON `gorm:"column:matchPlan" json:"matchPlan"`
+	SystemCreated           bool           `gorm:"column:systemCreated;default:false;not null" json:"systemCreated"`
+	BatchStartsAt           *DateTime      `gorm:"column:batchStartsAt;type:timestamp(3)" json:"batchStartsAt"`
+	EvaluatorSince          *DateTime      `gorm:"column:evaluatorSince;type:timestamp(3)" json:"evaluatorSince"`
+	PiiEnabledAt            *DateTime      `gorm:"column:piiEnabledAt;type:timestamp(3)" json:"piiEnabledAt"`
+	PiiPriceConfirmedAt     *DateTime      `gorm:"column:piiPriceConfirmedAt;type:timestamp(3)" json:"piiPriceConfirmedAt"`
+	PreconditionsAfterQuery bool           `gorm:"column:preconditionsAfterQuery;default:false;not null" json:"preconditionsAfterQuery"`
+	Project                 *Project       `gorm:"belongsTo"`
+	Experiment              *Experiment    `gorm:"belongsTo"`
+	Evaluator               *Evaluator     `gorm:"belongsTo"`
 }
 
 func (Monitor) TableName() string {
@@ -2802,6 +2925,170 @@ func (*Monitor) BeforeUpdate(tx *gorm.DB) error {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
 	}
 	return nil
+}
+
+// One window of a batch-level online evaluation: what it matched and sent, and how it ended
+// (ADR-261). The window's end identifies it; a row is claimed before the window runs.
+type OnlineEvaluationBatchWindow struct {
+	ID          string   `gorm:"column:id;primaryKey" json:"id"`
+	ProjectID   string   `gorm:"column:projectId;uniqueIndex:OnlineEvaluationBatchWindow_projectId_monitorId_periodEnd_key,priority:1;not null" json:"projectId"`
+	MonitorID   string   `gorm:"column:monitorId;uniqueIndex:OnlineEvaluationBatchWindow_projectId_monitorId_periodEnd_key,priority:2;index:OnlineEvaluationBatchWindow_monitorId_periodEnd_idx,priority:1;not null" json:"monitorId"`
+	PeriodStart DateTime `gorm:"column:periodStart;type:timestamp(3);not null" json:"periodStart"`
+	PeriodEnd   DateTime `gorm:"column:periodEnd;uniqueIndex:OnlineEvaluationBatchWindow_projectId_monitorId_periodEnd_key,priority:3;index:OnlineEvaluationBatchWindow_monitorId_periodEnd_idx,priority:2;type:timestamp(3);not null" json:"periodEnd"`
+	// running, judged, capped, limited, failed or crashed
+	Status     string    `gorm:"column:status;not null" json:"status"`
+	Matched    int       `gorm:"column:matched;size:32;default:0;not null" json:"matched"`
+	Sent       int       `gorm:"column:sent;size:32;default:0;not null" json:"sent"`
+	Error      *string   `gorm:"column:error" json:"error"`
+	StartedAt  DateTime  `gorm:"column:startedAt;type:timestamp(3);not null" json:"startedAt"`
+	FinishedAt *DateTime `gorm:"column:finishedAt;type:timestamp(3)" json:"finishedAt"`
+	// When the batch clock recorded that the window's results settled (ADR-263)
+	ReportedAt *DateTime `gorm:"column:reportedAt;type:timestamp(3)" json:"reportedAt"`
+	// Its late traces are judged up to this time (ADR-261); null on an older release's window
+	LateReadAt *DateTime `gorm:"column:lateReadAt;type:timestamp(3)" json:"lateReadAt"`
+	// The late traces, or their conversations, that matched and sent already count (ADR-261)
+	LateItems ScalarList[string] `gorm:"column:lateItems;type:text[]" json:"lateItems"`
+	// The last trace a full read of its late traces reached, and when the read began (ADR-261)
+	LateAfterTraceID *string   `gorm:"column:lateAfterTraceId" json:"lateAfterTraceId"`
+	LateSinceAt      *DateTime `gorm:"column:lateSinceAt;type:timestamp(3)" json:"lateSinceAt"`
+	// Whether its items are conversations; null on an older release's window: traces
+	ByConversation *bool `gorm:"column:byConversation" json:"byConversation"`
+}
+
+func (OnlineEvaluationBatchWindow) TableName() string {
+	return "OnlineEvaluationBatchWindow"
+}
+
+// One batch of an online evaluation's results that people reviewed, and what each of them said
+// (ADR-283). It holds ids and the answers given, never trace text.
+type EvaluationReviewBatch struct {
+	ID        string `gorm:"column:id;primaryKey" json:"id"`
+	ProjectID string `gorm:"column:projectId;index:EvaluationReviewBatch_projectId_monitorId_closedAt_idx,priority:1;not null" json:"projectId"`
+	MonitorID string `gorm:"column:monitorId;index:EvaluationReviewBatch_projectId_monitorId_closedAt_idx,priority:2;not null" json:"monitorId"`
+	// The evaluator version every result in the batch was judged with; null when it has none
+	EvaluatorVersion *int `gorm:"column:evaluatorVersion;size:32" json:"evaluatorVersion"`
+	// [{ evaluationId, traceId, passed, score, label }]
+	Items datatypes.JSON `gorm:"column:items;not null" json:"items"`
+	// By evaluation id: { outcome, userId, annotationId, at }
+	Reviews     datatypes.JSON `gorm:"column:reviews;default:'{}';not null" json:"reviews"`
+	CreatedByID string         `gorm:"column:createdById;not null" json:"createdById"`
+	CreatedAt   DateTime       `gorm:"column:createdAt;type:timestamp(3);autoCreateTime:false;not null" json:"createdAt"`
+	ClosedAt    *DateTime      `gorm:"column:closedAt;index:EvaluationReviewBatch_projectId_monitorId_closedAt_idx,priority:3;type:timestamp(3)" json:"closedAt"`
+	// The monitor's id while the batch is open and null after, so only one is open at a time
+	OpenMonitorID *string `gorm:"column:openMonitorId;uniqueIndex:EvaluationReviewBatch_openMonitorId_key" json:"openMonitorId"`
+}
+
+func (EvaluationReviewBatch) TableName() string {
+	return "EvaluationReviewBatch"
+}
+
+// What one daily check of an online evaluation counted (ADR-283): never a trace id or text.
+type EvaluationReviewCheck struct {
+	ID        string `gorm:"column:id;primaryKey" json:"id"`
+	ProjectID string `gorm:"column:projectId;not null" json:"projectId"`
+	MonitorID string `gorm:"column:monitorId;uniqueIndex:EvaluationReviewCheck_monitorId_kind_day_key,priority:1;not null" json:"monitorId"`
+	// thumbs | rejudge
+	Kind string `gorm:"column:kind;uniqueIndex:EvaluationReviewCheck_monitorId_kind_day_key,priority:2;not null" json:"kind"`
+	// The UTC day it ran, YYYY-MM-DD
+	Day string `gorm:"column:day;uniqueIndex:EvaluationReviewCheck_monitorId_kind_day_key,priority:3;not null" json:"day"`
+	// The evaluator version it checked; null when the evaluation has none
+	EvaluatorVersion *int `gorm:"column:evaluatorVersion;size:32" json:"evaluatorVersion"`
+	Compared         int  `gorm:"column:compared;size:32;not null" json:"compared"`
+	Agreed           int  `gorm:"column:agreed;size:32;not null" json:"agreed"`
+	// Why judging again ended early: budget | errors | no_model | no_results
+	Note      *string  `gorm:"column:note" json:"note"`
+	CreatedAt DateTime `gorm:"column:createdAt;index:EvaluationReviewCheck_createdAt_idx;type:timestamp(3);autoCreateTime:false;not null" json:"createdAt"`
+}
+
+func (EvaluationReviewCheck) TableName() string {
+	return "EvaluationReviewCheck"
+}
+
+// One result of an online evaluation judged again by a stronger model (ADR-283). It is never a row
+// of evaluation_runs, so nothing a customer reads as a result changes. Erased with its trace.
+type EvaluationAuditResult struct {
+	ID        string `gorm:"column:id;primaryKey" json:"id"`
+	ProjectID string `gorm:"column:projectId;uniqueIndex:EvaluationAuditResult_projectId_evaluationId_key,priority:1;index:EvaluationAuditResult_projectId_traceId_idx,priority:1;index:EvaluationAuditResult_projectId_monitorId_createdAt_idx,priority:1;not null" json:"projectId"`
+	MonitorID string `gorm:"column:monitorId;index:EvaluationAuditResult_projectId_monitorId_createdAt_idx,priority:2;not null" json:"monitorId"`
+	// The stored result that was judged again
+	EvaluationID     string `gorm:"column:evaluationId;uniqueIndex:EvaluationAuditResult_projectId_evaluationId_key,priority:2;not null" json:"evaluationId"`
+	TraceID          string `gorm:"column:traceId;index:EvaluationAuditResult_projectId_traceId_idx,priority:2;not null" json:"traceId"`
+	EvaluatorVersion *int   `gorm:"column:evaluatorVersion;size:32" json:"evaluatorVersion"`
+	Model            string `gorm:"column:model;not null" json:"model"`
+	// The UTC day it was judged again, YYYY-MM-DD
+	Day string `gorm:"column:day;not null" json:"day"`
+	// agrees | differs | not_compared
+	Agreement string   `gorm:"column:agreement;not null" json:"agreement"`
+	Passed    *bool    `gorm:"column:passed" json:"passed"`
+	Label     *string  `gorm:"column:label" json:"label"`
+	Error     *string  `gorm:"column:error" json:"error"`
+	CostUsd   *float64 `gorm:"column:costUsd;type:double precision" json:"costUsd"`
+	CreatedAt DateTime `gorm:"column:createdAt;index:EvaluationAuditResult_projectId_monitorId_createdAt_idx,priority:3;index:EvaluationAuditResult_createdAt_idx;type:timestamp(3);autoCreateTime:false;not null" json:"createdAt"`
+}
+
+func (EvaluationAuditResult) TableName() string {
+	return "EvaluationAuditResult"
+}
+
+// The online evaluations a member lets a stronger model judge again; no row means off (ADR-283).
+type EvaluationAuditSwitch struct {
+	MonitorID   string   `gorm:"column:monitorId;primaryKey" json:"monitorId"`
+	ProjectID   string   `gorm:"column:projectId;not null" json:"projectId"`
+	EnabledByID string   `gorm:"column:enabledById;not null" json:"enabledById"`
+	EnabledAt   DateTime `gorm:"column:enabledAt;type:timestamp(3);not null" json:"enabledAt"`
+}
+
+func (EvaluationAuditSwitch) TableName() string {
+	return "EvaluationAuditSwitch"
+}
+
+// One backfill of an online evaluation over the traces a project already stores: where it stands,
+// what it counted and spent, and how it ended (ADR-277).
+type OnlineEvaluationBackfill struct {
+	ID        string `gorm:"column:id;primaryKey" json:"id"`
+	ProjectID string `gorm:"column:projectId;index:OnlineEvaluationBackfill_projectId_monitorId_createdAt_idx,priority:1;not null" json:"projectId"`
+	MonitorID string `gorm:"column:monitorId;index:OnlineEvaluationBackfill_projectId_monitorId_createdAt_idx,priority:2;not null" json:"monitorId"`
+	// The evaluation while the backfill runs, null once it ended: one runs per evaluation at a time
+	RunningMonitorID *string `gorm:"column:runningMonitorId;uniqueIndex:OnlineEvaluationBackfill_runningMonitorId_key" json:"runningMonitorId"`
+	// The evaluator version that judges, null for an evaluation with no saved evaluator
+	EvaluatorVersion *int `gorm:"column:evaluatorVersion;size:32" json:"evaluatorVersion"`
+	// The evaluation's updatedAt when the backfill started; an edit since stops it
+	MonitorRevision DateTime `gorm:"column:monitorRevision;type:timestamp(3);not null" json:"monitorRevision"`
+	FromAt          DateTime `gorm:"column:fromAt;type:timestamp(3);not null" json:"fromAt"`
+	ToAt            DateTime `gorm:"column:toAt;type:timestamp(3);not null" json:"toAt"`
+	// running, done or stopped
+	Status string `gorm:"column:status;not null" json:"status"`
+	// user, amount, budget, changed, errors, limit, not_enabled, off, removed or stalled
+	StopReason *string `gorm:"column:stopReason" json:"stopReason"`
+	// The budget that stopped it by name, or the last error after 50 in a row
+	StopDetail *string `gorm:"column:stopDetail" json:"stopDetail"`
+	// The last trace read, newest first; null before the first page
+	CursorAt      *DateTime `gorm:"column:cursorAt;type:timestamp(3)" json:"cursorAt"`
+	CursorTraceID *string   `gorm:"column:cursorTraceId" json:"cursorTraceId"`
+	// Every page was read; it ends once the sent traces settled
+	ReadAll bool `gorm:"column:readAll;default:false;not null" json:"readAll"`
+	// How many traces the preview said it would judge
+	Expected      int     `gorm:"column:expected;size:32;default:0;not null" json:"expected"`
+	Checked       int     `gorm:"column:checked;size:32;default:0;not null" json:"checked"`
+	Matched       int     `gorm:"column:matched;size:32;default:0;not null" json:"matched"`
+	AlreadyJudged int     `gorm:"column:alreadyJudged;size:32;default:0;not null" json:"alreadyJudged"`
+	Sent          int     `gorm:"column:sent;size:32;default:0;not null" json:"sent"`
+	Judged        int     `gorm:"column:judged;size:32;default:0;not null" json:"judged"`
+	Skipped       int     `gorm:"column:skipped;size:32;default:0;not null" json:"skipped"`
+	Failed        int     `gorm:"column:failed;size:32;default:0;not null" json:"failed"`
+	ErrorStreak   int     `gorm:"column:errorStreak;size:32;default:0;not null" json:"errorStreak"`
+	SpentUsd      float64 `gorm:"column:spentUsd;type:double precision;default:0;not null" json:"spentUsd"`
+	// The most it spends; null only for an evaluation that pays no judge
+	LimitUsd    *float64 `gorm:"column:limitUsd;type:double precision" json:"limitUsd"`
+	CreatedByID *string  `gorm:"column:createdById" json:"createdById"`
+	CreatedAt   DateTime `gorm:"column:createdAt;index:OnlineEvaluationBackfill_projectId_monitorId_createdAt_idx,priority:3;type:timestamp(3);autoCreateTime:false;not null" json:"createdAt"`
+	// When a page was read or a trace settled last
+	ProgressedAt DateTime  `gorm:"column:progressedAt;type:timestamp(3);not null" json:"progressedAt"`
+	FinishedAt   *DateTime `gorm:"column:finishedAt;type:timestamp(3)" json:"finishedAt"`
+}
+
+func (OnlineEvaluationBackfill) TableName() string {
+	return "OnlineEvaluationBackfill"
 }
 
 type Cost struct {
@@ -2891,6 +3178,73 @@ func (m *Topic) BeforeCreate(tx *gorm.DB) error {
 }
 
 func (*Topic) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// A topic an online evaluation's topic clustering found (ADR-262): its name, and the centroid and
+// p95 distance later windows assign by. Kept apart from `Topic`, which the daily clustering owns.
+type EvaluationTopic struct {
+	ID              string         `gorm:"column:id;primaryKey" json:"id"`
+	ProjectID       string         `gorm:"column:projectId;index:EvaluationTopic_projectId_monitorId_idx,priority:1;not null" json:"projectId"`
+	MonitorID       string         `gorm:"column:monitorId;index:EvaluationTopic_projectId_monitorId_idx,priority:2;not null" json:"monitorId"`
+	Name            string         `gorm:"column:name;not null" json:"name"`
+	Centroid        datatypes.JSON `gorm:"column:centroid;not null" json:"centroid"`
+	P95Distance     float64        `gorm:"column:p95Distance;type:double precision;not null" json:"p95Distance"`
+	EmbeddingsModel string         `gorm:"column:embeddingsModel;not null" json:"embeddingsModel"`
+	CreatedAt       DateTime       `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+}
+
+func (EvaluationTopic) TableName() string {
+	return "EvaluationTopic"
+}
+
+func (m *EvaluationTopic) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+// The online evaluation a project's topics are read from (at most one per project), and the move
+// from the daily topic clustering that created it: where its backfill got to and when it finished.
+type TopicDefaultEvaluation struct {
+	ProjectID   string `gorm:"column:projectId;primaryKey" json:"projectId"`
+	EvaluatorID string `gorm:"column:evaluatorId;not null" json:"evaluatorId"`
+	// The move's derived online evaluation id, written with the row; null once the move finished without one.
+	MonitorID *string `gorm:"column:monitorId" json:"monitorId"`
+	// Whether the move created its online evaluation; it creates it only while this is false.
+	MonitorCreated bool `gorm:"column:monitorCreated;default:false;not null" json:"monitorCreated"`
+	// The backfill's window and last sent trace, `<since>..<before>|<ts>:<traceId>`; saved as
+	// `<since>..<before>|` when the evaluation is marked created, before the first page.
+	BackfillAfter *string   `gorm:"column:backfillAfter" json:"backfillAfter"`
+	MovedAt       *DateTime `gorm:"column:movedAt;type:timestamp(3)" json:"movedAt"`
+	// Bumped by every write; a write lands only on the version its pass last read (ADR-266).
+	Version   int      `gorm:"column:version;size:32;default:0;not null" json:"version"`
+	CreatedAt DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt DateTime `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
+}
+
+func (TopicDefaultEvaluation) TableName() string {
+	return "TopicDefaultEvaluation"
+}
+
+func (m *TopicDefaultEvaluation) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*TopicDefaultEvaluation) BeforeUpdate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if !tx.Statement.Changed("UpdatedAt") {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
@@ -3175,6 +3529,46 @@ func (*DashboardSidebarOrder) BeforeUpdate(tx *gorm.DB) error {
 	return nil
 }
 
+// One member's own placement of a board in a product sidebar, over its shared home (ADR-003).
+type DashboardSidebarPlacement struct {
+	ID             string `gorm:"column:id;primaryKey" json:"id"`
+	UserID         string `gorm:"column:userId;uniqueIndex:DashboardSidebarPlacement_member_board_key,priority:1;not null" json:"userId"`
+	OrganizationID string `gorm:"column:organizationId;uniqueIndex:DashboardSidebarPlacement_member_board_key,priority:2;not null" json:"organizationId"`
+	// The sidebar the placement is in: llm-ops or me (Coding agents).
+	HomeProduct string `gorm:"column:homeProduct;uniqueIndex:DashboardSidebarPlacement_member_board_key,priority:3;not null" json:"homeProduct"`
+	DashboardID string `gorm:"column:dashboardId;uniqueIndex:DashboardSidebarPlacement_member_board_key,priority:4;not null" json:"dashboardId"`
+	// "added" lists the board there for the member; "removed" leaves it out. The last write wins.
+	Placement string   `gorm:"column:placement;not null" json:"placement"`
+	CreatedAt DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt DateTime `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
+}
+
+func (DashboardSidebarPlacement) TableName() string {
+	return "DashboardSidebarPlacement"
+}
+
+func (m *DashboardSidebarPlacement) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = gonanoid.Must()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*DashboardSidebarPlacement) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
 // A Dashboards v2 board, apart from the Analytics Reports boards in Dashboard. Boards
 // made before the split were copied here with their ids, so stars and insight
 // pointers still name them. No relation, per the database rule.
@@ -3201,8 +3595,11 @@ type DashboardsV2 struct {
 	// Deprecated: unused since each widget query names its own sources (dashboards-v2 AC200,
 	// 2026-10-28); dropped in a later migration, once no serving release reads it.
 	ExcludedOrigins datatypes.JSON `gorm:"column:excludedOrigins" json:"excludedOrigins"`
-	CreatedAt       DateTime       `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	UpdatedAt       DateTime       `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
+	// Where every widget reads (ADR-003, decision 5): a project, a member's coding agents,
+	// Gateway or Governance, as JSON; null on a board whose Data from was never picked.
+	DataFrom  datatypes.JSON `gorm:"column:dataFrom" json:"dataFrom"`
+	CreatedAt DateTime       `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt DateTime       `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
 }
 
 func (DashboardsV2) TableName() string {
@@ -3282,7 +3679,7 @@ func (*DashboardWidget) BeforeUpdate(tx *gorm.DB) error {
 type InsightProjection struct {
 	// The insight id, which is also its aggregate id.
 	ID        string `gorm:"column:id;primaryKey" json:"id"`
-	ProjectID string `gorm:"column:projectId;index:InsightProjection_projectId_filedAt_idx,priority:1;index:InsightProjection_projectId_ownerUserId_filedAt_idx,priority:1;not null" json:"projectId"`
+	ProjectID string `gorm:"column:projectId;index:InsightProjection_projectId_filedAt_idx,priority:1;index:InsightProjection_projectId_ownerUserId_filedAt_idx,priority:1;index:InsightProjection_projectId_audience_filedAt_idx,priority:1;index:InsightProjection_projectId_turnSourceKey_idx,priority:1;not null" json:"projectId"`
 	Title     string `gorm:"column:title;not null" json:"title"`
 	Body      string `gorm:"column:body;not null" json:"body"`
 	// bad | watch | good
@@ -3293,7 +3690,7 @@ type InsightProjection struct {
 	SourceConversationID *string `gorm:"column:sourceConversationId" json:"sourceConversationId"`
 	SourceMessageID      *string `gorm:"column:sourceMessageId" json:"sourceMessageId"`
 	FiledByUserID        *string `gorm:"column:filedByUserId" json:"filedByUserId"`
-	FiledAt              float64 `gorm:"column:filedAt;index:InsightProjection_projectId_filedAt_idx,priority:2;index:InsightProjection_projectId_ownerUserId_filedAt_idx,priority:3;type:double precision;not null" json:"filedAt"`
+	FiledAt              float64 `gorm:"column:filedAt;index:InsightProjection_projectId_filedAt_idx,priority:2;index:InsightProjection_projectId_ownerUserId_filedAt_idx,priority:3;index:InsightProjection_projectId_audience_filedAt_idx,priority:3;type:double precision;not null" json:"filedAt"`
 	// Set by a later run that found the insight still true.
 	RenewedAt         *float64 `gorm:"column:renewedAt;type:double precision" json:"renewedAt"`
 	CreatedAt         float64  `gorm:"column:createdAt;type:double precision;not null" json:"createdAt"`
@@ -3323,22 +3720,44 @@ type InsightProjection struct {
 	// and files no twin. NULL for an insight saved from a chat and on a row folded before
 	// the column existed.
 	FindingKey *string `gorm:"column:findingKey" json:"findingKey"`
+	// Up to three `{ id, label, prompt }` a run proposed, the primary first. NULL on a row
+	// folded before the column existed, which reads as none.
+	Actions datatypes.JSON `gorm:"column:actions" json:"actions"`
+	// `{ body, header }` the card previews; NULL when there is none.
+	Draft datatypes.JSON `gorm:"column:draft" json:"draft"`
+	// person | team. A team insight is the project's, read by every reader, and its owner
+	// column is NULL; every row folded before the column existed is "person".
+	Audience *string `gorm:"column:audience;index:InsightProjection_projectId_audience_filedAt_idx,priority:2;default:'person';not null" json:"audience"`
+	// `{ kind, ref }` of the Langy turn that filed it; NULL when that turn had none.
+	TurnSource datatypes.JSON `gorm:"column:turnSource" json:"turnSource"`
+	// `turnSource` as one exact-match text (kind, then ref sorted by key), so a lookup by
+	// source is an index probe and not a JSON comparison. NULL with `turnSource`.
+	TurnSourceKey *string `gorm:"column:turnSourceKey;index:InsightProjection_projectId_turnSourceKey_idx,priority:2" json:"turnSourceKey"`
 }
 
 func (InsightProjection) TableName() string {
 	return "InsightProjection"
 }
 
-// One reader's own state on one insight (seen, done, kept), folded from the same stream.
-// An insight has one reader today, its owner; a later forward may add more.
+// One reader's own state on one insight (seen, done, kept, postponed, acted), folded from the
+// same stream: a personal insight's owner, or each member reading a team insight.
 type InsightReaderProjection struct {
-	ID                string   `gorm:"column:id;primaryKey" json:"id"`
-	ProjectID         string   `gorm:"column:projectId;uniqueIndex:InsightReaderProjection_projectId_insightId_userId_key,priority:1;index:InsightReaderProjection_projectId_userId_idx,priority:1;not null" json:"projectId"`
-	InsightID         string   `gorm:"column:insightId;uniqueIndex:InsightReaderProjection_projectId_insightId_userId_key,priority:2;not null" json:"insightId"`
-	UserID            string   `gorm:"column:userId;uniqueIndex:InsightReaderProjection_projectId_insightId_userId_key,priority:3;index:InsightReaderProjection_projectId_userId_idx,priority:2;not null" json:"userId"`
-	SeenAt            *float64 `gorm:"column:seenAt;type:double precision" json:"seenAt"`
-	ArchivedAt        *float64 `gorm:"column:archivedAt;type:double precision" json:"archivedAt"`
-	KeptAt            *float64 `gorm:"column:keptAt;type:double precision" json:"keptAt"`
+	ID         string   `gorm:"column:id;primaryKey" json:"id"`
+	ProjectID  string   `gorm:"column:projectId;uniqueIndex:InsightReaderProjection_projectId_insightId_userId_key,priority:1;index:InsightReaderProjection_projectId_userId_idx,priority:1;not null" json:"projectId"`
+	InsightID  string   `gorm:"column:insightId;uniqueIndex:InsightReaderProjection_projectId_insightId_userId_key,priority:2;not null" json:"insightId"`
+	UserID     string   `gorm:"column:userId;uniqueIndex:InsightReaderProjection_projectId_insightId_userId_key,priority:3;index:InsightReaderProjection_projectId_userId_idx,priority:2;not null" json:"userId"`
+	SeenAt     *float64 `gorm:"column:seenAt;type:double precision" json:"seenAt"`
+	ArchivedAt *float64 `gorm:"column:archivedAt;type:double precision" json:"archivedAt"`
+	KeptAt     *float64 `gorm:"column:keptAt;type:double precision" json:"keptAt"`
+	// Out of the reader's Inbox until then; NULL when not postponed.
+	PostponedUntil *float64 `gorm:"column:postponedUntil;type:double precision" json:"postponedUntil"`
+	// When they postponed it; NULL when not postponed.
+	PostponedAt *float64 `gorm:"column:postponedAt;type:double precision" json:"postponedAt"`
+	// Their last press or comment on the card: when, action | comment, and the action a
+	// press named (NULL for a comment). NULL until they made one.
+	ActedAt           *float64 `gorm:"column:actedAt;type:double precision" json:"actedAt"`
+	ActionKind        *string  `gorm:"column:actionKind" json:"actionKind"`
+	ActionID          *string  `gorm:"column:actionId" json:"actionId"`
 	CreatedAt         float64  `gorm:"column:createdAt;type:double precision;not null" json:"createdAt"`
 	UpdatedAt         float64  `gorm:"column:updatedAt;type:double precision;not null" json:"updatedAt"`
 	OccurredAt        float64  `gorm:"column:occurredAt;type:double precision;not null" json:"occurredAt"`
@@ -3371,6 +3790,9 @@ type InsightDailyScheduleProjection struct {
 	Hour        *int    `gorm:"column:hour;size:32" json:"hour"`
 	Timezone    *string `gorm:"column:timezone" json:"timezone"`
 	MaxInsights *int    `gorm:"column:maxInsights;size:32" json:"maxInsights"`
+	// The person's writing notes for the run: plain text, at most 500 characters. NULL when
+	// they wrote none.
+	Instructions *string `gorm:"column:instructions" json:"instructions"`
 	// The last run that recorded an outcome. NULL until one did.
 	LastRunID *string  `gorm:"column:lastRunId" json:"lastRunId"`
 	LastRunAt *float64 `gorm:"column:lastRunAt;type:double precision" json:"lastRunAt"`
@@ -3381,6 +3803,9 @@ type InsightDailyScheduleProjection struct {
 	// How many insights the run found still true and renewed.
 	LastRunRenewed        *int    `gorm:"column:lastRunRenewed;size:32" json:"lastRunRenewed"`
 	LastRunConversationID *string `gorm:"column:lastRunConversationId" json:"lastRunConversationId"`
+	// The Langy conversation a card's actions and comments post into: the first one a settled
+	// run named, kept. NULL until a run named one.
+	ConversationID *string `gorm:"column:conversationId" json:"conversationId"`
 	// The scheduled days in a row whose run ended skipped, and the slot of the newest counted.
 	ConsecutiveSkips  int      `gorm:"column:consecutiveSkips;size:32;default:0;not null" json:"consecutiveSkips"`
 	SkipStreakSlot    *float64 `gorm:"column:skipStreakSlot;type:double precision" json:"skipStreakSlot"`
@@ -3551,9 +3976,9 @@ type BatchEvaluation struct {
 	ProjectID    string         `gorm:"column:projectId;index:BatchEvaluation_projectId_idx;not null" json:"projectId"`
 	Data         datatypes.JSON `gorm:"column:data;default:'{}';not null" json:"data"`
 	Status       string         `gorm:"column:status;not null" json:"status"`
-	Score        float64        `gorm:"column:score;type:double precision;not null" json:"score"`
+	Score        *float64       `gorm:"column:score;type:double precision" json:"score"`
 	Label        *string        `gorm:"column:label" json:"label"`
-	Passed       bool           `gorm:"column:passed;not null" json:"passed"`
+	Passed       *bool          `gorm:"column:passed" json:"passed"`
 	Details      string         `gorm:"column:details;not null" json:"details"`
 	Cost         float64        `gorm:"column:cost;type:double precision;not null" json:"cost"`
 	DatasetSlug  string         `gorm:"column:datasetSlug;not null" json:"datasetSlug"`
@@ -3595,18 +4020,24 @@ func (*BatchEvaluation) BeforeUpdate(tx *gorm.DB) error {
 type Trigger struct {
 	ID                   string                    `gorm:"column:id;primaryKey" json:"id"`
 	Name                 string                    `gorm:"column:name;not null" json:"name"`
-	ProjectID            string                    `gorm:"column:projectId;index:Trigger_projectId_idx;not null" json:"projectId"`
+	ProjectID            string                    `gorm:"column:projectId;index:Trigger_projectId_idx;index:Trigger_projectId_monitorId_idx,priority:1;not null" json:"projectId"`
 	Action               string                    `gorm:"column:action;not null" json:"action"`
 	TriggerKind          string                    `gorm:"column:triggerKind;default:'AUTOMATION';not null" json:"triggerKind"`
 	ActionParams         datatypes.JSON            `gorm:"column:actionParams;not null" json:"actionParams"`
 	Filters              datatypes.JSON            `gorm:"column:filters;not null" json:"filters"`
 	FilterQuery          *string                   `gorm:"column:filterQuery" json:"filterQuery"`
+	Query                *string                   `gorm:"column:query" json:"query"`
+	MatchPlan            datatypes.JSON            `gorm:"column:matchPlan" json:"matchPlan"`
+	MonitorID            *string                   `gorm:"column:monitorId;index:Trigger_projectId_monitorId_idx,priority:2" json:"monitorId"`
+	QueryMigration       datatypes.JSON            `gorm:"column:queryMigration" json:"queryMigration"`
 	LastRunAt            float64                   `gorm:"column:lastRunAt;type:double precision;default:0;not null" json:"lastRunAt"`
 	CreatedAt            DateTime                  `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
 	UpdatedAt            DateTime                  `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
 	Active               *bool                     `gorm:"column:active;default:true;not null" json:"active"`
 	PausedReason         *string                   `gorm:"column:pausedReason" json:"pausedReason"`
 	PausedAt             *DateTime                 `gorm:"column:pausedAt;type:timestamptz(3)" json:"pausedAt"`
+	QueryRefusedAt       *DateTime                 `gorm:"column:queryRefusedAt;type:timestamptz(3)" json:"queryRefusedAt"`
+	SavedByID            *string                   `gorm:"column:savedById" json:"savedById"`
 	Message              *string                   `gorm:"column:message" json:"message"`
 	Deleted              bool                      `gorm:"column:deleted;default:false;not null" json:"deleted"`
 	AlertType            *string                   `gorm:"column:alertType" json:"alertType"`
@@ -3934,6 +4365,53 @@ func (*Experiment) BeforeUpdate(tx *gorm.DB) error {
 	return nil
 }
 
+// One person's verdict on one stored output of an experiment. Plain ids, no relations.
+type ExperimentResultFeedback struct {
+	ID           string `gorm:"column:id;primaryKey" json:"id"`
+	ProjectID    string `gorm:"column:projectId;uniqueIndex:ExperimentResultFeedback_result_author_key,priority:1;index:ExperimentResultFeedback_projectId_traceId_idx,priority:1;not null" json:"projectId"`
+	ExperimentID string `gorm:"column:experimentId;uniqueIndex:ExperimentResultFeedback_result_author_key,priority:2;not null" json:"experimentId"`
+	// "v1:" + sha256 of the output judged; see experiment-result-feedback-key.rules.ts
+	ResultKey string `gorm:"column:resultKey;uniqueIndex:ExperimentResultFeedback_result_author_key,priority:3;not null" json:"resultKey"`
+	// The run it was last given in; information only, not part of the identity.
+	RunID string `gorm:"column:runId;not null" json:"runId"`
+	// The run's row, not the board's.
+	RowIndex int     `gorm:"column:rowIndex;size:32;not null" json:"rowIndex"`
+	TargetID string  `gorm:"column:targetId;not null" json:"targetId"`
+	TraceID  *string `gorm:"column:traceId;index:ExperimentResultFeedback_projectId_traceId_idx,priority:2" json:"traceId"`
+	// Null once the author is erased.
+	UserID *string `gorm:"column:userId;uniqueIndex:ExperimentResultFeedback_result_author_key,priority:4;index:ExperimentResultFeedback_userId_idx" json:"userId"`
+	// "up" or "down", checked by Zod at the boundary.
+	Verdict string  `gorm:"column:verdict;not null" json:"verdict"`
+	Comment *string `gorm:"column:comment" json:"comment"`
+	// A short free-text label the author put on the output; checked for length by Zod.
+	Category  *string  `gorm:"column:category" json:"category"`
+	CreatedAt DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt DateTime `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
+}
+
+func (ExperimentResultFeedback) TableName() string {
+	return "ExperimentResultFeedback"
+}
+
+func (m *ExperimentResultFeedback) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*ExperimentResultFeedback) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
 type ExperimentVersion struct {
 	ID           string `gorm:"column:id;primaryKey" json:"id"`
 	ExperimentID string `gorm:"column:experimentId;uniqueIndex:ExperimentVersion_experimentId_version_key,priority:1;index:ExperimentVersion_projectId_experimentId_autoSaved_idx,priority:2;index:ExperimentVersion_projectId_experimentId_version_idx,priority:2;index:ExperimentVersion_projectId_experimentId_counterVersion_idx,priority:2;not null" json:"experimentId"`
@@ -4009,6 +4487,7 @@ type Annotation struct {
 	AnchorKind     *string        `gorm:"column:anchorKind;index:Annotation_projectId_traceId_anchorKind_idx,priority:3" json:"anchorKind"`
 	AnchorID       *string        `gorm:"column:anchorId" json:"anchorId"`
 	AnchorPath     *string        `gorm:"column:anchorPath" json:"anchorPath"`
+	Correction     datatypes.JSON `gorm:"column:correction" json:"correction"`
 	Project        *Project       `gorm:"belongsTo"`
 	User           *User          `gorm:"belongsTo"`
 }
@@ -4388,7 +4867,13 @@ type LangyConversationProjection struct {
 	// Who started the conversation: `interactive` for the person in the panel, `run` for a
 	// module acting for them with nobody at the keyboard. A row folded before the column
 	// existed reads as interactive.
-	Origin         *string  `gorm:"column:origin;default:'interactive';not null" json:"origin"`
+	Origin *string `gorm:"column:origin;default:'interactive';not null" json:"origin"`
+	// The kind of project the conversation belongs to (ADR-232): llm_ops_project,
+	// gateway_project, governance_project or personal_project. Null when none was recorded,
+	// so the project decides it.
+	ScopeType *string `gorm:"column:scopeType" json:"scopeType"`
+	// team or private (ADR-232). Null on a row folded before the column, which reads as private.
+	Visibility     *string  `gorm:"column:visibility" json:"visibility"`
 	Status         string   `gorm:"column:status;not null" json:"status"`
 	IsShared       bool     `gorm:"column:isShared;default:false;not null" json:"isShared"`
 	SharedAt       *float64 `gorm:"column:sharedAt;type:double precision" json:"sharedAt"`
@@ -4595,11 +5080,13 @@ type LangyMessageProjection struct {
 	MessageID      string         `gorm:"column:messageId;uniqueIndex:LangyMessageProjection_projectId_conversationId_messageId_key,priority:3;not null" json:"messageId"`
 	Role           string         `gorm:"column:role;not null" json:"role"`
 	Parts          datatypes.JSON `gorm:"column:parts;not null" json:"parts"`
-	SourceEventID  string         `gorm:"column:sourceEventId;uniqueIndex:LangyMessageProjection_projectId_sourceEventId_key,priority:2;not null" json:"sourceEventId"`
-	OccurredAt     float64        `gorm:"column:occurredAt;type:double precision;not null" json:"occurredAt"`
-	AcceptedAt     float64        `gorm:"column:acceptedAt;type:double precision;not null" json:"acceptedAt"`
-	CreatedAt      float64        `gorm:"column:createdAt;index:LangyMessageProjection_projectId_conversationId_createdAt_idx,priority:3;type:double precision;not null" json:"createdAt"`
-	UpdatedAt      float64        `gorm:"column:updatedAt;type:double precision;not null" json:"updatedAt"`
+	// Who sent the message; null for an answer, an import, or a row from before it was kept.
+	UserID        *string `gorm:"column:userId" json:"userId"`
+	SourceEventID string  `gorm:"column:sourceEventId;uniqueIndex:LangyMessageProjection_projectId_sourceEventId_key,priority:2;not null" json:"sourceEventId"`
+	OccurredAt    float64 `gorm:"column:occurredAt;type:double precision;not null" json:"occurredAt"`
+	AcceptedAt    float64 `gorm:"column:acceptedAt;type:double precision;not null" json:"acceptedAt"`
+	CreatedAt     float64 `gorm:"column:createdAt;index:LangyMessageProjection_projectId_conversationId_createdAt_idx,priority:3;type:double precision;not null" json:"createdAt"`
+	UpdatedAt     float64 `gorm:"column:updatedAt;type:double precision;not null" json:"updatedAt"`
 }
 
 func (LangyMessageProjection) TableName() string {
@@ -4661,6 +5148,8 @@ type TriggerSent struct {
 	ProjectID       string       `gorm:"column:projectId;index:TriggerSent_projectId_idx;index:TriggerSent_projectId_triggerId_createdAt_id_idx,priority:1;not null" json:"projectId"`
 	ResolvedAt      *DateTime    `gorm:"column:resolvedAt;index:TriggerSent_resolvedAt_idx;type:timestamp(3)" json:"resolvedAt"`
 	OpenIncidentKey *string      `gorm:"column:openIncidentKey;uniqueIndex:TriggerSent_openIncidentKey_key" json:"openIncidentKey"`
+	GroupKey        *string      `gorm:"column:groupKey" json:"groupKey"`
+	SendPendingAt   *DateTime    `gorm:"column:sendPendingAt;type:timestamp(3)" json:"sendPendingAt"`
 	CreatedAt       DateTime     `gorm:"column:createdAt;index:TriggerSent_projectId_triggerId_createdAt_id_idx,priority:3;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
 	UpdatedAt       DateTime     `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
 	CustomGraph     *CustomGraph `gorm:"belongsTo"`
@@ -5291,6 +5780,78 @@ func (*CustomLLMModelCost) BeforeUpdate(tx *gorm.DB) error {
 	return nil
 }
 
+// A private endpoint staff registered for one organization (ADR-203): the exact addresses of a
+// PrivateLink endpoint's interfaces and the one port it serves. Owned by model-provider.
+type PrivateModelEndpoint struct {
+	ID             string             `gorm:"column:id;primaryKey" json:"id"`
+	OrganizationID string             `gorm:"column:organizationId;index:PrivateModelEndpoint_organizationId_idx;not null" json:"organizationId"`
+	Name           string             `gorm:"column:name;not null" json:"name"`
+	Region         string             `gorm:"column:region;not null" json:"region"`
+	Addresses      ScalarList[string] `gorm:"column:addresses;type:text[]" json:"addresses"`
+	Port           int                `gorm:"column:port;size:32;not null" json:"port"`
+	CreatedByID    *string            `gorm:"column:createdById" json:"createdById"`
+	CreatedAt      DateTime           `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt      DateTime           `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
+}
+
+func (PrivateModelEndpoint) TableName() string {
+	return "PrivateModelEndpoint"
+}
+
+func (m *PrivateModelEndpoint) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*PrivateModelEndpoint) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// A hostname an organization bound to one of its own private endpoints (ADR-203). The endpoint
+// is a plain column: the owning service removes the bindings with the endpoint.
+type PrivateModelEndpointBinding struct {
+	ID             string   `gorm:"column:id;primaryKey" json:"id"`
+	OrganizationID string   `gorm:"column:organizationId;uniqueIndex:PrivateModelEndpointBinding_organizationId_hostname_key,priority:1;not null" json:"organizationId"`
+	EndpointID     string   `gorm:"column:endpointId;index:PrivateModelEndpointBinding_endpointId_idx;not null" json:"endpointId"`
+	Hostname       string   `gorm:"column:hostname;uniqueIndex:PrivateModelEndpointBinding_organizationId_hostname_key,priority:2;not null" json:"hostname"`
+	CreatedByID    *string  `gorm:"column:createdById" json:"createdById"`
+	CreatedAt      DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt      DateTime `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
+}
+
+func (PrivateModelEndpointBinding) TableName() string {
+	return "PrivateModelEndpointBinding"
+}
+
+func (m *PrivateModelEndpointBinding) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*PrivateModelEndpointBinding) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
 type Workflow struct {
 	ID                   string            `gorm:"column:id;primaryKey" json:"id"`
 	ProjectID            string            `gorm:"column:projectId;index:Workflow_projectId_idx;not null" json:"projectId"`
@@ -5817,25 +6378,32 @@ func (*AgentVersionLabel) BeforeUpdate(tx *gorm.DB) error {
 }
 
 type Evaluator struct {
-	ID                    string             `gorm:"column:id;primaryKey" json:"id"`
-	ProjectID             string             `gorm:"column:projectId;uniqueIndex:Evaluator_projectId_slug_key,priority:1;index:Evaluator_projectId_idx;not null" json:"projectId"`
-	Name                  string             `gorm:"column:name;not null" json:"name"`
-	Slug                  *string            `gorm:"column:slug;uniqueIndex:Evaluator_projectId_slug_key,priority:2" json:"slug"`
-	Type                  string             `gorm:"column:type;not null" json:"type"`
-	Config                datatypes.JSON     `gorm:"column:config;not null" json:"config"`
-	WorkflowID            *string            `gorm:"column:workflowId;index:Evaluator_workflowId_idx" json:"workflowId"`
-	CopiedFromEvaluatorID *string            `gorm:"column:copiedFromEvaluatorId;index:Evaluator_copiedFromEvaluatorId_idx" json:"copiedFromEvaluatorId"`
-	ArchivedAt            *DateTime          `gorm:"column:archivedAt;type:timestamp(3)" json:"archivedAt"`
-	CreatedAt             DateTime           `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	UpdatedAt             DateTime           `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
-	CreatedByID           *string            `gorm:"column:createdById" json:"createdById"`
-	UpdatedByID           *string            `gorm:"column:updatedById" json:"updatedById"`
-	Project               *Project           `gorm:"belongsTo"`
-	Workflow              *Workflow          `gorm:"belongsTo"`
-	CopiedFrom            *Evaluator         `gorm:"foreignKey:CopiedFromEvaluatorID;belongsTo"`
-	CopiedEvaluators      []Evaluator        `gorm:"foreignKey:CopiedFromEvaluatorID;constraint:Evaluator_copiedFromEvaluatorId_fkey,OnUpdate:RESTRICT,OnDelete:RESTRICT"`
-	Monitors              []Monitor          `gorm:"foreignKey:EvaluatorID;constraint:Monitor_evaluatorId_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	GatewayGuardrails     []GatewayGuardrail `gorm:"foreignKey:EvaluatorID;constraint:GatewayGuardrail_evaluatorId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
+	ID        string         `gorm:"column:id;primaryKey" json:"id"`
+	ProjectID string         `gorm:"column:projectId;uniqueIndex:Evaluator_projectId_slug_key,priority:1;index:Evaluator_projectId_idx;not null" json:"projectId"`
+	Name      string         `gorm:"column:name;not null" json:"name"`
+	Slug      *string        `gorm:"column:slug;uniqueIndex:Evaluator_projectId_slug_key,priority:2" json:"slug"`
+	Type      string         `gorm:"column:type;not null" json:"type"`
+	Config    datatypes.JSON `gorm:"column:config;not null" json:"config"`
+	// How the evaluator judges (evaluatorEngineSchema, ADR-234); null until a write records it.
+	Engine     datatypes.JSON `gorm:"column:engine" json:"engine"`
+	WorkflowID *string        `gorm:"column:workflowId;index:Evaluator_workflowId_idx" json:"workflowId"`
+	// The workflow version a workflow evaluator runs; null runs the published one.
+	WorkflowVersionID     *string `gorm:"column:workflowVersionId" json:"workflowVersionId"`
+	CopiedFromEvaluatorID *string `gorm:"column:copiedFromEvaluatorId;index:Evaluator_copiedFromEvaluatorId_idx" json:"copiedFromEvaluatorId"`
+	// The shipped template this evaluator was made from and its version (ADR-265); never re-synced.
+	TemplateID        *string            `gorm:"column:templateId" json:"templateId"`
+	TemplateVersion   *int               `gorm:"column:templateVersion;size:32" json:"templateVersion"`
+	ArchivedAt        *DateTime          `gorm:"column:archivedAt;type:timestamp(3)" json:"archivedAt"`
+	CreatedAt         DateTime           `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt         DateTime           `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
+	CreatedByID       *string            `gorm:"column:createdById" json:"createdById"`
+	UpdatedByID       *string            `gorm:"column:updatedById" json:"updatedById"`
+	Project           *Project           `gorm:"belongsTo"`
+	Workflow          *Workflow          `gorm:"belongsTo"`
+	CopiedFrom        *Evaluator         `gorm:"foreignKey:CopiedFromEvaluatorID;belongsTo"`
+	CopiedEvaluators  []Evaluator        `gorm:"foreignKey:CopiedFromEvaluatorID;constraint:Evaluator_copiedFromEvaluatorId_fkey,OnUpdate:RESTRICT,OnDelete:RESTRICT"`
+	Monitors          []Monitor          `gorm:"foreignKey:EvaluatorID;constraint:Monitor_evaluatorId_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	GatewayGuardrails []GatewayGuardrail `gorm:"foreignKey:EvaluatorID;constraint:GatewayGuardrail_evaluatorId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 }
 
 func (Evaluator) TableName() string {
@@ -5866,16 +6434,20 @@ func (*Evaluator) BeforeUpdate(tx *gorm.DB) error {
 
 // One immutable snapshot of an evaluator; the Evaluator row is always the latest.
 type EvaluatorVersion struct {
-	ID            string         `gorm:"column:id;primaryKey" json:"id"`
-	ProjectID     string         `gorm:"column:projectId;index:EvaluatorVersion_projectId_idx;not null" json:"projectId"`
-	EvaluatorID   string         `gorm:"column:evaluatorId;uniqueIndex:EvaluatorVersion_evaluatorId_version_key,priority:1;not null" json:"evaluatorId"`
-	Version       int            `gorm:"column:version;uniqueIndex:EvaluatorVersion_evaluatorId_version_key,priority:2;size:32;not null" json:"version"`
-	Name          string         `gorm:"column:name;not null" json:"name"`
-	Type          string         `gorm:"column:type;not null" json:"type"`
-	Config        datatypes.JSON `gorm:"column:config;not null" json:"config"`
-	WorkflowID    *string        `gorm:"column:workflowId" json:"workflowId"`
-	CommitMessage *string        `gorm:"column:commitMessage" json:"commitMessage"`
-	AuthorID      *string        `gorm:"column:authorId" json:"authorId"`
+	ID          string         `gorm:"column:id;primaryKey" json:"id"`
+	ProjectID   string         `gorm:"column:projectId;index:EvaluatorVersion_projectId_idx;not null" json:"projectId"`
+	EvaluatorID string         `gorm:"column:evaluatorId;uniqueIndex:EvaluatorVersion_evaluatorId_version_key,priority:1;not null" json:"evaluatorId"`
+	Version     int            `gorm:"column:version;uniqueIndex:EvaluatorVersion_evaluatorId_version_key,priority:2;size:32;not null" json:"version"`
+	Name        string         `gorm:"column:name;not null" json:"name"`
+	Type        string         `gorm:"column:type;not null" json:"type"`
+	Config      datatypes.JSON `gorm:"column:config;not null" json:"config"`
+	// The engine this version snapshots (ADR-234); null for versions written before it.
+	Engine     datatypes.JSON `gorm:"column:engine" json:"engine"`
+	WorkflowID *string        `gorm:"column:workflowId" json:"workflowId"`
+	// The workflow version this version runs; null runs the published one.
+	WorkflowVersionID *string `gorm:"column:workflowVersionId" json:"workflowVersionId"`
+	CommitMessage     *string `gorm:"column:commitMessage" json:"commitMessage"`
+	AuthorID          *string `gorm:"column:authorId" json:"authorId"`
 	// "user", "api_key" or "system": who wrote the version when authorId is null.
 	AuthorKind *string  `gorm:"column:authorKind" json:"authorKind"`
 	CreatedAt  DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
@@ -6039,6 +6611,7 @@ type SimulationSuite struct {
 	JudgeModel         *string            `gorm:"column:judgeModel" json:"judgeModel"`
 	TraceQuietPeriodMs *int               `gorm:"column:traceQuietPeriodMs;size:32" json:"traceQuietPeriodMs"`
 	TraceWaitTimeoutMs *int               `gorm:"column:traceWaitTimeoutMs;size:32" json:"traceWaitTimeoutMs"`
+	MaxParallel        *int               `gorm:"column:maxParallel;size:32" json:"maxParallel"`
 	Kind               *string            `gorm:"column:kind;index:SimulationSuite_projectId_kind_idx,priority:2;default:'run_plan';not null" json:"kind"`
 	Scope              datatypes.JSON     `gorm:"column:scope" json:"scope"`
 	Fields             datatypes.JSON     `gorm:"column:fields" json:"fields"`
@@ -7179,11 +7752,17 @@ func (m *RoutingPolicyScope) BeforeCreate(tx *gorm.DB) error {
 }
 
 type GatewayGuardrail struct {
-	ID          string     `gorm:"column:id;primaryKey" json:"id"`
-	ProjectID   string     `gorm:"column:projectId;index:GatewayGuardrail_projectId_idx;index:GatewayGuardrail_projectId_archivedAt_idx,priority:1;not null" json:"projectId"`
-	Name        string     `gorm:"column:name;not null" json:"name"`
-	Description *string    `gorm:"column:description" json:"description"`
-	EvaluatorID string     `gorm:"column:evaluatorId;index:GatewayGuardrail_evaluatorId_idx;not null" json:"evaluatorId"`
+	ID          string  `gorm:"column:id;primaryKey" json:"id"`
+	ProjectID   string  `gorm:"column:projectId;index:GatewayGuardrail_projectId_idx;index:GatewayGuardrail_projectId_archivedAt_idx,priority:1;not null" json:"projectId"`
+	Name        string  `gorm:"column:name;not null" json:"name"`
+	Description *string `gorm:"column:description" json:"description"`
+	EvaluatorID string  `gorm:"column:evaluatorId;index:GatewayGuardrail_evaluatorId_idx;not null" json:"evaluatorId"`
+	// The deploy label the evaluator runs at; null runs its latest version (ADR-285).
+	EvaluatorLabel *string `gorm:"column:evaluatorLabel" json:"evaluatorLabel"`
+	// Which part of the call each evaluator variable reads: { name: "input" | "output" }.
+	Variables datatypes.JSON `gorm:"column:variables" json:"variables"`
+	// Whether the evaluator's AS_GUARDRAIL monitor says what runs, as for every row before ADR-285.
+	UsesMonitor *bool      `gorm:"column:usesMonitor;default:true;not null" json:"usesMonitor"`
 	Direction   string     `gorm:"column:direction;not null" json:"direction"`
 	FailureMode string     `gorm:"column:failureMode;default:'FAIL_CLOSED';not null" json:"failureMode"`
 	ArchivedAt  *DateTime  `gorm:"column:archivedAt;index:GatewayGuardrail_projectId_archivedAt_idx,priority:2;type:timestamp(3)" json:"archivedAt"`
@@ -9502,6 +10081,242 @@ func (m *BlockedSeatChange) BeforeCreate(tx *gorm.DB) error {
 	return nil
 }
 
+// One prepaid credits purchase (ADR-250): a one-off Stripe Checkout payment, spent first on
+// billable Strict PII checks for 12 months. Billing owns it. Amounts are whole US cents.
+type CreditPurchase struct {
+	ID             string `gorm:"column:id;primaryKey" json:"id"`
+	OrganizationID string `gorm:"column:organizationId;index:CreditPurchase_organizationId_idx;not null" json:"organizationId"`
+	// The credit bought, in US cents, whatever currency the card was charged in.
+	AmountUsdCents int `gorm:"column:amountUsdCents;size:32;not null" json:"amountUsdCents"`
+	// What the card was charged before VAT, in the minor unit of `chargedCurrency` (the same number in EUR as in USD).
+	ChargedAmountMinor int `gorm:"column:chargedAmountMinor;size:32;not null" json:"chargedAmountMinor"`
+	// "USD" or "EUR".
+	ChargedCurrency string `gorm:"column:chargedCurrency;not null" json:"chargedCurrency"`
+	// One purchase per paid checkout: a replayed webhook finds this row.
+	StripeCheckoutSessionID string  `gorm:"column:stripeCheckoutSessionId;uniqueIndex:CreditPurchase_stripeCheckoutSessionId_key;not null" json:"stripeCheckoutSessionId"`
+	StripePaymentIntentID   *string `gorm:"column:stripePaymentIntentId;index:CreditPurchase_stripePaymentIntentId_idx" json:"stripePaymentIntentId"`
+	StripeInvoiceID         *string `gorm:"column:stripeInvoiceId" json:"stripeInvoiceId"`
+	PurchasedByUserID       *string `gorm:"column:purchasedByUserId" json:"purchasedByUserId"`
+	// When our webhook recorded the paid checkout, never Stripe's event time.
+	PurchasedAt DateTime `gorm:"column:purchasedAt;type:timestamp(3);not null" json:"purchasedAt"`
+	// purchasedAt plus 12 calendar months.
+	ExpiresAt DateTime `gorm:"column:expiresAt;type:timestamp(3);not null" json:"expiresAt"`
+	// "paid", "disputed", "kept" (a dispute we won) or "refunded_by_stripe".
+	State      *string   `gorm:"column:state;default:'paid';not null" json:"state"`
+	DisputedAt *DateTime `gorm:"column:disputedAt;type:timestamp(3)" json:"disputedAt"`
+	KeptAt     *DateTime `gorm:"column:keptAt;type:timestamp(3)" json:"keptAt"`
+	RefundedAt *DateTime `gorm:"column:refundedAt;type:timestamp(3)" json:"refundedAt"`
+	// When "Your credits ran out" went out for this, the newest purchase.
+	DepletionNoticeSentAt *DateTime `gorm:"column:depletionNoticeSentAt;type:timestamp(3)" json:"depletionNoticeSentAt"`
+	CreatedAt             DateTime  `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt             DateTime  `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+}
+
+func (CreditPurchase) TableName() string {
+	return "CreditPurchase"
+}
+
+func (m *CreditPurchase) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = gonanoid.Must()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*CreditPurchase) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// One Stripe dispute on a credits purchase's payment (ADR-250 decision 18): each stamped once,
+// at our clock. The purchase pays for nothing while any of its disputes is open.
+type CreditPurchaseDispute struct {
+	ID                    string `gorm:"column:id;primaryKey" json:"id"`
+	OrganizationID        string `gorm:"column:organizationId;index:CreditPurchaseDispute_organizationId_idx;not null" json:"organizationId"`
+	CreditPurchaseID      string `gorm:"column:creditPurchaseId;uniqueIndex:CreditPurchaseDispute_creditPurchaseId_stripeDisputeId_key,priority:1;not null" json:"creditPurchaseId"`
+	StripePaymentIntentID string `gorm:"column:stripePaymentIntentId;index:CreditPurchaseDispute_stripePaymentIntentId_idx;not null" json:"stripePaymentIntentId"`
+	// Stripe's dispute id (dp_...).
+	StripeDisputeID string `gorm:"column:stripeDisputeId;uniqueIndex:CreditPurchaseDispute_creditPurchaseId_stripeDisputeId_key,priority:2;not null" json:"stripeDisputeId"`
+	// When we recorded the chargeback, or the win when its opening was never seen.
+	DisputedAt DateTime `gorm:"column:disputedAt;type:timestamp(3);not null" json:"disputedAt"`
+	// When we recorded the win; null while the dispute stops the credit.
+	KeptAt    *DateTime `gorm:"column:keptAt;type:timestamp(3)" json:"keptAt"`
+	CreatedAt DateTime  `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt DateTime  `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+}
+
+func (CreditPurchaseDispute) TableName() string {
+	return "CreditPurchaseDispute"
+}
+
+func (m *CreditPurchaseDispute) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = gonanoid.Must()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*CreditPurchaseDispute) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// An organisation's agreement to auto top-up of prepaid credits (ADR-253), kept for good: a new
+// agreement ends the one before as replaced, and no row is deleted (Visa stored credentials).
+type CreditAutoTopUpAgreement struct {
+	ID             string `gorm:"column:id;primaryKey" json:"id"`
+	OrganizationID string `gorm:"column:organizationId;index:CreditAutoTopUpAgreement_organizationId_idx;not null" json:"organizationId"`
+	// "on", "paused" (a top-up waits for the cardholder) or "ended".
+	Status *string `gorm:"column:status;default:'on';not null" json:"status"`
+	// The credit each top-up adds, in US cents: the purchase's amount.
+	AmountUsdCents int `gorm:"column:amountUsdCents;size:32;not null" json:"amountUsdCents"`
+	// What each top-up charges before tax, in the minor unit of `chargedCurrency`.
+	ChargedAmountMinor   int    `gorm:"column:chargedAmountMinor;size:32;not null" json:"chargedAmountMinor"`
+	ChargedCurrency      string `gorm:"column:chargedCurrency;not null" json:"chargedCurrency"`
+	ThresholdUsdCents    int    `gorm:"column:thresholdUsdCents;size:32;not null" json:"thresholdUsdCents"`
+	MonthlyLimitUsdCents int    `gorm:"column:monthlyLimitUsdCents;size:32;not null" json:"monthlyLimitUsdCents"`
+	StripeCustomerID     string `gorm:"column:stripeCustomerId;not null" json:"stripeCustomerId"`
+	// The card saved at the checkout that turned it on.
+	StripePaymentMethodID string `gorm:"column:stripePaymentMethodId;not null" json:"stripePaymentMethodId"`
+	CardBrand             string `gorm:"column:cardBrand;not null" json:"cardBrand"`
+	CardLast4             string `gorm:"column:cardLast4;not null" json:"cardLast4"`
+	TermsVersion          string `gorm:"column:termsVersion;not null" json:"termsVersion"`
+	// The exact wording shown beside the box and above Pay.
+	TermsText      string   `gorm:"column:termsText;not null" json:"termsText"`
+	AgreedByUserID *string  `gorm:"column:agreedByUserId" json:"agreedByUserId"`
+	AgreedAt       DateTime `gorm:"column:agreedAt;type:timestamp(3);not null" json:"agreedAt"`
+	// The paid checkout that turned it on: a replayed webhook finds this row.
+	StripeCheckoutSessionID string `gorm:"column:stripeCheckoutSessionId;uniqueIndex:CreditAutoTopUpAgreement_stripeCheckoutSessionId_key;not null" json:"stripeCheckoutSessionId"`
+	// The one top-up charging now, claimed by a conditional write.
+	InFlightAttemptID *string   `gorm:"column:inFlightAttemptId" json:"inFlightAttemptId"`
+	PausedAt          *DateTime `gorm:"column:pausedAt;type:timestamp(3)" json:"pausedAt"`
+	// The pause's "confirm this payment" email is still to be sent; the sweep sends it again.
+	ConfirmMailPending bool `gorm:"column:confirmMailPending;default:false;not null" json:"confirmMailPending"`
+	// The UTC month ("2026-12") the "monthly limit reached" email went out for.
+	LimitNoticeMonth *string   `gorm:"column:limitNoticeMonth" json:"limitNoticeMonth"`
+	EndedAt          *DateTime `gorm:"column:endedAt;type:timestamp(3)" json:"endedAt"`
+	// "turned_off", "declined", "not_confirmed", "not_chargeable", "disputed", "refunded" or "replaced".
+	EndReason     *string  `gorm:"column:endReason" json:"endReason"`
+	EndedByUserID *string  `gorm:"column:endedByUserId" json:"endedByUserId"`
+	CreatedAt     DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt     DateTime `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+}
+
+func (CreditAutoTopUpAgreement) TableName() string {
+	return "CreditAutoTopUpAgreement"
+}
+
+func (m *CreditAutoTopUpAgreement) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = gonanoid.Must()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*CreditAutoTopUpAgreement) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// One auto top-up charge (ADR-253); its id is the Stripe idempotency key of every call it makes.
+type CreditAutoTopUpAttempt struct {
+	ID                 string `gorm:"column:id;primaryKey" json:"id"`
+	AgreementID        string `gorm:"column:agreementId;not null" json:"agreementId"`
+	OrganizationID     string `gorm:"column:organizationId;index:CreditAutoTopUpAttempt_organizationId_startedAt_idx,priority:1;not null" json:"organizationId"`
+	AmountUsdCents     int    `gorm:"column:amountUsdCents;size:32;not null" json:"amountUsdCents"`
+	ChargedAmountMinor int    `gorm:"column:chargedAmountMinor;size:32;not null" json:"chargedAmountMinor"`
+	ChargedCurrency    string `gorm:"column:chargedCurrency;not null" json:"chargedCurrency"`
+	// "claimed" (not yet sent), "charging", "paid", "needs_confirmation", "declined" or "voided".
+	Status          *string `gorm:"column:status;default:'charging';not null" json:"status"`
+	StripeInvoiceID *string `gorm:"column:stripeInvoiceId;uniqueIndex:CreditAutoTopUpAttempt_stripeInvoiceId_key" json:"stripeInvoiceId"`
+	// The invoice's page, where the cardholder confirms a payment the bank asked about.
+	ConfirmURL  *string   `gorm:"column:confirmUrl" json:"confirmUrl"`
+	FailureCode *string   `gorm:"column:failureCode" json:"failureCode"`
+	StartedAt   DateTime  `gorm:"column:startedAt;index:CreditAutoTopUpAttempt_organizationId_startedAt_idx,priority:2;type:timestamp(3);not null" json:"startedAt"`
+	SettledAt   *DateTime `gorm:"column:settledAt;type:timestamp(3)" json:"settledAt"`
+	CreatedAt   DateTime  `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt   DateTime  `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+}
+
+func (CreditAutoTopUpAttempt) TableName() string {
+	return "CreditAutoTopUpAttempt"
+}
+
+func (m *CreditAutoTopUpAttempt) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*CreditAutoTopUpAttempt) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// One "your credits payment did not go through" email per failed credits checkout (ADR-250
+// decision 14): claimed before sending, so a redelivered webhook sends nothing.
+type CreditPaymentFailureNotice struct {
+	ID                      string `gorm:"column:id;primaryKey" json:"id"`
+	OrganizationID          string `gorm:"column:organizationId;index:CreditPaymentFailureNotice_organizationId_idx;not null" json:"organizationId"`
+	StripeCheckoutSessionID string `gorm:"column:stripeCheckoutSessionId;uniqueIndex:CreditPaymentFailureNotice_stripeCheckoutSessionId_key;not null" json:"stripeCheckoutSessionId"`
+	// When the email was claimed, just before it was sent.
+	ClaimedAt DateTime `gorm:"column:claimedAt;type:timestamp(3);not null" json:"claimedAt"`
+	CreatedAt DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+}
+
+func (CreditPaymentFailureNotice) TableName() string {
+	return "CreditPaymentFailureNotice"
+}
+
+func (m *CreditPaymentFailureNotice) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = gonanoid.Must()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
 // The identity this install presents to LangWatch (ADR-139, section 2).
 //
 // Exactly one row, minted on first use and never rewritten. It survives
@@ -10108,7 +10923,7 @@ func (m *DigestSend) BeforeCreate(tx *gorm.DB) error {
 	return nil
 }
 
-// The digest's one settings row. `armed` is the weekly send's master switch; it starts off.
+// The digest's one settings row. `armed` is unread, kept until a later drop (digest ADR-006).
 type DigestSettings struct {
 	ID              string   `gorm:"column:id;primaryKey" json:"id"`
 	Armed           bool     `gorm:"column:armed;default:false;not null" json:"armed"`
@@ -10326,6 +11141,76 @@ func (m *SignUpReview) BeforeCreate(tx *gorm.DB) error {
 	return nil
 }
 
+// One person's card in #new-signups (ADR-228): the state it is drawn from, each event's personal
+// details, and its Slack message. Found by its inbox; swept at 90 days. Erasure tombstones the
+// row (no address, details or state left); what stays in Slack follows ADR-228's own cleanup
+// rules, not this row's. Platform-wide. Owned by the organization module.
+type SignUpCard struct {
+	// A random id, the card's aggregate id in the event log: nothing links it to a person once
+	// this row is erased.
+	CardKey string `gorm:"column:cardKey;primaryKey" json:"cardKey"`
+	// The inbox the card is found by (`cardInboxOf`): every alias of one inbox shares it.
+	Inbox string `gorm:"column:inbox;uniqueIndex:SignUpCard_inbox_key;not null" json:"inbox"`
+	// The first address seen for this inbox.
+	Email string `gorm:"column:email;not null" json:"email"`
+	// Each event's personal details (address, company and organisation names), by event key.
+	Details datatypes.JSON `gorm:"column:details;default:'{}';not null" json:"details"`
+	// The card lane's fold: verdict, chips, thread lines, applied keys, announcement. Null until then.
+	State datatypes.JSON `gorm:"column:state" json:"state"`
+	// The verdict word, beside the state, for the flood count and the digest.
+	Verdict *string `gorm:"column:verdict" json:"verdict"`
+	// null not shown yet, `held` for the flood digest, `digest`, or `card` shown.
+	Announcement *string `gorm:"column:announcement;index:SignUpCard_announcement_createdAt_idx,priority:1" json:"announcement"`
+	// Live card: every account linked to its inbox. Tombstone or account marker: the accounts it
+	// refuses (ADR-228 v4 bot review).
+	UserIds ScalarList[string] `gorm:"column:userIds;index:SignUpCard_userIds_idx,type:gin;type:text[]" json:"userIds"`
+	// Event keys whose thread line Slack has.
+	PostedLineKeys ScalarList[string] `gorm:"column:postedLineKeys;type:text[]" json:"postedLineKeys"`
+	// Line keys of an erased account scrubbed from a live card, for its lane to delete in Slack.
+	ScrubbedLineKeys ScalarList[string] `gorm:"column:scrubbedLineKeys;type:text[]" json:"scrubbedLineKeys"`
+	// Counts scrubs of an erased account: a lane's save from before one fails and is retried.
+	Scrubs int `gorm:"column:scrubs;size:32;default:0;not null" json:"scrubs"`
+	// The line being posted when a run stopped; looked up in the thread before it is posted again.
+	PendingLineKey *string `gorm:"column:pendingLineKey" json:"pendingLineKey"`
+	SlackChannel   *string `gorm:"column:slackChannel" json:"slackChannel"`
+	SlackTs        *string `gorm:"column:slackTs" json:"slackTs"`
+	// Set when the person was erased: the row is a tombstone (no address, no details) that stops a
+	// late event recreating the card, until the 90-day sweep.
+	ErasedAt *DateTime `gorm:"column:erasedAt;type:timestamp(3)" json:"erasedAt"`
+	// When the card last turned shown or held; the flood counts refusals by it.
+	AnnouncedAt *DateTime `gorm:"column:announcedAt;index:SignUpCard_announcedAt_idx;type:timestamp(3)" json:"announcedAt"`
+	// Events whose send failed in their request, by event key: the digest run sends them again.
+	Unsent datatypes.JSON `gorm:"column:unsent" json:"unsent"`
+	// On a tombstone: the message key and attempt time of a post whose id was never saved, so a
+	// retried lane can find that message and delete it.
+	ErasedPost datatypes.JSON `gorm:"column:erasedPost" json:"erasedPost"`
+	CreatedAt  DateTime       `gorm:"column:createdAt;index:SignUpCard_announcement_createdAt_idx,priority:2;index:SignUpCard_createdAt_idx;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt  DateTime       `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+}
+
+func (SignUpCard) TableName() string {
+	return "SignUpCard"
+}
+
+func (m *SignUpCard) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*SignUpCard) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
 // The email domains that allow plus-addressed sign-ups (ADR-221); organization owns it.
 type PlusAddressDomain struct {
 	ID string `gorm:"column:id;primaryKey" json:"id"`
@@ -10376,6 +11261,87 @@ func (m *PiiRedactionDailyOutcome) BeforeCreate(tx *gorm.DB) error {
 }
 
 func (*PiiRedactionDailyOutcome) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// PII redaction model usage per UTC day, organization, use ("trace_masking", "evaluator") and
+// outcome, owned by data-privacy: batches, texts, characters, model calls and held repeats.
+// The free columns sum its unpriced calls: billable characters, and what they cost LangWatch.
+type PiiRedactionDailyUsage struct {
+	Day              Date     `gorm:"column:day;primaryKey;type:date" json:"day"`
+	OrganizationID   string   `gorm:"column:organizationId;primaryKey" json:"organizationId"`
+	Use              string   `gorm:"column:use;primaryKey" json:"use"`
+	Outcome          string   `gorm:"column:outcome;primaryKey" json:"outcome"`
+	Batches          int      `gorm:"column:batches;size:32;default:0;not null" json:"batches"`
+	Texts            int64    `gorm:"column:texts;default:0;not null" json:"texts"`
+	Characters       int64    `gorm:"column:characters;default:0;not null" json:"characters"`
+	Calls            int64    `gorm:"column:calls;default:0;not null" json:"calls"`
+	HeldTexts        int64    `gorm:"column:heldTexts;default:0;not null" json:"heldTexts"`
+	HeldCalls        int64    `gorm:"column:heldCalls;default:0;not null" json:"heldCalls"`
+	OversizedBatches int      `gorm:"column:oversizedBatches;size:32;default:0;not null" json:"oversizedBatches"`
+	FreeCharacters   int64    `gorm:"column:freeCharacters;default:0;not null" json:"freeCharacters"`
+	FreeCostNanoUsd  int64    `gorm:"column:freeCostNanoUsd;default:0;not null" json:"freeCostNanoUsd"`
+	UpdatedAt        DateTime `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+}
+
+func (PiiRedactionDailyUsage) TableName() string {
+	return "PiiRedactionDailyUsage"
+}
+
+func (m *PiiRedactionDailyUsage) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*PiiRedactionDailyUsage) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// An organization whose PII redaction model LangWatch pays for, owned by data-privacy: when one
+// of its admins accepted paying instead, whether staff keep it free whatever its admins change,
+// and the last month operators heard its cap was reached.
+type PiiModelFinancing struct {
+	OrganizationID  string    `gorm:"column:organizationId;primaryKey" json:"organizationId"`
+	EndedAt         *DateTime `gorm:"column:endedAt;type:timestamp(3)" json:"endedAt"`
+	EndedByUserID   *string   `gorm:"column:endedByUserId" json:"endedByUserId"`
+	KeptFree        bool      `gorm:"column:keptFree;default:false;not null" json:"keptFree"`
+	CapNoticedMonth *Date     `gorm:"column:capNoticedMonth;type:date" json:"capNoticedMonth"`
+	// Staff keep PII checks free up to this much a month at list price; null when not.
+	ChecksFreeMonthlyNanoUsd *int64 `gorm:"column:checksFreeMonthlyNanoUsd" json:"checksFreeMonthlyNanoUsd"`
+	// The monthly maximum staff set on PII checks; null for the default.
+	ChecksMaximumNanoUsd *int64 `gorm:"column:checksMaximumNanoUsd" json:"checksMaximumNanoUsd"`
+	// The last maximum notice sent for checks, kept as capNoticedMonth is.
+	ChecksNoticedMonth *Date `gorm:"column:checksNoticedMonth;type:date" json:"checksNoticedMonth"`
+	// The maximum that notice named, and whether the checks were paid for; another has its own.
+	ChecksNoticedMaximumNanoUsd *int64   `gorm:"column:checksNoticedMaximumNanoUsd" json:"checksNoticedMaximumNanoUsd"`
+	ChecksNoticedCharged        *bool    `gorm:"column:checksNoticedCharged" json:"checksNoticedCharged"`
+	UpdatedAt                   DateTime `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+}
+
+func (PiiModelFinancing) TableName() string {
+	return "PiiModelFinancing"
+}
+
+func (m *PiiModelFinancing) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*PiiModelFinancing) BeforeUpdate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if !tx.Statement.Changed("UpdatedAt") {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})

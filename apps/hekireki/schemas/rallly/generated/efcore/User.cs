@@ -89,6 +89,8 @@ public partial class User
 
     public virtual ICollection<CalendarConnection> CalendarConnections { get; set; } = new List<CalendarConnection>();
 
+    public virtual ICollection<CalendarEntry> CalendarEntries { get; set; } = new List<CalendarEntry>();
+
     public virtual ICollection<ConferencingConnection> ConferencingConnections { get; set; } = new List<ConferencingConnection>();
 
     public virtual ICollection<Credential> Credentials { get; set; } = new List<Credential>();

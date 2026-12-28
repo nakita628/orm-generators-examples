@@ -40,7 +40,10 @@ defmodule Langfuse.User do
           tracing_readiness_created: [Langfuse.TracingReadinessSettings.t()],
           tracing_readiness_updated: [Langfuse.TracingReadinessSettings.t()],
           gateway_guardrails_created: [Langfuse.GatewayGuardrail.t()],
-          gateway_model_access_policies_created: [Langfuse.GatewayModelAccessPolicy.t()],
+          gateway_policies_created: [Langfuse.GatewayPolicy.t()],
+          gateway_virtual_models_created: [Langfuse.GatewayVirtualModel.t()],
+          gateway_mcp_servers_created: [Langfuse.GatewayMcpServer.t()],
+          gateway_mcp_user_credentials: [Langfuse.GatewayMcpUserCredential.t()],
           annotation_queue_assignment: [Langfuse.AnnotationQueueAssignment.t()],
           surveys: [Langfuse.Survey.t()],
           comment_reactions: [Langfuse.CommentReaction.t()],
@@ -56,8 +59,11 @@ defmodule Langfuse.User do
           evaluation_rules_created: [Langfuse.EvaluationRule.t()],
           gateway_spend_limits_owned: [Langfuse.GatewaySpendLimit.t()],
           gateway_spend_limits: [Langfuse.GatewaySpendLimit.t()],
+          halo_automations: [Langfuse.HaloAutomation.t()],
+          manually_triggered_halo_automation_runs: [Langfuse.HaloAutomationRun.t()],
           gateway_guardrail_assignments: [Langfuse.GatewayGuardrailAssignment.t()],
-          gateway_model_access_policy_assignments: [Langfuse.GatewayModelAccessPolicyAssignment.t()]
+          gateway_policy_assignments: [Langfuse.GatewayPolicyAssignment.t()],
+          reports: [Langfuse.Report.t()]
         }
 
   schema "users" do
@@ -94,7 +100,10 @@ defmodule Langfuse.User do
     has_many(:tracing_readiness_created, Langfuse.TracingReadinessSettings, foreign_key: :created_by, references: :id)
     has_many(:tracing_readiness_updated, Langfuse.TracingReadinessSettings, foreign_key: :updated_by, references: :id)
     has_many(:gateway_guardrails_created, Langfuse.GatewayGuardrail, foreign_key: :created_by, references: :id)
-    has_many(:gateway_model_access_policies_created, Langfuse.GatewayModelAccessPolicy, foreign_key: :created_by, references: :id)
+    has_many(:gateway_policies_created, Langfuse.GatewayPolicy, foreign_key: :created_by, references: :id)
+    has_many(:gateway_virtual_models_created, Langfuse.GatewayVirtualModel, foreign_key: :created_by, references: :id)
+    has_many(:gateway_mcp_servers_created, Langfuse.GatewayMcpServer, foreign_key: :created_by, references: :id)
+    has_many(:gateway_mcp_user_credentials, Langfuse.GatewayMcpUserCredential, foreign_key: :user_id, references: :id)
     has_many(:annotation_queue_assignment, Langfuse.AnnotationQueueAssignment, foreign_key: :user_id, references: :id)
     has_many(:surveys, Langfuse.Survey, foreign_key: :user_id, references: :id)
     has_many(:comment_reactions, Langfuse.CommentReaction, foreign_key: :user_id, references: :id)
@@ -110,8 +119,11 @@ defmodule Langfuse.User do
     has_many(:evaluation_rules_created, Langfuse.EvaluationRule, foreign_key: :created_by_user_id, references: :id)
     has_many(:gateway_spend_limits_owned, Langfuse.GatewaySpendLimit, foreign_key: :owner_user_id, references: :id)
     has_many(:gateway_spend_limits, Langfuse.GatewaySpendLimit, foreign_key: :user_id, references: :id)
+    has_many(:halo_automations, Langfuse.HaloAutomation, foreign_key: :created_by_user_id, references: :id)
+    has_many(:manually_triggered_halo_automation_runs, Langfuse.HaloAutomationRun, foreign_key: :manually_triggered_by_user_id, references: :id)
     has_many(:gateway_guardrail_assignments, Langfuse.GatewayGuardrailAssignment, foreign_key: :user_id, references: :id)
-    has_many(:gateway_model_access_policy_assignments, Langfuse.GatewayModelAccessPolicyAssignment, foreign_key: :user_id, references: :id)
+    has_many(:gateway_policy_assignments, Langfuse.GatewayPolicyAssignment, foreign_key: :user_id, references: :id)
+    has_many(:reports, Langfuse.Report, foreign_key: :owner_id, references: :id)
     timestamps(inserted_at_source: :created_at)
   end
 end

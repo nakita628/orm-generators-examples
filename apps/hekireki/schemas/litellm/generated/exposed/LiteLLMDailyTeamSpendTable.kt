@@ -8,8 +8,6 @@ import java.util.UUID
 object LiteLLMDailyTeamSpendTable : IdTable<String>("\"LiteLLM_DailyTeamSpend\"") {
     override val id = text("id").clientDefault { UUID.randomUUID().toString() }.entityId()
     val teamId = text("team_id").nullable()
-    val userId = text("user_id").default("")
-    val aiTool = text("ai_tool").default("")
     val date = text("date")
     val apiKey = text("api_key")
     val model = text("model").nullable()
@@ -47,7 +45,7 @@ object LiteLLMDailyTeamSpendTable : IdTable<String>("\"LiteLLM_DailyTeamSpend\""
         index("\"LiteLLM_DailyTeamSpend_mcp_namespaced_tool_name_idx\"", false, mcpNamespacedToolName)
         index("\"LiteLLM_DailyTeamSpend_endpoint_idx\"", false, endpoint)
         uniqueIndex(
-            "\"LiteLLM_DailyTeamSpend_dimensions_key\"",
+            "LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key",
             teamId,
             date,
             apiKey,
@@ -55,8 +53,6 @@ object LiteLLMDailyTeamSpendTable : IdTable<String>("\"LiteLLM_DailyTeamSpend\""
             customLlmProvider,
             mcpNamespacedToolName,
             endpoint,
-            userId,
-            aiTool,
         )
     }
 }

@@ -8,14 +8,26 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 object BlobStorageIntegrationTable : IdTable<String>("blob_storage_integrations") {
-    override val id =
-        text("project_id")
-            .references(
-                ProjectTable.id,
-                onDelete = ReferenceOption.CASCADE,
-                onUpdate = ReferenceOption.CASCADE,
-                fkName = "blob_storage_integrations_project_id_fkey",
-            ).entityId()
+    override val id = text("id").databaseDefault("(gen_random_uuid())::text").entityId()
+    val scope =
+        pgEnum("scope", "\"BlobStorageIntegrationScope\"", BlobStorageIntegrationScope.entries, BlobStorageIntegrationScope::dbName)
+            .default(BlobStorageIntegrationScope.PROJECT)
+    val projectId =
+        optReference(
+            "project_id",
+            ProjectTable,
+            onDelete = ReferenceOption.CASCADE,
+            onUpdate = ReferenceOption.CASCADE,
+            fkName = "blob_storage_integrations_project_id_fkey",
+        ).uniqueIndex("blob_storage_integrations_project_id_key")
+    val orgId =
+        optReference(
+            "org_id",
+            OrganizationTable,
+            onDelete = ReferenceOption.CASCADE,
+            onUpdate = ReferenceOption.CASCADE,
+            fkName = "blob_storage_integrations_org_id_fkey",
+        ).uniqueIndex("blob_storage_integrations_org_id_key")
     val type = pgEnum("type", "\"BlobStorageIntegrationType\"", BlobStorageIntegrationType.entries, BlobStorageIntegrationType::dbName)
     val bucketName = text("bucket_name")
     val prefix = text("prefix")
@@ -51,7 +63,7 @@ object BlobStorageIntegrationTable : IdTable<String>("blob_storage_integrations"
             "\"AnalyticsIntegrationExportSource\"",
             AnalyticsIntegrationExportSource.entries,
             AnalyticsIntegrationExportSource::dbName,
-        ).default(AnalyticsIntegrationExportSource.TRACES_OBSERVATIONS)
+        ).nullable()
     val exportFieldGroups =
         array("export_field_groups", TextColumnType())
             .nullable()

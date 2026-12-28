@@ -32,7 +32,8 @@ defmodule AnythingLLM.Users do
           prompt_history: [AnythingLLM.PromptHistory.t()],
           desktop_mobile_devices: [AnythingLLM.DesktopMobileDevices.t()],
           workspace_parsed_files: [AnythingLLM.WorkspaceParsedFiles.t()],
-          memories: [AnythingLLM.Memories.t()]
+          memories: [AnythingLLM.Memories.t()],
+          workspace_chat_summaries: [AnythingLLM.WorkspaceChatSummaries.t()]
         }
 
   schema "users" do
@@ -62,6 +63,7 @@ defmodule AnythingLLM.Users do
     has_many(:desktop_mobile_devices, AnythingLLM.DesktopMobileDevices, foreign_key: :user_id)
     has_many(:workspace_parsed_files, AnythingLLM.WorkspaceParsedFiles, foreign_key: :user_id)
     has_many(:memories, AnythingLLM.Memories, foreign_key: :user_id)
+    has_many(:workspace_chat_summaries, AnythingLLM.WorkspaceChatSummaries, foreign_key: :user_id)
     timestamps(inserted_at_source: :createdAt, updated_at: false)
   end
 end

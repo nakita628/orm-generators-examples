@@ -19,12 +19,18 @@ class TriggerEntity(
     var actionParams by TriggerTable.actionParams
     var filters by TriggerTable.filters
     var filterQuery by TriggerTable.filterQuery
+    var query by TriggerTable.query
+    var matchPlan by TriggerTable.matchPlan
+    var monitorId by TriggerTable.monitorId
+    var queryMigration by TriggerTable.queryMigration
     var lastRunAt by TriggerTable.lastRunAt
     var createdAt by TriggerTable.createdAt
     var updatedAt by TriggerTable.updatedAt
     var active by TriggerTable.active
     var pausedReason by TriggerTable.pausedReason
     var pausedAt by TriggerTable.pausedAt
+    var queryRefusedAt by TriggerTable.queryRefusedAt
+    var savedById by TriggerTable.savedById
     var message by TriggerTable.message
     var deleted by TriggerTable.deleted
     var alertType by TriggerTable.alertType

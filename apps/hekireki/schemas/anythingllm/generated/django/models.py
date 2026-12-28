@@ -62,6 +62,8 @@ class ApiKeys(models.Model):
     id = models.AutoField(primary_key=True)
     name = models.TextField(null=True)
     secret = models.TextField(null=True, unique=True)
+    scope = models.TextField(null=True)
+    scope_config = models.TextField(null=True, db_column="scopeConfig")
     created_by = models.IntegerField(null=True, db_column="createdBy")
     created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     last_updated_at = UtcDateTimeField(db_column="lastUpdatedAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
@@ -96,12 +98,25 @@ class Invites(models.Model):
     status = models.TextField(default="pending", db_default="pending")
     claimed_by = models.IntegerField(null=True, db_column="claimedBy")
     workspace_ids = models.TextField(null=True, db_column="workspaceIds")
+    role = models.TextField(null=True)
     created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     created_by = models.IntegerField(db_column="createdBy")
     last_updated_at = UtcDateTimeField(db_column="lastUpdatedAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "invites"
+
+
+class Roles(models.Model):
+    id = models.AutoField(primary_key=True)
+    name = models.TextField(unique=True)
+    label = models.TextField()
+    permissions = models.TextField(default="[]", db_default="[]")
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    last_updated_at = UtcDateTimeField(db_column="lastUpdatedAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+
+    class Meta:
+        db_table = "roles"
 
 
 class SystemSettings(models.Model):
@@ -181,7 +196,7 @@ class Workspaces(models.Model):
     vector_tag = models.TextField(null=True, db_column="vectorTag")
     created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     open_ai_temp = models.FloatField(null=True, db_column="openAiTemp")
-    open_ai_history = models.IntegerField(db_column="openAiHistory", default=20, db_default=20)
+    message_history_overflow = models.TextField(null=True, db_column="messageHistoryOverflow")
     last_updated_at = UtcDateTimeField(db_column="lastUpdatedAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     open_ai_prompt = models.TextField(null=True, db_column="openAiPrompt")
     similarity_threshold = models.FloatField(null=True, db_column="similarityThreshold", default=0.25, db_default=0.25)
@@ -252,6 +267,26 @@ class WorkspaceChats(models.Model):
             models.Index(fields=["workspace_id", "thread_id", "api_session_id"]),
             models.Index(fields=["users", "created_at"]),
             models.Index(fields=["thread_id"]),
+        ]
+
+
+class WorkspaceChatSummaries(models.Model):
+    id = models.AutoField(primary_key=True)
+    workspace = models.ForeignKey("Workspaces", on_delete=models.CASCADE, related_name="workspace_chat_summaries", db_index=False)
+    thread = models.ForeignKey("WorkspaceThreads", on_delete=models.CASCADE, related_name="workspace_chat_summaries", null=True, db_index=False)
+    user = models.ForeignKey("Users", on_delete=models.CASCADE, related_name="workspace_chat_summaries", null=True, db_index=False)
+    summary = models.TextField()
+    last_chat_id = models.IntegerField()
+    marker_chat_id = models.IntegerField(null=True)
+    chat_count = models.IntegerField(default=0, db_default=0)
+    original_tokens = models.IntegerField(default=0, db_default=0)
+    summary_tokens = models.IntegerField(default=0, db_default=0)
+    created_at = UtcDateTimeField(default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+
+    class Meta:
+        db_table = "workspace_chat_summaries"
+        indexes = [
+            models.Index(fields=["workspace", "thread", "user"]),
         ]
 
 
@@ -332,6 +367,7 @@ class EmbedChats(models.Model):
     connection_information = models.TextField(null=True)
     embed_config = models.ForeignKey("EmbedConfigs", on_delete=models.CASCADE, related_name="embed_chats", db_column="embed_id", db_index=False)
     users = models.ForeignKey("Users", on_delete=models.SET_NULL, related_name="embed_chats", db_column="usersId", null=True, db_index=False)
+    feedback_score = models.BooleanField(null=True, db_column="feedbackScore")
     created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:

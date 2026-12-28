@@ -34,7 +34,8 @@ class Organization < ApplicationRecord
   alias_attribute :created_at, :createdAt
   alias_attribute :updated_at, :updatedAt
 
-  enum :supportAccessMode, { allow: "ALLOW", requires_request: "REQUIRES_REQUEST" }, default: :allow, validate: true
+  enum :supportAccessMode, { allow: "ALLOW", requires_request: "REQUIRES_REQUEST", disallow: "DISALLOW" },
+       default: :allow, validate: true
 
   validates :slug, presence: true, uniqueness: true
   validates :title, presence: true

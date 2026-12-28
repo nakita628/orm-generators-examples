@@ -6,6 +6,7 @@ class Rule < ApplicationRecord
   attribute :enabled, default: true
   attribute :automate, default: true
   attribute :runOnThreads, default: false
+  attribute :organizationRuleAdminStopped, default: false
   alias_attribute :created_at, :createdAt
   alias_attribute :updated_at, :updatedAt
 

@@ -55,6 +55,11 @@ class LiteLLMOrganizationTable extends Model
         return $this->belongsTo(LiteLLMObjectPermissionTable::class, 'object_permission_id');
     }
 
+    public function threshold_emails(): HasMany
+    {
+        return $this->hasMany(LiteLLMOrganizationBudgetEmail::class, 'organization_id');
+    }
+
     public function teams(): HasMany
     {
         return $this->hasMany(LiteLLMTeamTable::class, 'organization_id');

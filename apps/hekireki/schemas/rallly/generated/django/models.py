@@ -156,6 +156,15 @@ class ScheduledEventInviteStatus(models.TextChoices):
     tentative = "tentative"
 
 
+class CalendarEntryStatus(models.TextChoices):
+    pending = "pending"
+    created = "created"
+    failed = "failed"
+    removing = "removing"
+    removed = "removed"
+    remove_failed = "remove_failed"
+
+
 class CredentialType(models.TextChoices):
     OAUTH = "OAUTH"
 
@@ -192,6 +201,14 @@ class PollKind(models.TextChoices):
 class PollClosedReason(models.TextChoices):
     auto = "auto"
     manual = "manual"
+
+
+class ResultsVisibility(models.TextChoices):
+    """When participants can see how many votes each option has."""
+
+    always = "always"
+    afterResponse = "afterResponse"
+    never = "never"
 
 
 class VoteType(models.TextChoices):
@@ -262,6 +279,7 @@ class Subscription(models.Model):
     api_addon_tier = models.TextField(null=True)
     api_poll_retained_tier = models.TextField(null=True)
     api_poll_retained_until = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    synced_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
 
     class Meta:
         db_table = "subscriptions"
@@ -314,7 +332,7 @@ class Contact(models.Model):
     email = NativeTextField(db_column_type="citext")
     name = models.TextField()
     source = models.TextField()
-    """How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations"""
+    """How the contact came to exist (`manual`, `import`, `response`); typed by the feature, not a DB enum, so the vocabulary grows without migrations"""
     created_by = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="created_contacts", null=True, db_index=False)
     """The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them"""
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
@@ -449,6 +467,8 @@ class ScheduledEvent(models.Model):
     sequence = models.IntegerField(default=0, db_default=0)
     uid = models.TextField(unique=True)
     hide_attendees = models.BooleanField(default=False, db_default=False)
+    registration_open = models.BooleanField(default=False, db_default=False)
+    """Whether anyone with the link can register. Closed unless a host opens it, so an event made by finalizing a poll never opens to strangers"""
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -458,6 +478,46 @@ class ScheduledEvent(models.Model):
             models.Index(fields=["user"]),
             models.Index(fields=["event_type"]),
             models.Index(fields=["space", "status", "start"]),
+        ]
+
+
+class CalendarEntry(models.Model):
+    """The copy of an event in its host's own calendar. The calendar provider
+    invites the guests from it.
+    """
+
+    id = models.TextField(primary_key=True, default=cuid_str)
+    scheduled_event = models.OneToOneField("ScheduledEvent", on_delete=models.CASCADE, related_name="calendar_entry")
+    user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="calendar_entries", db_index=False)
+    """Whose calendar it is in: the poll owner at booking, not whoever booked"""
+    provider = models.TextField()
+    provider_account_id = models.TextField()
+    """The account rather than the connection, so an account that is disconnected and connected again can still remove the event"""
+    provider_calendar_id = models.TextField()
+    provider_event_id = models.TextField()
+    """Chosen by Rallly before the request, so a repeated create cannot make a second event"""
+    time_zone = models.TextField(null=True)
+    """Anchors a floating time, fixed at booking so the event matches the meeting"""
+    url = models.TextField(null=True)
+    """Where the host opens it. Set once the provider confirmed the event"""
+    status = models.TextField(choices=CalendarEntryStatus.choices, default=CalendarEntryStatus.pending, db_default=CalendarEntryStatus.pending)
+    failure_reason = models.TextField(null=True)
+    """Why it could not be created. Set means the guests got Rallly's invites"""
+    notify_guests = models.BooleanField(default=True, db_default=True)
+    """Whether the provider tells the guests when the event is removed"""
+    attempts = models.IntegerField(default=0, db_default=0)
+    """Tries at removing it"""
+    next_attempt_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    claimed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "calendar_entries"
+        indexes = [
+            models.Index(fields=["user"]),
+            models.Index(fields=["status", "next_attempt_at"]),
         ]
 
 
@@ -479,12 +539,16 @@ class RescheduledEventDate(models.Model):
 class ScheduledEventInvite(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     uid = models.TextField(unique=True)
+    token = models.TextField(unique=True)
+    """Per registration link: grants access to this registration without a session. App minted at creation, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet), never a DB default so a code path that forgets to mint is caught. Rows that predate minting were backfilled with gen_random_uuid() hex"""
     scheduled_event = models.ForeignKey("ScheduledEvent", on_delete=models.CASCADE, related_name="invites", db_index=False)
     invitee_name = models.TextField()
     invitee_email = NativeTextField(db_column_type="citext")
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="scheduled_event_invites", db_column="invitee_id", null=True, db_index=False)
     invitee_time_zone = models.TextField(null=True)
     invitee_locale = models.TextField(null=True)
+    on_guest_list = models.BooleanField(default=False, db_default=False)
+    """The host chose to invite this person when booking. An event has an invite for every participant with an email, including those the host left out, so only these may be named to other guests or added to a calendar event"""
     status = models.TextField(choices=ScheduledEventInviteStatus.choices, default=ScheduledEventInviteStatus.pending, db_default=ScheduledEventInviteStatus.pending)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
@@ -685,6 +749,10 @@ class Poll(models.Model):
     themselves.
     """
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="polls", null=True, db_index=False)
+    recovery_email = models.TextField(null=True)
+    """Unverified address a guest gave when creating the poll. Whoever logs in
+    with it can add the poll to their account; never shown or emailed.
+    """
     time_zone = models.TextField(null=True)
     """Zone the times were entered in. Null for date polls and legacy floating polls."""
     display_time_zone = models.TextField(null=True)
@@ -702,6 +770,11 @@ class Poll(models.Model):
     scheduled_event = models.ForeignKey("ScheduledEvent", on_delete=models.SET_NULL, related_name="polls", null=True, db_index=False)
     hide_participants = models.BooleanField(default=False, db_default=False)
     hide_scores = models.BooleanField(default=False, db_default=False)
+    """Superseded by resultsVisibility and written alongside it until the code
+    that reads only this column is gone. Always true unless results are
+    always visible, so read the pair through getResultsVisibility.
+    """
+    results_visibility = models.TextField(choices=ResultsVisibility.choices, default=ResultsVisibility.always, db_default=ResultsVisibility.always)
     disable_comments = models.BooleanField(default=True, db_default=True)
     require_participant_email = models.BooleanField(default=False, db_default=False)
     allow_tentative_votes = models.BooleanField(default=True, db_default=True)

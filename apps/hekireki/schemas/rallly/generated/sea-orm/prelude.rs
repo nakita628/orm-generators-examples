@@ -1,5 +1,6 @@
 pub use super::account::Entity as Account;
 pub use super::calendar_connection::Entity as CalendarConnection;
+pub use super::calendar_entry::Entity as CalendarEntry;
 pub use super::comment::Entity as Comment;
 pub use super::conferencing_connection::Entity as ConferencingConnection;
 pub use super::contact::Entity as Contact;

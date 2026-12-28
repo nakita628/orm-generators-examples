@@ -17,4 +17,6 @@ class MixpanelIntegrationEntity(
     var createdAt by MixpanelIntegrationTable.createdAt
     var exportSource by MixpanelIntegrationTable.exportSource
     var backfill by MixpanelIntegrationTable.backfill
+    var lastError by MixpanelIntegrationTable.lastError
+    var lastErrorAt by MixpanelIntegrationTable.lastErrorAt
 }

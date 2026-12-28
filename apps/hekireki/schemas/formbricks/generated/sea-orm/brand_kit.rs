@@ -50,6 +50,10 @@ pub struct Model {
     /// Where link surveys show the logo (ENG-7668). Upgraded kits keep today's position, top left.
     #[sea_orm(column_name = "logoPlacement", default_value = "topLeft")]
     pub logo_placement: BrandKitLogoPlacement,
+    /// The kit's email style (ADR 0099), as `ZBrandKitEmailStyle` in apps/web: only the fields an owner set
+    /// (logo, six colors, footer HTML). null or an absent field = follow the kit's survey style.
+    #[sea_orm(column_type = "JsonBinary")]
+    pub email: Option<Json>,
     /// All workspaces, or only the workspaces in `workspaces` (the `McpGrant` pattern).
     #[sea_orm(default_value = "all")]
     pub availability: BrandKitAvailability,
@@ -70,6 +74,8 @@ pub enum Relation {
     Workspaces,
     #[sea_orm(has_many = "super::survey::Entity")]
     Surveys,
+    #[sea_orm(has_many = "super::creative::Entity")]
+    Creatives,
     #[sea_orm(has_many = "super::workspace::Entity")]
     DefaultForWorkspaces,
     #[sea_orm(has_many = "super::brand_kit_retained_file::Entity")]
@@ -97,6 +103,12 @@ impl Related<super::brand_kit_workspace::Entity> for Entity {
 impl Related<super::survey::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Surveys.def()
+    }
+}
+
+impl Related<super::creative::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Creatives.def()
     }
 }
 

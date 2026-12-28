@@ -21,8 +21,14 @@ pub struct Model {
     pub r#type: String,
     #[sea_orm(column_type = "JsonBinary")]
     pub config: Json,
+    /// The engine this version snapshots (ADR-234); null for versions written before it.
+    #[sea_orm(column_type = "JsonBinary")]
+    pub engine: Option<Json>,
     #[sea_orm(column_name = "workflowId", column_type = "Text")]
     pub workflow_id: Option<String>,
+    /// The workflow version this version runs; null runs the published one.
+    #[sea_orm(column_name = "workflowVersionId", column_type = "Text")]
+    pub workflow_version_id: Option<String>,
     #[sea_orm(column_name = "commitMessage", column_type = "Text")]
     pub commit_message: Option<String>,
     #[sea_orm(column_name = "authorId", column_type = "Text")]

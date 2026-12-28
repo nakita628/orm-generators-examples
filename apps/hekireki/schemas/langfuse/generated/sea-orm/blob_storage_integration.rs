@@ -1,6 +1,7 @@
 use super::analytics_integration_export_source::AnalyticsIntegrationExportSource;
 use super::blob_storage_export_mode::BlobStorageExportMode;
 use super::blob_storage_integration_file_type::BlobStorageIntegrationFileType;
+use super::blob_storage_integration_scope::BlobStorageIntegrationScope;
 use super::blob_storage_integration_type::BlobStorageIntegrationType;
 use super::storage_integration_auth_type::StorageIntegrationAuthType;
 use chrono::SubsecRound;
@@ -12,8 +13,19 @@ use serde::{Deserialize, Serialize};
 #[sea_orm(table_name = "blob_storage_integrations")]
 pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
+    #[sea_orm(
+        column_type = "Text",
+        default_expr = "Expr::cust(\"(gen_random_uuid())::text\")"
+    )]
+    pub id: String,
+    #[sea_orm(default_value = "PROJECT")]
+    pub scope: BlobStorageIntegrationScope,
+    #[sea_orm(unique)]
     #[sea_orm(column_type = "Text")]
-    pub project_id: String,
+    pub project_id: Option<String>,
+    #[sea_orm(unique)]
+    #[sea_orm(column_type = "Text")]
+    pub org_id: Option<String>,
     pub r#type: BlobStorageIntegrationType,
     #[sea_orm(column_type = "Text")]
     pub bucket_name: String,
@@ -47,8 +59,7 @@ pub struct Model {
     pub export_mode: BlobStorageExportMode,
     #[sea_orm(column_type = "custom(\"timestamp(3)\")")]
     pub export_start_date: Option<DateTime>,
-    #[sea_orm(default_value = "TRACES_OBSERVATIONS")]
-    pub export_source: AnalyticsIntegrationExportSource,
+    pub export_source: Option<AnalyticsIntegrationExportSource>,
     #[sea_orm(column_type = "Array(RcOrArc::new(ColumnType::Text))")]
     pub export_field_groups: Vec<String>,
     #[sea_orm(default_value = true)]
@@ -88,11 +99,26 @@ pub enum Relation {
         fk_name = "blob_storage_integrations_project_id_fkey"
     )]
     Project,
+    #[sea_orm(
+        belongs_to = "super::organization::Entity",
+        from = "Column::OrgId",
+        to = "super::organization::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Cascade",
+        fk_name = "blob_storage_integrations_org_id_fkey"
+    )]
+    Org,
 }
 
 impl Related<super::project::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Project.def()
+    }
+}
+
+impl Related<super::organization::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Org.def()
     }
 }
 

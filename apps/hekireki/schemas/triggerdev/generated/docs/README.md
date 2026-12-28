@@ -118,7 +118,7 @@ CREATE TYPE "TrustedDeployScope" AS ENUM ('ANY', 'BRANCH', 'TAG', 'ENVIRONMENT')
 
 CREATE TYPE "ImpersonationAuditLogAction" AS ENUM ('START', 'STOP');
 
-CREATE TYPE "SupportAccessMode" AS ENUM ('ALLOW', 'REQUIRES_REQUEST');
+CREATE TYPE "SupportAccessMode" AS ENUM ('ALLOW', 'REQUIRES_REQUEST', 'DISALLOW');
 
 CREATE TYPE "SupportAccessRequestStatus" AS ENUM ('PENDING', 'APPROVED', 'CANCELLED');
 
@@ -133,6 +133,10 @@ CREATE TYPE "PlatformNotificationScope" AS ENUM ('USER', 'PROJECT', 'ORGANIZATIO
 CREATE TYPE "ErrorGroupStatus" AS ENUM ('UNRESOLVED', 'RESOLVED', 'IGNORED');
 
 CREATE TYPE "DataStoreKind" AS ENUM ('CLICKHOUSE');
+
+CREATE TYPE "RunQueuePlacementState" AS ENUM ('PLACING', 'STABLE', 'MOVING', 'RETIRED');
+
+CREATE TYPE "RunQueuePlacementReason" AS ENUM ('ENV_PIN', 'ORG_PIN', 'REBALANCE', 'DEFAULT_RULE');
 
 CREATE TABLE "User" (
     "id" TEXT NOT NULL,
@@ -383,9 +387,11 @@ CREATE TABLE "OrgMemberInvite" (
 CREATE TABLE "RuntimeEnvironment" (
     "id" TEXT NOT NULL,
     "slug" TEXT NOT NULL,
-    "apiKey" TEXT NOT NULL,
+    "apiKey" TEXT,
     "rootApiKeyHiddenAt" TIMESTAMP(3),
     "rootKeyInjectionDisabledAt" TIMESTAMP(3),
+    "publicJwtVerificationKey" JSONB,
+    "serverSigningSecrets" JSONB,
     "pkApiKey" TEXT NOT NULL,
     "type" "RuntimeEnvironmentType" NOT NULL DEFAULT 'DEVELOPMENT',
     "isBranchableEnvironment" BOOLEAN NOT NULL DEFAULT false,
@@ -996,6 +1002,7 @@ CREATE TABLE "TaskRunCheckpoint" (
 CREATE TABLE "Waitpoint" (
     "id" TEXT NOT NULL,
     "friendlyId" TEXT NOT NULL,
+    "ownerRunId" TEXT,
     "type" "WaitpointType" NOT NULL,
     "status" "WaitpointStatus" NOT NULL DEFAULT 'PENDING',
     "completedAt" TIMESTAMP(3),
@@ -1331,6 +1338,8 @@ CREATE TABLE "EnvironmentVariableValue" (
     "isSecret" BOOLEAN NOT NULL DEFAULT false,
     "isProxyOnly" BOOLEAN NOT NULL DEFAULT false,
     "proxyConfig" JSONB,
+    "availableInRuns" BOOLEAN NOT NULL DEFAULT true,
+    "availableInBuilds" BOOLEAN NOT NULL DEFAULT true,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "version" INTEGER NOT NULL DEFAULT 1,
@@ -1404,6 +1413,7 @@ CREATE TABLE "WorkerDeployment" (
     "externalBuildData" JSONB,
     "buildServerMetadata" JSONB,
     "buildEnvVars" JSONB,
+    "syncSkippedEnvVars" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "status" "WorkerDeploymentStatus" NOT NULL DEFAULT 'PENDING',
     "type" "WorkerDeploymentType" NOT NULL DEFAULT 'V1',
     "projectId" TEXT NOT NULL,
@@ -1986,6 +1996,19 @@ CREATE TABLE "OrganizationDataStore" (
     CONSTRAINT "OrganizationDataStore_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE "RunQueuePlacement" (
+    "environmentId" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "partition" INTEGER NOT NULL,
+    "epoch" INTEGER NOT NULL DEFAULT 1,
+    "state" "RunQueuePlacementState" NOT NULL,
+    "reason" "RunQueuePlacementReason" NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "RunQueuePlacement_pkey" PRIMARY KEY ("environmentId")
+);
+
 CREATE TABLE "_BackgroundWorkerToBackgroundWorkerFile" (
     "A" TEXT NOT NULL,
     "B" TEXT NOT NULL,
@@ -2508,6 +2531,8 @@ CREATE UNIQUE INDEX "OrganizationDataStore_key_key" ON "OrganizationDataStore"("
 
 CREATE INDEX "OrganizationDataStore_kind_idx" ON "OrganizationDataStore"("kind");
 
+CREATE INDEX "RunQueuePlacement_updatedAt_idx" ON "RunQueuePlacement"("updatedAt");
+
 CREATE INDEX "_BackgroundWorkerToBackgroundWorkerFile_B_index" ON "_BackgroundWorkerToBackgroundWorkerFile"("B");
 
 CREATE INDEX "_BackgroundWorkerToTaskQueue_B_index" ON "_BackgroundWorkerToTaskQueue"("B");
@@ -2907,106 +2932,107 @@ ALTER TABLE "_completedWaitpoints" ADD CONSTRAINT "_completedWaitpoints_B_fkey" 
 
 ## Contents
 
-| Model                                                                     | Table                             | Description                                                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [User](#model-User)                                                       | `User`                            |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [MfaBackupCode](#model-MfaBackupCode)                                     | `MfaBackupCode`                   |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [InvitationCode](#model-InvitationCode)                                   | `InvitationCode`                  |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [AuthorizationCode](#model-AuthorizationCode)                             | `AuthorizationCode`               | Used to generate PersonalAccessTokens, they're one-time use                                                                                                                                                                                                                                                                                                                                  |
-| [PersonalAccessToken](#model-PersonalAccessToken)                         | `PersonalAccessToken`             |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [OAuthClient](#model-OAuthClient)                                         | `OAuthClient`                     |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [OAuthRefreshToken](#model-OAuthRefreshToken)                             | `OAuthRefreshToken`               |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [OrganizationAccessToken](#model-OrganizationAccessToken)                 | `OrganizationAccessToken`         |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [Organization](#model-Organization)                                       | `Organization`                    |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [McpToolPolicy](#model-McpToolPolicy)                                     | `McpToolPolicy`                   | Per-organization choice of whether a remote MCP write tool asks for confirmation. No row means ASK.                                                                                                                                                                                                                                                                                          |
-| [McpOrganizationPolicy](#model-McpOrganizationPolicy)                     | `McpOrganizationPolicy`           | Per-organization switches for remote MCP access. No row means everything is allowed.                                                                                                                                                                                                                                                                                                         |
-| [McpClientBlock](#model-McpClientBlock)                                   | `McpClientBlock`                  | An OAuth client blocked from an organization's MCP access, for one member or for everyone. scopeKey is the userId for CONNECTION and "*" for ORGANIZATION_CLIENT (a CHECK enforces it).                                                                                                                                                                                                      |
-| [OrgMember](#model-OrgMember)                                             | `OrgMember`                       |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [OrgMemberInvite](#model-OrgMemberInvite)                                 | `OrgMemberInvite`                 |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [RuntimeEnvironment](#model-RuntimeEnvironment)                           | `RuntimeEnvironment`              |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [ApiKey](#model-ApiKey)                                                   | `api_keys`                        |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [RevokedApiKey](#model-RevokedApiKey)                                     | `RevokedApiKey`                   | Records of previously-valid API keys that are still accepted for authentication during a grace window after rotation. Extend or end the grace period by updating `expiresAt`.                                                                                                                                                                                                                |
-| [Project](#model-Project)                                                 | `Project`                         |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [EnvironmentEncryptionPolicy](#model-EnvironmentEncryptionPolicy)         | `EnvironmentEncryptionPolicy`     |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [EnvironmentEncryptionKey](#model-EnvironmentEncryptionKey)               | `EnvironmentEncryptionKey`        |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [SecretReference](#model-SecretReference)                                 | `SecretReference`                 |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [SecretStore](#model-SecretStore)                                         | `SecretStore`                     |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [OidcSigningKey](#model-OidcSigningKey)                                   | `OidcSigningKey`                  |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [DataMigration](#model-DataMigration)                                     | `DataMigration`                   |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [BackgroundWorker](#model-BackgroundWorker)                               | `BackgroundWorker`                |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [BackgroundWorkerFile](#model-BackgroundWorkerFile)                       | `BackgroundWorkerFile`            |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [Prompt](#model-Prompt)                                                   | `prompts`                         |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [PromptVersion](#model-PromptVersion)                                     | `prompt_versions`                 |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [BackgroundWorkerTask](#model-BackgroundWorkerTask)                       | `BackgroundWorkerTask`            |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [WebhookEndpoint](#model-WebhookEndpoint)                                 | `WebhookEndpoint`                 |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [WebhookDelivery](#model-WebhookDelivery)                                 | `WebhookDelivery`                 |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [Alert](#model-Alert)                                                     | `Alert`                           |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [AlertEvent](#model-AlertEvent)                                           | `AlertEvent`                      | RANGE-partitioned by month on `at` (see migration).                                                                                                                                                                                                                                                                                                                                          |
-| [AlertOccurrenceSeen](#model-AlertOccurrenceSeen)                         | `AlertOccurrenceSeen`             |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [AlertDelivery](#model-AlertDelivery)                                     | `AlertDelivery`                   | RANGE-partitioned by month on `eventAt` (see migration).                                                                                                                                                                                                                                                                                                                                     |
-| [PlaygroundConversation](#model-PlaygroundConversation)                   | `PlaygroundConversation`          |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [Session](#model-Session)                                                 | `Session`                         | Durable, typed, bidirectional I/O primitive. Owns two S2 streams (.out / .in). The row is essentially static — no status, no counters, no pointers. No foreign keys: project/runtimeEnvironment/organization ids are plain scalar columns (matches TaskRun pattern). List-style queries are served from ClickHouse, not Postgres, so only point-lookup indexes live here.                    |
-| [SessionRun](#model-SessionRun)                                           | `SessionRun`                      | Historical record of every run a Session has owned. Append-only — rows are inserted on each `ensureRunForSession` claim, never updated. Lets us reconstruct the run timeline of a chat for debugging / dashboard surfaces. The relation cascades on Session delete (tied to the session lifecycle) but `runId` is a plain string column with no FK to TaskRun so run pruning is independent. |
-| [TaskRun](#model-TaskRun)                                                 | `TaskRun`                         |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [TaskRunTemplate](#model-TaskRunTemplate)                                 | `TaskRunTemplate`                 |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [TaskRunExecutionSnapshot](#model-TaskRunExecutionSnapshot)               | `TaskRunExecutionSnapshot`        | Used by the RunEngine during TaskRun execution It has the required information to transactionally progress a run through states, and prevent side effects like heartbeats failing a run that has progressed. It is optimised for performance and is designed to be cleared at some point, so there are no cascading relationships to other models.                                           |
-| [TaskRunCheckpoint](#model-TaskRunCheckpoint)                             | `TaskRunCheckpoint`               |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [Waitpoint](#model-Waitpoint)                                             | `Waitpoint`                       | A Waitpoint blocks a run from continuing until it's completed If there's a waitpoint blocking a run, it shouldn't be in the queue                                                                                                                                                                                                                                                            |
-| [TaskRunWaitpoint](#model-TaskRunWaitpoint)                               | `TaskRunWaitpoint`                |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [WaitpointTag](#model-WaitpointTag)                                       | `WaitpointTag`                    |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [FeatureFlag](#model-FeatureFlag)                                         | `FeatureFlag`                     |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [WorkerInstance](#model-WorkerInstance)                                   | `WorkerInstance`                  |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [WorkerInstanceGroup](#model-WorkerInstanceGroup)                         | `WorkerInstanceGroup`             |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [WorkerGroupToken](#model-WorkerGroupToken)                               | `WorkerGroupToken`                |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [TaskRunTag](#model-TaskRunTag)                                           | `TaskRunTag`                      |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [TaskRunDependency](#model-TaskRunDependency)                             | `TaskRunDependency`               | This is used for triggerAndWait and batchTriggerAndWait. The taskRun is the child task, it points at a parent attempt or a batch                                                                                                                                                                                                                                                             |
-| [TaskRunCounter](#model-TaskRunCounter)                                   | `TaskRunCounter`                  | deprecated, we hadn't included the project id in the unique constraint                                                                                                                                                                                                                                                                                                                       |
-| [TaskRunNumberCounter](#model-TaskRunNumberCounter)                       | `TaskRunNumberCounter`            | Used for the TaskRun number (e.g. #1,421)                                                                                                                                                                                                                                                                                                                                                    |
-| [TaskRunAttempt](#model-TaskRunAttempt)                                   | `TaskRunAttempt`                  | This is not used from engine v2+, attempts use the TaskRunExecutionSnapshot and TaskRun                                                                                                                                                                                                                                                                                                      |
-| [TaskEvent](#model-TaskEvent)                                             | `TaskEvent`                       | This is the unified otel span/log model that will eventually be replaced by clickhouse                                                                                                                                                                                                                                                                                                       |
-| [TaskQueue](#model-TaskQueue)                                             | `TaskQueue`                       |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [BatchTaskRun](#model-BatchTaskRun)                                       | `BatchTaskRun`                    |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [BatchTaskRunItem](#model-BatchTaskRunItem)                               | `BatchTaskRunItem`                | Used in engine V1 only                                                                                                                                                                                                                                                                                                                                                                       |
-| [BatchTaskRunError](#model-BatchTaskRunError)                             | `BatchTaskRunError`               | Track individual run creation failures in batch processing (Run Engine v2)                                                                                                                                                                                                                                                                                                                   |
-| [EnvironmentVariable](#model-EnvironmentVariable)                         | `EnvironmentVariable`             |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [EnvironmentVariableValue](#model-EnvironmentVariableValue)               | `EnvironmentVariableValue`        |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [EnvironmentVariableIgnore](#model-EnvironmentVariableIgnore)             | `EnvironmentVariableIgnore`       | A reason the environment variables "Needs attention" page shows a key in one environment, which the project's team chose to ignore. An ignored EMPTY goes when the value is next saved.                                                                                                                                                                                                      |
-| [Checkpoint](#model-Checkpoint)                                           | `Checkpoint`                      |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [CheckpointRestoreEvent](#model-CheckpointRestoreEvent)                   | `CheckpointRestoreEvent`          |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [WorkerDeployment](#model-WorkerDeployment)                               | `WorkerDeployment`                |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [WorkerDeploymentMachine](#model-WorkerDeploymentMachine)                 | `WorkerDeploymentMachine`         | A named machine's image built by a deployment, and its microVM template                                                                                                                                                                                                                                                                                                                      |
-| [WorkerDeploymentPromotion](#model-WorkerDeploymentPromotion)             | `WorkerDeploymentPromotion`       |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [TaskSchedule](#model-TaskSchedule)                                       | `TaskSchedule`                    | Schedules can be attached to tasks to trigger them on a schedule                                                                                                                                                                                                                                                                                                                             |
-| [TaskScheduleInstance](#model-TaskScheduleInstance)                       | `TaskScheduleInstance`            | An instance links a schedule with an environment                                                                                                                                                                                                                                                                                                                                             |
-| [SkewProtectionThresholdChange](#model-SkewProtectionThresholdChange)     | `SkewProtectionThresholdChange`   | One row per change to a skew protection threshold (the environment's, or one task's): set, moved or cleared. Written in the same transaction as the change. Read by the Deployments History popover.                                                                                                                                                                                         |
-| [RuntimeEnvironmentSession](#model-RuntimeEnvironmentSession)             | `RuntimeEnvironmentSession`       |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [ProjectAlertChannel](#model-ProjectAlertChannel)                         | `ProjectAlertChannel`             |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [ProjectAlert](#model-ProjectAlert)                                       | `ProjectAlert`                    |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [ProjectAlertStorage](#model-ProjectAlertStorage)                         | `ProjectAlertStorage`             |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [OrganizationIntegration](#model-OrganizationIntegration)                 | `OrganizationIntegration`         |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [OrganizationProjectIntegration](#model-OrganizationProjectIntegration)   | `OrganizationProjectIntegration`  |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [BulkActionGroup](#model-BulkActionGroup)                                 | `BulkActionGroup`                 | Bulk actions, like canceling and replaying runs                                                                                                                                                                                                                                                                                                                                              |
-| [BulkActionItem](#model-BulkActionItem)                                   | `BulkActionItem`                  |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [RealtimeStreamChunk](#model-RealtimeStreamChunk)                         | `RealtimeStreamChunk`             |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [TaskEventPartitioned](#model-TaskEventPartitioned)                       | `TaskEventPartitioned`            | This is the unified otel span/log model that will eventually be replaced by clickhouse                                                                                                                                                                                                                                                                                                       |
-| [GithubAppInstallation](#model-GithubAppInstallation)                     | `GithubAppInstallation`           |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [GithubRepository](#model-GithubRepository)                               | `GithubRepository`                |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [TrustedDeployRepository](#model-TrustedDeployRepository)                 | `TrustedDeployRepository`         |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [TrustedDeployEnvironment](#model-TrustedDeployEnvironment)               | `TrustedDeployEnvironment`        |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [ConnectedGithubRepository](#model-ConnectedGithubRepository)             | `ConnectedGithubRepository`       |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [ImpersonationAuditLog](#model-ImpersonationAuditLog)                     | `ImpersonationAuditLog`           |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [SupportAccessRequest](#model-SupportAccessRequest)                       | `SupportAccessRequest`            |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [CustomerQuery](#model-CustomerQuery)                                     | `CustomerQuery`                   |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [IntegrationDeployment](#model-IntegrationDeployment)                     | `IntegrationDeployment`           |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [MetricsDashboard](#model-MetricsDashboard)                               | `MetricsDashboard`                | A user-defined metrics dashboard                                                                                                                                                                                                                                                                                                                                                             |
-| [LlmModel](#model-LlmModel)                                               | `llm_models`                      | A known LLM model or model pattern for cost tracking                                                                                                                                                                                                                                                                                                                                         |
-| [LlmPricingTier](#model-LlmPricingTier)                                   | `llm_pricing_tiers`               | A pricing tier for a model (supports volume-based or conditional pricing)                                                                                                                                                                                                                                                                                                                    |
-| [LlmPrice](#model-LlmPrice)                                               | `llm_prices`                      | A price point for a usage type within a pricing tier                                                                                                                                                                                                                                                                                                                                         |
-| [PlatformNotification](#model-PlatformNotification)                       | `PlatformNotification`            | Admin-created notification definitions                                                                                                                                                                                                                                                                                                                                                       |
-| [PlatformNotificationInteraction](#model-PlatformNotificationInteraction) | `PlatformNotificationInteraction` | Per-user tracking of notification views and dismissals                                                                                                                                                                                                                                                                                                                                       |
-| [ErrorGroupState](#model-ErrorGroupState)                                 | `ErrorGroupState`                 | * * Error group state is used to track when a user has interacted with an error (ignored/resolved) * The actual error data is in ClickHouse.                                                                                                                                                                                                                                                 |
-| [TaskIdentifier](#model-TaskIdentifier)                                   | `TaskIdentifier`                  |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [OrganizationDataStore](#model-OrganizationDataStore)                     | `OrganizationDataStore`           | Defines org-scoped data store overrides (e.g. dedicated ClickHouse for HIPAA orgs). Multiple organizations can share a single data store row via organizationIds.                                                                                                                                                                                                                            |
+| Model                                                                     | Table                             | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [User](#model-User)                                                       | `User`                            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [MfaBackupCode](#model-MfaBackupCode)                                     | `MfaBackupCode`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [InvitationCode](#model-InvitationCode)                                   | `InvitationCode`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [AuthorizationCode](#model-AuthorizationCode)                             | `AuthorizationCode`               | Used to generate PersonalAccessTokens, they're one-time use                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| [PersonalAccessToken](#model-PersonalAccessToken)                         | `PersonalAccessToken`             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [OAuthClient](#model-OAuthClient)                                         | `OAuthClient`                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [OAuthRefreshToken](#model-OAuthRefreshToken)                             | `OAuthRefreshToken`               |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [OrganizationAccessToken](#model-OrganizationAccessToken)                 | `OrganizationAccessToken`         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [Organization](#model-Organization)                                       | `Organization`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [McpToolPolicy](#model-McpToolPolicy)                                     | `McpToolPolicy`                   | Per-organization choice of whether a remote MCP write tool asks for confirmation. No row means ASK.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| [McpOrganizationPolicy](#model-McpOrganizationPolicy)                     | `McpOrganizationPolicy`           | Per-organization switches for remote MCP access. No row means everything is allowed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| [McpClientBlock](#model-McpClientBlock)                                   | `McpClientBlock`                  | An OAuth client blocked from an organization's MCP access, for one member or for everyone. scopeKey is the userId for CONNECTION and "*" for ORGANIZATION_CLIENT (a CHECK enforces it).                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [OrgMember](#model-OrgMember)                                             | `OrgMember`                       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [OrgMemberInvite](#model-OrgMemberInvite)                                 | `OrgMemberInvite`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [RuntimeEnvironment](#model-RuntimeEnvironment)                           | `RuntimeEnvironment`              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [ApiKey](#model-ApiKey)                                                   | `api_keys`                        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [RevokedApiKey](#model-RevokedApiKey)                                     | `RevokedApiKey`                   | Records of previously-valid API keys that are still accepted for authentication during a grace window after rotation. Extend or end the grace period by updating `expiresAt`.                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [Project](#model-Project)                                                 | `Project`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [EnvironmentEncryptionPolicy](#model-EnvironmentEncryptionPolicy)         | `EnvironmentEncryptionPolicy`     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [EnvironmentEncryptionKey](#model-EnvironmentEncryptionKey)               | `EnvironmentEncryptionKey`        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [SecretReference](#model-SecretReference)                                 | `SecretReference`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [SecretStore](#model-SecretStore)                                         | `SecretStore`                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [OidcSigningKey](#model-OidcSigningKey)                                   | `OidcSigningKey`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [DataMigration](#model-DataMigration)                                     | `DataMigration`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [BackgroundWorker](#model-BackgroundWorker)                               | `BackgroundWorker`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [BackgroundWorkerFile](#model-BackgroundWorkerFile)                       | `BackgroundWorkerFile`            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [Prompt](#model-Prompt)                                                   | `prompts`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [PromptVersion](#model-PromptVersion)                                     | `prompt_versions`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [BackgroundWorkerTask](#model-BackgroundWorkerTask)                       | `BackgroundWorkerTask`            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [WebhookEndpoint](#model-WebhookEndpoint)                                 | `WebhookEndpoint`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [WebhookDelivery](#model-WebhookDelivery)                                 | `WebhookDelivery`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [Alert](#model-Alert)                                                     | `Alert`                           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [AlertEvent](#model-AlertEvent)                                           | `AlertEvent`                      | RANGE-partitioned by month on `at` (see migration).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| [AlertOccurrenceSeen](#model-AlertOccurrenceSeen)                         | `AlertOccurrenceSeen`             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [AlertDelivery](#model-AlertDelivery)                                     | `AlertDelivery`                   | RANGE-partitioned by month on `eventAt` (see migration).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| [PlaygroundConversation](#model-PlaygroundConversation)                   | `PlaygroundConversation`          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [Session](#model-Session)                                                 | `Session`                         | Durable, typed, bidirectional I/O primitive. Owns two S2 streams (.out / .in). The row is essentially static — no status, no counters, no pointers. No foreign keys: project/runtimeEnvironment/organization ids are plain scalar columns (matches TaskRun pattern). List-style queries are served from ClickHouse, not Postgres, so only point-lookup indexes live here.                                                                                                                                                                                                                               |
+| [SessionRun](#model-SessionRun)                                           | `SessionRun`                      | Historical record of every run a Session has owned. Append-only — rows are inserted on each `ensureRunForSession` claim, never updated. Lets us reconstruct the run timeline of a chat for debugging / dashboard surfaces. The relation cascades on Session delete (tied to the session lifecycle) but `runId` is a plain string column with no FK to TaskRun so run pruning is independent.                                                                                                                                                                                                            |
+| [TaskRun](#model-TaskRun)                                                 | `TaskRun`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [TaskRunTemplate](#model-TaskRunTemplate)                                 | `TaskRunTemplate`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [TaskRunExecutionSnapshot](#model-TaskRunExecutionSnapshot)               | `TaskRunExecutionSnapshot`        | Used by the RunEngine during TaskRun execution It has the required information to transactionally progress a run through states, and prevent side effects like heartbeats failing a run that has progressed. It is optimised for performance and is designed to be cleared at some point, so there are no cascading relationships to other models.                                                                                                                                                                                                                                                      |
+| [TaskRunCheckpoint](#model-TaskRunCheckpoint)                             | `TaskRunCheckpoint`               |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [Waitpoint](#model-Waitpoint)                                             | `Waitpoint`                       | A Waitpoint blocks a run from continuing until it's completed If there's a waitpoint blocking a run, it shouldn't be in the queue                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| [TaskRunWaitpoint](#model-TaskRunWaitpoint)                               | `TaskRunWaitpoint`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [WaitpointTag](#model-WaitpointTag)                                       | `WaitpointTag`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [FeatureFlag](#model-FeatureFlag)                                         | `FeatureFlag`                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [WorkerInstance](#model-WorkerInstance)                                   | `WorkerInstance`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [WorkerInstanceGroup](#model-WorkerInstanceGroup)                         | `WorkerInstanceGroup`             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [WorkerGroupToken](#model-WorkerGroupToken)                               | `WorkerGroupToken`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [TaskRunTag](#model-TaskRunTag)                                           | `TaskRunTag`                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [TaskRunDependency](#model-TaskRunDependency)                             | `TaskRunDependency`               | This is used for triggerAndWait and batchTriggerAndWait. The taskRun is the child task, it points at a parent attempt or a batch                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| [TaskRunCounter](#model-TaskRunCounter)                                   | `TaskRunCounter`                  | deprecated, we hadn't included the project id in the unique constraint                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| [TaskRunNumberCounter](#model-TaskRunNumberCounter)                       | `TaskRunNumberCounter`            | Used for the TaskRun number (e.g. #1,421)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| [TaskRunAttempt](#model-TaskRunAttempt)                                   | `TaskRunAttempt`                  | This is not used from engine v2+, attempts use the TaskRunExecutionSnapshot and TaskRun                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [TaskEvent](#model-TaskEvent)                                             | `TaskEvent`                       | This is the unified otel span/log model that will eventually be replaced by clickhouse                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| [TaskQueue](#model-TaskQueue)                                             | `TaskQueue`                       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [BatchTaskRun](#model-BatchTaskRun)                                       | `BatchTaskRun`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [BatchTaskRunItem](#model-BatchTaskRunItem)                               | `BatchTaskRunItem`                | Used in engine V1 only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| [BatchTaskRunError](#model-BatchTaskRunError)                             | `BatchTaskRunError`               | Track individual run creation failures in batch processing (Run Engine v2)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| [EnvironmentVariable](#model-EnvironmentVariable)                         | `EnvironmentVariable`             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [EnvironmentVariableValue](#model-EnvironmentVariableValue)               | `EnvironmentVariableValue`        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [EnvironmentVariableIgnore](#model-EnvironmentVariableIgnore)             | `EnvironmentVariableIgnore`       | A reason the environment variables "Needs attention" page shows a key in one environment, which the project's team chose to ignore. An ignored EMPTY goes when the value is next saved.                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [Checkpoint](#model-Checkpoint)                                           | `Checkpoint`                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [CheckpointRestoreEvent](#model-CheckpointRestoreEvent)                   | `CheckpointRestoreEvent`          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [WorkerDeployment](#model-WorkerDeployment)                               | `WorkerDeployment`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [WorkerDeploymentMachine](#model-WorkerDeploymentMachine)                 | `WorkerDeploymentMachine`         | A named machine's image built by a deployment, and its microVM template                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [WorkerDeploymentPromotion](#model-WorkerDeploymentPromotion)             | `WorkerDeploymentPromotion`       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [TaskSchedule](#model-TaskSchedule)                                       | `TaskSchedule`                    | Schedules can be attached to tasks to trigger them on a schedule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| [TaskScheduleInstance](#model-TaskScheduleInstance)                       | `TaskScheduleInstance`            | An instance links a schedule with an environment                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| [SkewProtectionThresholdChange](#model-SkewProtectionThresholdChange)     | `SkewProtectionThresholdChange`   | One row per change to a skew protection threshold (the environment's, or one task's): set, moved or cleared. Written in the same transaction as the change. Read by the Deployments History popover.                                                                                                                                                                                                                                                                                                                                                                                                    |
+| [RuntimeEnvironmentSession](#model-RuntimeEnvironmentSession)             | `RuntimeEnvironmentSession`       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [ProjectAlertChannel](#model-ProjectAlertChannel)                         | `ProjectAlertChannel`             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [ProjectAlert](#model-ProjectAlert)                                       | `ProjectAlert`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [ProjectAlertStorage](#model-ProjectAlertStorage)                         | `ProjectAlertStorage`             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [OrganizationIntegration](#model-OrganizationIntegration)                 | `OrganizationIntegration`         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [OrganizationProjectIntegration](#model-OrganizationProjectIntegration)   | `OrganizationProjectIntegration`  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [BulkActionGroup](#model-BulkActionGroup)                                 | `BulkActionGroup`                 | Bulk actions, like canceling and replaying runs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [BulkActionItem](#model-BulkActionItem)                                   | `BulkActionItem`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [RealtimeStreamChunk](#model-RealtimeStreamChunk)                         | `RealtimeStreamChunk`             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [TaskEventPartitioned](#model-TaskEventPartitioned)                       | `TaskEventPartitioned`            | This is the unified otel span/log model that will eventually be replaced by clickhouse                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| [GithubAppInstallation](#model-GithubAppInstallation)                     | `GithubAppInstallation`           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [GithubRepository](#model-GithubRepository)                               | `GithubRepository`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [TrustedDeployRepository](#model-TrustedDeployRepository)                 | `TrustedDeployRepository`         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [TrustedDeployEnvironment](#model-TrustedDeployEnvironment)               | `TrustedDeployEnvironment`        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [ConnectedGithubRepository](#model-ConnectedGithubRepository)             | `ConnectedGithubRepository`       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [ImpersonationAuditLog](#model-ImpersonationAuditLog)                     | `ImpersonationAuditLog`           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [SupportAccessRequest](#model-SupportAccessRequest)                       | `SupportAccessRequest`            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [CustomerQuery](#model-CustomerQuery)                                     | `CustomerQuery`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [IntegrationDeployment](#model-IntegrationDeployment)                     | `IntegrationDeployment`           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [MetricsDashboard](#model-MetricsDashboard)                               | `MetricsDashboard`                | A user-defined metrics dashboard                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| [LlmModel](#model-LlmModel)                                               | `llm_models`                      | A known LLM model or model pattern for cost tracking                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| [LlmPricingTier](#model-LlmPricingTier)                                   | `llm_pricing_tiers`               | A pricing tier for a model (supports volume-based or conditional pricing)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| [LlmPrice](#model-LlmPrice)                                               | `llm_prices`                      | A price point for a usage type within a pricing tier                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| [PlatformNotification](#model-PlatformNotification)                       | `PlatformNotification`            | Admin-created notification definitions                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| [PlatformNotificationInteraction](#model-PlatformNotificationInteraction) | `PlatformNotificationInteraction` | Per-user tracking of notification views and dismissals                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| [ErrorGroupState](#model-ErrorGroupState)                                 | `ErrorGroupState`                 | * * Error group state is used to track when a user has interacted with an error (ignored/resolved) * The actual error data is in ClickHouse.                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| [TaskIdentifier](#model-TaskIdentifier)                                   | `TaskIdentifier`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [OrganizationDataStore](#model-OrganizationDataStore)                     | `OrganizationDataStore`           | Defines org-scoped data store overrides (e.g. dedicated ClickHouse for HIPAA orgs). Multiple organizations can share a single data store row via organizationIds.                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| [RunQueuePlacement](#model-RunQueuePlacement)                             | `RunQueuePlacement`               | Run-queue partition of each environment placed away from today's node (partition 0). No row means partition 0, and so does a RETIRED row: routing ignores its `partition`. A row is created by a unique insert and changed only by compare-and-set on `epoch`. No foreign keys: the row is written before its RuntimeEnvironment row exists, so the environment is placed before its API key can reach any process. A row turns STABLE only after its RuntimeEnvironment row exists. The re-apply job completes or rolls back rows left in PLACING, including ones whose environment was never created. |
 
 | Enum                                                                     | Name in the database              | Description                                                                       |
 | ------------------------------------------------------------------------ | --------------------------------- | --------------------------------------------------------------------------------- |
@@ -3073,6 +3099,8 @@ ALTER TABLE "_completedWaitpoints" ADD CONSTRAINT "_completedWaitpoints_B_fkey" 
 | [PlatformNotificationScope](#enum-PlatformNotificationScope)             | `PlatformNotificationScope`       |                                                                                   |
 | [ErrorGroupStatus](#enum-ErrorGroupStatus)                               | `ErrorGroupStatus`                |                                                                                   |
 | [DataStoreKind](#enum-DataStoreKind)                                     | `DataStoreKind`                   |                                                                                   |
+| [RunQueuePlacementState](#enum-RunQueuePlacementState)                   | `RunQueuePlacementState`          |                                                                                   |
+| [RunQueuePlacementReason](#enum-RunQueuePlacementReason)                 | `RunQueuePlacementReason`         |                                                                                   |
 
 ## Models
 
@@ -3461,6 +3489,7 @@ SELECT
   "public"."WorkerDeployment"."externalBuildData",
   "public"."WorkerDeployment"."buildServerMetadata",
   "public"."WorkerDeployment"."buildEnvVars",
+  "public"."WorkerDeployment"."syncSkippedEnvVars",
   "public"."WorkerDeployment"."status"::text,
   "public"."WorkerDeployment"."type"::text,
   "public"."WorkerDeployment"."projectId",
@@ -6523,6 +6552,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -8471,6 +8502,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -8984,9 +9017,11 @@ RETURNING
 | ------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`                                  | `String`                                                 | PK NOT NULL                                                             | `cuid(1)`     |                                                                                                                                                                                                                                                                                                                                                                      |
 | `slug`                                | `String`                                                 | NOT NULL                                                                |               |                                                                                                                                                                                                                                                                                                                                                                      |
-| `apiKey`                              | `String`                                                 | UNIQUE NOT NULL                                                         |               |                                                                                                                                                                                                                                                                                                                                                                      |
+| `apiKey`                              | `String`                                                 | UNIQUE NULL                                                             |               |                                                                                                                                                                                                                                                                                                                                                                      |
 | `rootApiKeyHiddenAt`                  | `DateTime`                                               | NULL                                                                    |               | Non-null prevents the root API key from being returned to users.                                                                                                                                                                                                                                                                                                     |
 | `rootKeyInjectionDisabledAt`          | `DateTime`                                               | NULL                                                                    |               | Non-null disables automatic root key injection into new deployed attempts.                                                                                                                                                                                                                                                                                           |
+| `publicJwtVerificationKey`            | `Json`                                                   | NULL                                                                    |               | Public ES256 JWK that verifies the environment's server-signed public JWTs.                                                                                                                                                                                                                                                                                          |
+| `serverSigningSecrets`                | `Json`                                                   | NULL                                                                    |               | The matching private key and the waitpoint callback secret, encrypted with the environment key. Created on first use together with `publicJwtVerificationKey`.                                                                                                                                                                                                       |
 | `pkApiKey`                            | `String`                                                 | UNIQUE NOT NULL                                                         |               | @deprecated was for v2                                                                                                                                                                                                                                                                                                                                               |
 | `type`                                | [`RuntimeEnvironmentType`](#enum-RuntimeEnvironmentType) | NOT NULL                                                                | `DEVELOPMENT` |                                                                                                                                                                                                                                                                                                                                                                      |
 | `isBranchableEnvironment`             | `Boolean`                                                | NOT NULL                                                                | `false`       | If true, this environment has branches and is treated differently in the dashboard/API NB: this flag is NOT used for Development branches, instead (type, parentEnvironmentId) = (DEVELOPMENT, NULL) is used                                                                                                                                                         |
@@ -9073,9 +9108,11 @@ RETURNING
 CREATE TABLE "RuntimeEnvironment" (
     "id" TEXT NOT NULL,
     "slug" TEXT NOT NULL,
-    "apiKey" TEXT NOT NULL,
+    "apiKey" TEXT,
     "rootApiKeyHiddenAt" TIMESTAMP(3),
     "rootKeyInjectionDisabledAt" TIMESTAMP(3),
+    "publicJwtVerificationKey" JSONB,
+    "serverSigningSecrets" JSONB,
     "pkApiKey" TEXT NOT NULL,
     "type" "RuntimeEnvironmentType" NOT NULL DEFAULT 'DEVELOPMENT',
     "isBranchableEnvironment" BOOLEAN NOT NULL DEFAULT false,
@@ -9150,6 +9187,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -9262,6 +9301,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -9333,6 +9374,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -9374,6 +9417,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -9709,6 +9754,8 @@ SELECT
   "public"."EnvironmentVariableValue"."isSecret",
   "public"."EnvironmentVariableValue"."isProxyOnly",
   "public"."EnvironmentVariableValue"."proxyConfig",
+  "public"."EnvironmentVariableValue"."availableInRuns",
+  "public"."EnvironmentVariableValue"."availableInBuilds",
   "public"."EnvironmentVariableValue"."createdAt",
   "public"."EnvironmentVariableValue"."updatedAt",
   "public"."EnvironmentVariableValue"."version",
@@ -9778,6 +9825,7 @@ SELECT
   "public"."WorkerDeployment"."externalBuildData",
   "public"."WorkerDeployment"."buildServerMetadata",
   "public"."WorkerDeployment"."buildEnvVars",
+  "public"."WorkerDeployment"."syncSkippedEnvVars",
   "public"."WorkerDeployment"."status"::text,
   "public"."WorkerDeployment"."type"::text,
   "public"."WorkerDeployment"."projectId",
@@ -9973,6 +10021,7 @@ OFFSET
 SELECT
   "public"."Waitpoint"."id",
   "public"."Waitpoint"."friendlyId",
+  "public"."Waitpoint"."ownerRunId",
   "public"."Waitpoint"."type"::text,
   "public"."Waitpoint"."status"::text,
   "public"."Waitpoint"."completedAt",
@@ -10256,6 +10305,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -10303,7 +10354,6 @@ OFFSET
 await prisma.runtimeEnvironment.create({
   data: {
     slug: "example",
-    apiKey: "example",
     pkApiKey: "example",
     shortcode: "example",
     organizationId: "example",
@@ -10317,7 +10367,6 @@ INSERT INTO
   "public"."RuntimeEnvironment" (
     "id",
     "slug",
-    "apiKey",
     "pkApiKey",
     "type",
     "isBranchableEnvironment",
@@ -10337,8 +10386,8 @@ VALUES
     $1,
     $2,
     $3,
-    $4,
-    CAST($5::text AS "public"."RuntimeEnvironmentType"),
+    CAST($4::text AS "public"."RuntimeEnvironmentType"),
+    $5,
     $6,
     $7,
     $8,
@@ -10348,8 +10397,7 @@ VALUES
     $12,
     $13,
     $14,
-    $15,
-    $16
+    $15
   )
 RETURNING
   "public"."RuntimeEnvironment"."id",
@@ -10357,6 +10405,8 @@ RETURNING
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -10384,7 +10434,7 @@ RETURNING
   "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
--- params: ["<cuid(1)>","example","example","example","DEVELOPMENT",false,[],"example","5","2.00",false,true,"example","example","<now()>","<now()>"]
+-- params: ["<cuid(1)>","example","example","DEVELOPMENT",false,[],"example","5","2.00",false,true,"example","example","<now()>","<now()>"]
 ```
 
 **update**: Update a row
@@ -10409,6 +10459,8 @@ RETURNING
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -10458,6 +10510,8 @@ RETURNING
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -10671,6 +10725,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -11056,6 +11112,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -11575,6 +11633,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -11880,6 +11940,7 @@ SELECT
   "public"."WorkerDeployment"."externalBuildData",
   "public"."WorkerDeployment"."buildServerMetadata",
   "public"."WorkerDeployment"."buildEnvVars",
+  "public"."WorkerDeployment"."syncSkippedEnvVars",
   "public"."WorkerDeployment"."status"::text,
   "public"."WorkerDeployment"."type"::text,
   "public"."WorkerDeployment"."projectId",
@@ -12068,6 +12129,7 @@ OFFSET
 SELECT
   "public"."Waitpoint"."id",
   "public"."Waitpoint"."friendlyId",
+  "public"."Waitpoint"."ownerRunId",
   "public"."Waitpoint"."type"::text,
   "public"."Waitpoint"."status"::text,
   "public"."Waitpoint"."completedAt",
@@ -12704,6 +12766,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -12987,6 +13051,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -13286,6 +13352,8 @@ SELECT
   "public"."EnvironmentVariableValue"."isSecret",
   "public"."EnvironmentVariableValue"."isProxyOnly",
   "public"."EnvironmentVariableValue"."proxyConfig",
+  "public"."EnvironmentVariableValue"."availableInRuns",
+  "public"."EnvironmentVariableValue"."availableInBuilds",
   "public"."EnvironmentVariableValue"."createdAt",
   "public"."EnvironmentVariableValue"."updatedAt",
   "public"."EnvironmentVariableValue"."version",
@@ -14304,6 +14372,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -14591,6 +14661,7 @@ SELECT
   "public"."WorkerDeployment"."externalBuildData",
   "public"."WorkerDeployment"."buildServerMetadata",
   "public"."WorkerDeployment"."buildEnvVars",
+  "public"."WorkerDeployment"."syncSkippedEnvVars",
   "public"."WorkerDeployment"."status"::text,
   "public"."WorkerDeployment"."type"::text,
   "public"."WorkerDeployment"."projectId",
@@ -15443,6 +15514,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -16315,6 +16388,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -18833,6 +18908,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -20218,6 +20295,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -20391,6 +20470,7 @@ OFFSET
 SELECT
   "public"."Waitpoint"."id",
   "public"."Waitpoint"."friendlyId",
+  "public"."Waitpoint"."ownerRunId",
   "public"."Waitpoint"."type"::text,
   "public"."Waitpoint"."status"::text,
   "public"."Waitpoint"."completedAt",
@@ -20438,6 +20518,7 @@ OFFSET
 SELECT
   "public"."Waitpoint"."id",
   "public"."Waitpoint"."friendlyId",
+  "public"."Waitpoint"."ownerRunId",
   "public"."Waitpoint"."type"::text,
   "public"."Waitpoint"."status"::text,
   "public"."Waitpoint"."completedAt",
@@ -22142,6 +22223,7 @@ OFFSET
 SELECT
   "public"."Waitpoint"."id",
   "public"."Waitpoint"."friendlyId",
+  "public"."Waitpoint"."ownerRunId",
   "public"."Waitpoint"."type"::text,
   "public"."Waitpoint"."status"::text,
   "public"."Waitpoint"."completedAt",
@@ -22576,6 +22658,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -22806,6 +22890,7 @@ If there's a waitpoint blocking a run, it shouldn't be in the queue
 | ---------------------------- | ------------------------------------------ | ------------------------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`                         | `String`                                   | PK NOT NULL                                                   | `cuid(1)`            |                                                                                                                                                                                                                                                                  |
 | `friendlyId`                 | `String`                                   | UNIQUE NOT NULL                                               |                      |                                                                                                                                                                                                                                                                  |
+| `ownerRunId`                 | `String`                                   | NULL                                                          |                      | Only this run may wait on the token. Null for standalone and internal waitpoints.                                                                                                                                                                                |
 | `type`                       | [`WaitpointType`](#enum-WaitpointType)     | NOT NULL                                                      |                      |                                                                                                                                                                                                                                                                  |
 | `status`                     | [`WaitpointStatus`](#enum-WaitpointStatus) | NOT NULL                                                      | `PENDING`            |                                                                                                                                                                                                                                                                  |
 | `completedAt`                | `DateTime`                                 | NULL                                                          |                      |                                                                                                                                                                                                                                                                  |
@@ -22855,6 +22940,7 @@ If there's a waitpoint blocking a run, it shouldn't be in the queue
 CREATE TABLE "Waitpoint" (
     "id" TEXT NOT NULL,
     "friendlyId" TEXT NOT NULL,
+    "ownerRunId" TEXT,
     "type" "WaitpointType" NOT NULL,
     "status" "WaitpointStatus" NOT NULL DEFAULT 'PENDING',
     "completedAt" TIMESTAMP(3),
@@ -22913,6 +22999,7 @@ await prisma.waitpoint.findMany();
 SELECT
   "public"."Waitpoint"."id",
   "public"."Waitpoint"."friendlyId",
+  "public"."Waitpoint"."ownerRunId",
   "public"."Waitpoint"."type"::text,
   "public"."Waitpoint"."status"::text,
   "public"."Waitpoint"."completedAt",
@@ -22983,6 +23070,7 @@ await prisma.waitpoint.findMany({
 SELECT
   "public"."Waitpoint"."id",
   "public"."Waitpoint"."friendlyId",
+  "public"."Waitpoint"."ownerRunId",
   "public"."Waitpoint"."type"::text,
   "public"."Waitpoint"."status"::text,
   "public"."Waitpoint"."completedAt",
@@ -23328,6 +23416,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -23374,6 +23464,7 @@ await prisma.waitpoint.findUnique({ where: { id: "example" } });
 SELECT
   "public"."Waitpoint"."id",
   "public"."Waitpoint"."friendlyId",
+  "public"."Waitpoint"."ownerRunId",
   "public"."Waitpoint"."type"::text,
   "public"."Waitpoint"."status"::text,
   "public"."Waitpoint"."completedAt",
@@ -23458,6 +23549,7 @@ VALUES
 RETURNING
   "public"."Waitpoint"."id",
   "public"."Waitpoint"."friendlyId",
+  "public"."Waitpoint"."ownerRunId",
   "public"."Waitpoint"."type"::text,
   "public"."Waitpoint"."status"::text,
   "public"."Waitpoint"."completedAt",
@@ -23498,6 +23590,7 @@ WHERE
 RETURNING
   "public"."Waitpoint"."id",
   "public"."Waitpoint"."friendlyId",
+  "public"."Waitpoint"."ownerRunId",
   "public"."Waitpoint"."type"::text,
   "public"."Waitpoint"."status"::text,
   "public"."Waitpoint"."completedAt",
@@ -23535,6 +23628,7 @@ WHERE
 RETURNING
   "public"."Waitpoint"."id",
   "public"."Waitpoint"."friendlyId",
+  "public"."Waitpoint"."ownerRunId",
   "public"."Waitpoint"."type"::text,
   "public"."Waitpoint"."status"::text,
   "public"."Waitpoint"."completedAt",
@@ -23796,6 +23890,7 @@ OFFSET
 SELECT
   "public"."Waitpoint"."id",
   "public"."Waitpoint"."friendlyId",
+  "public"."Waitpoint"."ownerRunId",
   "public"."Waitpoint"."type"::text,
   "public"."Waitpoint"."status"::text,
   "public"."Waitpoint"."completedAt",
@@ -24132,6 +24227,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -24736,6 +24833,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -24789,6 +24888,7 @@ SELECT
   "public"."WorkerDeployment"."externalBuildData",
   "public"."WorkerDeployment"."buildServerMetadata",
   "public"."WorkerDeployment"."buildEnvVars",
+  "public"."WorkerDeployment"."syncSkippedEnvVars",
   "public"."WorkerDeployment"."status"::text,
   "public"."WorkerDeployment"."type"::text,
   "public"."WorkerDeployment"."projectId",
@@ -26713,6 +26813,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -27206,6 +27308,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -28478,6 +28582,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -29172,6 +29278,7 @@ OFFSET
 SELECT
   "public"."Waitpoint"."id",
   "public"."Waitpoint"."friendlyId",
+  "public"."Waitpoint"."ownerRunId",
   "public"."Waitpoint"."type"::text,
   "public"."Waitpoint"."status"::text,
   "public"."Waitpoint"."completedAt",
@@ -30393,6 +30500,8 @@ SELECT
   "public"."EnvironmentVariableValue"."isSecret",
   "public"."EnvironmentVariableValue"."isProxyOnly",
   "public"."EnvironmentVariableValue"."proxyConfig",
+  "public"."EnvironmentVariableValue"."availableInRuns",
+  "public"."EnvironmentVariableValue"."availableInBuilds",
   "public"."EnvironmentVariableValue"."createdAt",
   "public"."EnvironmentVariableValue"."updatedAt",
   "public"."EnvironmentVariableValue"."version",
@@ -30540,19 +30649,21 @@ RETURNING
 
 ![EnvironmentVariableValue and the models it relates to](tables/EnvironmentVariableValue.svg)
 
-| Field              | Type       | Constraints                                                     | Default      | Description                                         |
-| ------------------ | ---------- | --------------------------------------------------------------- | ------------ | --------------------------------------------------- |
-| `id`               | `String`   | PK NOT NULL                                                     | `cuid(1)`    |                                                     |
-| `valueReferenceId` | `String`   | NULL → [SecretReference.id](#model-SecretReference)             |              |                                                     |
-| `variableId`       | `String`   | NOT NULL → [EnvironmentVariable.id](#model-EnvironmentVariable) |              |                                                     |
-| `environmentId`    | `String`   | NOT NULL → [RuntimeEnvironment.id](#model-RuntimeEnvironment)   |              |                                                     |
-| `isSecret`         | `Boolean`  | NOT NULL                                                        | `false`      | If true, the value is secret and cannot be revealed |
-| `isProxyOnly`      | `Boolean`  | NOT NULL                                                        | `false`      |                                                     |
-| `proxyConfig`      | `Json`     | NULL                                                            |              |                                                     |
-| `createdAt`        | `DateTime` | NOT NULL                                                        | `now()`      |                                                     |
-| `updatedAt`        | `DateTime` | NOT NULL                                                        | `@updatedAt` |                                                     |
-| `version`          | `Int`      | NOT NULL                                                        | `1`          |                                                     |
-| `lastUpdatedBy`    | `Json`     | NULL                                                            |              |                                                     |
+| Field               | Type       | Constraints                                                     | Default      | Description                                                                      |
+| ------------------- | ---------- | --------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------- |
+| `id`                | `String`   | PK NOT NULL                                                     | `cuid(1)`    |                                                                                  |
+| `valueReferenceId`  | `String`   | NULL → [SecretReference.id](#model-SecretReference)             |              |                                                                                  |
+| `variableId`        | `String`   | NOT NULL → [EnvironmentVariable.id](#model-EnvironmentVariable) |              |                                                                                  |
+| `environmentId`     | `String`   | NOT NULL → [RuntimeEnvironment.id](#model-RuntimeEnvironment)   |              |                                                                                  |
+| `isSecret`          | `Boolean`  | NOT NULL                                                        | `false`      | If true, the value is secret and cannot be revealed                              |
+| `isProxyOnly`       | `Boolean`  | NOT NULL                                                        | `false`      |                                                                                  |
+| `proxyConfig`       | `Json`     | NULL                                                            |              |                                                                                  |
+| `availableInRuns`   | `Boolean`  | NOT NULL                                                        | `true`       | Read through `effectiveAvailability`, which applies Agent Vault and Development. |
+| `availableInBuilds` | `Boolean`  | NOT NULL                                                        | `true`       |                                                                                  |
+| `createdAt`         | `DateTime` | NOT NULL                                                        | `now()`      |                                                                                  |
+| `updatedAt`         | `DateTime` | NOT NULL                                                        | `@updatedAt` |                                                                                  |
+| `version`           | `Int`      | NOT NULL                                                        | `1`          |                                                                                  |
+| `lastUpdatedBy`     | `Json`     | NULL                                                            |              |                                                                                  |
 
 #### Indexes
 
@@ -30578,6 +30689,8 @@ CREATE TABLE "EnvironmentVariableValue" (
     "isSecret" BOOLEAN NOT NULL DEFAULT false,
     "isProxyOnly" BOOLEAN NOT NULL DEFAULT false,
     "proxyConfig" JSONB,
+    "availableInRuns" BOOLEAN NOT NULL DEFAULT true,
+    "availableInBuilds" BOOLEAN NOT NULL DEFAULT true,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "version" INTEGER NOT NULL DEFAULT 1,
@@ -30619,6 +30732,8 @@ SELECT
   "public"."EnvironmentVariableValue"."isSecret",
   "public"."EnvironmentVariableValue"."isProxyOnly",
   "public"."EnvironmentVariableValue"."proxyConfig",
+  "public"."EnvironmentVariableValue"."availableInRuns",
+  "public"."EnvironmentVariableValue"."availableInBuilds",
   "public"."EnvironmentVariableValue"."createdAt",
   "public"."EnvironmentVariableValue"."updatedAt",
   "public"."EnvironmentVariableValue"."version",
@@ -30672,6 +30787,8 @@ SELECT
   "public"."EnvironmentVariableValue"."isSecret",
   "public"."EnvironmentVariableValue"."isProxyOnly",
   "public"."EnvironmentVariableValue"."proxyConfig",
+  "public"."EnvironmentVariableValue"."availableInRuns",
+  "public"."EnvironmentVariableValue"."availableInBuilds",
   "public"."EnvironmentVariableValue"."createdAt",
   "public"."EnvironmentVariableValue"."updatedAt",
   "public"."EnvironmentVariableValue"."version",
@@ -30719,6 +30836,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -30770,6 +30889,8 @@ SELECT
   "public"."EnvironmentVariableValue"."isSecret",
   "public"."EnvironmentVariableValue"."isProxyOnly",
   "public"."EnvironmentVariableValue"."proxyConfig",
+  "public"."EnvironmentVariableValue"."availableInRuns",
+  "public"."EnvironmentVariableValue"."availableInBuilds",
   "public"."EnvironmentVariableValue"."createdAt",
   "public"."EnvironmentVariableValue"."updatedAt",
   "public"."EnvironmentVariableValue"."version",
@@ -30804,12 +30925,14 @@ INSERT INTO
     "environmentId",
     "isSecret",
     "isProxyOnly",
+    "availableInRuns",
+    "availableInBuilds",
     "createdAt",
     "updatedAt",
     "version"
   )
 VALUES
-  ($1, $2, $3, $4, $5, $6, $7, $8)
+  ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 RETURNING
   "public"."EnvironmentVariableValue"."id",
   "public"."EnvironmentVariableValue"."valueReferenceId",
@@ -30818,11 +30941,13 @@ RETURNING
   "public"."EnvironmentVariableValue"."isSecret",
   "public"."EnvironmentVariableValue"."isProxyOnly",
   "public"."EnvironmentVariableValue"."proxyConfig",
+  "public"."EnvironmentVariableValue"."availableInRuns",
+  "public"."EnvironmentVariableValue"."availableInBuilds",
   "public"."EnvironmentVariableValue"."createdAt",
   "public"."EnvironmentVariableValue"."updatedAt",
   "public"."EnvironmentVariableValue"."version",
   "public"."EnvironmentVariableValue"."lastUpdatedBy"
--- params: ["<cuid(1)>","example","example",false,false,"<now()>","<now()>","1"]
+-- params: ["<cuid(1)>","example","example",false,false,true,true,"<now()>","<now()>","1"]
 ```
 
 **update**: Update a row
@@ -30852,6 +30977,8 @@ RETURNING
   "public"."EnvironmentVariableValue"."isSecret",
   "public"."EnvironmentVariableValue"."isProxyOnly",
   "public"."EnvironmentVariableValue"."proxyConfig",
+  "public"."EnvironmentVariableValue"."availableInRuns",
+  "public"."EnvironmentVariableValue"."availableInBuilds",
   "public"."EnvironmentVariableValue"."createdAt",
   "public"."EnvironmentVariableValue"."updatedAt",
   "public"."EnvironmentVariableValue"."version",
@@ -30880,6 +31007,8 @@ RETURNING
   "public"."EnvironmentVariableValue"."isSecret",
   "public"."EnvironmentVariableValue"."isProxyOnly",
   "public"."EnvironmentVariableValue"."proxyConfig",
+  "public"."EnvironmentVariableValue"."availableInRuns",
+  "public"."EnvironmentVariableValue"."availableInBuilds",
   "public"."EnvironmentVariableValue"."createdAt",
   "public"."EnvironmentVariableValue"."updatedAt",
   "public"."EnvironmentVariableValue"."version",
@@ -31063,6 +31192,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -31616,6 +31747,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -32158,6 +32291,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -32427,6 +32562,7 @@ RETURNING
 | `externalBuildData`     | `Json`                                                                     | NULL                                                          |                 |                                                                                                                                                                 |
 | `buildServerMetadata`   | `Json`                                                                     | NULL                                                          |                 |                                                                                                                                                                 |
 | `buildEnvVars`          | `Json`                                                                     | NULL                                                          |                 | Encrypted build-time env vars for pre-bundled (fromBundle) deploys, as an EncryptedSecretValue envelope. Kept for the redeploy window, then cleared by a sweep. |
+| `syncSkippedEnvVars`    | `String[]`                                                                 | NOT NULL                                                      | `[]`            | Names a variable sync in this deploy did not write, because builds cannot read them                                                                             |
 | `status`                | [`WorkerDeploymentStatus`](#enum-WorkerDeploymentStatus)                   | NOT NULL                                                      | `PENDING`       |                                                                                                                                                                 |
 | `type`                  | [`WorkerDeploymentType`](#enum-WorkerDeploymentType)                       | NOT NULL                                                      | `V1`            |                                                                                                                                                                 |
 | `projectId`             | `String`                                                                   | NOT NULL → [Project.id](#model-Project)                       |                 |                                                                                                                                                                 |
@@ -32495,6 +32631,7 @@ CREATE TABLE "WorkerDeployment" (
     "externalBuildData" JSONB,
     "buildServerMetadata" JSONB,
     "buildEnvVars" JSONB,
+    "syncSkippedEnvVars" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "status" "WorkerDeploymentStatus" NOT NULL DEFAULT 'PENDING',
     "type" "WorkerDeploymentType" NOT NULL DEFAULT 'V1',
     "projectId" TEXT NOT NULL,
@@ -32574,6 +32711,7 @@ SELECT
   "public"."WorkerDeployment"."externalBuildData",
   "public"."WorkerDeployment"."buildServerMetadata",
   "public"."WorkerDeployment"."buildEnvVars",
+  "public"."WorkerDeployment"."syncSkippedEnvVars",
   "public"."WorkerDeployment"."status"::text,
   "public"."WorkerDeployment"."type"::text,
   "public"."WorkerDeployment"."projectId",
@@ -32665,6 +32803,7 @@ SELECT
   "public"."WorkerDeployment"."externalBuildData",
   "public"."WorkerDeployment"."buildServerMetadata",
   "public"."WorkerDeployment"."buildEnvVars",
+  "public"."WorkerDeployment"."syncSkippedEnvVars",
   "public"."WorkerDeployment"."status"::text,
   "public"."WorkerDeployment"."type"::text,
   "public"."WorkerDeployment"."projectId",
@@ -32729,6 +32868,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -32942,6 +33083,7 @@ SELECT
   "public"."WorkerDeployment"."externalBuildData",
   "public"."WorkerDeployment"."buildServerMetadata",
   "public"."WorkerDeployment"."buildEnvVars",
+  "public"."WorkerDeployment"."syncSkippedEnvVars",
   "public"."WorkerDeployment"."status"::text,
   "public"."WorkerDeployment"."type"::text,
   "public"."WorkerDeployment"."projectId",
@@ -33002,6 +33144,7 @@ INSERT INTO
     "shortCode",
     "version",
     "imagePlatform",
+    "syncSkippedEnvVars",
     "status",
     "type",
     "projectId",
@@ -33017,12 +33160,13 @@ VALUES
     $4,
     $5,
     $6,
-    CAST($7::text AS "public"."WorkerDeploymentStatus"),
-    CAST($8::text AS "public"."WorkerDeploymentType"),
-    $9,
+    $7,
+    CAST($8::text AS "public"."WorkerDeploymentStatus"),
+    CAST($9::text AS "public"."WorkerDeploymentType"),
     $10,
     $11,
-    $12
+    $12,
+    $13
   )
 RETURNING
   "public"."WorkerDeployment"."id",
@@ -33042,6 +33186,7 @@ RETURNING
   "public"."WorkerDeployment"."externalBuildData",
   "public"."WorkerDeployment"."buildServerMetadata",
   "public"."WorkerDeployment"."buildEnvVars",
+  "public"."WorkerDeployment"."syncSkippedEnvVars",
   "public"."WorkerDeployment"."status"::text,
   "public"."WorkerDeployment"."type"::text,
   "public"."WorkerDeployment"."projectId",
@@ -33064,7 +33209,7 @@ RETURNING
   "public"."WorkerDeployment"."git",
   "public"."WorkerDeployment"."createdAt",
   "public"."WorkerDeployment"."updatedAt"
--- params: ["<cuid(1)>","example","example","example","example","linux/amd64","PENDING","V1","example","example","<now()>","<now()>"]
+-- params: ["<cuid(1)>","example","example","example","example","linux/amd64",[],"PENDING","V1","example","example","<now()>","<now()>"]
 ```
 
 **update**: Update a row
@@ -33104,6 +33249,7 @@ RETURNING
   "public"."WorkerDeployment"."externalBuildData",
   "public"."WorkerDeployment"."buildServerMetadata",
   "public"."WorkerDeployment"."buildEnvVars",
+  "public"."WorkerDeployment"."syncSkippedEnvVars",
   "public"."WorkerDeployment"."status"::text,
   "public"."WorkerDeployment"."type"::text,
   "public"."WorkerDeployment"."projectId",
@@ -33160,6 +33306,7 @@ RETURNING
   "public"."WorkerDeployment"."externalBuildData",
   "public"."WorkerDeployment"."buildServerMetadata",
   "public"."WorkerDeployment"."buildEnvVars",
+  "public"."WorkerDeployment"."syncSkippedEnvVars",
   "public"."WorkerDeployment"."status"::text,
   "public"."WorkerDeployment"."type"::text,
   "public"."WorkerDeployment"."projectId",
@@ -33324,6 +33471,7 @@ SELECT
   "public"."WorkerDeployment"."externalBuildData",
   "public"."WorkerDeployment"."buildServerMetadata",
   "public"."WorkerDeployment"."buildEnvVars",
+  "public"."WorkerDeployment"."syncSkippedEnvVars",
   "public"."WorkerDeployment"."status"::text,
   "public"."WorkerDeployment"."type"::text,
   "public"."WorkerDeployment"."projectId",
@@ -33599,6 +33747,7 @@ SELECT
   "public"."WorkerDeployment"."externalBuildData",
   "public"."WorkerDeployment"."buildServerMetadata",
   "public"."WorkerDeployment"."buildEnvVars",
+  "public"."WorkerDeployment"."syncSkippedEnvVars",
   "public"."WorkerDeployment"."status"::text,
   "public"."WorkerDeployment"."type"::text,
   "public"."WorkerDeployment"."projectId",
@@ -33635,6 +33784,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -34371,6 +34522,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -34700,6 +34853,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -34982,6 +35137,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -35023,6 +35180,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -35779,6 +35938,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -35856,6 +36017,7 @@ SELECT
   "public"."WorkerDeployment"."externalBuildData",
   "public"."WorkerDeployment"."buildServerMetadata",
   "public"."WorkerDeployment"."buildEnvVars",
+  "public"."WorkerDeployment"."syncSkippedEnvVars",
   "public"."WorkerDeployment"."status"::text,
   "public"."WorkerDeployment"."type"::text,
   "public"."WorkerDeployment"."projectId",
@@ -37276,6 +37438,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -39915,6 +40079,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -41371,6 +41537,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -41736,6 +41904,7 @@ SELECT
   "public"."WorkerDeployment"."externalBuildData",
   "public"."WorkerDeployment"."buildServerMetadata",
   "public"."WorkerDeployment"."buildEnvVars",
+  "public"."WorkerDeployment"."syncSkippedEnvVars",
   "public"."WorkerDeployment"."status"::text,
   "public"."WorkerDeployment"."type"::text,
   "public"."WorkerDeployment"."projectId",
@@ -44270,6 +44439,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -44628,6 +44799,8 @@ SELECT
   "public"."RuntimeEnvironment"."apiKey",
   "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
   "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."publicJwtVerificationKey",
+  "public"."RuntimeEnvironment"."serverSigningSecrets",
   "public"."RuntimeEnvironment"."pkApiKey",
   "public"."RuntimeEnvironment"."type"::text,
   "public"."RuntimeEnvironment"."isBranchableEnvironment",
@@ -45056,6 +45229,241 @@ RETURNING
   "public"."OrganizationDataStore"."config",
   "public"."OrganizationDataStore"."createdAt",
   "public"."OrganizationDataStore"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-RunQueuePlacement"></a>
+
+### RunQueuePlacement
+
+Run-queue partition of each environment placed away from today's node (partition 0).
+No row means partition 0, and so does a RETIRED row: routing ignores its `partition`.
+A row is created by a unique insert and changed only by
+compare-and-set on `epoch`.
+No foreign keys: the row is written before its RuntimeEnvironment row exists, so the
+environment is placed before its API key can reach any process. A row turns STABLE
+only after its RuntimeEnvironment row exists. The re-apply job completes or rolls back
+rows left in PLACING, including ones whose environment was never created.
+
+| Field            | Type                                                       | Constraints | Default      | Description |
+| ---------------- | ---------------------------------------------------------- | ----------- | ------------ | ----------- |
+| `environmentId`  | `String`                                                   | PK NOT NULL |              |             |
+| `organizationId` | `String`                                                   | NOT NULL    |              |             |
+| `partition`      | `Int`                                                      | NOT NULL    |              |             |
+| `epoch`          | `Int`                                                      | NOT NULL    | `1`          |             |
+| `state`          | [`RunQueuePlacementState`](#enum-RunQueuePlacementState)   | NOT NULL    |              |             |
+| `reason`         | [`RunQueuePlacementReason`](#enum-RunQueuePlacementReason) | NOT NULL    |              |             |
+| `createdAt`      | `DateTime`                                                 | NOT NULL    | `now()`      |             |
+| `updatedAt`      | `DateTime`                                                 | NOT NULL    | `@updatedAt` |             |
+
+#### Indexes
+
+- `@@index([updatedAt])`
+
+#### Definition
+
+```sql
+CREATE TABLE "RunQueuePlacement" (
+    "environmentId" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "partition" INTEGER NOT NULL,
+    "epoch" INTEGER NOT NULL DEFAULT 1,
+    "state" "RunQueuePlacementState" NOT NULL,
+    "reason" "RunQueuePlacementReason" NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "RunQueuePlacement_pkey" PRIMARY KEY ("environmentId")
+);
+
+CREATE INDEX "RunQueuePlacement_updatedAt_idx" ON "RunQueuePlacement"("updatedAt");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.runQueuePlacement.findMany();
+```
+
+```sql
+SELECT
+  "public"."RunQueuePlacement"."environmentId",
+  "public"."RunQueuePlacement"."organizationId",
+  "public"."RunQueuePlacement"."partition",
+  "public"."RunQueuePlacement"."epoch",
+  "public"."RunQueuePlacement"."state"::text,
+  "public"."RunQueuePlacement"."reason"::text,
+  "public"."RunQueuePlacement"."createdAt",
+  "public"."RunQueuePlacement"."updatedAt"
+FROM
+  "public"."RunQueuePlacement"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.runQueuePlacement.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."RunQueuePlacement"."environmentId"
+    FROM
+      "public"."RunQueuePlacement"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.runQueuePlacement.findUnique({ where: { environmentId: "example" } });
+```
+
+```sql
+SELECT
+  "public"."RunQueuePlacement"."environmentId",
+  "public"."RunQueuePlacement"."organizationId",
+  "public"."RunQueuePlacement"."partition",
+  "public"."RunQueuePlacement"."epoch",
+  "public"."RunQueuePlacement"."state"::text,
+  "public"."RunQueuePlacement"."reason"::text,
+  "public"."RunQueuePlacement"."createdAt",
+  "public"."RunQueuePlacement"."updatedAt"
+FROM
+  "public"."RunQueuePlacement"
+WHERE
+  (
+    "public"."RunQueuePlacement"."environmentId" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.runQueuePlacement.create({
+  data: {
+    environmentId: "example",
+    organizationId: "example",
+    partition: 1,
+    state: "PLACING",
+    reason: "ENV_PIN",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."RunQueuePlacement" (
+    "environmentId",
+    "organizationId",
+    "partition",
+    "epoch",
+    "state",
+    "reason",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  (
+    $1,
+    $2,
+    $3,
+    $4,
+    CAST($5::text AS "public"."RunQueuePlacementState"),
+    CAST($6::text AS "public"."RunQueuePlacementReason"),
+    $7,
+    $8
+  )
+RETURNING
+  "public"."RunQueuePlacement"."environmentId",
+  "public"."RunQueuePlacement"."organizationId",
+  "public"."RunQueuePlacement"."partition",
+  "public"."RunQueuePlacement"."epoch",
+  "public"."RunQueuePlacement"."state"::text,
+  "public"."RunQueuePlacement"."reason"::text,
+  "public"."RunQueuePlacement"."createdAt",
+  "public"."RunQueuePlacement"."updatedAt"
+-- params: ["example","example","1","1","PLACING","ENV_PIN","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.runQueuePlacement.update({
+  where: { environmentId: "example" },
+  data: { organizationId: "example" },
+});
+```
+
+```sql
+UPDATE "public"."RunQueuePlacement"
+SET
+  "organizationId" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."RunQueuePlacement"."environmentId" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."RunQueuePlacement"."environmentId",
+  "public"."RunQueuePlacement"."organizationId",
+  "public"."RunQueuePlacement"."partition",
+  "public"."RunQueuePlacement"."epoch",
+  "public"."RunQueuePlacement"."state"::text,
+  "public"."RunQueuePlacement"."reason"::text,
+  "public"."RunQueuePlacement"."createdAt",
+  "public"."RunQueuePlacement"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.runQueuePlacement.delete({ where: { environmentId: "example" } });
+```
+
+```sql
+DELETE FROM "public"."RunQueuePlacement"
+WHERE
+  (
+    "public"."RunQueuePlacement"."environmentId" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."RunQueuePlacement"."environmentId",
+  "public"."RunQueuePlacement"."organizationId",
+  "public"."RunQueuePlacement"."partition",
+  "public"."RunQueuePlacement"."epoch",
+  "public"."RunQueuePlacement"."state"::text,
+  "public"."RunQueuePlacement"."reason"::text,
+  "public"."RunQueuePlacement"."createdAt",
+  "public"."RunQueuePlacement"."updatedAt"
 -- params: ["example"]
 ```
 
@@ -45867,11 +46275,12 @@ CREATE TYPE "ImpersonationAuditLogAction" AS ENUM ('START', 'STOP');
 
 - `ALLOW`
 - `REQUIRES_REQUEST`
+- `DISALLOW`
 
 #### Definition
 
 ```sql
-CREATE TYPE "SupportAccessMode" AS ENUM ('ALLOW', 'REQUIRES_REQUEST');
+CREATE TYPE "SupportAccessMode" AS ENUM ('ALLOW', 'REQUIRES_REQUEST', 'DISALLOW');
 ```
 
 <a id="enum-SupportAccessRequestStatus"></a>
@@ -45967,4 +46376,34 @@ CREATE TYPE "ErrorGroupStatus" AS ENUM ('UNRESOLVED', 'RESOLVED', 'IGNORED');
 
 ```sql
 CREATE TYPE "DataStoreKind" AS ENUM ('CLICKHOUSE');
+```
+
+<a id="enum-RunQueuePlacementState"></a>
+
+### RunQueuePlacementState
+
+- `PLACING`
+- `STABLE`
+- `MOVING`
+- `RETIRED`
+
+#### Definition
+
+```sql
+CREATE TYPE "RunQueuePlacementState" AS ENUM ('PLACING', 'STABLE', 'MOVING', 'RETIRED');
+```
+
+<a id="enum-RunQueuePlacementReason"></a>
+
+### RunQueuePlacementReason
+
+- `ENV_PIN`
+- `ORG_PIN`
+- `REBALANCE`
+- `DEFAULT_RULE`
+
+#### Definition
+
+```sql
+CREATE TYPE "RunQueuePlacementReason" AS ENUM ('ENV_PIN', 'ORG_PIN', 'REBALANCE', 'DEFAULT_RULE');
 ```

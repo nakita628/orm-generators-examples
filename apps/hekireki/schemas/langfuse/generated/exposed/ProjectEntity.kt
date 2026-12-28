@@ -22,6 +22,7 @@ class ProjectEntity(
     var metadata by ProjectTable.metadata
     var homeDashboardId by ProjectTable.homeDashboardId
     var homeDashboard by DashboardEntity optionalReferencedOn ProjectTable.homeDashboardId
+    val reports by ReportEntity referrersOn ReportTable.projectId
     val projectMembers by ProjectMembershipEntity referrersOn ProjectMembershipTable.projectId
     var organization by OrganizationEntity referencedOn ProjectTable.orgId
     val apiKeys by ApiKeyEntity optionalReferrersOn ApiKeyTable.projectId
@@ -41,11 +42,12 @@ class ProjectEntity(
     val evaluationRule by EvaluationRuleEntity referrersOn EvaluationRuleTable.projectId
     val evaluationRuleEvaluatorAssignment by EvaluationRuleEvaluatorAssignmentEntity referrersOn
         EvaluationRuleEvaluatorAssignmentTable.projectId
+    val facetEvaluatorOutputConfigs by FacetEvaluatorOutputConfigEntity referrersOn FacetEvaluatorOutputConfigTable.projectId
     val tracingReadinessSettings by TracingReadinessSettingsEntity optionalBackReferencedOn TracingReadinessSettingsTable.id
     val llmApiKeys by LlmApiKeysEntity optionalReferrersOn LlmApiKeysTable.projectId
     val posthogIntegration by PosthogIntegrationEntity referrersOn PosthogIntegrationTable.id
     val mixpanelIntegration by MixpanelIntegrationEntity referrersOn MixpanelIntegrationTable.id
-    val blobStorageIntegration by BlobStorageIntegrationEntity referrersOn BlobStorageIntegrationTable.id
+    val blobStorageIntegration by BlobStorageIntegrationEntity optionalReferrersOn BlobStorageIntegrationTable.projectId
     val externalMediaStorageIntegration by ExternalMediaStorageIntegrationEntity optionalBackReferencedOn
         ExternalMediaStorageIntegrationTable.id
     val webCalloutEndpoints by WebCalloutEndpointEntity referrersOn WebCalloutEndpointTable.projectId
@@ -82,6 +84,7 @@ class ProjectEntity(
     val inAppAgentConversation by InAppAgentConversationEntity referrersOn InAppAgentConversationTable.projectId
     val inAppAgentEvent by InAppAgentEventEntity referrersOn InAppAgentEventTable.projectId
     val inAppAgentRun by InAppAgentRunEntity referrersOn InAppAgentRunTable.projectId
+    val haloAutomations by HaloAutomationEntity referrersOn HaloAutomationTable.projectId
     val inAppAgentPendingToolApproval by InAppAgentPendingToolApprovalEntity referrersOn InAppAgentPendingToolApprovalTable.projectId
     val topicClusteringRuns by TopicClusteringRunEntity referrersOn TopicClusteringRunTable.projectId
     val gatewayConfigs by GatewayConfigEntity optionalReferrersOn GatewayConfigTable.defaultIngestionProjectId

@@ -12,4 +12,6 @@ pub enum CostType {
     Clustering,
     #[sea_orm(string_value = "BATCH_EVALUATION")]
     BatchEvaluation,
+    #[sea_orm(string_value = "EVALUATION_TEST")]
+    EvaluationTest,
 }

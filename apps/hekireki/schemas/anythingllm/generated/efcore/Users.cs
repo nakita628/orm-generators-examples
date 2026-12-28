@@ -62,4 +62,6 @@ public partial class Users
     public virtual ICollection<WorkspaceParsedFiles> WorkspaceParsedFiles { get; set; } = new List<WorkspaceParsedFiles>();
 
     public virtual ICollection<Memories> Memories { get; set; } = new List<Memories>();
+
+    public virtual ICollection<WorkspaceChatSummaries> WorkspaceChatSummaries { get; set; } = new List<WorkspaceChatSummaries>();
 }

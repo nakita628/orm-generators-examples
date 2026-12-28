@@ -144,8 +144,14 @@ pub enum Relation {
     TracingReadinessUpdated,
     #[sea_orm(has_many = "super::gateway_guardrail::Entity")]
     GatewayGuardrailsCreated,
-    #[sea_orm(has_many = "super::gateway_model_access_policy::Entity")]
-    GatewayModelAccessPoliciesCreated,
+    #[sea_orm(has_many = "super::gateway_policy::Entity")]
+    GatewayPoliciesCreated,
+    #[sea_orm(has_many = "super::gateway_virtual_model::Entity")]
+    GatewayVirtualModelsCreated,
+    #[sea_orm(has_many = "super::gateway_mcp_server::Entity")]
+    GatewayMcpServersCreated,
+    #[sea_orm(has_many = "super::gateway_mcp_user_credential::Entity")]
+    GatewayMcpUserCredentials,
     #[sea_orm(has_many = "super::annotation_queue_assignment::Entity")]
     AnnotationQueueAssignment,
     #[sea_orm(has_many = "super::survey::Entity")]
@@ -192,10 +198,16 @@ pub enum Relation {
         to = "super::gateway_spend_limit::Column::UserId"
     )]
     GatewaySpendLimits,
+    #[sea_orm(has_many = "super::halo_automation::Entity")]
+    HaloAutomations,
+    #[sea_orm(has_many = "super::halo_automation_run::Entity")]
+    ManuallyTriggeredHaloAutomationRuns,
     #[sea_orm(has_many = "super::gateway_guardrail_assignment::Entity")]
     GatewayGuardrailAssignments,
-    #[sea_orm(has_many = "super::gateway_model_access_policy_assignment::Entity")]
-    GatewayModelAccessPolicyAssignments,
+    #[sea_orm(has_many = "super::gateway_policy_assignment::Entity")]
+    GatewayPolicyAssignments,
+    #[sea_orm(has_many = "super::report::Entity")]
+    Reports,
 }
 
 impl Related<super::account::Entity> for Entity {
@@ -288,9 +300,27 @@ impl Related<super::gateway_guardrail::Entity> for Entity {
     }
 }
 
-impl Related<super::gateway_model_access_policy::Entity> for Entity {
+impl Related<super::gateway_policy::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::GatewayModelAccessPoliciesCreated.def()
+        Relation::GatewayPoliciesCreated.def()
+    }
+}
+
+impl Related<super::gateway_virtual_model::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::GatewayVirtualModelsCreated.def()
+    }
+}
+
+impl Related<super::gateway_mcp_server::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::GatewayMcpServersCreated.def()
+    }
+}
+
+impl Related<super::gateway_mcp_user_credential::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::GatewayMcpUserCredentials.def()
     }
 }
 
@@ -372,15 +402,33 @@ impl Related<super::gateway_spend_limit::Entity> for Entity {
     }
 }
 
+impl Related<super::halo_automation::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::HaloAutomations.def()
+    }
+}
+
+impl Related<super::halo_automation_run::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ManuallyTriggeredHaloAutomationRuns.def()
+    }
+}
+
 impl Related<super::gateway_guardrail_assignment::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::GatewayGuardrailAssignments.def()
     }
 }
 
-impl Related<super::gateway_model_access_policy_assignment::Entity> for Entity {
+impl Related<super::gateway_policy_assignment::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::GatewayModelAccessPolicyAssignments.def()
+        Relation::GatewayPolicyAssignments.def()
+    }
+}
+
+impl Related<super::report::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Reports.def()
     }
 }
 

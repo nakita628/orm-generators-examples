@@ -152,9 +152,24 @@ class User extends \Illuminate\Database\Eloquent\Model
         return $this->hasMany(GatewayGuardrail::class, 'created_by');
     }
 
-    public function gatewayModelAccessPoliciesCreated(): HasMany
+    public function gatewayPoliciesCreated(): HasMany
     {
-        return $this->hasMany(GatewayModelAccessPolicy::class, 'created_by');
+        return $this->hasMany(GatewayPolicy::class, 'created_by');
+    }
+
+    public function gatewayVirtualModelsCreated(): HasMany
+    {
+        return $this->hasMany(GatewayVirtualModel::class, 'created_by');
+    }
+
+    public function gatewayMcpServersCreated(): HasMany
+    {
+        return $this->hasMany(GatewayMcpServer::class, 'created_by');
+    }
+
+    public function gatewayMcpUserCredentials(): HasMany
+    {
+        return $this->hasMany(GatewayMcpUserCredential::class, 'user_id');
     }
 
     public function annotationQueueAssignment(): HasMany
@@ -232,13 +247,28 @@ class User extends \Illuminate\Database\Eloquent\Model
         return $this->hasMany(GatewaySpendLimit::class, 'user_id');
     }
 
+    public function haloAutomations(): HasMany
+    {
+        return $this->hasMany(HaloAutomation::class, 'created_by_user_id');
+    }
+
+    public function manuallyTriggeredHaloAutomationRuns(): HasMany
+    {
+        return $this->hasMany(HaloAutomationRun::class, 'manually_triggered_by_user_id');
+    }
+
     public function gatewayGuardrailAssignments(): HasMany
     {
         return $this->hasMany(GatewayGuardrailAssignment::class, 'user_id');
     }
 
-    public function gatewayModelAccessPolicyAssignments(): HasMany
+    public function gatewayPolicyAssignments(): HasMany
     {
-        return $this->hasMany(GatewayModelAccessPolicyAssignment::class, 'user_id');
+        return $this->hasMany(GatewayPolicyAssignment::class, 'user_id');
+    }
+
+    public function reports(): HasMany
+    {
+        return $this->hasMany(Report::class, 'owner_id');
     }
 }

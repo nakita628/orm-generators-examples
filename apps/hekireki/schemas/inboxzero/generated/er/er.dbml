@@ -866,6 +866,7 @@ Table Rule {
   emailAccountId String [not null]
   organizationRuleId String
   organizationRuleMemberEnabled Boolean
+  organizationRuleAdminStopped Boolean [default: false, not null]
   conditionalOperator LogicalOperator [default: 'AND', not null]
   instructions String
   groupId String [unique]
@@ -1454,6 +1455,7 @@ Table Chat {
   updatedAt DateTime [not null]
   deletedAt DateTime
   name String
+  teamsThreadId String [unique]
   compactionCount Int [default: 0, not null]
   lastSeenRulesRevision Int
   activeStreamId String

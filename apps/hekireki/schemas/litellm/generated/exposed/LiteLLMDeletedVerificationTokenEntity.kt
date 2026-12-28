@@ -36,6 +36,7 @@ class LiteLLMDeletedVerificationTokenEntity(
     var budgetResetAt by LiteLLMDeletedVerificationTokenTable.budgetResetAt
     var allowedCacheControls by LiteLLMDeletedVerificationTokenTable.allowedCacheControls
     var allowedRoutes by LiteLLMDeletedVerificationTokenTable.allowedRoutes
+    var allowedIps by LiteLLMDeletedVerificationTokenTable.allowedIps
     var keyType by LiteLLMDeletedVerificationTokenTable.keyType
     var policies by LiteLLMDeletedVerificationTokenTable.policies
     var accessGroupIds by LiteLLMDeletedVerificationTokenTable.accessGroupIds

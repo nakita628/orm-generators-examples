@@ -20,12 +20,14 @@ defmodule Rallly.ScheduledEvent do
           sequence: integer(),
           uid: String.t(),
           hide_attendees: boolean(),
+          registration_open: boolean(),
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           user: Rallly.User.t() | nil,
           space: Rallly.Space.t() | nil,
           event_type: Rallly.EventType.t() | nil,
           sheet_slot: Rallly.SheetSlot.t() | nil,
+          calendar_entry: Rallly.CalendarEntry.t() | nil,
           rescheduled_dates: [Rallly.RescheduledEventDate.t()],
           invites: [Rallly.ScheduledEventInvite.t()],
           polls: [Rallly.Poll.t()]
@@ -48,10 +50,13 @@ defmodule Rallly.ScheduledEvent do
     field(:sequence, :integer, default: 0)
     field(:uid, :string)
     field(:hide_attendees, :boolean, default: false)
+    # Whether anyone with the link can register. Closed unless a host opens it, so an event made by finalizing a poll never opens to strangers
+    field(:registration_open, :boolean, default: false)
     belongs_to(:user, Rallly.User, foreign_key: :user_id, type: :string)
     belongs_to(:space, Rallly.Space, foreign_key: :space_id, type: :string)
     belongs_to(:event_type, Rallly.EventType, foreign_key: :event_type_id, type: :string)
     belongs_to(:sheet_slot, Rallly.SheetSlot, foreign_key: :sheet_slot_id, type: :string)
+    has_one(:calendar_entry, Rallly.CalendarEntry, foreign_key: :scheduled_event_id, references: :id)
     has_many(:rescheduled_dates, Rallly.RescheduledEventDate, foreign_key: :scheduled_event_id, references: :id)
     has_many(:invites, Rallly.ScheduledEventInvite, foreign_key: :scheduled_event_id, references: :id)
     has_many(:polls, Rallly.Poll, foreign_key: :scheduled_event_id, references: :id)

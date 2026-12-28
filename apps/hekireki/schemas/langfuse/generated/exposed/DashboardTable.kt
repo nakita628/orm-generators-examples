@@ -39,5 +39,6 @@ object DashboardTable : IdTable<String>("dashboards") {
     val description = text("description")
     val definition = jsonb<String>("definition", { it }, { it })
     val filters = jsonb<String>("filters", { it }, { it }).default("[]")
+    val defaultDateRange = text("default_date_range").nullable()
     override val primaryKey = PrimaryKey(id, name = "dashboards_pkey")
 }

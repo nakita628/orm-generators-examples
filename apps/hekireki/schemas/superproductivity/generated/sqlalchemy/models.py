@@ -69,9 +69,11 @@ class User(Base):
     capture_items: Mapped[list["CaptureItem"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     capture_authorizations: Mapped[list["CaptureAuth"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     connect_requests: Mapped[list["ConnectRequest"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
+    invites: Mapped[list["Invite"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     sync_state: Mapped[Optional["UserSyncState"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     capture_key: Mapped[Optional["CaptureKey"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     capture_connect_code: Mapped[Optional["CaptureConnectCode"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
+    install_owner: Mapped[Optional["InstallOwner"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
 
 class Passkey(Base):
     __tablename__ = "passkeys"
@@ -304,3 +306,40 @@ class ConnectRequest(Base):
     )
 
     user: Mapped[Optional["User"]] = relationship(back_populates="connect_requests")
+
+class Invite(Base):
+    """Sign-up link the owner of a server without SMTP creates; see
+    src/private-install/private-install.store.ts. Redeeming deletes the row.
+    """
+
+    __tablename__ = "invites"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    token_hash: Mapped[str]
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE", onupdate="CASCADE", name="invites_created_by_fkey"))
+    created_at: Mapped[int] = mapped_column(BigInteger)
+    expires_at: Mapped[int] = mapped_column(BigInteger)
+
+    __table_args__ = (
+        Index("invites_token_hash_key", "token_hash", unique=True),
+        Index("invites_created_by_idx", "created_by"),
+    )
+
+    user: Mapped["User"] = relationship(back_populates="invites")
+
+class InstallOwner(Base):
+    """The owner of a server without SMTP: at most one row (the CHECK on
+    `singleton` lives in the migration). Set at owner setup or by
+    scripts/set-owner.ts; deleting the owner's account empties it.
+    """
+
+    __tablename__ = "install_owner"
+
+    singleton: Mapped[bool] = mapped_column(primary_key=True, default=True, server_default=text("true"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE", onupdate="CASCADE", name="install_owner_user_id_fkey"))
+
+    __table_args__ = (
+        Index("install_owner_user_id_key", "user_id", unique=True),
+    )
+
+    user: Mapped["User"] = relationship(back_populates="install_owner")

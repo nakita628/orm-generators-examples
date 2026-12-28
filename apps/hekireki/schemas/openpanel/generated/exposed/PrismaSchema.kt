@@ -15,6 +15,7 @@ object PrismaSchema {
             "CREATE TYPE \"ChartType\" AS ENUM ('linear', 'bar', 'histogram', 'pie', 'metric', 'area', 'map', 'funnel', 'retention', 'conversion', 'sankey', 'distribution')",
             "CREATE TYPE \"Metric\" AS ENUM ('sum', 'average', 'min', 'max', 'count')",
             "CREATE TYPE \"IntegrationType\" AS ENUM ('app', 'mail', 'custom')",
+            "CREATE TYPE \"ProfileDeletionStatus\" AS ENUM ('pending', 'hidden', 'done')",
             "CREATE TYPE \"ImportStatus\" AS ENUM ('pending', 'processing', 'completed', 'failed')",
             "CREATE TYPE \"InsightState\" AS ENUM ('active', 'suppressed', 'closed')",
         )
@@ -52,6 +53,7 @@ object PrismaSchema {
             NotificationTable,
             IntegrationTable,
             ExportWatermarkTable,
+            ProfileDeletionTable,
             ResetPasswordTable,
             ImportTable,
             ProjectInsightTable,

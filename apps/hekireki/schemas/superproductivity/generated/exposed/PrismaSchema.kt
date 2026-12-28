@@ -20,5 +20,7 @@ object PrismaSchema {
             CaptureConnectCodeTable,
             CaptureAuthTable,
             ConnectRequestTable,
+            InviteTable,
+            InstallOwnerTable,
         )
 }

@@ -52,6 +52,7 @@ class UserEntity(
     val hostedEventTypes by EventTypeEntity referrersOn EventTypeTable.hostId
     val hostedSheets by SheetEntity referrersOn SheetTable.hostId
     val calendarConnections by CalendarConnectionEntity referrersOn CalendarConnectionTable.userId
+    val calendarEntries by CalendarEntryEntity referrersOn CalendarEntryTable.userId
     val conferencingConnections by ConferencingConnectionEntity referrersOn ConferencingConnectionTable.userId
     val credentials by CredentialEntity referrersOn CredentialTable.userId
     var defaultDestinationCalendarId by UserTable.defaultDestinationCalendarId

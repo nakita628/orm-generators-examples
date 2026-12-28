@@ -11,6 +11,7 @@ defmodule Rallly.Poll do
           description: String.t() | nil,
           location: String.t() | nil,
           conferencing: map() | list() | String.t() | number() | boolean() | nil,
+          recovery_email: String.t() | nil,
           time_zone: String.t() | nil,
           display_time_zone: String.t() | nil,
           floating: boolean(),
@@ -22,6 +23,7 @@ defmodule Rallly.Poll do
           event_id: String.t() | nil,
           hide_participants: boolean(),
           hide_scores: boolean(),
+          results_visibility: atom(),
           disable_comments: boolean(),
           require_participant_email: boolean(),
           allow_tentative_votes: boolean(),
@@ -49,6 +51,9 @@ defmodule Rallly.Poll do
     # finalize ("zoom" | "meet" | "teams" | "webex"), or a link they pasted
     # themselves.
     field(:conferencing, Rallly.PrismaJson)
+    # Unverified address a guest gave when creating the poll. Whoever logs in
+    # with it can add the poll to their account; never shown or emailed.
+    field(:recovery_email, :string)
     # Zone the times were entered in. Null for date polls and legacy floating polls.
     field(:time_zone, :string)
     # set: every viewer starts in this zone; null: each viewer's own zone.
@@ -63,7 +68,11 @@ defmodule Rallly.Poll do
     field(:deleted_at, Rallly.PrismaDateTime)
     field(:event_id, :string)
     field(:hide_participants, :boolean, default: false)
+    # Superseded by resultsVisibility and written alongside it until the code
+    # that reads only this column is gone. Always true unless results are
+    # always visible, so read the pair through getResultsVisibility.
     field(:hide_scores, :boolean, default: false)
+    field(:results_visibility, Ecto.Enum, values: [:always, :afterResponse, :never], default: :always)
     field(:disable_comments, :boolean, default: true)
     field(:require_participant_email, :boolean, default: false)
     # Whether participants may cast the tentative "if need be" vote. Positive

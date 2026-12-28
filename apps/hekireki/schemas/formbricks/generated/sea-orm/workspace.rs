@@ -36,6 +36,9 @@ pub struct Model {
     pub legacy_environment_id: Option<String>,
     #[sea_orm(column_name = "organizationId", column_type = "Text")]
     pub organization_id: String,
+    /// The insert trigger supplies the organization's default for old and new writers.
+    #[sea_orm(column_name = "knowledgeGraphId", column_type = "Text")]
+    pub knowledge_graph_id: String,
     /// [WorkspaceConfig]
     #[sea_orm(column_type = "JsonBinary", default_value = "{}")]
     pub config: Json,
@@ -74,6 +77,15 @@ pub enum Relation {
     )]
     Organization,
     #[sea_orm(
+        belongs_to = "super::knowledge_graph::Entity",
+        from = "(Column::KnowledgeGraphId, Column::OrganizationId)",
+        to = "(super::knowledge_graph::Column::Id, super::knowledge_graph::Column::OrganizationId)",
+        on_update = "Cascade",
+        on_delete = "NoAction",
+        fk_name = "Workspace_knowledgeGraphId_organizationId_fkey"
+    )]
+    KnowledgeGraph,
+    #[sea_orm(
         belongs_to = "super::contact_directory::Entity",
         from = "Column::ContactDirectoryId",
         to = "super::contact_directory::Column::Id",
@@ -107,6 +119,8 @@ pub enum Relation {
     EmbeddedFieldLabels,
     #[sea_orm(has_many = "super::creative::Entity")]
     Creatives,
+    #[sea_orm(has_many = "super::distribution::Entity")]
+    Distributions,
     #[sea_orm(has_many = "super::attachment_export::Entity")]
     AttachmentExports,
     #[sea_orm(has_many = "super::brand_kit_workspace::Entity")]
@@ -133,8 +147,12 @@ pub enum Relation {
     FeedbackSources,
     #[sea_orm(has_many = "super::workflow::Entity")]
     Workflows,
+    #[sea_orm(has_many = "super::survey_invite::Entity")]
+    SurveyInvites,
     #[sea_orm(has_many = "super::workflow_run::Entity")]
     WorkflowRuns,
+    #[sea_orm(has_many = "super::workflow_schedule::Entity")]
+    WorkflowSchedules,
     #[sea_orm(has_many = "super::mcp_grant_workspace::Entity")]
     McpGrants,
 }
@@ -142,6 +160,12 @@ pub enum Relation {
 impl Related<super::organization::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Organization.def()
+    }
+}
+
+impl Related<super::knowledge_graph::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::KnowledgeGraph.def()
     }
 }
 
@@ -202,6 +226,12 @@ impl Related<super::embedded_field_label::Entity> for Entity {
 impl Related<super::creative::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Creatives.def()
+    }
+}
+
+impl Related<super::distribution::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Distributions.def()
     }
 }
 
@@ -283,9 +313,21 @@ impl Related<super::workflow::Entity> for Entity {
     }
 }
 
+impl Related<super::survey_invite::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::SurveyInvites.def()
+    }
+}
+
 impl Related<super::workflow_run::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::WorkflowRuns.def()
+    }
+}
+
+impl Related<super::workflow_schedule::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::WorkflowSchedules.def()
     }
 }
 

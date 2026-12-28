@@ -30,13 +30,14 @@ defmodule Formbricks.WorkflowRun do
           workspace: Formbricks.Workspace.t() | nil,
           workflow_version: Formbricks.WorkflowVersion.t() | nil,
           response: Formbricks.Response.t() | nil,
-          logs: [Formbricks.WorkflowRunLog.t()]
+          logs: [Formbricks.WorkflowRunLog.t()],
+          last_run_of_schedules: [Formbricks.WorkflowSchedule.t()]
         }
 
   schema "WorkflowRun" do
     field(:id, :string, primary_key: true)
     field(:workflow_id, :string, source: :workflowId)
-    field(:status, Ecto.Enum, values: [:queued, :running, :completed, :failed, :canceled], default: :queued)
+    field(:status, Ecto.Enum, values: [:queued, :running, :completed, :failed, :canceled, :skipped], default: :queued)
     field(:trigger_type, :string, source: :triggerType)
     field(:survey_id, :string, source: :surveyId)
     field(:is_dry_run, :boolean, default: false, source: :isDryRun)
@@ -71,6 +72,8 @@ defmodule Formbricks.WorkflowRun do
     belongs_to(:workflow_version, Formbricks.WorkflowVersion, foreign_key: :workflow_version_id, define_field: false, type: :string)
     belongs_to(:response, Formbricks.Response, foreign_key: :response_id, define_field: false, type: :string)
     has_many(:logs, Formbricks.WorkflowRunLog, foreign_key: :run_id, references: :id)
+    # The schedule whose last run this is, read to skip a firing while it is unfinished (ADR 0084).
+    has_many(:last_run_of_schedules, Formbricks.WorkflowSchedule, foreign_key: :last_run_id, references: :id)
     timestamps(inserted_at_source: :created_at)
   end
 end

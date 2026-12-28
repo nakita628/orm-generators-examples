@@ -73,6 +73,8 @@ pub struct Model {
     pub send_failure_emails: bool,
     #[sea_orm(column_name = "sendStreakEmails", default_value = true)]
     pub send_streak_emails: bool,
+    #[sea_orm(column_name = "sendInfoEmails", default_value = true)]
+    pub send_info_emails: bool,
     #[sea_orm(column_name = "reviewAskCount", default_value = 0)]
     pub review_ask_count: i32,
     #[sea_orm(

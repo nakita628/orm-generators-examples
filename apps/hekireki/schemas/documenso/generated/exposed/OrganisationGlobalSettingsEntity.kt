@@ -19,6 +19,7 @@ class OrganisationGlobalSettingsEntity(
     var documentTimezone by OrganisationGlobalSettingsTable.documentTimezone
     var documentDateFormat by OrganisationGlobalSettingsTable.documentDateFormat
     var delegateDocumentOwnership by OrganisationGlobalSettingsTable.delegateDocumentOwnership
+    var allowDocumentRejection by OrganisationGlobalSettingsTable.allowDocumentRejection
     var typedSignatureEnabled by OrganisationGlobalSettingsTable.typedSignatureEnabled
     var uploadSignatureEnabled by OrganisationGlobalSettingsTable.uploadSignatureEnabled
     var drawSignatureEnabled by OrganisationGlobalSettingsTable.drawSignatureEnabled

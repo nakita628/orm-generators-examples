@@ -9,4 +9,5 @@ class Domain < ApplicationRecord
   validates :domain, presence: true, uniqueness: { scope: :projectId }
 
   belongs_to :project, foreign_key: "projectId", inverse_of: :domains
+  has_many :api_keys, class_name: "ApiKeyDomain", foreign_key: "domainId", inverse_of: :domain, dependent: :destroy
 end

@@ -41,6 +41,8 @@ public partial class Typebot
 
     public string WorkspaceId { get; set; } = null!;
 
+    public string? ResultsExportVersion { get; set; }
+
     public string? ResultsTablePreferences { get; set; }
 
     public virtual DashboardFolder? Folder { get; set; }

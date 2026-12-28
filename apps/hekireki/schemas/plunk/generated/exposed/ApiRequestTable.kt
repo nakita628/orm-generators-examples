@@ -21,6 +21,15 @@ object ApiRequestTable : IdTable<String>("api_requests") {
         )
     val userId = text("userId").nullable()
     val authType = text("authType").nullable()
+
+    /**
+     * Secret key that made the request. No foreign key: key rows are never deleted. Its index
+     * (apiKeyId, createdAt DESC) is built by the background index builder.
+     */
+    val apiKeyId = text("apiKeyId").nullable()
+
+    /** AI app connection that made the request. No foreign key, like apiKeyId. */
+    val mcpConnectionId = text("mcpConnectionId").nullable()
     val ip = text("ip").nullable()
     val userAgent = text("userAgent").nullable()
     val errorCode = text("errorCode").nullable()

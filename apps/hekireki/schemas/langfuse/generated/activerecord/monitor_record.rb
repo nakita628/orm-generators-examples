@@ -3,6 +3,7 @@ class MonitorRecord < ApplicationRecord
   self.implicit_order_column = "created_at"
 
   attribute :id, default: -> { Cuid.generate }
+  attribute :notify_on_recovery, default: true
   attribute :tags, default: -> { [] }
   attribute :trigger_ids, default: -> { [] }
 

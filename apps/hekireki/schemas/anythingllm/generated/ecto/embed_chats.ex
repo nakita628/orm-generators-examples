@@ -11,6 +11,7 @@ defmodule AnythingLLM.EmbedChats do
           session_id: String.t(),
           include: boolean(),
           connection_information: String.t() | nil,
+          feedback_score: boolean() | nil,
           inserted_at: DateTime.t(),
           embed_config: AnythingLLM.EmbedConfigs.t() | nil,
           users: AnythingLLM.Users.t() | nil
@@ -22,6 +23,7 @@ defmodule AnythingLLM.EmbedChats do
     field(:session_id, :string)
     field(:include, :boolean, default: true)
     field(:connection_information, :string)
+    field(:feedback_score, :boolean, source: :feedbackScore)
     field(:users_id, :id, source: :usersId)
     belongs_to(:embed_config, AnythingLLM.EmbedConfigs, foreign_key: :embed_id)
     belongs_to(:users, AnythingLLM.Users, foreign_key: :users_id, define_field: false)

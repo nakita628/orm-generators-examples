@@ -39,4 +39,6 @@ class UserEntity(
     val captureConnectCode by CaptureConnectCodeEntity optionalBackReferencedOn CaptureConnectCodeTable.id
     val captureAuthorizations by CaptureAuthEntity optionalReferrersOn CaptureAuthTable.userId
     val connectRequests by ConnectRequestEntity optionalReferrersOn ConnectRequestTable.userId
+    val invites by InviteEntity referrersOn InviteTable.createdBy
+    val installOwner by InstallOwnerEntity optionalBackReferencedOn InstallOwnerTable.userId
 }

@@ -8,6 +8,7 @@ import java.time.temporal.ChronoUnit
 object SchemaOperationTable : IdTable<String>("schema_operation") {
     override val id = text("id").entityId()
     val type = text("type")
+    val workerLane = text("worker_lane").default("production")
     val status = text("status")
     val phase = text("phase")
     val resourceType = text("resource_type")
@@ -31,6 +32,7 @@ object SchemaOperationTable : IdTable<String>("schema_operation") {
 
     init {
         index("schema_operation_status_next_run_at_idx", false, status, nextRunAt)
+        index("schema_operation_worker_lane_status_next_run_at_idx", false, workerLane, status, nextRunAt)
         index("schema_operation_resource_status_idx", false, resourceType, resourceId, status)
         index("schema_operation_base_status_idx", false, baseId, status)
         index("schema_operation_table_status_idx", false, tableId, status)

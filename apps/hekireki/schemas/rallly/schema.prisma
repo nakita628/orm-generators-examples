@@ -1,6 +1,6 @@
 // Rallly: Rallly scheduling polls: users, spaces, polls, options, participants and votes.
 //
-// Imported from https://github.com/lukevella/rallly/tree/009ab1331399a73702d8cbe2bb15bcb89b7e1bd9/packages/database/prisma/
+// Imported from https://github.com/lukevella/rallly/tree/13ae24fcf9b49fd3766bc12d8d17a18e084c7ed8/packages/database/prisma/
 // (AGPL-3.0 license) by tools/import/import-schema.mjs, which dropped the original
 // generator blocks and the datasource's connection URLs and added the hekireki generators below.
 // The project keeps its schema in 16 files (prismaSchemaFolder), joined here in name order.
@@ -36,6 +36,10 @@ model Subscription {
   // accrued in the period is not suddenly over the limit.
   apiPollRetainedTier  String?              @map("api_poll_retained_tier")
   apiPollRetainedUntil DateTime?            @map("api_poll_retained_until")
+  // When Stripe answered the fetch behind this row. A webhook whose own fetch
+  // started before that cannot tell which is newer, so it fetches again.
+  // Null until the next webhook.
+  syncedAt             DateTime?            @map("synced_at")
 
   user  User  @relation("UserToSubscription", fields: [userId], references: [id], onDelete: Cascade)
   space Space @relation("SpaceToSubscription", fields: [spaceId], references: [id], onDelete: Cascade)
@@ -118,7 +122,7 @@ model Contact {
   spaceId     String  @map("space_id")
   email       String  @db.Citext
   name        String
-  /// How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations
+  /// How the contact came to exist (`manual`, `import`, `response`); typed by the feature, not a DB enum, so the vocabulary grows without migrations
   source      String
   /// The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them
   createdById String? @map("created_by_id")
@@ -257,28 +261,30 @@ enum ScheduledEventInviteStatus {
 }
 
 model ScheduledEvent {
-  id            String               @id @default(cuid())
-  userId        String               @map("user_id")
-  spaceId       String               @map("space_id")
-  eventTypeId   String?              @map("event_type_id")
-  sheetSlotId   String?              @unique @map("sheet_slot_id")
-  title         String
-  description   String?
-  location      Json?
-  conferencing  Json?
-  capacity      Int?
-  createdAt     DateTime             @default(now()) @map("created_at")
-  updatedAt     DateTime             @updatedAt @map("updated_at")
-  status        ScheduledEventStatus @default(confirmed)
+  id               String               @id @default(cuid())
+  userId           String               @map("user_id")
+  spaceId          String               @map("space_id")
+  eventTypeId      String?              @map("event_type_id")
+  sheetSlotId      String?              @unique @map("sheet_slot_id")
+  title            String
+  description      String?
+  location         Json?
+  conferencing     Json?
+  capacity         Int?
+  createdAt        DateTime             @default(now()) @map("created_at")
+  updatedAt        DateTime             @updatedAt @map("updated_at")
+  status           ScheduledEventStatus @default(confirmed)
   /// Venue / anchor timezone for in-person or hybrid events. Null means no fixed venue (e.g. remote-only).
-  timeZone      String?              @map("time_zone")
-  start         DateTime
-  end           DateTime
-  allDay        Boolean              @default(false) @map("all_day")
-  deletedAt     DateTime?            @map("deleted_at")
-  sequence      Int                  @default(0)
-  uid           String               @unique
-  hideAttendees Boolean              @default(false) @map("hide_attendees")
+  timeZone         String?              @map("time_zone")
+  start            DateTime
+  end              DateTime
+  allDay           Boolean              @default(false) @map("all_day")
+  deletedAt        DateTime?            @map("deleted_at")
+  sequence         Int                  @default(0)
+  uid              String               @unique
+  hideAttendees    Boolean              @default(false) @map("hide_attendees")
+  /// Whether anyone with the link can register. Closed unless a host opens it, so an event made by finalizing a poll never opens to strangers
+  registrationOpen Boolean              @default(false) @map("registration_open")
 
   user             User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   space            Space                  @relation(fields: [spaceId], references: [id], onDelete: Cascade)
@@ -287,12 +293,65 @@ model ScheduledEvent {
   rescheduledDates RescheduledEventDate[]
   invites          ScheduledEventInvite[]
   polls            Poll[]
+  calendarEntry    CalendarEntry?
 
   @@index([spaceId])
   @@index([userId])
   @@index([eventTypeId])
   @@index([spaceId, status, start])
   @@map("scheduled_events")
+}
+
+enum CalendarEntryStatus {
+  /// Being created
+  pending
+  created
+  /// The provider refused it, so Rallly sent its own invites
+  failed
+  /// Being removed, or waiting for the next try
+  removing
+  removed
+  /// Could not be removed. The host has to delete it
+  remove_failed
+
+  @@map("calendar_entry_status")
+}
+
+/// The copy of an event in its host's own calendar. The calendar provider
+/// invites the guests from it.
+model CalendarEntry {
+  id                 String              @id @default(cuid())
+  scheduledEventId   String              @unique @map("scheduled_event_id")
+  /// Whose calendar it is in: the poll owner at booking, not whoever booked
+  userId             String              @map("user_id")
+  provider           String
+  /// The account rather than the connection, so an account that is disconnected and connected again can still remove the event
+  providerAccountId  String              @map("provider_account_id")
+  providerCalendarId String              @map("provider_calendar_id")
+  /// Chosen by Rallly before the request, so a repeated create cannot make a second event
+  providerEventId    String              @map("provider_event_id")
+  /// Anchors a floating time, fixed at booking so the event matches the meeting
+  timeZone           String?             @map("time_zone")
+  /// Where the host opens it. Set once the provider confirmed the event
+  url                String?
+  status             CalendarEntryStatus @default(pending)
+  /// Why it could not be created. Set means the guests got Rallly's invites
+  failureReason      String?             @map("failure_reason")
+  /// Whether the provider tells the guests when the event is removed
+  notifyGuests       Boolean             @default(true) @map("notify_guests")
+  /// Tries at removing it
+  attempts           Int                 @default(0)
+  nextAttemptAt      DateTime?           @map("next_attempt_at")
+  claimedAt          DateTime?           @map("claimed_at")
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+
+  scheduledEvent ScheduledEvent @relation(fields: [scheduledEventId], references: [id], onDelete: Cascade)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status, nextAttemptAt])
+  @@map("calendar_entries")
 }
 
 model RescheduledEventDate {
@@ -312,12 +371,16 @@ model RescheduledEventDate {
 model ScheduledEventInvite {
   id               String                     @id @default(cuid())
   uid              String                     @unique
+  /// Per registration link: grants access to this registration without a session. App minted at creation, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet), never a DB default so a code path that forgets to mint is caught. Rows that predate minting were backfilled with gen_random_uuid() hex
+  token            String                     @unique
   scheduledEventId String                     @map("scheduled_event_id")
   inviteeName      String                     @map("invitee_name")
   inviteeEmail     String                     @map("invitee_email") @db.Citext
   inviteeId        String?                    @map("invitee_id")
   inviteeTimeZone  String?                    @map("invitee_time_zone")
   inviteeLocale    String?                    @map("invitee_locale")
+  /// The host chose to invite this person when booking. An event has an invite for every participant with an email, including those the host left out, so only these may be named to other guests or added to a calendar event
+  onGuestList      Boolean                    @default(false) @map("on_guest_list")
   status           ScheduledEventInviteStatus @default(pending)
   createdAt        DateTime                   @default(now()) @map("created_at")
   updatedAt        DateTime                   @updatedAt @map("updated_at")
@@ -578,6 +641,15 @@ enum PollClosedReason {
   @@map("poll_closed_reason")
 }
 
+/// When participants can see how many votes each option has.
+enum ResultsVisibility {
+  always
+  afterResponse
+  never
+
+  @@map("results_visibility")
+}
+
 model Poll {
   id                      String            @id @unique @map("id")
   createdAt               DateTime          @default(now()) @map("created_at")
@@ -591,6 +663,9 @@ model Poll {
   /// themselves.
   conferencing            Json?
   userId                  String?           @map("user_id")
+  /// Unverified address a guest gave when creating the poll. Whoever logs in
+  /// with it can add the poll to their account; never shown or emailed.
+  recoveryEmail           String?           @map("recovery_email")
   /// Zone the times were entered in. Null for date polls and legacy floating polls.
   timeZone                String?           @map("time_zone")
   /// set: every viewer starts in this zone; null: each viewer's own zone.
@@ -606,7 +681,11 @@ model Poll {
   eventId                 String?           @unique @map("event_id")
   scheduledEventId        String?           @map("scheduled_event_id")
   hideParticipants        Boolean           @default(false) @map("hide_participants")
+  /// Superseded by resultsVisibility and written alongside it until the code
+  /// that reads only this column is gone. Always true unless results are
+  /// always visible, so read the pair through getResultsVisibility.
   hideScores              Boolean           @default(false) @map("hide_scores")
+  resultsVisibility       ResultsVisibility @default(always) @map("results_visibility")
   disableComments         Boolean           @default(true) @map("disable_comments")
   requireParticipantEmail Boolean           @default(false) @map("require_participant_email")
   /// Whether participants may cast the tentative "if need be" vote. Positive
@@ -1146,6 +1225,7 @@ model User {
   hostedSheets          Sheet[]
 
   calendarConnections     CalendarConnection[]
+  calendarEntries         CalendarEntry[]
   conferencingConnections ConferencingConnection[]
   credentials             Credential[]
 

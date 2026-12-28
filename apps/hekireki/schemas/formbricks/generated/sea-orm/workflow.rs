@@ -66,6 +66,10 @@ pub enum Relation {
     Secrets,
     #[sea_orm(has_many = "super::workflow_sample::Entity")]
     Samples,
+    #[sea_orm(has_many = "super::survey_invite::Entity")]
+    SurveyInvites,
+    #[sea_orm(has_one = "super::workflow_schedule::Entity")]
+    Schedule,
 }
 
 impl Related<super::workspace::Entity> for Entity {
@@ -101,6 +105,18 @@ impl Related<super::workflow_secret::Entity> for Entity {
 impl Related<super::workflow_sample::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Samples.def()
+    }
+}
+
+impl Related<super::survey_invite::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::SurveyInvites.def()
+    }
+}
+
+impl Related<super::workflow_schedule::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Schedule.def()
     }
 }
 

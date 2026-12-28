@@ -25,6 +25,9 @@
 #   for a value a person chose — a database dump of those is a wordlist away
 #   from live credentials. `hmac-sha256` is keyed on the deployment's own
 #   secret, so a dump on its own is inert. Every new row is the latter.
+# mintedByApiKeyId:: The API key that minted this token, null when a person minted it. A key never
+#   braids (ADR-201 §2), so a token it minted never adds anyone to a group that
+#   confers braids:manage. No relation: a revoked key leaves its token's ceiling as it was.
 class ScimToken < ApplicationRecord
   self.table_name = "ScimToken"
   self.implicit_order_column = "createdAt"

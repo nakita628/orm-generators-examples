@@ -26,6 +26,7 @@ type Organization struct {
 	AllowTrial          bool                 `gorm:"column:allowTrial;default:false;not null" json:"allowTrial"`
 	IsTrailing          bool                 `gorm:"column:isTrailing;default:false;not null" json:"isTrailing"`
 	Shortlink           string               `gorm:"column:shortlink;default:'ASK';not null" json:"shortlink"`
+	AutoLinkPreview     bool                 `gorm:"column:autoLinkPreview;default:false;not null" json:"autoLinkPreview"`
 	AutoPost            []AutoPost           `gorm:"foreignKey:OrganizationID;constraint:AutoPost_organizationId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 	Comments            []Comments           `gorm:"foreignKey:OrganizationID;constraint:Comments_organizationId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 	Credits             []Credits            `gorm:"foreignKey:OrganizationID;constraint:Credits_organizationId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
@@ -178,6 +179,7 @@ type User struct {
 	SendSuccessEmails     *bool                `gorm:"column:sendSuccessEmails;default:true;not null" json:"sendSuccessEmails"`
 	SendFailureEmails     *bool                `gorm:"column:sendFailureEmails;default:true;not null" json:"sendFailureEmails"`
 	SendStreakEmails      *bool                `gorm:"column:sendStreakEmails;default:true;not null" json:"sendStreakEmails"`
+	SendInfoEmails        *bool                `gorm:"column:sendInfoEmails;default:true;not null" json:"sendInfoEmails"`
 	ReviewAskCount        int                  `gorm:"column:reviewAskCount;size:32;default:0;not null" json:"reviewAskCount"`
 	ReviewAskedAt         *DateTime            `gorm:"column:reviewAskedAt;type:timestamp(3)" json:"reviewAskedAt"`
 	ReviewClickedAt       *DateTime            `gorm:"column:reviewClickedAt;type:timestamp(3)" json:"reviewClickedAt"`
@@ -940,6 +942,7 @@ type Post struct {
 	LastMessageID              *string          `gorm:"column:lastMessageId;index:Post_lastMessageId_idx" json:"lastMessageId"`
 	IntervalInDays             *int             `gorm:"column:intervalInDays;index:Post_organizationId_intervalInDays_idx,priority:2;index:Post_intervalInDays_idx;size:32" json:"intervalInDays"`
 	Error                      *string          `gorm:"column:error" json:"error"`
+	Note                       *string          `gorm:"column:note" json:"note"`
 	CreatedAt                  DateTime         `gorm:"column:createdAt;index:Post_createdAt_idx;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
 	UpdatedAt                  DateTime         `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
 	DeletedAt                  *DateTime        `gorm:"column:deletedAt;index:Post_publishDate_state_deletedAt_parentPostId_integrationId_idx,priority:3;index:Post_organizationId_publishDate_state_deletedAt_idx,priority:4;type:timestamp(3)" json:"deletedAt"`
@@ -2984,6 +2987,7 @@ type OAuthAuthorization struct {
 	CodeChallenge       *string       `gorm:"column:codeChallenge" json:"codeChallenge"`
 	CodeChallengeMethod *string       `gorm:"column:codeChallengeMethod" json:"codeChallengeMethod"`
 	RedirectURI         *string       `gorm:"column:redirectUri" json:"redirectUri"`
+	Platform            *string       `gorm:"column:platform" json:"platform"`
 	RevokedAt           *DateTime     `gorm:"column:revokedAt;index:OAuthAuthorization_revokedAt_idx;type:timestamp(3)" json:"revokedAt"`
 	CreatedAt           DateTime      `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
 	UpdatedAt           DateTime      `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`

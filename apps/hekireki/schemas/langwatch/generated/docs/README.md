@@ -40,13 +40,13 @@ CREATE TYPE "INVITE_STATUS" AS ENUM ('PENDING', 'ACCEPTED', 'WAITING_APPROVAL', 
 
 CREATE TYPE "EvaluationExecutionMode" AS ENUM ('ON_MESSAGE', 'AS_GUARDRAIL', 'MANUALLY');
 
-CREATE TYPE "CostType" AS ENUM ('TRACE_CHECK', 'GUARDRAIL', 'CLUSTERING', 'BATCH_EVALUATION');
+CREATE TYPE "CostType" AS ENUM ('TRACE_CHECK', 'GUARDRAIL', 'CLUSTERING', 'BATCH_EVALUATION', 'EVALUATION_TEST');
 
 CREATE TYPE "CostReferenceType" AS ENUM ('CHECK', 'TRACE', 'PROJECT', 'BATCH');
 
 CREATE TYPE "DashboardScope" AS ENUM ('PRIVATE', 'PROJECT', 'ORGANIZATION');
 
-CREATE TYPE "TriggerAction" AS ENUM ('SEND_EMAIL', 'ADD_TO_DATASET', 'ADD_TO_ANNOTATION_QUEUE', 'SEND_SLACK_MESSAGE', 'SEND_WEBHOOK');
+CREATE TYPE "TriggerAction" AS ENUM ('SEND_EMAIL', 'ADD_TO_DATASET', 'ADD_TO_ANNOTATION_QUEUE', 'SEND_SLACK_MESSAGE', 'SEND_WEBHOOK', 'ADD_LABEL');
 
 CREATE TYPE "TriggerKind" AS ENUM ('AUTOMATION', 'ALERT', 'REPORT');
 
@@ -542,6 +542,7 @@ CREATE TABLE "OrganizationUser" (
     "membershipStamp" TEXT NOT NULL DEFAULT gen_random_uuid()::text,
     "fullSeatSince" TIMESTAMP(3),
     "seatPendingSince" TIMESTAMP(3),
+    "seatPendingLite" BOOLEAN NOT NULL DEFAULT false,
 
     CONSTRAINT "OrganizationUser_pkey" PRIMARY KEY ("userId","organizationId")
 );
@@ -582,6 +583,16 @@ CREATE TABLE "SeatRequest" (
     CONSTRAINT "SeatRequest_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE "OverseerAccessRequest" (
+    "organizationId" TEXT NOT NULL,
+    "requestedByUserId" TEXT NOT NULL,
+    "reason" TEXT,
+    "requestedAt" TIMESTAMP(3) NOT NULL,
+    "staffNotifiedAt" TIMESTAMP(3),
+
+    CONSTRAINT "OverseerAccessRequest_pkey" PRIMARY KEY ("organizationId")
+);
+
 CREATE TABLE "OrganizationSeatLease" (
     "organizationId" TEXT NOT NULL,
     "holder" TEXT NOT NULL,
@@ -589,6 +600,35 @@ CREATE TABLE "OrganizationSeatLease" (
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "OrganizationSeatLease_pkey" PRIMARY KEY ("organizationId")
+);
+
+CREATE TABLE "ClickHouseServerMove" (
+    "organizationId" TEXT NOT NULL,
+    "label" TEXT NOT NULL,
+    "number" INTEGER NOT NULL,
+    "phase" TEXT NOT NULL,
+    "heldSince" TIMESTAMP(3),
+    "heldUntil" TIMESTAMP(3),
+    "writeDatabase" TEXT,
+    "writeRole" TEXT,
+    "returnRole" TEXT,
+    "direction" TEXT,
+    "note" TEXT,
+    "copiedSince" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "ClickHouseServerMove_pkey" PRIMARY KEY ("organizationId")
+);
+
+CREATE TABLE "ClickHouseServerMoveReport" (
+    "organizationId" TEXT NOT NULL,
+    "processId" TEXT NOT NULL,
+    "number" INTEGER NOT NULL,
+    "earlierWrites" INTEGER NOT NULL,
+    "reportedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "ClickHouseServerMoveReport_pkey" PRIMARY KEY ("organizationId","processId")
 );
 
 CREATE TABLE "OrganizationAccessNotice" (
@@ -602,6 +642,9 @@ CREATE TABLE "OrganizationAccessNotice" (
     "idpRefused" BOOLEAN NOT NULL DEFAULT false,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "mailedAt" TIMESTAMP(3),
+    "deliveredAt" TIMESTAMP(3),
+    "projectSlug" TEXT,
+    "mailedToUserIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
 
     CONSTRAINT "OrganizationAccessNotice_pkey" PRIMARY KEY ("id")
 );
@@ -657,6 +700,7 @@ CREATE TABLE "Organization" (
     "ssoProvider" TEXT,
     "domainJoin" TEXT NOT NULL DEFAULT 'request',
     "joinerRole" "OrganizationUserRole" NOT NULL DEFAULT 'MEMBER',
+    "directorySeat" TEXT NOT NULL DEFAULT 'FULL',
     "joinDomains" TEXT[],
     "presenceEnabled" BOOLEAN NOT NULL DEFAULT true,
     "traceSharingEnabled" BOOLEAN NOT NULL DEFAULT true,
@@ -675,6 +719,8 @@ CREATE TABLE "Organization" (
     "instantEvalsEnabledByUserId" TEXT,
     "piiRedactionModelAcceptedAt" TIMESTAMP(3),
     "piiRedactionModelAcceptedByUserId" TEXT,
+    "piiChecksPriceAcceptedAt" TIMESTAMP(3),
+    "piiChecksPriceAcceptedByUserId" TEXT,
     "connectLastSyncAt" TIMESTAMP(3),
     "connectLastSyncError" TEXT,
 
@@ -835,6 +881,7 @@ CREATE TABLE "ScimToken" (
     "hashedToken" TEXT NOT NULL,
     "hashScheme" TEXT NOT NULL DEFAULT 'sha256',
     "description" TEXT,
+    "mintedByApiKeyId" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "lastUsedAt" TIMESTAMP(3),
 
@@ -1057,11 +1104,138 @@ CREATE TABLE "Monitor" (
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "autoPausedAt" TIMESTAMP(3),
     "autoPausedReason" TEXT,
+    "autoPausedCause" TEXT,
     "evaluatorLabel" TEXT,
     "createdById" TEXT,
     "updatedById" TEXT,
+    "query" TEXT,
+    "endRule" JSONB,
+    "schedule" JSONB,
+    "dailyCapUsd" DOUBLE PRECISION,
+    "cappedUntil" TIMESTAMP(3),
+    "matchPlan" JSONB,
+    "systemCreated" BOOLEAN NOT NULL DEFAULT false,
+    "batchStartsAt" TIMESTAMP(3),
+    "evaluatorSince" TIMESTAMP(3),
+    "piiEnabledAt" TIMESTAMP(3),
+    "piiPriceConfirmedAt" TIMESTAMP(3),
+    "preconditionsAfterQuery" BOOLEAN NOT NULL DEFAULT false,
 
     CONSTRAINT "Monitor_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "OnlineEvaluationBatchWindow" (
+    "id" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "monitorId" TEXT NOT NULL,
+    "periodStart" TIMESTAMP(3) NOT NULL,
+    "periodEnd" TIMESTAMP(3) NOT NULL,
+    "status" TEXT NOT NULL,
+    "matched" INTEGER NOT NULL DEFAULT 0,
+    "sent" INTEGER NOT NULL DEFAULT 0,
+    "error" TEXT,
+    "startedAt" TIMESTAMP(3) NOT NULL,
+    "finishedAt" TIMESTAMP(3),
+    "reportedAt" TIMESTAMP(3),
+    "lateReadAt" TIMESTAMP(3),
+    "lateItems" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "lateAfterTraceId" TEXT,
+    "lateSinceAt" TIMESTAMP(3),
+    "byConversation" BOOLEAN,
+
+    CONSTRAINT "OnlineEvaluationBatchWindow_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "EvaluationReviewBatch" (
+    "id" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "monitorId" TEXT NOT NULL,
+    "evaluatorVersion" INTEGER,
+    "items" JSONB NOT NULL,
+    "reviews" JSONB NOT NULL DEFAULT '{}',
+    "createdById" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL,
+    "closedAt" TIMESTAMP(3),
+    "openMonitorId" TEXT,
+
+    CONSTRAINT "EvaluationReviewBatch_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "EvaluationReviewCheck" (
+    "id" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "monitorId" TEXT NOT NULL,
+    "kind" TEXT NOT NULL,
+    "day" TEXT NOT NULL,
+    "evaluatorVersion" INTEGER,
+    "compared" INTEGER NOT NULL,
+    "agreed" INTEGER NOT NULL,
+    "note" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "EvaluationReviewCheck_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "EvaluationAuditResult" (
+    "id" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "monitorId" TEXT NOT NULL,
+    "evaluationId" TEXT NOT NULL,
+    "traceId" TEXT NOT NULL,
+    "evaluatorVersion" INTEGER,
+    "model" TEXT NOT NULL,
+    "day" TEXT NOT NULL,
+    "agreement" TEXT NOT NULL,
+    "passed" BOOLEAN,
+    "label" TEXT,
+    "error" TEXT,
+    "costUsd" DOUBLE PRECISION,
+    "createdAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "EvaluationAuditResult_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "EvaluationAuditSwitch" (
+    "monitorId" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "enabledById" TEXT NOT NULL,
+    "enabledAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "EvaluationAuditSwitch_pkey" PRIMARY KEY ("monitorId")
+);
+
+CREATE TABLE "OnlineEvaluationBackfill" (
+    "id" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "monitorId" TEXT NOT NULL,
+    "runningMonitorId" TEXT,
+    "evaluatorVersion" INTEGER,
+    "monitorRevision" TIMESTAMP(3) NOT NULL,
+    "fromAt" TIMESTAMP(3) NOT NULL,
+    "toAt" TIMESTAMP(3) NOT NULL,
+    "status" TEXT NOT NULL,
+    "stopReason" TEXT,
+    "stopDetail" TEXT,
+    "cursorAt" TIMESTAMP(3),
+    "cursorTraceId" TEXT,
+    "readAll" BOOLEAN NOT NULL DEFAULT false,
+    "expected" INTEGER NOT NULL DEFAULT 0,
+    "checked" INTEGER NOT NULL DEFAULT 0,
+    "matched" INTEGER NOT NULL DEFAULT 0,
+    "alreadyJudged" INTEGER NOT NULL DEFAULT 0,
+    "sent" INTEGER NOT NULL DEFAULT 0,
+    "judged" INTEGER NOT NULL DEFAULT 0,
+    "skipped" INTEGER NOT NULL DEFAULT 0,
+    "failed" INTEGER NOT NULL DEFAULT 0,
+    "errorStreak" INTEGER NOT NULL DEFAULT 0,
+    "spentUsd" DOUBLE PRECISION NOT NULL DEFAULT 0,
+    "limitUsd" DOUBLE PRECISION,
+    "createdById" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL,
+    "progressedAt" TIMESTAMP(3) NOT NULL,
+    "finishedAt" TIMESTAMP(3),
+
+    CONSTRAINT "OnlineEvaluationBackfill_pkey" PRIMARY KEY ("id")
 );
 
 CREATE TABLE "Cost" (
@@ -1094,6 +1268,33 @@ CREATE TABLE "Topic" (
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "Topic_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "EvaluationTopic" (
+    "id" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "monitorId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "centroid" JSONB NOT NULL,
+    "p95Distance" DOUBLE PRECISION NOT NULL,
+    "embeddingsModel" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "EvaluationTopic_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "TopicDefaultEvaluation" (
+    "projectId" TEXT NOT NULL,
+    "evaluatorId" TEXT NOT NULL,
+    "monitorId" TEXT,
+    "monitorCreated" BOOLEAN NOT NULL DEFAULT false,
+    "backfillAfter" TEXT,
+    "movedAt" TIMESTAMP(3),
+    "version" INTEGER NOT NULL DEFAULT 0,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "TopicDefaultEvaluation_pkey" PRIMARY KEY ("projectId")
 );
 
 CREATE TABLE "Dataset" (
@@ -1205,6 +1406,19 @@ CREATE TABLE "DashboardSidebarOrder" (
     CONSTRAINT "DashboardSidebarOrder_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE "DashboardSidebarPlacement" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "homeProduct" TEXT NOT NULL,
+    "dashboardId" TEXT NOT NULL,
+    "placement" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "DashboardSidebarPlacement_pkey" PRIMARY KEY ("id")
+);
+
 CREATE TABLE "DashboardsV2" (
     "id" TEXT NOT NULL,
     "projectId" TEXT NOT NULL,
@@ -1216,6 +1430,7 @@ CREATE TABLE "DashboardsV2" (
     "homeProduct" TEXT NOT NULL DEFAULT 'llm-ops',
     "myDashboardOfUserId" TEXT,
     "excludedOrigins" JSONB,
+    "dataFrom" JSONB,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -1269,6 +1484,11 @@ CREATE TABLE "InsightProjection" (
     "replayContext" JSONB,
     "ownerUserId" TEXT,
     "findingKey" TEXT,
+    "actions" JSONB,
+    "draft" JSONB,
+    "audience" TEXT NOT NULL DEFAULT 'person',
+    "turnSource" JSONB,
+    "turnSourceKey" TEXT,
 
     CONSTRAINT "InsightProjection_pkey" PRIMARY KEY ("id")
 );
@@ -1281,6 +1501,11 @@ CREATE TABLE "InsightReaderProjection" (
     "seenAt" DOUBLE PRECISION,
     "archivedAt" DOUBLE PRECISION,
     "keptAt" DOUBLE PRECISION,
+    "postponedUntil" DOUBLE PRECISION,
+    "postponedAt" DOUBLE PRECISION,
+    "actedAt" DOUBLE PRECISION,
+    "actionKind" TEXT,
+    "actionId" TEXT,
     "createdAt" DOUBLE PRECISION NOT NULL,
     "updatedAt" DOUBLE PRECISION NOT NULL,
     "occurredAt" DOUBLE PRECISION NOT NULL,
@@ -1303,6 +1528,7 @@ CREATE TABLE "InsightDailyScheduleProjection" (
     "hour" INTEGER,
     "timezone" TEXT,
     "maxInsights" INTEGER,
+    "instructions" TEXT,
     "lastRunId" TEXT,
     "lastRunAt" DOUBLE PRECISION,
     "lastRunOutcome" TEXT,
@@ -1310,6 +1536,7 @@ CREATE TABLE "InsightDailyScheduleProjection" (
     "lastRunFiled" INTEGER,
     "lastRunRenewed" INTEGER,
     "lastRunConversationId" TEXT,
+    "conversationId" TEXT,
     "consecutiveSkips" INTEGER NOT NULL DEFAULT 0,
     "skipStreakSlot" DOUBLE PRECISION,
     "createdAt" DOUBLE PRECISION NOT NULL,
@@ -1393,9 +1620,9 @@ CREATE TABLE "BatchEvaluation" (
     "projectId" TEXT NOT NULL,
     "data" JSONB NOT NULL DEFAULT '{}',
     "status" TEXT NOT NULL,
-    "score" DOUBLE PRECISION NOT NULL,
+    "score" DOUBLE PRECISION,
     "label" TEXT,
-    "passed" BOOLEAN NOT NULL,
+    "passed" BOOLEAN,
     "details" TEXT NOT NULL,
     "cost" DOUBLE PRECISION NOT NULL,
     "datasetSlug" TEXT NOT NULL,
@@ -1416,12 +1643,18 @@ CREATE TABLE "Trigger" (
     "actionParams" JSONB NOT NULL,
     "filters" JSONB NOT NULL,
     "filterQuery" TEXT,
+    "query" TEXT,
+    "matchPlan" JSONB,
+    "monitorId" TEXT,
+    "queryMigration" JSONB,
     "lastRunAt" DOUBLE PRECISION NOT NULL DEFAULT 0,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "active" BOOLEAN NOT NULL DEFAULT true,
     "pausedReason" TEXT,
     "pausedAt" TIMESTAMPTZ(3),
+    "queryRefusedAt" TIMESTAMPTZ(3),
+    "savedById" TEXT,
     "message" TEXT,
     "deleted" BOOLEAN NOT NULL DEFAULT false,
     "alertType" "AlertType",
@@ -1539,6 +1772,25 @@ CREATE TABLE "Experiment" (
     CONSTRAINT "Experiment_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE "ExperimentResultFeedback" (
+    "id" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "experimentId" TEXT NOT NULL,
+    "resultKey" TEXT NOT NULL,
+    "runId" TEXT NOT NULL,
+    "rowIndex" INTEGER NOT NULL,
+    "targetId" TEXT NOT NULL,
+    "traceId" TEXT,
+    "userId" TEXT,
+    "verdict" TEXT NOT NULL,
+    "comment" TEXT,
+    "category" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "ExperimentResultFeedback_pkey" PRIMARY KEY ("id")
+);
+
 CREATE TABLE "ExperimentVersion" (
     "id" TEXT NOT NULL,
     "experimentId" TEXT NOT NULL,
@@ -1573,6 +1825,7 @@ CREATE TABLE "Annotation" (
     "anchorKind" TEXT,
     "anchorId" TEXT,
     "anchorPath" TEXT,
+    "correction" JSONB,
 
     CONSTRAINT "Annotation_pkey" PRIMARY KEY ("id")
 );
@@ -1706,6 +1959,8 @@ CREATE TABLE "LangyConversationProjection" (
     "title" TEXT,
     "titleSource" "LangyProjectionTitleSource" NOT NULL,
     "origin" TEXT NOT NULL DEFAULT 'interactive',
+    "scopeType" TEXT,
+    "visibility" TEXT,
     "status" TEXT NOT NULL,
     "isShared" BOOLEAN NOT NULL DEFAULT false,
     "sharedAt" DOUBLE PRECISION,
@@ -1805,6 +2060,7 @@ CREATE TABLE "LangyMessageProjection" (
     "messageId" TEXT NOT NULL,
     "role" TEXT NOT NULL,
     "parts" JSONB NOT NULL,
+    "userId" TEXT,
     "sourceEventId" TEXT NOT NULL,
     "occurredAt" DOUBLE PRECISION NOT NULL,
     "acceptedAt" DOUBLE PRECISION NOT NULL,
@@ -1835,6 +2091,8 @@ CREATE TABLE "TriggerSent" (
     "projectId" TEXT NOT NULL,
     "resolvedAt" TIMESTAMP(3),
     "openIncidentKey" TEXT,
+    "groupKey" TEXT,
+    "sendPendingAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -2130,6 +2388,32 @@ CREATE TABLE "CustomLLMModelCost" (
     CONSTRAINT "CustomLLMModelCost_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE "PrivateModelEndpoint" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "region" TEXT NOT NULL,
+    "addresses" TEXT[],
+    "port" INTEGER NOT NULL,
+    "createdById" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "PrivateModelEndpoint_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "PrivateModelEndpointBinding" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "endpointId" TEXT NOT NULL,
+    "hostname" TEXT NOT NULL,
+    "createdById" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "PrivateModelEndpointBinding_pkey" PRIMARY KEY ("id")
+);
+
 CREATE TABLE "Workflow" (
     "id" TEXT NOT NULL,
     "projectId" TEXT NOT NULL,
@@ -2342,8 +2626,12 @@ CREATE TABLE "Evaluator" (
     "slug" TEXT,
     "type" TEXT NOT NULL,
     "config" JSONB NOT NULL,
+    "engine" JSONB,
     "workflowId" TEXT,
+    "workflowVersionId" TEXT,
     "copiedFromEvaluatorId" TEXT,
+    "templateId" TEXT,
+    "templateVersion" INTEGER,
     "archivedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -2361,7 +2649,9 @@ CREATE TABLE "EvaluatorVersion" (
     "name" TEXT NOT NULL,
     "type" TEXT NOT NULL,
     "config" JSONB NOT NULL,
+    "engine" JSONB,
     "workflowId" TEXT,
+    "workflowVersionId" TEXT,
     "commitMessage" TEXT,
     "authorId" TEXT,
     "authorKind" TEXT,
@@ -2442,6 +2732,7 @@ CREATE TABLE "SimulationSuite" (
     "judgeModel" TEXT,
     "traceQuietPeriodMs" INTEGER,
     "traceWaitTimeoutMs" INTEGER,
+    "maxParallel" INTEGER,
     "kind" TEXT NOT NULL DEFAULT 'run_plan',
     "scope" JSONB,
     "fields" JSONB,
@@ -2970,6 +3261,9 @@ CREATE TABLE "GatewayGuardrail" (
     "name" TEXT NOT NULL,
     "description" TEXT,
     "evaluatorId" TEXT NOT NULL,
+    "evaluatorLabel" TEXT,
+    "variables" JSONB,
+    "usesMonitor" BOOLEAN NOT NULL DEFAULT true,
     "direction" "GatewayGuardrailDirection" NOT NULL,
     "failureMode" "GatewayGuardrailFailureMode" NOT NULL DEFAULT 'FAIL_CLOSED',
     "archivedAt" TIMESTAMP(3),
@@ -3870,6 +4164,103 @@ CREATE TABLE "BlockedSeatChange" (
     CONSTRAINT "BlockedSeatChange_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE "CreditPurchase" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "amountUsdCents" INTEGER NOT NULL,
+    "chargedAmountMinor" INTEGER NOT NULL,
+    "chargedCurrency" TEXT NOT NULL,
+    "stripeCheckoutSessionId" TEXT NOT NULL,
+    "stripePaymentIntentId" TEXT,
+    "stripeInvoiceId" TEXT,
+    "purchasedByUserId" TEXT,
+    "purchasedAt" TIMESTAMP(3) NOT NULL,
+    "expiresAt" TIMESTAMP(3) NOT NULL,
+    "state" TEXT NOT NULL DEFAULT 'paid',
+    "disputedAt" TIMESTAMP(3),
+    "keptAt" TIMESTAMP(3),
+    "refundedAt" TIMESTAMP(3),
+    "depletionNoticeSentAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "CreditPurchase_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "CreditPurchaseDispute" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "creditPurchaseId" TEXT NOT NULL,
+    "stripePaymentIntentId" TEXT NOT NULL,
+    "stripeDisputeId" TEXT NOT NULL,
+    "disputedAt" TIMESTAMP(3) NOT NULL,
+    "keptAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "CreditPurchaseDispute_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "CreditAutoTopUpAgreement" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "status" TEXT NOT NULL DEFAULT 'on',
+    "amountUsdCents" INTEGER NOT NULL,
+    "chargedAmountMinor" INTEGER NOT NULL,
+    "chargedCurrency" TEXT NOT NULL,
+    "thresholdUsdCents" INTEGER NOT NULL,
+    "monthlyLimitUsdCents" INTEGER NOT NULL,
+    "stripeCustomerId" TEXT NOT NULL,
+    "stripePaymentMethodId" TEXT NOT NULL,
+    "cardBrand" TEXT NOT NULL,
+    "cardLast4" TEXT NOT NULL,
+    "termsVersion" TEXT NOT NULL,
+    "termsText" TEXT NOT NULL,
+    "agreedByUserId" TEXT,
+    "agreedAt" TIMESTAMP(3) NOT NULL,
+    "stripeCheckoutSessionId" TEXT NOT NULL,
+    "inFlightAttemptId" TEXT,
+    "pausedAt" TIMESTAMP(3),
+    "confirmMailPending" BOOLEAN NOT NULL DEFAULT false,
+    "limitNoticeMonth" TEXT,
+    "endedAt" TIMESTAMP(3),
+    "endReason" TEXT,
+    "endedByUserId" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "CreditAutoTopUpAgreement_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "CreditAutoTopUpAttempt" (
+    "id" TEXT NOT NULL,
+    "agreementId" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "amountUsdCents" INTEGER NOT NULL,
+    "chargedAmountMinor" INTEGER NOT NULL,
+    "chargedCurrency" TEXT NOT NULL,
+    "status" TEXT NOT NULL DEFAULT 'charging',
+    "stripeInvoiceId" TEXT,
+    "confirmUrl" TEXT,
+    "failureCode" TEXT,
+    "startedAt" TIMESTAMP(3) NOT NULL,
+    "settledAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "CreditAutoTopUpAttempt_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "CreditPaymentFailureNotice" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "stripeCheckoutSessionId" TEXT NOT NULL,
+    "claimedAt" TIMESTAMP(3) NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "CreditPaymentFailureNotice_pkey" PRIMARY KEY ("id")
+);
+
 CREATE TABLE "InstanceIdentity" (
     "id" TEXT NOT NULL DEFAULT 'self',
     "instanceId" TEXT NOT NULL,
@@ -4236,6 +4627,31 @@ CREATE TABLE "SignUpReview" (
     CONSTRAINT "SignUpReview_pkey" PRIMARY KEY ("userId")
 );
 
+CREATE TABLE "SignUpCard" (
+    "cardKey" TEXT NOT NULL,
+    "inbox" TEXT NOT NULL,
+    "email" TEXT NOT NULL,
+    "details" JSONB NOT NULL DEFAULT '{}',
+    "state" JSONB,
+    "verdict" TEXT,
+    "announcement" TEXT,
+    "userIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "postedLineKeys" TEXT[],
+    "scrubbedLineKeys" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "scrubs" INTEGER NOT NULL DEFAULT 0,
+    "pendingLineKey" TEXT,
+    "slackChannel" TEXT,
+    "slackTs" TEXT,
+    "erasedAt" TIMESTAMP(3),
+    "announcedAt" TIMESTAMP(3),
+    "unsent" JSONB,
+    "erasedPost" JSONB,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "SignUpCard_pkey" PRIMARY KEY ("cardKey")
+);
+
 CREATE TABLE "PlusAddressDomain" (
     "id" TEXT NOT NULL,
     "domain" TEXT NOT NULL,
@@ -4256,6 +4672,41 @@ CREATE TABLE "PiiRedactionDailyOutcome" (
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "PiiRedactionDailyOutcome_pkey" PRIMARY KEY ("day","organizationId","outcome")
+);
+
+CREATE TABLE "PiiRedactionDailyUsage" (
+    "day" DATE NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "use" TEXT NOT NULL,
+    "outcome" TEXT NOT NULL,
+    "batches" INTEGER NOT NULL DEFAULT 0,
+    "texts" BIGINT NOT NULL DEFAULT 0,
+    "characters" BIGINT NOT NULL DEFAULT 0,
+    "calls" BIGINT NOT NULL DEFAULT 0,
+    "heldTexts" BIGINT NOT NULL DEFAULT 0,
+    "heldCalls" BIGINT NOT NULL DEFAULT 0,
+    "oversizedBatches" INTEGER NOT NULL DEFAULT 0,
+    "freeCharacters" BIGINT NOT NULL DEFAULT 0,
+    "freeCostNanoUsd" BIGINT NOT NULL DEFAULT 0,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "PiiRedactionDailyUsage_pkey" PRIMARY KEY ("day","organizationId","use","outcome")
+);
+
+CREATE TABLE "PiiModelFinancing" (
+    "organizationId" TEXT NOT NULL,
+    "endedAt" TIMESTAMP(3),
+    "endedByUserId" TEXT,
+    "keptFree" BOOLEAN NOT NULL DEFAULT false,
+    "capNoticedMonth" DATE,
+    "checksFreeMonthlyNanoUsd" BIGINT,
+    "checksMaximumNanoUsd" BIGINT,
+    "checksNoticedMonth" DATE,
+    "checksNoticedMaximumNanoUsd" BIGINT,
+    "checksNoticedCharged" BOOLEAN,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "PiiModelFinancing_pkey" PRIMARY KEY ("organizationId")
 );
 
 CREATE INDEX "Account_userId_idx" ON "Account"("userId");
@@ -4512,6 +4963,30 @@ CREATE INDEX "Monitor_evaluatorId_idx" ON "Monitor"("evaluatorId");
 
 CREATE UNIQUE INDEX "Monitor_projectId_slug_key" ON "Monitor"("projectId", "slug");
 
+CREATE INDEX "OnlineEvaluationBatchWindow_monitorId_periodEnd_idx" ON "OnlineEvaluationBatchWindow"("monitorId", "periodEnd");
+
+CREATE UNIQUE INDEX "OnlineEvaluationBatchWindow_projectId_monitorId_periodEnd_key" ON "OnlineEvaluationBatchWindow"("projectId", "monitorId", "periodEnd");
+
+CREATE UNIQUE INDEX "EvaluationReviewBatch_openMonitorId_key" ON "EvaluationReviewBatch"("openMonitorId");
+
+CREATE INDEX "EvaluationReviewBatch_projectId_monitorId_closedAt_idx" ON "EvaluationReviewBatch"("projectId", "monitorId", "closedAt");
+
+CREATE INDEX "EvaluationReviewCheck_createdAt_idx" ON "EvaluationReviewCheck"("createdAt");
+
+CREATE UNIQUE INDEX "EvaluationReviewCheck_monitorId_kind_day_key" ON "EvaluationReviewCheck"("monitorId", "kind", "day");
+
+CREATE INDEX "EvaluationAuditResult_projectId_traceId_idx" ON "EvaluationAuditResult"("projectId", "traceId");
+
+CREATE INDEX "EvaluationAuditResult_projectId_monitorId_createdAt_idx" ON "EvaluationAuditResult"("projectId", "monitorId", "createdAt");
+
+CREATE INDEX "EvaluationAuditResult_createdAt_idx" ON "EvaluationAuditResult"("createdAt");
+
+CREATE UNIQUE INDEX "EvaluationAuditResult_projectId_evaluationId_key" ON "EvaluationAuditResult"("projectId", "evaluationId");
+
+CREATE UNIQUE INDEX "OnlineEvaluationBackfill_runningMonitorId_key" ON "OnlineEvaluationBackfill"("runningMonitorId");
+
+CREATE INDEX "OnlineEvaluationBackfill_projectId_monitorId_createdAt_idx" ON "OnlineEvaluationBackfill"("projectId", "monitorId", "createdAt");
+
 CREATE INDEX "Cost_referenceType_referenceId_idx" ON "Cost"("referenceType", "referenceId");
 
 CREATE INDEX "Cost_costType_idx" ON "Cost"("costType");
@@ -4523,6 +4998,8 @@ CREATE INDEX "Cost_projectId_createdAt_idx" ON "Cost"("projectId", "createdAt");
 CREATE INDEX "Topic_parentId_idx" ON "Topic"("parentId");
 
 CREATE INDEX "Topic_projectId_idx" ON "Topic"("projectId");
+
+CREATE INDEX "EvaluationTopic_projectId_monitorId_idx" ON "EvaluationTopic"("projectId", "monitorId");
 
 CREATE UNIQUE INDEX "Dataset_projectId_slug_key" ON "Dataset"("projectId", "slug");
 
@@ -4558,6 +5035,8 @@ CREATE UNIQUE INDEX "DashboardFavourite_userId_projectId_templateId_key" ON "Das
 
 CREATE UNIQUE INDEX "DashboardSidebarOrder_userId_organizationId_homeProduct_key" ON "DashboardSidebarOrder"("userId", "organizationId", "homeProduct");
 
+CREATE UNIQUE INDEX "DashboardSidebarPlacement_member_board_key" ON "DashboardSidebarPlacement"("userId", "organizationId", "homeProduct", "dashboardId");
+
 CREATE INDEX "DashboardsV2_projectId_idx" ON "DashboardsV2"("projectId");
 
 CREATE INDEX "DashboardsV2_organizationId_scope_idx" ON "DashboardsV2"("organizationId", "scope");
@@ -4567,6 +5046,10 @@ CREATE INDEX "DashboardWidget_projectId_dashboardId_idx" ON "DashboardWidget"("p
 CREATE INDEX "InsightProjection_projectId_filedAt_idx" ON "InsightProjection"("projectId", "filedAt");
 
 CREATE INDEX "InsightProjection_projectId_ownerUserId_filedAt_idx" ON "InsightProjection"("projectId", "ownerUserId", "filedAt");
+
+CREATE INDEX "InsightProjection_projectId_audience_filedAt_idx" ON "InsightProjection"("projectId", "audience", "filedAt");
+
+CREATE INDEX "InsightProjection_projectId_turnSourceKey_idx" ON "InsightProjection"("projectId", "turnSourceKey");
 
 CREATE INDEX "InsightReaderProjection_projectId_userId_idx" ON "InsightReaderProjection"("projectId", "userId");
 
@@ -4600,6 +5083,8 @@ CREATE UNIQUE INDEX "Trigger_customGraphId_key" ON "Trigger"("customGraphId");
 
 CREATE INDEX "Trigger_projectId_idx" ON "Trigger"("projectId");
 
+CREATE INDEX "Trigger_projectId_monitorId_idx" ON "Trigger"("projectId", "monitorId");
+
 CREATE INDEX "SlackIntegration_scopeType_scopeId_idx" ON "SlackIntegration"("scopeType", "scopeId");
 
 CREATE UNIQUE INDEX "SlackIntegration_organizationId_scopeType_scopeId_secretFin_key" ON "SlackIntegration"("organizationId", "scopeType", "scopeId", "secretFingerprint");
@@ -4629,6 +5114,12 @@ CREATE INDEX "Experiment_workflowId_idx" ON "Experiment"("workflowId");
 CREATE INDEX "Experiment_projectId_archivedAt_idx" ON "Experiment"("projectId", "archivedAt");
 
 CREATE UNIQUE INDEX "Experiment_projectId_slug_key" ON "Experiment"("projectId", "slug");
+
+CREATE INDEX "ExperimentResultFeedback_projectId_traceId_idx" ON "ExperimentResultFeedback"("projectId", "traceId");
+
+CREATE INDEX "ExperimentResultFeedback_userId_idx" ON "ExperimentResultFeedback"("userId");
+
+CREATE UNIQUE INDEX "ExperimentResultFeedback_result_author_key" ON "ExperimentResultFeedback"("projectId", "experimentId", "resultKey", "userId");
 
 CREATE INDEX "ExperimentVersion_projectId_experimentId_autoSaved_idx" ON "ExperimentVersion"("projectId", "experimentId", "autoSaved");
 
@@ -4807,6 +5298,12 @@ CREATE INDEX "CustomLLMModelCost_organizationId_idx" ON "CustomLLMModelCost"("or
 CREATE INDEX "CustomLLMModelCost_scopeType_scopeId_idx" ON "CustomLLMModelCost"("scopeType", "scopeId");
 
 CREATE INDEX "CustomLLMModelCost_projectId_idx" ON "CustomLLMModelCost"("projectId");
+
+CREATE INDEX "PrivateModelEndpoint_organizationId_idx" ON "PrivateModelEndpoint"("organizationId");
+
+CREATE INDEX "PrivateModelEndpointBinding_endpointId_idx" ON "PrivateModelEndpointBinding"("endpointId");
+
+CREATE UNIQUE INDEX "PrivateModelEndpointBinding_organizationId_hostname_key" ON "PrivateModelEndpointBinding"("organizationId", "hostname");
 
 CREATE INDEX "Workflow_projectId_idx" ON "Workflow"("projectId");
 
@@ -5286,6 +5783,30 @@ CREATE UNIQUE INDEX "ConnectedStatement_accountId_month_key" ON "ConnectedStatem
 
 CREATE INDEX "BlockedSeatChange_organizationId_idx" ON "BlockedSeatChange"("organizationId");
 
+CREATE UNIQUE INDEX "CreditPurchase_stripeCheckoutSessionId_key" ON "CreditPurchase"("stripeCheckoutSessionId");
+
+CREATE INDEX "CreditPurchase_organizationId_idx" ON "CreditPurchase"("organizationId");
+
+CREATE INDEX "CreditPurchase_stripePaymentIntentId_idx" ON "CreditPurchase"("stripePaymentIntentId");
+
+CREATE INDEX "CreditPurchaseDispute_organizationId_idx" ON "CreditPurchaseDispute"("organizationId");
+
+CREATE INDEX "CreditPurchaseDispute_stripePaymentIntentId_idx" ON "CreditPurchaseDispute"("stripePaymentIntentId");
+
+CREATE UNIQUE INDEX "CreditPurchaseDispute_creditPurchaseId_stripeDisputeId_key" ON "CreditPurchaseDispute"("creditPurchaseId", "stripeDisputeId");
+
+CREATE UNIQUE INDEX "CreditAutoTopUpAgreement_stripeCheckoutSessionId_key" ON "CreditAutoTopUpAgreement"("stripeCheckoutSessionId");
+
+CREATE INDEX "CreditAutoTopUpAgreement_organizationId_idx" ON "CreditAutoTopUpAgreement"("organizationId");
+
+CREATE UNIQUE INDEX "CreditAutoTopUpAttempt_stripeInvoiceId_key" ON "CreditAutoTopUpAttempt"("stripeInvoiceId");
+
+CREATE INDEX "CreditAutoTopUpAttempt_organizationId_startedAt_idx" ON "CreditAutoTopUpAttempt"("organizationId", "startedAt");
+
+CREATE UNIQUE INDEX "CreditPaymentFailureNotice_stripeCheckoutSessionId_key" ON "CreditPaymentFailureNotice"("stripeCheckoutSessionId");
+
+CREATE INDEX "CreditPaymentFailureNotice_organizationId_idx" ON "CreditPaymentFailureNotice"("organizationId");
+
 CREATE UNIQUE INDEX "InstanceIdentity_instanceId_key" ON "InstanceIdentity"("instanceId");
 
 CREATE UNIQUE INDEX "SelfHostedInstance_instanceId_key" ON "SelfHostedInstance"("instanceId");
@@ -5360,6 +5881,16 @@ CREATE INDEX "SignUpAttempt_announcement_createdAt_idx" ON "SignUpAttempt"("anno
 
 CREATE INDEX "SignUpAttempt_companySeriesKey_createdAt_idx" ON "SignUpAttempt"("companySeriesKey", "createdAt");
 
+CREATE UNIQUE INDEX "SignUpCard_inbox_key" ON "SignUpCard"("inbox");
+
+CREATE INDEX "SignUpCard_userIds_idx" ON "SignUpCard" USING GIN ("userIds");
+
+CREATE INDEX "SignUpCard_announcement_createdAt_idx" ON "SignUpCard"("announcement", "createdAt");
+
+CREATE INDEX "SignUpCard_announcedAt_idx" ON "SignUpCard"("announcedAt");
+
+CREATE INDEX "SignUpCard_createdAt_idx" ON "SignUpCard"("createdAt");
+
 CREATE UNIQUE INDEX "PlusAddressDomain_domain_key" ON "PlusAddressDomain"("domain");
 
 CREATE INDEX "PlusAddressDomain_createdAt_idx" ON "PlusAddressDomain"("createdAt");
@@ -5400,7 +5931,10 @@ CREATE INDEX "PlusAddressDomain_createdAt_idx" ON "PlusAddressDomain"("createdAt
 | [OrganizationUser](#model-OrganizationUser)                                       | `OrganizationUser`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [SeatHold](#model-SeatHold)                                                       | `SeatHold`                            | A full seat still counted after the person who took it stopped holding it (removed, disabled or demoted), until 30 days after they took it (specs/licensing/seat-rotation.feature). One per organization and person; a return within the hold takes the seat back.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | [SeatRequest](#model-SeatRequest)                                                 | `SeatRequest`                         | A person asked for a full seat the organization had no room for (modules/organization/specs/ seat-requests.feature). One row per organization and address; reopening reuses the row.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [OverseerAccessRequest](#model-OverseerAccessRequest)                             | `OverseerAccessRequest`               | An admin asked for overseer access to the organization's personal projects (modules/organization/ specs/overseer-access-request.feature). One row per organization; it never turns access on.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | [OrganizationSeatLease](#model-OrganizationSeatLease)                             | `OrganizationSeatLease`               | Held by the one seat-taking write running on an organization (seat-requests.feature). A row past expiresAt is free to take; a holder deletes its own row when its write is done.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| [ClickHouseServerMove](#model-ClickHouseServerMove)                               | `ClickHouseServerMove`                | An organization's move between ClickHouse servers, owned by process-stores: one row per organization that ever moved. Which server serves it is `Organization.privateClickHouseLabel`. Spec: specs/private-dataplane/clickhouse-live-switch.feature.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [ClickHouseServerMoveReport](#model-ClickHouseServerMoveReport)                   | `ClickHouseServerMoveReport`          | What each serving process follows of a move, stamped by the database's clock. A process that serves (the upgrade ledger's roster) with no report here does not follow moves.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [OrganizationAccessNotice](#model-OrganizationAccessNotice)                       | `OrganizationAccessNotice`            | The mail log for seat requests and refused sign-ins: at most one row per organization, kind, address and UTC day, each mailed at once.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | [Team](#model-Team)                                                               | `Team`                                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [Organization](#model-Organization)                                               | `Organization`                        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -5426,8 +5960,16 @@ CREATE INDEX "PlusAddressDomain_createdAt_idx" ON "PlusAddressDomain"("createdAt
 | [PlatformToolPolicy](#model-PlatformToolPolicy)                                   | `PlatformToolPolicy`                  | Per-(organization, tool) override for which `langwatch <tool>` paths the CLI may use: `allowVk` gates the gateway / virtual-key path (Path A) and `allowOtelDirect` gates the direct-OTLP ingestion path (Path B). A missing row resolves to the hardcoded defaults (both true for claude/codex/gemini/ opencode; cursor allows the gateway path only), so the policy is purely additive: disabling a path is an explicit admin choice. The CLI caches the resolved map at login and gates path selection on it. See specs/ai-gateway/governance/cli-tool-mode-policy.feature.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [OrganizationInvite](#model-OrganizationInvite)                                   | `OrganizationInvite`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [Monitor](#model-Monitor)                                                         | `Monitor`                             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| [OnlineEvaluationBatchWindow](#model-OnlineEvaluationBatchWindow)                 | `OnlineEvaluationBatchWindow`         | One window of a batch-level online evaluation: what it matched and sent, and how it ended (ADR-261). The window's end identifies it; a row is claimed before the window runs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| [EvaluationReviewBatch](#model-EvaluationReviewBatch)                             | `EvaluationReviewBatch`               | One batch of an online evaluation's results that people reviewed, and what each of them said (ADR-283). It holds ids and the answers given, never trace text.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| [EvaluationReviewCheck](#model-EvaluationReviewCheck)                             | `EvaluationReviewCheck`               | What one daily check of an online evaluation counted (ADR-283): never a trace id or text.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| [EvaluationAuditResult](#model-EvaluationAuditResult)                             | `EvaluationAuditResult`               | One result of an online evaluation judged again by a stronger model (ADR-283). It is never a row of evaluation_runs, so nothing a customer reads as a result changes. Erased with its trace.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| [EvaluationAuditSwitch](#model-EvaluationAuditSwitch)                             | `EvaluationAuditSwitch`               | The online evaluations a member lets a stronger model judge again; no row means off (ADR-283).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [OnlineEvaluationBackfill](#model-OnlineEvaluationBackfill)                       | `OnlineEvaluationBackfill`            | One backfill of an online evaluation over the traces a project already stores: where it stands, what it counted and spent, and how it ended (ADR-277).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | [Cost](#model-Cost)                                                               | `Cost`                                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [Topic](#model-Topic)                                                             | `Topic`                               | PROJECTION of the topic-clustering event stream (ADR-051): topics are `topics_recorded` events; this table is written ONLY by TopicModelFoldProjection (cursor: TopicModelProjection) and is rebuildable by replay. Kept named `Topic` because it is the domain entity every surface reads — the `*Projection` suffix is reserved for cursor/read-model tables.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| [EvaluationTopic](#model-EvaluationTopic)                                         | `EvaluationTopic`                     | A topic an online evaluation's topic clustering found (ADR-262): its name, and the centroid and p95 distance later windows assign by. Kept apart from `Topic`, which the daily clustering owns.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| [TopicDefaultEvaluation](#model-TopicDefaultEvaluation)                           | `TopicDefaultEvaluation`              | The online evaluation a project's topics are read from (at most one per project), and the move from the daily topic clustering that created it: where its backfill got to and when it finished.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [Dataset](#model-Dataset)                                                         | `Dataset`                             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [DatasetRecord](#model-DatasetRecord)                                             | `DatasetRecord`                       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [DatasetVersion](#model-DatasetVersion)                                           | `DatasetVersion`                      | One immutable snapshot of a dataset's columns and rows; the rows are JSONL chunks in object storage.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -5435,10 +5977,11 @@ CREATE INDEX "PlusAddressDomain_createdAt_idx" ON "PlusAddressDomain"("createdAt
 | [Dashboard](#model-Dashboard)                                                     | `Dashboard`                           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [DashboardFavourite](#model-DashboardFavourite)                                   | `DashboardFavourite`                  | A member's star, in their own order within a project: a board or a From LangWatch template. Personal: one member's stars never show to another. No foreign key (per the database rule): the dashboard service removes a board's favourites when it deletes the board, so a star never outlives its dashboard.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | [DashboardSidebarOrder](#model-DashboardSidebarOrder)                             | `DashboardSidebarOrder`               | One member's own order of a product sidebar's Dashboards section in one organization.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [DashboardSidebarPlacement](#model-DashboardSidebarPlacement)                     | `DashboardSidebarPlacement`           | One member's own placement of a board in a product sidebar, over its shared home (ADR-003).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | [DashboardsV2](#model-DashboardsV2)                                               | `DashboardsV2`                        | A Dashboards v2 board, apart from the Analytics Reports boards in Dashboard. Boards made before the split were copied here with their ids, so stars and insight pointers still name them. No relation, per the database rule.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | [DashboardWidget](#model-DashboardWidget)                                         | `DashboardWidget`                     | A Dashboards v2 widget: a srcdoc definition placed on a DashboardsV2 board, or unplaced. Widgets made before the split were copied from CustomGraph with their ids. No relation, per the database rule.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | [InsightProjection](#model-InsightProjection)                                     | `InsightProjection`                   | One insight in its owner's inbox in a project, folded from its `insight` aggregate (modules/insight). A read model: rebuildable by replaying the event log. Epochs in milliseconds.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| [InsightReaderProjection](#model-InsightReaderProjection)                         | `InsightReaderProjection`             | One reader's own state on one insight (seen, done, kept), folded from the same stream. An insight has one reader today, its owner; a later forward may add more.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| [InsightReaderProjection](#model-InsightReaderProjection)                         | `InsightReaderProjection`             | One reader's own state on one insight (seen, done, kept, postponed, acted), folded from the same stream: a personal insight's owner, or each member reading a team insight.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | [InsightDailyScheduleProjection](#model-InsightDailyScheduleProjection)           | `InsightDailyScheduleProjection`      | One person's daily insights run on one board in a project, folded from its `insight_daily_schedule` aggregate (modules/insight). A read model: rebuildable by replaying the event log. Epochs in milliseconds.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [InsightRunInFlightProjection](#model-InsightRunInFlightProjection)               | `InsightRunInFlightProjection`        | A daily insights schedule's last run that started, folded from its run events (modules/insight, ADR-004): in flight until it settles, then the last run: its start and how it ended.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | [SavedView](#model-SavedView)                                                     | `SavedView`                           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -5450,6 +5993,7 @@ CREATE INDEX "PlusAddressDomain_createdAt_idx" ON "PlusAddressDomain"("createdAt
 | [WebhookEndpoint](#model-WebhookEndpoint)                                         | `WebhookEndpoint`                     | Org-anchored outbound webhook endpoint (the webhook platform, enterprise only). The signing secret is AES-256-GCM encrypted at rest (shared encrypt/decrypt, CREDENTIALS_SECRET) and returned in plaintext exactly once, at create or roll time. `enabledEvents` holds registry event types or family wildcards ("gateway._", "_"). Failure-streak columns drive the 72h auto-disable. Spec: specs/webhooks/webhook-endpoints.feature.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | [WebhookEndpointDelivery](#model-WebhookEndpointDelivery)                         | `WebhookEndpointDelivery`             | The per-ATTEMPT delivery log for BOTH webhook channels: the endpoints platform's batches and the automations channel's trigger fires. One row per HTTP attempt; `dispatchId` groups every attempt of one logical send (the value of the X-LangWatch-Delivery-Id or X-LangWatch-Event-Id header). A slim facts table: outcome, status, latency, a capped error message, and a truncated copy of a failure response. Our request content (URL, headers, body) is never stored. Pruned after 30 days. The two channels used to keep separate tables with the same columns and two prune implementations. They are one table with a discriminator now, so the tenancy columns of the channel that did not write a row are null.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | [Experiment](#model-Experiment)                                                   | `Experiment`                          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| [ExperimentResultFeedback](#model-ExperimentResultFeedback)                       | `ExperimentResultFeedback`            | One person's verdict on one stored output of an experiment. Plain ids, no relations.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | [ExperimentVersion](#model-ExperimentVersion)                                     | `ExperimentVersion`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [Annotation](#model-Annotation)                                                   | `Annotation`                          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [ModelProvider](#model-ModelProvider)                                             | `ModelProvider`                       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -5487,6 +6031,8 @@ CREATE INDEX "PlusAddressDomain_createdAt_idx" ON "PlusAddressDomain"("createdAt
 | [InstantEvalJudgeUsageBilling](#model-InstantEvalJudgeUsageBilling)               | `InstantEvalJudgeUsageBilling`        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [InstantEvalJudgeSpend](#model-InstantEvalJudgeSpend)                             | `InstantEvalJudgeSpend`               |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [CustomLLMModelCost](#model-CustomLLMModelCost)                                   | `CustomLLMModelCost`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| [PrivateModelEndpoint](#model-PrivateModelEndpoint)                               | `PrivateModelEndpoint`                | A private endpoint staff registered for one organization (ADR-203): the exact addresses of a PrivateLink endpoint's interfaces and the one port it serves. Owned by model-provider.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| [PrivateModelEndpointBinding](#model-PrivateModelEndpointBinding)                 | `PrivateModelEndpointBinding`         | A hostname an organization bound to one of its own private endpoints (ADR-203). The endpoint is a plain column: the owning service removes the bindings with the endpoint.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | [Workflow](#model-Workflow)                                                       | `Workflow`                            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [WorkflowVersion](#model-WorkflowVersion)                                         | `WorkflowVersion`                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [AuditLog](#model-AuditLog)                                                       | `AuditLog`                            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -5597,6 +6143,11 @@ CREATE INDEX "PlusAddressDomain_createdAt_idx" ON "PlusAddressDomain"("createdAt
 | [ConnectedStatement](#model-ConnectedStatement)                                   | `ConnectedStatement`                  | The monthly usage statement one connected customer was sent (ADR-139, section 7). One row per account per month keeps the statement to one send, whatever runs the tick.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | [LicenseRenewalClaim](#model-LicenseRenewalClaim)                                 | `LicenseRenewalClaim`                 | One renewed licence per paid Stripe invoice of a self-serve licence subscription (specs/licensing/self-serving-license-purchase.feature). A redelivered invoice event finds the row and mints nothing. A claim never delivered is taken over once `claimedAt` is older than the claim lease.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [BlockedSeatChange](#model-BlockedSeatChange)                                     | `BlockedSeatChange`                   | A seat change billing refused because the organization held two live subscriptions, kept until the admin who tried is told once that billing works again.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| [CreditPurchase](#model-CreditPurchase)                                           | `CreditPurchase`                      | One prepaid credits purchase (ADR-250): a one-off Stripe Checkout payment, spent first on billable Strict PII checks for 12 months. Billing owns it. Amounts are whole US cents.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| [CreditPurchaseDispute](#model-CreditPurchaseDispute)                             | `CreditPurchaseDispute`               | One Stripe dispute on a credits purchase's payment (ADR-250 decision 18): each stamped once, at our clock. The purchase pays for nothing while any of its disputes is open.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| [CreditAutoTopUpAgreement](#model-CreditAutoTopUpAgreement)                       | `CreditAutoTopUpAgreement`            | An organisation's agreement to auto top-up of prepaid credits (ADR-253), kept for good: a new agreement ends the one before as replaced, and no row is deleted (Visa stored credentials).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| [CreditAutoTopUpAttempt](#model-CreditAutoTopUpAttempt)                           | `CreditAutoTopUpAttempt`              | One auto top-up charge (ADR-253); its id is the Stripe idempotency key of every call it makes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [CreditPaymentFailureNotice](#model-CreditPaymentFailureNotice)                   | `CreditPaymentFailureNotice`          | One "your credits payment did not go through" email per failed credits checkout (ADR-250 decision 14): claimed before sending, so a redelivered webhook sends nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | [InstanceIdentity](#model-InstanceIdentity)                                       | `InstanceIdentity`                    | The identity this install presents to LangWatch (ADR-139, section 2). Exactly one row, minted on first use and never rewritten. It survives restarts, backups and hostname changes, and an install restored into another database mints another one, which is what the registry refuses as the wrong instance. It replaced an identity built from the organization name and id, which leaked the customer's name in cleartext, named one organization rather than one install, and could not be joined to a license row without splitting a string.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | [SelfHostedInstance](#model-SelfHostedInstance)                                   | `SelfHostedInstance`                  | One self-hosted install, as its daily usage report describes it (ADR-139, section 10). The row is created by the first report that names an instance id and is updated by every report after that, so the backoffice reads one row per install rather than folding a history on every page load. The report carries no credential, so it identifies an install and never a customer. `organizationId` and `issuedLicenseId` are resolved from the license bound to this instance, which the install proved by presenting its token to license sync. A field in the posted body never reaches them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | [SelfHostedInstanceDiagnostic](#model-SelfHostedInstanceDiagnostic)               | `SelfHostedInstanceDiagnostic`        | One upgrade diagnostics bundle a self-hosted install sent over Connect, on LangWatch Cloud. The bytes live in object storage under `upgrade-diagnostics/` and expire at 30 days by a lifecycle rule; this row points at them and feeds Cloud admin and the Slack signal. Plain column refs, no relation, as the usage report rows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -5614,14 +6165,17 @@ CREATE INDEX "PlusAddressDomain_createdAt_idx" ON "PlusAddressDomain"("createdAt
 | [DigestProjectWeek](#model-DigestProjectWeek)                                     | `DigestProjectWeek`                   | A project's ISO week, folded from its owners' events. The id is the fold's aggregate key.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | [DigestUserWeek](#model-DigestUserWeek)                                           | `DigestUserWeek`                      | A person's ISO week of coding-agent activity in one organization, folded from the agents' facts.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | [DigestSend](#model-DigestSend)                                                   | `DigestSend`                          | One person's digest for one organisation for one ISO week, accepted by our own mailer. The id is `{userId}:{organizationId}:{isoWeek}`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| [DigestSettings](#model-DigestSettings)                                           | `DigestSettings`                      | The digest's one settings row. `armed` is the weekly send's master switch; it starts off.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| [DigestSettings](#model-DigestSettings)                                           | `DigestSettings`                      | The digest's one settings row. `armed` is unread, kept until a later drop (digest ADR-006).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | [StaffAccessCopyLedger](#model-StaffAccessCopyLedger)                             | `StaffAccessCopyLedger`               | The organization copy ledger (staff-access module ADR-002): which source object a copy made which target object from, so a rerun into the same organization adds only what is new.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | [AccountSuspension](#model-AccountSuspension)                                     | `AccountSuspension`                   | One suspension of one person (account-suspension module, ADR-209): what it changed, so a rerun finishes it and an unsuspend gives back exactly what it took. At most one open row per person (a partial unique index in the migration).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | [BannedEmailDomain](#model-BannedEmailDomain)                                     | `BannedEmailDomain`                   | A sign-up email domain a platform operator banned (ADR-218): it and every subdomain are refused at sign-up as a throwaway address. Platform-wide; owned by the organization module.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | [SignUpAttempt](#model-SignUpAttempt)                                             | `SignUpAttempt`                       | One sign-up screening's personal details and verdict (ADR-223), by the screening id the SignUpScreened fact carries; the fact holds ids and enums only. Platform-wide: written before any tenant exists. Owned by the organization module.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | [SignUpReview](#model-SignUpReview)                                               | `SignUpReview`                        | Whether one account waits on sign-up review (ADR-223 decision 3): held from the doors that spend, mint a credential or send to a URL until accepted. Ids only, so it outlives the attempt sweep; deleted when the account is erased. Platform-wide. Owned by the organization module.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [SignUpCard](#model-SignUpCard)                                                   | `SignUpCard`                          | One person's card in #new-signups (ADR-228): the state it is drawn from, each event's personal details, and its Slack message. Found by its inbox; swept at 90 days. Erasure tombstones the row (no address, details or state left); what stays in Slack follows ADR-228's own cleanup rules, not this row's. Platform-wide. Owned by the organization module.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [PlusAddressDomain](#model-PlusAddressDomain)                                     | `PlusAddressDomain`                   | The email domains that allow plus-addressed sign-ups (ADR-221); organization owns it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | [PiiRedactionDailyOutcome](#model-PiiRedactionDailyOutcome)                       | `PiiRedactionDailyOutcome`            | Strict batches routed to the PII redaction model, per UTC day, organization and outcome, owned by data-privacy: "ok" or "held" when the model answered, else the reason it fell back to Presidio.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| [PiiRedactionDailyUsage](#model-PiiRedactionDailyUsage)                           | `PiiRedactionDailyUsage`              | PII redaction model usage per UTC day, organization, use ("trace_masking", "evaluator") and outcome, owned by data-privacy: batches, texts, characters, model calls and held repeats. The free columns sum its unpriced calls: billable characters, and what they cost LangWatch.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| [PiiModelFinancing](#model-PiiModelFinancing)                                     | `PiiModelFinancing`                   | An organization whose PII redaction model LangWatch pays for, owned by data-privacy: when one of its admins accepted paying instead, whether staff keep it free whatever its admins change, and the last month operators heard its cap was reached.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 | Enum                                                                           | Name in the database                 | Description                                                                                                                                                                                     |
 | ------------------------------------------------------------------------------ | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -7339,7 +7893,8 @@ SELECT
   "public"."OrganizationUser"."pendingSsoGrantId",
   "public"."OrganizationUser"."membershipStamp",
   "public"."OrganizationUser"."fullSeatSince",
-  "public"."OrganizationUser"."seatPendingSince"
+  "public"."OrganizationUser"."seatPendingSince",
+  "public"."OrganizationUser"."seatPendingLite"
 FROM
   "public"."OrganizationUser"
 WHERE
@@ -7379,7 +7934,8 @@ SELECT
   "public"."Annotation"."expectedOutput",
   "public"."Annotation"."anchorKind",
   "public"."Annotation"."anchorId",
-  "public"."Annotation"."anchorPath"
+  "public"."Annotation"."anchorPath",
+  "public"."Annotation"."correction"
 FROM
   "public"."Annotation"
 WHERE
@@ -7967,6 +8523,9 @@ SELECT
   "public"."GatewayGuardrail"."name",
   "public"."GatewayGuardrail"."description",
   "public"."GatewayGuardrail"."evaluatorId",
+  "public"."GatewayGuardrail"."evaluatorLabel",
+  "public"."GatewayGuardrail"."variables",
+  "public"."GatewayGuardrail"."usesMonitor",
   "public"."GatewayGuardrail"."direction"::text,
   "public"."GatewayGuardrail"."failureMode"::text,
   "public"."GatewayGuardrail"."archivedAt",
@@ -7988,6 +8547,9 @@ SELECT
   "public"."GatewayGuardrail"."name",
   "public"."GatewayGuardrail"."description",
   "public"."GatewayGuardrail"."evaluatorId",
+  "public"."GatewayGuardrail"."evaluatorLabel",
+  "public"."GatewayGuardrail"."variables",
+  "public"."GatewayGuardrail"."usesMonitor",
   "public"."GatewayGuardrail"."direction"::text,
   "public"."GatewayGuardrail"."failureMode"::text,
   "public"."GatewayGuardrail"."archivedAt",
@@ -15128,6 +15690,7 @@ RETURNING
 | `membershipStamp`   | `String`                                             | NOT NULL                                             | `dbgenerated("gen_random_uuid()::text")` | A new generation for each membership lifetime. Stamped USER grant facts must match the current active membership before they can be projected; removing and rejoining therefore cannot revive a delayed old attach.                                                                                                                                             |
 | `fullSeatSince`     | `DateTime`                                           | NULL                                                 |                                          | When this membership started holding the full seat it holds now; null means createdAt. Anchors the 30-day seat hold (specs/licensing/seat-rotation.feature).                                                                                                                                                                                                    |
 | `seatPendingSince`  | `DateTime`                                           | NULL                                                 |                                          | Set when admission wrote this membership disabled because no seat was free: the person is waiting for one. Cleared when the membership is enabled.                                                                                                                                                                                                              |
+| `seatPendingLite`   | `Boolean`                                            | NOT NULL                                             | `false`                                  | Set with seatPendingSince for a directory arrival the organization lands on a Lite Member seat: they wait for a Lite seat, so a freed full seat never admits them.                                                                                                                                                                                              |
 
 #### Indexes
 
@@ -15159,6 +15722,7 @@ CREATE TABLE "OrganizationUser" (
     "membershipStamp" TEXT NOT NULL DEFAULT gen_random_uuid()::text,
     "fullSeatSince" TIMESTAMP(3),
     "seatPendingSince" TIMESTAMP(3),
+    "seatPendingLite" BOOLEAN NOT NULL DEFAULT false,
 
     CONSTRAINT "OrganizationUser_pkey" PRIMARY KEY ("userId","organizationId")
 );
@@ -15194,7 +15758,8 @@ SELECT
   "public"."OrganizationUser"."pendingSsoGrantId",
   "public"."OrganizationUser"."membershipStamp",
   "public"."OrganizationUser"."fullSeatSince",
-  "public"."OrganizationUser"."seatPendingSince"
+  "public"."OrganizationUser"."seatPendingSince",
+  "public"."OrganizationUser"."seatPendingLite"
 FROM
   "public"."OrganizationUser"
 WHERE
@@ -15249,7 +15814,8 @@ SELECT
   "public"."OrganizationUser"."pendingSsoGrantId",
   "public"."OrganizationUser"."membershipStamp",
   "public"."OrganizationUser"."fullSeatSince",
-  "public"."OrganizationUser"."seatPendingSince"
+  "public"."OrganizationUser"."seatPendingSince",
+  "public"."OrganizationUser"."seatPendingLite"
 FROM
   "public"."OrganizationUser"
 WHERE
@@ -15327,6 +15893,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -15345,6 +15912,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -15379,7 +15948,8 @@ SELECT
   "public"."OrganizationUser"."pendingSsoGrantId",
   "public"."OrganizationUser"."membershipStamp",
   "public"."OrganizationUser"."fullSeatSince",
-  "public"."OrganizationUser"."seatPendingSince"
+  "public"."OrganizationUser"."seatPendingSince",
+  "public"."OrganizationUser"."seatPendingLite"
 FROM
   "public"."OrganizationUser"
 WHERE
@@ -15414,7 +15984,8 @@ INSERT INTO
     "createdAt",
     "updatedAt",
     "billingOnly",
-    "roleVersion"
+    "roleVersion",
+    "seatPendingLite"
   )
 VALUES
   (
@@ -15424,7 +15995,8 @@ VALUES
     $4,
     $5,
     $6,
-    $7
+    $7,
+    $8
   )
 RETURNING
   "public"."OrganizationUser"."userId",
@@ -15440,8 +16012,9 @@ RETURNING
   "public"."OrganizationUser"."pendingSsoGrantId",
   "public"."OrganizationUser"."membershipStamp",
   "public"."OrganizationUser"."fullSeatSince",
-  "public"."OrganizationUser"."seatPendingSince"
--- params: ["example","example","ADMIN","<now()>","<now()>",false,"0"]
+  "public"."OrganizationUser"."seatPendingSince",
+  "public"."OrganizationUser"."seatPendingLite"
+-- params: ["example","example","ADMIN","<now()>","<now()>",false,"0",false]
 ```
 
 **update**: Update a row
@@ -15505,7 +16078,8 @@ RETURNING
   "public"."OrganizationUser"."pendingSsoGrantId",
   "public"."OrganizationUser"."membershipStamp",
   "public"."OrganizationUser"."fullSeatSince",
-  "public"."OrganizationUser"."seatPendingSince"
+  "public"."OrganizationUser"."seatPendingSince",
+  "public"."OrganizationUser"."seatPendingLite"
 -- params: ["ADMIN",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<userId of the rows above>","<organizationId of the rows above>","example","example"]
 ```
 
@@ -15541,7 +16115,8 @@ RETURNING
   "public"."OrganizationUser"."pendingSsoGrantId",
   "public"."OrganizationUser"."membershipStamp",
   "public"."OrganizationUser"."fullSeatSince",
-  "public"."OrganizationUser"."seatPendingSince"
+  "public"."OrganizationUser"."seatPendingSince",
+  "public"."OrganizationUser"."seatPendingLite"
 -- params: ["example","example"]
 ```
 
@@ -16098,6 +16673,209 @@ RETURNING
 
 </details>
 
+<a id="model-OverseerAccessRequest"></a>
+
+### OverseerAccessRequest
+
+An admin asked for overseer access to the organization's personal projects (modules/organization/
+specs/overseer-access-request.feature). One row per organization; it never turns access on.
+
+| Field               | Type       | Constraints | Default | Description                                               |
+| ------------------- | ---------- | ----------- | ------- | --------------------------------------------------------- |
+| `organizationId`    | `String`   | PK NOT NULL |         |                                                           |
+| `requestedByUserId` | `String`   | NOT NULL    |         |                                                           |
+| `reason`            | `String`   | NULL        |         |                                                           |
+| `requestedAt`       | `DateTime` | NOT NULL    |         |                                                           |
+| `staffNotifiedAt`   | `DateTime` | NULL        |         | When LangWatch staff were told; null while they were not. |
+
+#### Definition
+
+```sql
+CREATE TABLE "OverseerAccessRequest" (
+    "organizationId" TEXT NOT NULL,
+    "requestedByUserId" TEXT NOT NULL,
+    "reason" TEXT,
+    "requestedAt" TIMESTAMP(3) NOT NULL,
+    "staffNotifiedAt" TIMESTAMP(3),
+
+    CONSTRAINT "OverseerAccessRequest_pkey" PRIMARY KEY ("organizationId")
+);
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.overseerAccessRequest.findMany();
+```
+
+```sql
+SELECT
+  "public"."OverseerAccessRequest"."organizationId",
+  "public"."OverseerAccessRequest"."requestedByUserId",
+  "public"."OverseerAccessRequest"."reason",
+  "public"."OverseerAccessRequest"."requestedAt",
+  "public"."OverseerAccessRequest"."staffNotifiedAt"
+FROM
+  "public"."OverseerAccessRequest"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.overseerAccessRequest.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."OverseerAccessRequest"."organizationId"
+    FROM
+      "public"."OverseerAccessRequest"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.overseerAccessRequest.findUnique({ where: { organizationId: "example" } });
+```
+
+```sql
+SELECT
+  "public"."OverseerAccessRequest"."organizationId",
+  "public"."OverseerAccessRequest"."requestedByUserId",
+  "public"."OverseerAccessRequest"."reason",
+  "public"."OverseerAccessRequest"."requestedAt",
+  "public"."OverseerAccessRequest"."staffNotifiedAt"
+FROM
+  "public"."OverseerAccessRequest"
+WHERE
+  (
+    "public"."OverseerAccessRequest"."organizationId" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.overseerAccessRequest.create({
+  data: {
+    organizationId: "example",
+    requestedByUserId: "example",
+    requestedAt: new Date("2026-01-01T00:00:00.000Z"),
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."OverseerAccessRequest" (
+    "organizationId",
+    "requestedByUserId",
+    "requestedAt"
+  )
+VALUES
+  ($1, $2, $3)
+RETURNING
+  "public"."OverseerAccessRequest"."organizationId",
+  "public"."OverseerAccessRequest"."requestedByUserId",
+  "public"."OverseerAccessRequest"."reason",
+  "public"."OverseerAccessRequest"."requestedAt",
+  "public"."OverseerAccessRequest"."staffNotifiedAt"
+-- params: ["example","example","2026-01-01T00:00:00.000Z"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.overseerAccessRequest.update({
+  where: { organizationId: "example" },
+  data: { requestedByUserId: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."OverseerAccessRequest"."organizationId"
+FROM
+  "public"."OverseerAccessRequest"
+WHERE
+  (
+    "public"."OverseerAccessRequest"."organizationId" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."OverseerAccessRequest"
+SET
+  "requestedByUserId" = $1
+WHERE
+  (
+    "public"."OverseerAccessRequest"."organizationId" IN ($2)
+    AND (
+      "public"."OverseerAccessRequest"."organizationId" = $3
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."OverseerAccessRequest"."organizationId",
+  "public"."OverseerAccessRequest"."requestedByUserId",
+  "public"."OverseerAccessRequest"."reason",
+  "public"."OverseerAccessRequest"."requestedAt",
+  "public"."OverseerAccessRequest"."staffNotifiedAt"
+-- params: ["example","<organizationId of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.overseerAccessRequest.delete({ where: { organizationId: "example" } });
+```
+
+```sql
+DELETE FROM "public"."OverseerAccessRequest"
+WHERE
+  (
+    "public"."OverseerAccessRequest"."organizationId" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."OverseerAccessRequest"."organizationId",
+  "public"."OverseerAccessRequest"."requestedByUserId",
+  "public"."OverseerAccessRequest"."reason",
+  "public"."OverseerAccessRequest"."requestedAt",
+  "public"."OverseerAccessRequest"."staffNotifiedAt"
+-- params: ["example"]
+```
+
+</details>
+
 <a id="model-OrganizationSeatLease"></a>
 
 ### OrganizationSeatLease
@@ -16295,6 +17073,498 @@ RETURNING
 
 </details>
 
+<a id="model-ClickHouseServerMove"></a>
+
+### ClickHouseServerMove
+
+An organization's move between ClickHouse servers, owned by process-stores: one row per
+organization that ever moved. Which server serves it is `Organization.privateClickHouseLabel`.
+Spec: specs/private-dataplane/clickhouse-live-switch.feature.
+
+| Field            | Type       | Constraints | Default | Description                                                                                    |
+| ---------------- | ---------- | ----------- | ------- | ---------------------------------------------------------------------------------------------- |
+| `organizationId` | `String`   | PK NOT NULL |         |                                                                                                |
+| `label`          | `String`   | NOT NULL    |         | The label of the staged route the organization moves to or back from.                          |
+| `number`         | `Int`      | NOT NULL    |         | Grows with every change, so a process reports exactly the state it follows.                    |
+| `phase`          | `String`   | NOT NULL    |         | open \| held                                                                                   |
+| `heldSince`      | `DateTime` | NULL        |         | When the hold began, and when any reader opens it again unless its driver renews it.           |
+| `heldUntil`      | `DateTime` | NULL        |         |                                                                                                |
+| `writeDatabase`  | `String`   | NULL        |         | The database of aliases its writes go through; null while no move is prepared.                 |
+| `writeRole`      | `String`   | NULL        |         | On a managed server, which has no alias tables: the role its writes name instead.              |
+| `returnRole`     | `String`   | NULL        |         | The role its writes name once a hold ran out, while the user's default role is closed.         |
+| `direction`      | `String`   | NULL        |         | out \| back: the way `copiedSince` was copied, kept when a move is undone; null once switched. |
+| `note`           | `String`   | NULL        |         | Why the state last changed, for the operator who reads it.                                     |
+| `copiedSince`    | `DateTime` | NULL        |         | Every row written before this is on the other server; null until a full copy ended.            |
+| `createdAt`      | `DateTime` | NOT NULL    | `now()` |                                                                                                |
+| `updatedAt`      | `DateTime` | NOT NULL    | `now()` |                                                                                                |
+
+#### Definition
+
+```sql
+CREATE TABLE "ClickHouseServerMove" (
+    "organizationId" TEXT NOT NULL,
+    "label" TEXT NOT NULL,
+    "number" INTEGER NOT NULL,
+    "phase" TEXT NOT NULL,
+    "heldSince" TIMESTAMP(3),
+    "heldUntil" TIMESTAMP(3),
+    "writeDatabase" TEXT,
+    "writeRole" TEXT,
+    "returnRole" TEXT,
+    "direction" TEXT,
+    "note" TEXT,
+    "copiedSince" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "ClickHouseServerMove_pkey" PRIMARY KEY ("organizationId")
+);
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.clickHouseServerMove.findMany();
+```
+
+```sql
+SELECT
+  "public"."ClickHouseServerMove"."organizationId",
+  "public"."ClickHouseServerMove"."label",
+  "public"."ClickHouseServerMove"."number",
+  "public"."ClickHouseServerMove"."phase",
+  "public"."ClickHouseServerMove"."heldSince",
+  "public"."ClickHouseServerMove"."heldUntil",
+  "public"."ClickHouseServerMove"."writeDatabase",
+  "public"."ClickHouseServerMove"."writeRole",
+  "public"."ClickHouseServerMove"."returnRole",
+  "public"."ClickHouseServerMove"."direction",
+  "public"."ClickHouseServerMove"."note",
+  "public"."ClickHouseServerMove"."copiedSince",
+  "public"."ClickHouseServerMove"."createdAt",
+  "public"."ClickHouseServerMove"."updatedAt"
+FROM
+  "public"."ClickHouseServerMove"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.clickHouseServerMove.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."ClickHouseServerMove"."organizationId"
+    FROM
+      "public"."ClickHouseServerMove"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.clickHouseServerMove.findUnique({ where: { organizationId: "example" } });
+```
+
+```sql
+SELECT
+  "public"."ClickHouseServerMove"."organizationId",
+  "public"."ClickHouseServerMove"."label",
+  "public"."ClickHouseServerMove"."number",
+  "public"."ClickHouseServerMove"."phase",
+  "public"."ClickHouseServerMove"."heldSince",
+  "public"."ClickHouseServerMove"."heldUntil",
+  "public"."ClickHouseServerMove"."writeDatabase",
+  "public"."ClickHouseServerMove"."writeRole",
+  "public"."ClickHouseServerMove"."returnRole",
+  "public"."ClickHouseServerMove"."direction",
+  "public"."ClickHouseServerMove"."note",
+  "public"."ClickHouseServerMove"."copiedSince",
+  "public"."ClickHouseServerMove"."createdAt",
+  "public"."ClickHouseServerMove"."updatedAt"
+FROM
+  "public"."ClickHouseServerMove"
+WHERE
+  (
+    "public"."ClickHouseServerMove"."organizationId" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.clickHouseServerMove.create({
+  data: { organizationId: "example", label: "example", number: 1, phase: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."ClickHouseServerMove" (
+    "organizationId",
+    "label",
+    "number",
+    "phase",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6)
+RETURNING
+  "public"."ClickHouseServerMove"."organizationId",
+  "public"."ClickHouseServerMove"."label",
+  "public"."ClickHouseServerMove"."number",
+  "public"."ClickHouseServerMove"."phase",
+  "public"."ClickHouseServerMove"."heldSince",
+  "public"."ClickHouseServerMove"."heldUntil",
+  "public"."ClickHouseServerMove"."writeDatabase",
+  "public"."ClickHouseServerMove"."writeRole",
+  "public"."ClickHouseServerMove"."returnRole",
+  "public"."ClickHouseServerMove"."direction",
+  "public"."ClickHouseServerMove"."note",
+  "public"."ClickHouseServerMove"."copiedSince",
+  "public"."ClickHouseServerMove"."createdAt",
+  "public"."ClickHouseServerMove"."updatedAt"
+-- params: ["example","example","1","example","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.clickHouseServerMove.update({
+  where: { organizationId: "example" },
+  data: { label: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."ClickHouseServerMove"."organizationId"
+FROM
+  "public"."ClickHouseServerMove"
+WHERE
+  (
+    "public"."ClickHouseServerMove"."organizationId" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."ClickHouseServerMove"
+SET
+  "label" = $1
+WHERE
+  (
+    "public"."ClickHouseServerMove"."organizationId" IN ($2)
+    AND (
+      "public"."ClickHouseServerMove"."organizationId" = $3
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."ClickHouseServerMove"."organizationId",
+  "public"."ClickHouseServerMove"."label",
+  "public"."ClickHouseServerMove"."number",
+  "public"."ClickHouseServerMove"."phase",
+  "public"."ClickHouseServerMove"."heldSince",
+  "public"."ClickHouseServerMove"."heldUntil",
+  "public"."ClickHouseServerMove"."writeDatabase",
+  "public"."ClickHouseServerMove"."writeRole",
+  "public"."ClickHouseServerMove"."returnRole",
+  "public"."ClickHouseServerMove"."direction",
+  "public"."ClickHouseServerMove"."note",
+  "public"."ClickHouseServerMove"."copiedSince",
+  "public"."ClickHouseServerMove"."createdAt",
+  "public"."ClickHouseServerMove"."updatedAt"
+-- params: ["example","<organizationId of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.clickHouseServerMove.delete({ where: { organizationId: "example" } });
+```
+
+```sql
+DELETE FROM "public"."ClickHouseServerMove"
+WHERE
+  (
+    "public"."ClickHouseServerMove"."organizationId" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."ClickHouseServerMove"."organizationId",
+  "public"."ClickHouseServerMove"."label",
+  "public"."ClickHouseServerMove"."number",
+  "public"."ClickHouseServerMove"."phase",
+  "public"."ClickHouseServerMove"."heldSince",
+  "public"."ClickHouseServerMove"."heldUntil",
+  "public"."ClickHouseServerMove"."writeDatabase",
+  "public"."ClickHouseServerMove"."writeRole",
+  "public"."ClickHouseServerMove"."returnRole",
+  "public"."ClickHouseServerMove"."direction",
+  "public"."ClickHouseServerMove"."note",
+  "public"."ClickHouseServerMove"."copiedSince",
+  "public"."ClickHouseServerMove"."createdAt",
+  "public"."ClickHouseServerMove"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-ClickHouseServerMoveReport"></a>
+
+### ClickHouseServerMoveReport
+
+What each serving process follows of a move, stamped by the database's clock. A process that
+serves (the upgrade ledger's roster) with no report here does not follow moves.
+
+| Field            | Type       | Constraints | Default | Description                                                  |
+| ---------------- | ---------- | ----------- | ------- | ------------------------------------------------------------ |
+| `organizationId` | `String`   | PK NOT NULL |         |                                                              |
+| `processId`      | `String`   | PK NOT NULL |         | The process id of the serving roster: `<host>:<pid>:<role>`. |
+| `number`         | `Int`      | NOT NULL    |         |                                                              |
+| `earlierWrites`  | `Int`      | NOT NULL    |         | Writes that started under an earlier number and still run.   |
+| `reportedAt`     | `DateTime` | NOT NULL    | `now()` |                                                              |
+
+#### Indexes
+
+- `@@id([organizationId, processId])`
+
+#### Definition
+
+```sql
+CREATE TABLE "ClickHouseServerMoveReport" (
+    "organizationId" TEXT NOT NULL,
+    "processId" TEXT NOT NULL,
+    "number" INTEGER NOT NULL,
+    "earlierWrites" INTEGER NOT NULL,
+    "reportedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "ClickHouseServerMoveReport_pkey" PRIMARY KEY ("organizationId","processId")
+);
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.clickHouseServerMoveReport.findMany();
+```
+
+```sql
+SELECT
+  "public"."ClickHouseServerMoveReport"."organizationId",
+  "public"."ClickHouseServerMoveReport"."processId",
+  "public"."ClickHouseServerMoveReport"."number",
+  "public"."ClickHouseServerMoveReport"."earlierWrites",
+  "public"."ClickHouseServerMoveReport"."reportedAt"
+FROM
+  "public"."ClickHouseServerMoveReport"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.clickHouseServerMoveReport.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."ClickHouseServerMoveReport"."organizationId",
+      "public"."ClickHouseServerMoveReport"."processId"
+    FROM
+      "public"."ClickHouseServerMoveReport"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.clickHouseServerMoveReport.findUnique({
+  where: { organizationId_processId: { organizationId: "example", processId: "example" } },
+});
+```
+
+```sql
+SELECT
+  "public"."ClickHouseServerMoveReport"."organizationId",
+  "public"."ClickHouseServerMoveReport"."processId",
+  "public"."ClickHouseServerMoveReport"."number",
+  "public"."ClickHouseServerMoveReport"."earlierWrites",
+  "public"."ClickHouseServerMoveReport"."reportedAt"
+FROM
+  "public"."ClickHouseServerMoveReport"
+WHERE
+  (
+    (
+      "public"."ClickHouseServerMoveReport"."organizationId" = $1
+      AND "public"."ClickHouseServerMoveReport"."processId" = $2
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $3
+OFFSET
+  $4
+-- params: ["example","example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.clickHouseServerMoveReport.create({
+  data: { organizationId: "example", processId: "example", number: 1, earlierWrites: 1 },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."ClickHouseServerMoveReport" (
+    "organizationId",
+    "processId",
+    "number",
+    "earlierWrites",
+    "reportedAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5)
+RETURNING
+  "public"."ClickHouseServerMoveReport"."organizationId",
+  "public"."ClickHouseServerMoveReport"."processId",
+  "public"."ClickHouseServerMoveReport"."number",
+  "public"."ClickHouseServerMoveReport"."earlierWrites",
+  "public"."ClickHouseServerMoveReport"."reportedAt"
+-- params: ["example","example","1","1","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.clickHouseServerMoveReport.update({
+  where: { organizationId_processId: { organizationId: "example", processId: "example" } },
+  data: { number: 1 },
+});
+```
+
+```sql
+SELECT
+  "public"."ClickHouseServerMoveReport"."organizationId",
+  "public"."ClickHouseServerMoveReport"."processId"
+FROM
+  "public"."ClickHouseServerMoveReport"
+WHERE
+  (
+    (
+      "public"."ClickHouseServerMoveReport"."organizationId" = $1
+      AND "public"."ClickHouseServerMoveReport"."processId" = $2
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $3
+OFFSET
+  $4
+-- params: ["example","example","1","0"]
+
+UPDATE "public"."ClickHouseServerMoveReport"
+SET
+  "number" = $1
+WHERE
+  (
+    (
+      "public"."ClickHouseServerMoveReport"."organizationId" IN ($2)
+      AND "public"."ClickHouseServerMoveReport"."processId" IN ($3)
+    )
+    AND (
+      (
+        "public"."ClickHouseServerMoveReport"."organizationId" = $4
+        AND "public"."ClickHouseServerMoveReport"."processId" = $5
+      )
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."ClickHouseServerMoveReport"."organizationId",
+  "public"."ClickHouseServerMoveReport"."processId",
+  "public"."ClickHouseServerMoveReport"."number",
+  "public"."ClickHouseServerMoveReport"."earlierWrites",
+  "public"."ClickHouseServerMoveReport"."reportedAt"
+-- params: ["1","<organizationId of the rows above>","<processId of the rows above>","example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.clickHouseServerMoveReport.delete({
+  where: { organizationId_processId: { organizationId: "example", processId: "example" } },
+});
+```
+
+```sql
+DELETE FROM "public"."ClickHouseServerMoveReport"
+WHERE
+  (
+    (
+      "public"."ClickHouseServerMoveReport"."organizationId" = $1
+      AND "public"."ClickHouseServerMoveReport"."processId" = $2
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."ClickHouseServerMoveReport"."organizationId",
+  "public"."ClickHouseServerMoveReport"."processId",
+  "public"."ClickHouseServerMoveReport"."number",
+  "public"."ClickHouseServerMoveReport"."earlierWrites",
+  "public"."ClickHouseServerMoveReport"."reportedAt"
+-- params: ["example","example"]
+```
+
+</details>
+
 <a id="model-OrganizationAccessNotice"></a>
 
 ### OrganizationAccessNotice
@@ -16302,18 +17572,21 @@ RETURNING
 The mail log for seat requests and refused sign-ins: at most one row per organization,
 kind, address and UTC day, each mailed at once.
 
-| Field            | Type       | Constraints | Default | Description                                                                      |
-| ---------------- | ---------- | ----------- | ------- | -------------------------------------------------------------------------------- |
-| `id`             | `String`   | PK NOT NULL |         |                                                                                  |
-| `organizationId` | `String`   | NOT NULL    |         |                                                                                  |
-| `kind`           | `String`   | NOT NULL    |         | seat_request \| idp_refused                                                      |
-| `email`          | `String`   | NOT NULL    |         |                                                                                  |
-| `name`           | `String`   | NULL        |         |                                                                                  |
-| `idp`            | `String`   | NULL        |         |                                                                                  |
-| `dayKey`         | `String`   | NOT NULL    |         | UTC day the notice was recorded on, YYYY-MM-DD.                                  |
-| `idpRefused`     | `Boolean`  | NOT NULL    | `false` | Whether the seat request it announces was also refused by the identity provider. |
-| `createdAt`      | `DateTime` | NOT NULL    | `now()` |                                                                                  |
-| `mailedAt`       | `DateTime` | NULL        |         | Set once the notice was handed to the mailer; null if a send never started.      |
+| Field             | Type       | Constraints | Default | Description                                                                              |
+| ----------------- | ---------- | ----------- | ------- | ---------------------------------------------------------------------------------------- |
+| `id`              | `String`   | PK NOT NULL |         |                                                                                          |
+| `organizationId`  | `String`   | NOT NULL    |         |                                                                                          |
+| `kind`            | `String`   | NOT NULL    |         | seat_request \| idp_refused \| team_access                                               |
+| `email`           | `String`   | NOT NULL    |         |                                                                                          |
+| `name`            | `String`   | NULL        |         |                                                                                          |
+| `idp`             | `String`   | NULL        |         |                                                                                          |
+| `dayKey`          | `String`   | NOT NULL    |         | UTC day the notice was recorded on, YYYY-MM-DD.                                          |
+| `idpRefused`      | `Boolean`  | NOT NULL    | `false` | Whether the seat request it announces was also refused by the identity provider.         |
+| `createdAt`       | `DateTime` | NOT NULL    | `now()` |                                                                                          |
+| `mailedAt`        | `DateTime` | NULL        |         | Set once the notice was handed to the mailer; null if a send never started.              |
+| `deliveredAt`     | `DateTime` | NULL        |         | Set once the mail reached its recipients; a set mailedAt without it is a send in flight. |
+| `projectSlug`     | `String`   | NULL        |         | The project link a team access ask named, null when it named none.                       |
+| `mailedToUserIds` | `String[]` | NOT NULL    | `[]`    | Recipients this notice's mail already reached, so a retry mails only the rest.           |
 
 #### Indexes
 
@@ -16333,6 +17606,9 @@ CREATE TABLE "OrganizationAccessNotice" (
     "idpRefused" BOOLEAN NOT NULL DEFAULT false,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "mailedAt" TIMESTAMP(3),
+    "deliveredAt" TIMESTAMP(3),
+    "projectSlug" TEXT,
+    "mailedToUserIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
 
     CONSTRAINT "OrganizationAccessNotice_pkey" PRIMARY KEY ("id")
 );
@@ -16360,7 +17636,10 @@ SELECT
   "public"."OrganizationAccessNotice"."dayKey",
   "public"."OrganizationAccessNotice"."idpRefused",
   "public"."OrganizationAccessNotice"."createdAt",
-  "public"."OrganizationAccessNotice"."mailedAt"
+  "public"."OrganizationAccessNotice"."mailedAt",
+  "public"."OrganizationAccessNotice"."deliveredAt",
+  "public"."OrganizationAccessNotice"."projectSlug",
+  "public"."OrganizationAccessNotice"."mailedToUserIds"
 FROM
   "public"."OrganizationAccessNotice"
 WHERE
@@ -16410,7 +17689,10 @@ SELECT
   "public"."OrganizationAccessNotice"."dayKey",
   "public"."OrganizationAccessNotice"."idpRefused",
   "public"."OrganizationAccessNotice"."createdAt",
-  "public"."OrganizationAccessNotice"."mailedAt"
+  "public"."OrganizationAccessNotice"."mailedAt",
+  "public"."OrganizationAccessNotice"."deliveredAt",
+  "public"."OrganizationAccessNotice"."projectSlug",
+  "public"."OrganizationAccessNotice"."mailedToUserIds"
 FROM
   "public"."OrganizationAccessNotice"
 WHERE
@@ -16448,10 +17730,11 @@ INSERT INTO
     "email",
     "dayKey",
     "idpRefused",
-    "createdAt"
+    "createdAt",
+    "mailedToUserIds"
   )
 VALUES
-  ($1, $2, $3, $4, $5, $6, $7)
+  ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING
   "public"."OrganizationAccessNotice"."id",
   "public"."OrganizationAccessNotice"."organizationId",
@@ -16462,8 +17745,11 @@ RETURNING
   "public"."OrganizationAccessNotice"."dayKey",
   "public"."OrganizationAccessNotice"."idpRefused",
   "public"."OrganizationAccessNotice"."createdAt",
-  "public"."OrganizationAccessNotice"."mailedAt"
--- params: ["example","example","example","example","example",false,"<now()>"]
+  "public"."OrganizationAccessNotice"."mailedAt",
+  "public"."OrganizationAccessNotice"."deliveredAt",
+  "public"."OrganizationAccessNotice"."projectSlug",
+  "public"."OrganizationAccessNotice"."mailedToUserIds"
+-- params: ["example","example","example","example","example",false,"<now()>",[]]
 ```
 
 **update**: Update a row
@@ -16512,7 +17798,10 @@ RETURNING
   "public"."OrganizationAccessNotice"."dayKey",
   "public"."OrganizationAccessNotice"."idpRefused",
   "public"."OrganizationAccessNotice"."createdAt",
-  "public"."OrganizationAccessNotice"."mailedAt"
+  "public"."OrganizationAccessNotice"."mailedAt",
+  "public"."OrganizationAccessNotice"."deliveredAt",
+  "public"."OrganizationAccessNotice"."projectSlug",
+  "public"."OrganizationAccessNotice"."mailedToUserIds"
 -- params: ["example","<id of the rows above>","example"]
 ```
 
@@ -16539,7 +17828,10 @@ RETURNING
   "public"."OrganizationAccessNotice"."dayKey",
   "public"."OrganizationAccessNotice"."idpRefused",
   "public"."OrganizationAccessNotice"."createdAt",
-  "public"."OrganizationAccessNotice"."mailedAt"
+  "public"."OrganizationAccessNotice"."mailedAt",
+  "public"."OrganizationAccessNotice"."deliveredAt",
+  "public"."OrganizationAccessNotice"."projectSlug",
+  "public"."OrganizationAccessNotice"."mailedToUserIds"
 -- params: ["example"]
 ```
 
@@ -16748,6 +18040,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -16766,6 +18059,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -17154,6 +18449,7 @@ WHERE
 | `ssoProvider`                       | `String`                                             | NULL            |                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `domainJoin`                        | `String`                                             | NOT NULL        | `"request"`          | How colleagues on a matching domain get in (D12, ADR-117): `off` (invisible to them entirely) \| `request` (they ask, an admin approves) \| `auto` (a verified colleague walks straight in). `request` is the default for a self-serve organization; `auto` is never a default and never inferred - an administrator turns it on, names the domain in `joinDomains` while doing it, and the licence gate holds that value while letting `request` through.                                                                                                                                                                     |
 | `joinerRole`                        | [`OrganizationUserRole`](#enum-OrganizationUserRole) | NOT NULL        | `MEMBER`             | The organisation role handed to a person admitted without an invitation: a self-service domain join (`domainJoin`) or an SSO-admitted login. `MEMBER` (default, a Full seat) or `DEVELOPER` (ADR-171). Set on the organisation settings page only; the join flow never asks, and an invitation always names its own role.                                                                                                                                                                                                                                                                                                      |
+| `directorySeat`                     | `String`                                             | NOT NULL        | `"FULL"`             | The seat a SCIM create or a first single sign-on lands on while one is free: `FULL` (default, a full member seat) or `LITE` (a Lite Member seat, an admin promotes later). A Developer joiner seat and a directory group asserting the admin role are unaffected.                                                                                                                                                                                                                                                                                                                                                              |
 | `joinDomains`                       | `String[]`                                           | NOT NULL        |                      | The domains an administrator NAMED when turning automatic joining on. Empty means automatic joining admits nobody whatever `domainJoin` says - which is what keeps a setting left on from admitting a domain nobody ever agreed to.                                                                                                                                                                                                                                                                                                                                                                                            |
 | `presenceEnabled`                   | `Boolean`                                            | NOT NULL        | `true`               |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `traceSharingEnabled`               | `Boolean`                                            | NOT NULL        | `true`               | Org-level trace-sharing kill switch. Off = trace share links cannot be created in ANY project of this org, and existing links stop resolving — the org toggle is the global switch, the per-project `Project.traceSharingEnabled` scopes the kill to a single project (mirrors `presenceEnabled`). Effective sharing = org AND project. ADR-039.                                                                                                                                                                                                                                                                               |
@@ -17172,6 +18468,8 @@ WHERE
 | `instantEvalsEnabledByUserId`       | `String`                                             | NULL            |                      | The member who switched them on, so the audit trail names a person and not just a moment.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `piiRedactionModelAcceptedAt`       | `DateTime`                                           | NULL            |                      | When an organization admin accepted the PII Redaction Model's price, the organization's consent to be billed for it on LangWatch Cloud (ADR-201 decision 15). Null until then: Strict stays on the rule-based detector, unbilled, and billing counts no PII redaction spend from before it.                                                                                                                                                                                                                                                                                                                                    |
 | `piiRedactionModelAcceptedByUserId` | `String`                                             | NULL            |                      | The admin who accepted it, so the record names a person.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `piiChecksPriceAcceptedAt`          | `DateTime`                                           | NULL            |                      | When an organization admin accepted the PII price for checks alone, or LangWatch staff set it: PII evaluators, guardrails and /v1/pii (ADR-201 decision 15). Traces keep waiting for the acceptance above. Billing counts from the earlier one.                                                                                                                                                                                                                                                                                                                                                                                |
+| `piiChecksPriceAcceptedByUserId`    | `String`                                             | NULL            |                      | The admin who accepted it. Null beside a date: LangWatch staff set the charge, and can take it away until an admin accepts.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `connectLastSyncAt`                 | `DateTime`                                           | NULL            |                      | When the last license sync succeeded.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `connectLastSyncError`              | `String`                                             | NULL            |                      | The code of the failure the last sync ended on, cleared on the next success. Settings, Connect renders the copy for it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
@@ -17246,6 +18544,7 @@ CREATE TABLE "Organization" (
     "ssoProvider" TEXT,
     "domainJoin" TEXT NOT NULL DEFAULT 'request',
     "joinerRole" "OrganizationUserRole" NOT NULL DEFAULT 'MEMBER',
+    "directorySeat" TEXT NOT NULL DEFAULT 'FULL',
     "joinDomains" TEXT[],
     "presenceEnabled" BOOLEAN NOT NULL DEFAULT true,
     "traceSharingEnabled" BOOLEAN NOT NULL DEFAULT true,
@@ -17264,6 +18563,8 @@ CREATE TABLE "Organization" (
     "instantEvalsEnabledByUserId" TEXT,
     "piiRedactionModelAcceptedAt" TIMESTAMP(3),
     "piiRedactionModelAcceptedByUserId" TEXT,
+    "piiChecksPriceAcceptedAt" TIMESTAMP(3),
+    "piiChecksPriceAcceptedByUserId" TEXT,
     "connectLastSyncAt" TIMESTAMP(3),
     "connectLastSyncError" TEXT,
 
@@ -17325,6 +18626,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -17343,6 +18645,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -17448,6 +18752,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -17466,6 +18771,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -17490,7 +18797,8 @@ SELECT
   "public"."OrganizationUser"."pendingSsoGrantId",
   "public"."OrganizationUser"."membershipStamp",
   "public"."OrganizationUser"."fullSeatSince",
-  "public"."OrganizationUser"."seatPendingSince"
+  "public"."OrganizationUser"."seatPendingSince",
+  "public"."OrganizationUser"."seatPendingLite"
 FROM
   "public"."OrganizationUser"
 WHERE
@@ -17678,6 +18986,7 @@ SELECT
   "public"."ScimToken"."hashedToken",
   "public"."ScimToken"."hashScheme",
   "public"."ScimToken"."description",
+  "public"."ScimToken"."mintedByApiKeyId",
   "public"."ScimToken"."createdAt",
   "public"."ScimToken"."lastUsedAt"
 FROM
@@ -18152,6 +19461,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -18170,6 +19480,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -18215,6 +19527,7 @@ INSERT INTO
     "useCustomS3",
     "domainJoin",
     "joinerRole",
+    "directorySeat",
     "joinDomains",
     "presenceEnabled",
     "traceSharingEnabled",
@@ -18246,10 +19559,11 @@ VALUES
     $19,
     $20,
     $21,
-    CAST($22::text AS "public"."Currency"),
-    CAST($23::text AS "public"."PricingModel"),
-    $24,
-    $25
+    $22,
+    CAST($23::text AS "public"."Currency"),
+    CAST($24::text AS "public"."PricingModel"),
+    $25,
+    $26
   )
 RETURNING
   "public"."Organization"."id",
@@ -18287,6 +19601,7 @@ RETURNING
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -18305,9 +19620,11 @@ RETURNING
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
--- params: ["<nanoid()>","example","customer","example","<now()>","<now()>","0",false,true,"0","30","1440","0",false,false,false,"request","MEMBER",["example"],true,true,"EUR","TIERED",false,[]]
+-- params: ["<nanoid()>","example","customer","example","<now()>","<now()>","0",false,true,"0","30","1440","0",false,false,false,"request","MEMBER","FULL",["example"],true,true,"EUR","TIERED",false,[]]
 ```
 
 **update**: Update a row
@@ -18380,6 +19697,7 @@ RETURNING
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -18398,6 +19716,8 @@ RETURNING
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<id of the rows above>","example"]
@@ -18452,6 +19772,7 @@ RETURNING
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -18470,6 +19791,8 @@ RETURNING
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 -- params: ["example"]
@@ -19456,6 +20779,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -19474,6 +20798,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -20557,6 +21883,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -20575,6 +21902,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -21497,6 +22826,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -21515,6 +22845,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -21670,16 +23002,17 @@ RETURNING
 
 ![ScimToken and the models it relates to](tables/ScimToken.svg)
 
-| Field            | Type       | Constraints                                       | Default    | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ---------------- | ---------- | ------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`             | `String`   | PK NOT NULL                                       | `nanoid()` |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `organizationId` | `String`   | NOT NULL → [Organization.id](#model-Organization) |            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `connectionId`   | `String`   | NULL                                              |            | D08: the SSO connection this token was issued for, and its ENTIRE write authority — a token minted for one connection can never touch another connection's people. No relation, matching `SsoConnection` itself: that projection carries no foreign keys, so neither may a row pointing at it. Nullable only for the tokens that predate the column. They were minted when "which organization" was the whole answer, so they keep the organization-wide authority they were sold with; the backfill points each at its organization's first connection where there is one. Minting a NEW token without a connection is refused (`scim_connection_required`). |
-| `hashedToken`    | `String`   | UNIQUE NOT NULL                                   |            | UNIQUE, and that is a tenancy boundary rather than tidiness. The lookup that turns a bearer token into an organization is keyed on this column alone — it has to be, since the token is the only thing the caller presents. While every token was 32 random bytes a collision was impossible and the missing constraint cost nothing. An administrator may now supply a value they already hold, so two organizations CAN choose the same string, and without this the lookup would answer with whichever row the planner reached first: one customer's directory provisioning and deleting another customer's people.                                        |
-| `hashScheme`     | `String`   | NOT NULL                                          | `"sha256"` | How `hashedToken` was derived, so the two schemes can coexist while tokens minted under the old one are still in use. `sha256` is a bare digest, which is correct for 32 random bytes and wrong for a value a person chose — a database dump of those is a wordlist away from live credentials. `hmac-sha256` is keyed on the deployment's own secret, so a dump on its own is inert. Every new row is the latter.                                                                                                                                                                                                                                            |
-| `description`    | `String`   | NULL                                              |            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `createdAt`      | `DateTime` | NOT NULL                                          | `now()`    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `lastUsedAt`     | `DateTime` | NULL                                              |            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Field              | Type       | Constraints                                       | Default    | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------ | ---------- | ------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`               | `String`   | PK NOT NULL                                       | `nanoid()` |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `organizationId`   | `String`   | NOT NULL → [Organization.id](#model-Organization) |            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `connectionId`     | `String`   | NULL                                              |            | D08: the SSO connection this token was issued for, and its ENTIRE write authority — a token minted for one connection can never touch another connection's people. No relation, matching `SsoConnection` itself: that projection carries no foreign keys, so neither may a row pointing at it. Nullable only for the tokens that predate the column. They were minted when "which organization" was the whole answer, so they keep the organization-wide authority they were sold with; the backfill points each at its organization's first connection where there is one. Minting a NEW token without a connection is refused (`scim_connection_required`). |
+| `hashedToken`      | `String`   | UNIQUE NOT NULL                                   |            | UNIQUE, and that is a tenancy boundary rather than tidiness. The lookup that turns a bearer token into an organization is keyed on this column alone — it has to be, since the token is the only thing the caller presents. While every token was 32 random bytes a collision was impossible and the missing constraint cost nothing. An administrator may now supply a value they already hold, so two organizations CAN choose the same string, and without this the lookup would answer with whichever row the planner reached first: one customer's directory provisioning and deleting another customer's people.                                        |
+| `hashScheme`       | `String`   | NOT NULL                                          | `"sha256"` | How `hashedToken` was derived, so the two schemes can coexist while tokens minted under the old one are still in use. `sha256` is a bare digest, which is correct for 32 random bytes and wrong for a value a person chose — a database dump of those is a wordlist away from live credentials. `hmac-sha256` is keyed on the deployment's own secret, so a dump on its own is inert. Every new row is the latter.                                                                                                                                                                                                                                            |
+| `description`      | `String`   | NULL                                              |            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `mintedByApiKeyId` | `String`   | NULL                                              |            | The API key that minted this token, null when a person minted it. A key never braids (ADR-201 §2), so a token it minted never adds anyone to a group that confers braids:manage. No relation: a revoked key leaves its token's ceiling as it was.                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `createdAt`        | `DateTime` | NOT NULL                                          | `now()`    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `lastUsedAt`       | `DateTime` | NULL                                              |            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 #### Indexes
 
@@ -21700,6 +23033,7 @@ CREATE TABLE "ScimToken" (
     "hashedToken" TEXT NOT NULL,
     "hashScheme" TEXT NOT NULL DEFAULT 'sha256',
     "description" TEXT,
+    "mintedByApiKeyId" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "lastUsedAt" TIMESTAMP(3),
 
@@ -21730,6 +23064,7 @@ SELECT
   "public"."ScimToken"."hashedToken",
   "public"."ScimToken"."hashScheme",
   "public"."ScimToken"."description",
+  "public"."ScimToken"."mintedByApiKeyId",
   "public"."ScimToken"."createdAt",
   "public"."ScimToken"."lastUsedAt"
 FROM
@@ -21778,6 +23113,7 @@ SELECT
   "public"."ScimToken"."hashedToken",
   "public"."ScimToken"."hashScheme",
   "public"."ScimToken"."description",
+  "public"."ScimToken"."mintedByApiKeyId",
   "public"."ScimToken"."createdAt",
   "public"."ScimToken"."lastUsedAt"
 FROM
@@ -21824,6 +23160,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -21842,6 +23179,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -21867,6 +23206,7 @@ SELECT
   "public"."ScimToken"."hashedToken",
   "public"."ScimToken"."hashScheme",
   "public"."ScimToken"."description",
+  "public"."ScimToken"."mintedByApiKeyId",
   "public"."ScimToken"."createdAt",
   "public"."ScimToken"."lastUsedAt"
 FROM
@@ -21907,6 +23247,7 @@ RETURNING
   "public"."ScimToken"."hashedToken",
   "public"."ScimToken"."hashScheme",
   "public"."ScimToken"."description",
+  "public"."ScimToken"."mintedByApiKeyId",
   "public"."ScimToken"."createdAt",
   "public"."ScimToken"."lastUsedAt"
 -- params: ["<nanoid()>","example","example","sha256","<now()>"]
@@ -21952,6 +23293,7 @@ RETURNING
   "public"."ScimToken"."hashedToken",
   "public"."ScimToken"."hashScheme",
   "public"."ScimToken"."description",
+  "public"."ScimToken"."mintedByApiKeyId",
   "public"."ScimToken"."createdAt",
   "public"."ScimToken"."lastUsedAt"
 -- params: ["example","<id of the rows above>","example"]
@@ -21977,6 +23319,7 @@ RETURNING
   "public"."ScimToken"."hashedToken",
   "public"."ScimToken"."hashScheme",
   "public"."ScimToken"."description",
+  "public"."ScimToken"."mintedByApiKeyId",
   "public"."ScimToken"."createdAt",
   "public"."ScimToken"."lastUsedAt"
 -- params: ["example"]
@@ -24483,9 +25826,22 @@ SELECT
   "public"."Monitor"."updatedAt",
   "public"."Monitor"."autoPausedAt",
   "public"."Monitor"."autoPausedReason",
+  "public"."Monitor"."autoPausedCause",
   "public"."Monitor"."evaluatorLabel",
   "public"."Monitor"."createdById",
-  "public"."Monitor"."updatedById"
+  "public"."Monitor"."updatedById",
+  "public"."Monitor"."query",
+  "public"."Monitor"."endRule",
+  "public"."Monitor"."schedule",
+  "public"."Monitor"."dailyCapUsd",
+  "public"."Monitor"."cappedUntil",
+  "public"."Monitor"."matchPlan",
+  "public"."Monitor"."systemCreated",
+  "public"."Monitor"."batchStartsAt",
+  "public"."Monitor"."evaluatorSince",
+  "public"."Monitor"."piiEnabledAt",
+  "public"."Monitor"."piiPriceConfirmedAt",
+  "public"."Monitor"."preconditionsAfterQuery"
 FROM
   "public"."Monitor"
 WHERE
@@ -24653,12 +26009,18 @@ SELECT
   "public"."Trigger"."actionParams",
   "public"."Trigger"."filters",
   "public"."Trigger"."filterQuery",
+  "public"."Trigger"."query",
+  "public"."Trigger"."matchPlan",
+  "public"."Trigger"."monitorId",
+  "public"."Trigger"."queryMigration",
   "public"."Trigger"."lastRunAt",
   "public"."Trigger"."createdAt",
   "public"."Trigger"."updatedAt",
   "public"."Trigger"."active",
   "public"."Trigger"."pausedReason",
   "public"."Trigger"."pausedAt",
+  "public"."Trigger"."queryRefusedAt",
+  "public"."Trigger"."savedById",
   "public"."Trigger"."message",
   "public"."Trigger"."deleted",
   "public"."Trigger"."alertType"::text,
@@ -24711,7 +26073,8 @@ SELECT
   "public"."Annotation"."expectedOutput",
   "public"."Annotation"."anchorKind",
   "public"."Annotation"."anchorId",
-  "public"."Annotation"."anchorPath"
+  "public"."Annotation"."anchorPath",
+  "public"."Annotation"."correction"
 FROM
   "public"."Annotation"
 WHERE
@@ -24745,6 +26108,8 @@ SELECT
   "public"."TriggerSent"."projectId",
   "public"."TriggerSent"."resolvedAt",
   "public"."TriggerSent"."openIncidentKey",
+  "public"."TriggerSent"."groupKey",
+  "public"."TriggerSent"."sendPendingAt",
   "public"."TriggerSent"."createdAt",
   "public"."TriggerSent"."updatedAt"
 FROM
@@ -24987,8 +26352,12 @@ SELECT
   "public"."Evaluator"."slug",
   "public"."Evaluator"."type",
   "public"."Evaluator"."config",
+  "public"."Evaluator"."engine",
   "public"."Evaluator"."workflowId",
+  "public"."Evaluator"."workflowVersionId",
   "public"."Evaluator"."copiedFromEvaluatorId",
+  "public"."Evaluator"."templateId",
+  "public"."Evaluator"."templateVersion",
   "public"."Evaluator"."archivedAt",
   "public"."Evaluator"."createdAt",
   "public"."Evaluator"."updatedAt",
@@ -25049,6 +26418,7 @@ SELECT
   "public"."SimulationSuite"."judgeModel",
   "public"."SimulationSuite"."traceQuietPeriodMs",
   "public"."SimulationSuite"."traceWaitTimeoutMs",
+  "public"."SimulationSuite"."maxParallel",
   "public"."SimulationSuite"."kind",
   "public"."SimulationSuite"."scope",
   "public"."SimulationSuite"."fields",
@@ -25092,6 +26462,9 @@ SELECT
   "public"."GatewayGuardrail"."name",
   "public"."GatewayGuardrail"."description",
   "public"."GatewayGuardrail"."evaluatorId",
+  "public"."GatewayGuardrail"."evaluatorLabel",
+  "public"."GatewayGuardrail"."variables",
+  "public"."GatewayGuardrail"."usesMonitor",
   "public"."GatewayGuardrail"."direction"::text,
   "public"."GatewayGuardrail"."failureMode"::text,
   "public"."GatewayGuardrail"."archivedAt",
@@ -26842,6 +28215,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -26860,6 +28234,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -27098,30 +28474,43 @@ RETURNING
 
 ![Monitor and the models it relates to](tables/Monitor.svg)
 
-| Field               | Type                                                       | Constraints                                      | Default              | Description |
-| ------------------- | ---------------------------------------------------------- | ------------------------------------------------ | -------------------- | ----------- |
-| `id`                | `String`                                                   | PK NOT NULL                                      | `nanoid()`           |             |
-| `projectId`         | `String`                                                   | NOT NULL → [Project.id](#model-Project)          |                      |             |
-| `experimentId`      | `String`                                                   | UNIQUE NULL → [Experiment.id](#model-Experiment) |                      |             |
-| `evaluatorId`       | `String`                                                   | NULL → [Evaluator.id](#model-Evaluator)          |                      |             |
-| `checkType`         | `String`                                                   | NOT NULL                                         |                      |             |
-| `name`              | `String`                                                   | NOT NULL                                         |                      |             |
-| `slug`              | `String`                                                   | NOT NULL                                         |                      |             |
-| `executionMode`     | [`EvaluationExecutionMode`](#enum-EvaluationExecutionMode) | NOT NULL                                         | `ON_MESSAGE`         |             |
-| `enabled`           | `Boolean`                                                  | NOT NULL                                         | `true`               |             |
-| `preconditions`     | `Json`                                                     | NOT NULL                                         |                      |             |
-| `parameters`        | `Json`                                                     | NOT NULL                                         |                      |             |
-| `mappings`          | `Json`                                                     | NULL                                             |                      |             |
-| `sample`            | `Float`                                                    | NOT NULL                                         | `1`                  |             |
-| `level`             | `String`                                                   | NOT NULL                                         | `"trace"`            |             |
-| `threadIdleTimeout` | `Int`                                                      | NULL                                             |                      |             |
-| `createdAt`         | `DateTime`                                                 | NOT NULL                                         | `now()`              |             |
-| `updatedAt`         | `DateTime`                                                 | NOT NULL                                         | `now()` `@updatedAt` |             |
-| `autoPausedAt`      | `DateTime`                                                 | NULL                                             |                      |             |
-| `autoPausedReason`  | `String`                                                   | NULL                                             |                      |             |
-| `evaluatorLabel`    | `String`                                                   | NULL                                             |                      |             |
-| `createdById`       | `String`                                                   | NULL                                             |                      |             |
-| `updatedById`       | `String`                                                   | NULL                                             |                      |             |
+| Field                     | Type                                                       | Constraints                                      | Default              | Description |
+| ------------------------- | ---------------------------------------------------------- | ------------------------------------------------ | -------------------- | ----------- |
+| `id`                      | `String`                                                   | PK NOT NULL                                      | `nanoid()`           |             |
+| `projectId`               | `String`                                                   | NOT NULL → [Project.id](#model-Project)          |                      |             |
+| `experimentId`            | `String`                                                   | UNIQUE NULL → [Experiment.id](#model-Experiment) |                      |             |
+| `evaluatorId`             | `String`                                                   | NULL → [Evaluator.id](#model-Evaluator)          |                      |             |
+| `checkType`               | `String`                                                   | NOT NULL                                         |                      |             |
+| `name`                    | `String`                                                   | NOT NULL                                         |                      |             |
+| `slug`                    | `String`                                                   | NOT NULL                                         |                      |             |
+| `executionMode`           | [`EvaluationExecutionMode`](#enum-EvaluationExecutionMode) | NOT NULL                                         | `ON_MESSAGE`         |             |
+| `enabled`                 | `Boolean`                                                  | NOT NULL                                         | `true`               |             |
+| `preconditions`           | `Json`                                                     | NOT NULL                                         |                      |             |
+| `parameters`              | `Json`                                                     | NOT NULL                                         |                      |             |
+| `mappings`                | `Json`                                                     | NULL                                             |                      |             |
+| `sample`                  | `Float`                                                    | NOT NULL                                         | `1`                  |             |
+| `level`                   | `String`                                                   | NOT NULL                                         | `"trace"`            |             |
+| `threadIdleTimeout`       | `Int`                                                      | NULL                                             |                      |             |
+| `createdAt`               | `DateTime`                                                 | NOT NULL                                         | `now()`              |             |
+| `updatedAt`               | `DateTime`                                                 | NOT NULL                                         | `now()` `@updatedAt` |             |
+| `autoPausedAt`            | `DateTime`                                                 | NULL                                             |                      |             |
+| `autoPausedReason`        | `String`                                                   | NULL                                             |                      |             |
+| `autoPausedCause`         | `String`                                                   | NULL                                             |                      |             |
+| `evaluatorLabel`          | `String`                                                   | NULL                                             |                      |             |
+| `createdById`             | `String`                                                   | NULL                                             |                      |             |
+| `updatedById`             | `String`                                                   | NULL                                             |                      |             |
+| `query`                   | `String`                                                   | NULL                                             |                      |             |
+| `endRule`                 | `Json`                                                     | NULL                                             |                      |             |
+| `schedule`                | `Json`                                                     | NULL                                             |                      |             |
+| `dailyCapUsd`             | `Float`                                                    | NULL                                             |                      |             |
+| `cappedUntil`             | `DateTime`                                                 | NULL                                             |                      |             |
+| `matchPlan`               | `Json`                                                     | NULL                                             |                      |             |
+| `systemCreated`           | `Boolean`                                                  | NOT NULL                                         | `false`              |             |
+| `batchStartsAt`           | `DateTime`                                                 | NULL                                             |                      |             |
+| `evaluatorSince`          | `DateTime`                                                 | NULL                                             |                      |             |
+| `piiEnabledAt`            | `DateTime`                                                 | NULL                                             |                      |             |
+| `piiPriceConfirmedAt`     | `DateTime`                                                 | NULL                                             |                      |             |
+| `preconditionsAfterQuery` | `Boolean`                                                  | NOT NULL                                         | `false`              |             |
 
 #### Indexes
 
@@ -27158,9 +28547,22 @@ CREATE TABLE "Monitor" (
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "autoPausedAt" TIMESTAMP(3),
     "autoPausedReason" TEXT,
+    "autoPausedCause" TEXT,
     "evaluatorLabel" TEXT,
     "createdById" TEXT,
     "updatedById" TEXT,
+    "query" TEXT,
+    "endRule" JSONB,
+    "schedule" JSONB,
+    "dailyCapUsd" DOUBLE PRECISION,
+    "cappedUntil" TIMESTAMP(3),
+    "matchPlan" JSONB,
+    "systemCreated" BOOLEAN NOT NULL DEFAULT false,
+    "batchStartsAt" TIMESTAMP(3),
+    "evaluatorSince" TIMESTAMP(3),
+    "piiEnabledAt" TIMESTAMP(3),
+    "piiPriceConfirmedAt" TIMESTAMP(3),
+    "preconditionsAfterQuery" BOOLEAN NOT NULL DEFAULT false,
 
     CONSTRAINT "Monitor_pkey" PRIMARY KEY ("id")
 );
@@ -27204,9 +28606,22 @@ SELECT
   "public"."Monitor"."updatedAt",
   "public"."Monitor"."autoPausedAt",
   "public"."Monitor"."autoPausedReason",
+  "public"."Monitor"."autoPausedCause",
   "public"."Monitor"."evaluatorLabel",
   "public"."Monitor"."createdById",
-  "public"."Monitor"."updatedById"
+  "public"."Monitor"."updatedById",
+  "public"."Monitor"."query",
+  "public"."Monitor"."endRule",
+  "public"."Monitor"."schedule",
+  "public"."Monitor"."dailyCapUsd",
+  "public"."Monitor"."cappedUntil",
+  "public"."Monitor"."matchPlan",
+  "public"."Monitor"."systemCreated",
+  "public"."Monitor"."batchStartsAt",
+  "public"."Monitor"."evaluatorSince",
+  "public"."Monitor"."piiEnabledAt",
+  "public"."Monitor"."piiPriceConfirmedAt",
+  "public"."Monitor"."preconditionsAfterQuery"
 FROM
   "public"."Monitor"
 WHERE
@@ -27266,9 +28681,22 @@ SELECT
   "public"."Monitor"."updatedAt",
   "public"."Monitor"."autoPausedAt",
   "public"."Monitor"."autoPausedReason",
+  "public"."Monitor"."autoPausedCause",
   "public"."Monitor"."evaluatorLabel",
   "public"."Monitor"."createdById",
-  "public"."Monitor"."updatedById"
+  "public"."Monitor"."updatedById",
+  "public"."Monitor"."query",
+  "public"."Monitor"."endRule",
+  "public"."Monitor"."schedule",
+  "public"."Monitor"."dailyCapUsd",
+  "public"."Monitor"."cappedUntil",
+  "public"."Monitor"."matchPlan",
+  "public"."Monitor"."systemCreated",
+  "public"."Monitor"."batchStartsAt",
+  "public"."Monitor"."evaluatorSince",
+  "public"."Monitor"."piiEnabledAt",
+  "public"."Monitor"."piiPriceConfirmedAt",
+  "public"."Monitor"."preconditionsAfterQuery"
 FROM
   "public"."Monitor"
 WHERE
@@ -27344,8 +28772,12 @@ SELECT
   "public"."Evaluator"."slug",
   "public"."Evaluator"."type",
   "public"."Evaluator"."config",
+  "public"."Evaluator"."engine",
   "public"."Evaluator"."workflowId",
+  "public"."Evaluator"."workflowVersionId",
   "public"."Evaluator"."copiedFromEvaluatorId",
+  "public"."Evaluator"."templateId",
+  "public"."Evaluator"."templateVersion",
   "public"."Evaluator"."archivedAt",
   "public"."Evaluator"."createdAt",
   "public"."Evaluator"."updatedAt",
@@ -27387,9 +28819,22 @@ SELECT
   "public"."Monitor"."updatedAt",
   "public"."Monitor"."autoPausedAt",
   "public"."Monitor"."autoPausedReason",
+  "public"."Monitor"."autoPausedCause",
   "public"."Monitor"."evaluatorLabel",
   "public"."Monitor"."createdById",
-  "public"."Monitor"."updatedById"
+  "public"."Monitor"."updatedById",
+  "public"."Monitor"."query",
+  "public"."Monitor"."endRule",
+  "public"."Monitor"."schedule",
+  "public"."Monitor"."dailyCapUsd",
+  "public"."Monitor"."cappedUntil",
+  "public"."Monitor"."matchPlan",
+  "public"."Monitor"."systemCreated",
+  "public"."Monitor"."batchStartsAt",
+  "public"."Monitor"."evaluatorSince",
+  "public"."Monitor"."piiEnabledAt",
+  "public"."Monitor"."piiPriceConfirmedAt",
+  "public"."Monitor"."preconditionsAfterQuery"
 FROM
   "public"."Monitor"
 WHERE
@@ -27434,7 +28879,9 @@ INSERT INTO
     "sample",
     "level",
     "createdAt",
-    "updatedAt"
+    "updatedAt",
+    "systemCreated",
+    "preconditionsAfterQuery"
   )
 VALUES
   (
@@ -27450,7 +28897,9 @@ VALUES
     $10,
     $11,
     $12,
-    $13
+    $13,
+    $14,
+    $15
   )
 RETURNING
   "public"."Monitor"."id",
@@ -27472,10 +28921,23 @@ RETURNING
   "public"."Monitor"."updatedAt",
   "public"."Monitor"."autoPausedAt",
   "public"."Monitor"."autoPausedReason",
+  "public"."Monitor"."autoPausedCause",
   "public"."Monitor"."evaluatorLabel",
   "public"."Monitor"."createdById",
-  "public"."Monitor"."updatedById"
--- params: ["<nanoid()>","example","example","example","example","ON_MESSAGE",true,"{}","{}","1.0","trace","<now()>","<now()>"]
+  "public"."Monitor"."updatedById",
+  "public"."Monitor"."query",
+  "public"."Monitor"."endRule",
+  "public"."Monitor"."schedule",
+  "public"."Monitor"."dailyCapUsd",
+  "public"."Monitor"."cappedUntil",
+  "public"."Monitor"."matchPlan",
+  "public"."Monitor"."systemCreated",
+  "public"."Monitor"."batchStartsAt",
+  "public"."Monitor"."evaluatorSince",
+  "public"."Monitor"."piiEnabledAt",
+  "public"."Monitor"."piiPriceConfirmedAt",
+  "public"."Monitor"."preconditionsAfterQuery"
+-- params: ["<nanoid()>","example","example","example","example","ON_MESSAGE",true,"{}","{}","1.0","trace","<now()>","<now()>",false,false]
 ```
 
 **update**: Update a row
@@ -27532,9 +28994,22 @@ RETURNING
   "public"."Monitor"."updatedAt",
   "public"."Monitor"."autoPausedAt",
   "public"."Monitor"."autoPausedReason",
+  "public"."Monitor"."autoPausedCause",
   "public"."Monitor"."evaluatorLabel",
   "public"."Monitor"."createdById",
-  "public"."Monitor"."updatedById"
+  "public"."Monitor"."updatedById",
+  "public"."Monitor"."query",
+  "public"."Monitor"."endRule",
+  "public"."Monitor"."schedule",
+  "public"."Monitor"."dailyCapUsd",
+  "public"."Monitor"."cappedUntil",
+  "public"."Monitor"."matchPlan",
+  "public"."Monitor"."systemCreated",
+  "public"."Monitor"."batchStartsAt",
+  "public"."Monitor"."evaluatorSince",
+  "public"."Monitor"."piiEnabledAt",
+  "public"."Monitor"."piiPriceConfirmedAt",
+  "public"."Monitor"."preconditionsAfterQuery"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<id of the rows above>","example"]
 ```
 
@@ -27571,9 +29046,1751 @@ RETURNING
   "public"."Monitor"."updatedAt",
   "public"."Monitor"."autoPausedAt",
   "public"."Monitor"."autoPausedReason",
+  "public"."Monitor"."autoPausedCause",
   "public"."Monitor"."evaluatorLabel",
   "public"."Monitor"."createdById",
-  "public"."Monitor"."updatedById"
+  "public"."Monitor"."updatedById",
+  "public"."Monitor"."query",
+  "public"."Monitor"."endRule",
+  "public"."Monitor"."schedule",
+  "public"."Monitor"."dailyCapUsd",
+  "public"."Monitor"."cappedUntil",
+  "public"."Monitor"."matchPlan",
+  "public"."Monitor"."systemCreated",
+  "public"."Monitor"."batchStartsAt",
+  "public"."Monitor"."evaluatorSince",
+  "public"."Monitor"."piiEnabledAt",
+  "public"."Monitor"."piiPriceConfirmedAt",
+  "public"."Monitor"."preconditionsAfterQuery"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-OnlineEvaluationBatchWindow"></a>
+
+### OnlineEvaluationBatchWindow
+
+One window of a batch-level online evaluation: what it matched and sent, and how it ended
+(ADR-261). The window's end identifies it; a row is claimed before the window runs.
+
+| Field              | Type       | Constraints | Default | Description                                                                              |
+| ------------------ | ---------- | ----------- | ------- | ---------------------------------------------------------------------------------------- |
+| `id`               | `String`   | PK NOT NULL |         |                                                                                          |
+| `projectId`        | `String`   | NOT NULL    |         |                                                                                          |
+| `monitorId`        | `String`   | NOT NULL    |         |                                                                                          |
+| `periodStart`      | `DateTime` | NOT NULL    |         |                                                                                          |
+| `periodEnd`        | `DateTime` | NOT NULL    |         |                                                                                          |
+| `status`           | `String`   | NOT NULL    |         | running, judged, capped, limited, failed or crashed                                      |
+| `matched`          | `Int`      | NOT NULL    | `0`     |                                                                                          |
+| `sent`             | `Int`      | NOT NULL    | `0`     |                                                                                          |
+| `error`            | `String`   | NULL        |         |                                                                                          |
+| `startedAt`        | `DateTime` | NOT NULL    |         |                                                                                          |
+| `finishedAt`       | `DateTime` | NULL        |         |                                                                                          |
+| `reportedAt`       | `DateTime` | NULL        |         | When the batch clock recorded that the window's results settled (ADR-263)                |
+| `lateReadAt`       | `DateTime` | NULL        |         | Its late traces are judged up to this time (ADR-261); null on an older release's window  |
+| `lateItems`        | `String[]` | NOT NULL    | `[]`    | The late traces, or their conversations, that matched and sent already count (ADR-261)   |
+| `lateAfterTraceId` | `String`   | NULL        |         | The last trace a full read of its late traces reached, and when the read began (ADR-261) |
+| `lateSinceAt`      | `DateTime` | NULL        |         |                                                                                          |
+| `byConversation`   | `Boolean`  | NULL        |         | Whether its items are conversations; null on an older release's window: traces           |
+
+#### Indexes
+
+- `@@index([monitorId, periodEnd])`
+- `@@unique([projectId, monitorId, periodEnd])`
+
+#### Definition
+
+```sql
+CREATE TABLE "OnlineEvaluationBatchWindow" (
+    "id" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "monitorId" TEXT NOT NULL,
+    "periodStart" TIMESTAMP(3) NOT NULL,
+    "periodEnd" TIMESTAMP(3) NOT NULL,
+    "status" TEXT NOT NULL,
+    "matched" INTEGER NOT NULL DEFAULT 0,
+    "sent" INTEGER NOT NULL DEFAULT 0,
+    "error" TEXT,
+    "startedAt" TIMESTAMP(3) NOT NULL,
+    "finishedAt" TIMESTAMP(3),
+    "reportedAt" TIMESTAMP(3),
+    "lateReadAt" TIMESTAMP(3),
+    "lateItems" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "lateAfterTraceId" TEXT,
+    "lateSinceAt" TIMESTAMP(3),
+    "byConversation" BOOLEAN,
+
+    CONSTRAINT "OnlineEvaluationBatchWindow_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "OnlineEvaluationBatchWindow_monitorId_periodEnd_idx" ON "OnlineEvaluationBatchWindow"("monitorId", "periodEnd");
+
+CREATE UNIQUE INDEX "OnlineEvaluationBatchWindow_projectId_monitorId_periodEnd_key" ON "OnlineEvaluationBatchWindow"("projectId", "monitorId", "periodEnd");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.onlineEvaluationBatchWindow.findMany();
+```
+
+```sql
+SELECT
+  "public"."OnlineEvaluationBatchWindow"."id",
+  "public"."OnlineEvaluationBatchWindow"."projectId",
+  "public"."OnlineEvaluationBatchWindow"."monitorId",
+  "public"."OnlineEvaluationBatchWindow"."periodStart",
+  "public"."OnlineEvaluationBatchWindow"."periodEnd",
+  "public"."OnlineEvaluationBatchWindow"."status",
+  "public"."OnlineEvaluationBatchWindow"."matched",
+  "public"."OnlineEvaluationBatchWindow"."sent",
+  "public"."OnlineEvaluationBatchWindow"."error",
+  "public"."OnlineEvaluationBatchWindow"."startedAt",
+  "public"."OnlineEvaluationBatchWindow"."finishedAt",
+  "public"."OnlineEvaluationBatchWindow"."reportedAt",
+  "public"."OnlineEvaluationBatchWindow"."lateReadAt",
+  "public"."OnlineEvaluationBatchWindow"."lateItems",
+  "public"."OnlineEvaluationBatchWindow"."lateAfterTraceId",
+  "public"."OnlineEvaluationBatchWindow"."lateSinceAt",
+  "public"."OnlineEvaluationBatchWindow"."byConversation"
+FROM
+  "public"."OnlineEvaluationBatchWindow"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.onlineEvaluationBatchWindow.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."OnlineEvaluationBatchWindow"."id"
+    FROM
+      "public"."OnlineEvaluationBatchWindow"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.onlineEvaluationBatchWindow.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."OnlineEvaluationBatchWindow"."id",
+  "public"."OnlineEvaluationBatchWindow"."projectId",
+  "public"."OnlineEvaluationBatchWindow"."monitorId",
+  "public"."OnlineEvaluationBatchWindow"."periodStart",
+  "public"."OnlineEvaluationBatchWindow"."periodEnd",
+  "public"."OnlineEvaluationBatchWindow"."status",
+  "public"."OnlineEvaluationBatchWindow"."matched",
+  "public"."OnlineEvaluationBatchWindow"."sent",
+  "public"."OnlineEvaluationBatchWindow"."error",
+  "public"."OnlineEvaluationBatchWindow"."startedAt",
+  "public"."OnlineEvaluationBatchWindow"."finishedAt",
+  "public"."OnlineEvaluationBatchWindow"."reportedAt",
+  "public"."OnlineEvaluationBatchWindow"."lateReadAt",
+  "public"."OnlineEvaluationBatchWindow"."lateItems",
+  "public"."OnlineEvaluationBatchWindow"."lateAfterTraceId",
+  "public"."OnlineEvaluationBatchWindow"."lateSinceAt",
+  "public"."OnlineEvaluationBatchWindow"."byConversation"
+FROM
+  "public"."OnlineEvaluationBatchWindow"
+WHERE
+  (
+    "public"."OnlineEvaluationBatchWindow"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.onlineEvaluationBatchWindow.create({
+  data: {
+    id: "example",
+    projectId: "example",
+    monitorId: "example",
+    periodStart: new Date("2026-01-01T00:00:00.000Z"),
+    periodEnd: new Date("2026-01-01T00:00:00.000Z"),
+    status: "example",
+    startedAt: new Date("2026-01-01T00:00:00.000Z"),
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."OnlineEvaluationBatchWindow" (
+    "id",
+    "projectId",
+    "monitorId",
+    "periodStart",
+    "periodEnd",
+    "status",
+    "matched",
+    "sent",
+    "startedAt",
+    "lateItems"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+RETURNING
+  "public"."OnlineEvaluationBatchWindow"."id",
+  "public"."OnlineEvaluationBatchWindow"."projectId",
+  "public"."OnlineEvaluationBatchWindow"."monitorId",
+  "public"."OnlineEvaluationBatchWindow"."periodStart",
+  "public"."OnlineEvaluationBatchWindow"."periodEnd",
+  "public"."OnlineEvaluationBatchWindow"."status",
+  "public"."OnlineEvaluationBatchWindow"."matched",
+  "public"."OnlineEvaluationBatchWindow"."sent",
+  "public"."OnlineEvaluationBatchWindow"."error",
+  "public"."OnlineEvaluationBatchWindow"."startedAt",
+  "public"."OnlineEvaluationBatchWindow"."finishedAt",
+  "public"."OnlineEvaluationBatchWindow"."reportedAt",
+  "public"."OnlineEvaluationBatchWindow"."lateReadAt",
+  "public"."OnlineEvaluationBatchWindow"."lateItems",
+  "public"."OnlineEvaluationBatchWindow"."lateAfterTraceId",
+  "public"."OnlineEvaluationBatchWindow"."lateSinceAt",
+  "public"."OnlineEvaluationBatchWindow"."byConversation"
+-- params: ["example","example","example","2026-01-01T00:00:00.000Z","2026-01-01T00:00:00.000Z","example","0","0","2026-01-01T00:00:00.000Z",[]]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.onlineEvaluationBatchWindow.update({
+  where: { id: "example" },
+  data: { projectId: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."OnlineEvaluationBatchWindow"."id"
+FROM
+  "public"."OnlineEvaluationBatchWindow"
+WHERE
+  (
+    "public"."OnlineEvaluationBatchWindow"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."OnlineEvaluationBatchWindow"
+SET
+  "projectId" = $1
+WHERE
+  (
+    "public"."OnlineEvaluationBatchWindow"."id" IN ($2)
+    AND (
+      "public"."OnlineEvaluationBatchWindow"."id" = $3
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."OnlineEvaluationBatchWindow"."id",
+  "public"."OnlineEvaluationBatchWindow"."projectId",
+  "public"."OnlineEvaluationBatchWindow"."monitorId",
+  "public"."OnlineEvaluationBatchWindow"."periodStart",
+  "public"."OnlineEvaluationBatchWindow"."periodEnd",
+  "public"."OnlineEvaluationBatchWindow"."status",
+  "public"."OnlineEvaluationBatchWindow"."matched",
+  "public"."OnlineEvaluationBatchWindow"."sent",
+  "public"."OnlineEvaluationBatchWindow"."error",
+  "public"."OnlineEvaluationBatchWindow"."startedAt",
+  "public"."OnlineEvaluationBatchWindow"."finishedAt",
+  "public"."OnlineEvaluationBatchWindow"."reportedAt",
+  "public"."OnlineEvaluationBatchWindow"."lateReadAt",
+  "public"."OnlineEvaluationBatchWindow"."lateItems",
+  "public"."OnlineEvaluationBatchWindow"."lateAfterTraceId",
+  "public"."OnlineEvaluationBatchWindow"."lateSinceAt",
+  "public"."OnlineEvaluationBatchWindow"."byConversation"
+-- params: ["example","<id of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.onlineEvaluationBatchWindow.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."OnlineEvaluationBatchWindow"
+WHERE
+  (
+    "public"."OnlineEvaluationBatchWindow"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."OnlineEvaluationBatchWindow"."id",
+  "public"."OnlineEvaluationBatchWindow"."projectId",
+  "public"."OnlineEvaluationBatchWindow"."monitorId",
+  "public"."OnlineEvaluationBatchWindow"."periodStart",
+  "public"."OnlineEvaluationBatchWindow"."periodEnd",
+  "public"."OnlineEvaluationBatchWindow"."status",
+  "public"."OnlineEvaluationBatchWindow"."matched",
+  "public"."OnlineEvaluationBatchWindow"."sent",
+  "public"."OnlineEvaluationBatchWindow"."error",
+  "public"."OnlineEvaluationBatchWindow"."startedAt",
+  "public"."OnlineEvaluationBatchWindow"."finishedAt",
+  "public"."OnlineEvaluationBatchWindow"."reportedAt",
+  "public"."OnlineEvaluationBatchWindow"."lateReadAt",
+  "public"."OnlineEvaluationBatchWindow"."lateItems",
+  "public"."OnlineEvaluationBatchWindow"."lateAfterTraceId",
+  "public"."OnlineEvaluationBatchWindow"."lateSinceAt",
+  "public"."OnlineEvaluationBatchWindow"."byConversation"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-EvaluationReviewBatch"></a>
+
+### EvaluationReviewBatch
+
+One batch of an online evaluation's results that people reviewed, and what each of them said
+(ADR-283). It holds ids and the answers given, never trace text.
+
+| Field              | Type       | Constraints | Default | Description                                                                            |
+| ------------------ | ---------- | ----------- | ------- | -------------------------------------------------------------------------------------- |
+| `id`               | `String`   | PK NOT NULL |         |                                                                                        |
+| `projectId`        | `String`   | NOT NULL    |         |                                                                                        |
+| `monitorId`        | `String`   | NOT NULL    |         |                                                                                        |
+| `evaluatorVersion` | `Int`      | NULL        |         | The evaluator version every result in the batch was judged with; null when it has none |
+| `items`            | `Json`     | NOT NULL    |         | [{ evaluationId, traceId, passed, score, label }]                                      |
+| `reviews`          | `Json`     | NOT NULL    | `"{}"`  | By evaluation id: { outcome, userId, annotationId, at }                                |
+| `createdById`      | `String`   | NOT NULL    |         |                                                                                        |
+| `createdAt`        | `DateTime` | NOT NULL    |         |                                                                                        |
+| `closedAt`         | `DateTime` | NULL        |         |                                                                                        |
+| `openMonitorId`    | `String`   | UNIQUE NULL |         | The monitor's id while the batch is open and null after, so only one is open at a time |
+
+#### Indexes
+
+- `@@index([projectId, monitorId, closedAt])`
+
+#### Definition
+
+```sql
+CREATE TABLE "EvaluationReviewBatch" (
+    "id" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "monitorId" TEXT NOT NULL,
+    "evaluatorVersion" INTEGER,
+    "items" JSONB NOT NULL,
+    "reviews" JSONB NOT NULL DEFAULT '{}',
+    "createdById" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL,
+    "closedAt" TIMESTAMP(3),
+    "openMonitorId" TEXT,
+
+    CONSTRAINT "EvaluationReviewBatch_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "EvaluationReviewBatch_openMonitorId_key" ON "EvaluationReviewBatch"("openMonitorId");
+
+CREATE INDEX "EvaluationReviewBatch_projectId_monitorId_closedAt_idx" ON "EvaluationReviewBatch"("projectId", "monitorId", "closedAt");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.evaluationReviewBatch.findMany();
+```
+
+```sql
+SELECT
+  "public"."EvaluationReviewBatch"."id",
+  "public"."EvaluationReviewBatch"."projectId",
+  "public"."EvaluationReviewBatch"."monitorId",
+  "public"."EvaluationReviewBatch"."evaluatorVersion",
+  "public"."EvaluationReviewBatch"."items",
+  "public"."EvaluationReviewBatch"."reviews",
+  "public"."EvaluationReviewBatch"."createdById",
+  "public"."EvaluationReviewBatch"."createdAt",
+  "public"."EvaluationReviewBatch"."closedAt",
+  "public"."EvaluationReviewBatch"."openMonitorId"
+FROM
+  "public"."EvaluationReviewBatch"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.evaluationReviewBatch.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."EvaluationReviewBatch"."id"
+    FROM
+      "public"."EvaluationReviewBatch"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.evaluationReviewBatch.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."EvaluationReviewBatch"."id",
+  "public"."EvaluationReviewBatch"."projectId",
+  "public"."EvaluationReviewBatch"."monitorId",
+  "public"."EvaluationReviewBatch"."evaluatorVersion",
+  "public"."EvaluationReviewBatch"."items",
+  "public"."EvaluationReviewBatch"."reviews",
+  "public"."EvaluationReviewBatch"."createdById",
+  "public"."EvaluationReviewBatch"."createdAt",
+  "public"."EvaluationReviewBatch"."closedAt",
+  "public"."EvaluationReviewBatch"."openMonitorId"
+FROM
+  "public"."EvaluationReviewBatch"
+WHERE
+  (
+    "public"."EvaluationReviewBatch"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.evaluationReviewBatch.create({
+  data: {
+    id: "example",
+    projectId: "example",
+    monitorId: "example",
+    items: {},
+    createdById: "example",
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."EvaluationReviewBatch" (
+    "id",
+    "projectId",
+    "monitorId",
+    "items",
+    "reviews",
+    "createdById",
+    "createdAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7)
+RETURNING
+  "public"."EvaluationReviewBatch"."id",
+  "public"."EvaluationReviewBatch"."projectId",
+  "public"."EvaluationReviewBatch"."monitorId",
+  "public"."EvaluationReviewBatch"."evaluatorVersion",
+  "public"."EvaluationReviewBatch"."items",
+  "public"."EvaluationReviewBatch"."reviews",
+  "public"."EvaluationReviewBatch"."createdById",
+  "public"."EvaluationReviewBatch"."createdAt",
+  "public"."EvaluationReviewBatch"."closedAt",
+  "public"."EvaluationReviewBatch"."openMonitorId"
+-- params: ["example","example","example","{}","{}","example","2026-01-01T00:00:00.000Z"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.evaluationReviewBatch.update({
+  where: { id: "example" },
+  data: { projectId: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."EvaluationReviewBatch"."id"
+FROM
+  "public"."EvaluationReviewBatch"
+WHERE
+  (
+    "public"."EvaluationReviewBatch"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."EvaluationReviewBatch"
+SET
+  "projectId" = $1
+WHERE
+  (
+    "public"."EvaluationReviewBatch"."id" IN ($2)
+    AND (
+      "public"."EvaluationReviewBatch"."id" = $3
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."EvaluationReviewBatch"."id",
+  "public"."EvaluationReviewBatch"."projectId",
+  "public"."EvaluationReviewBatch"."monitorId",
+  "public"."EvaluationReviewBatch"."evaluatorVersion",
+  "public"."EvaluationReviewBatch"."items",
+  "public"."EvaluationReviewBatch"."reviews",
+  "public"."EvaluationReviewBatch"."createdById",
+  "public"."EvaluationReviewBatch"."createdAt",
+  "public"."EvaluationReviewBatch"."closedAt",
+  "public"."EvaluationReviewBatch"."openMonitorId"
+-- params: ["example","<id of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.evaluationReviewBatch.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."EvaluationReviewBatch"
+WHERE
+  (
+    "public"."EvaluationReviewBatch"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."EvaluationReviewBatch"."id",
+  "public"."EvaluationReviewBatch"."projectId",
+  "public"."EvaluationReviewBatch"."monitorId",
+  "public"."EvaluationReviewBatch"."evaluatorVersion",
+  "public"."EvaluationReviewBatch"."items",
+  "public"."EvaluationReviewBatch"."reviews",
+  "public"."EvaluationReviewBatch"."createdById",
+  "public"."EvaluationReviewBatch"."createdAt",
+  "public"."EvaluationReviewBatch"."closedAt",
+  "public"."EvaluationReviewBatch"."openMonitorId"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-EvaluationReviewCheck"></a>
+
+### EvaluationReviewCheck
+
+What one daily check of an online evaluation counted (ADR-283): never a trace id or text.
+
+| Field              | Type       | Constraints | Default | Description                                                               |
+| ------------------ | ---------- | ----------- | ------- | ------------------------------------------------------------------------- |
+| `id`               | `String`   | PK NOT NULL |         |                                                                           |
+| `projectId`        | `String`   | NOT NULL    |         |                                                                           |
+| `monitorId`        | `String`   | NOT NULL    |         |                                                                           |
+| `kind`             | `String`   | NOT NULL    |         | thumbs \| rejudge                                                         |
+| `day`              | `String`   | NOT NULL    |         | The UTC day it ran, YYYY-MM-DD                                            |
+| `evaluatorVersion` | `Int`      | NULL        |         | The evaluator version it checked; null when the evaluation has none       |
+| `compared`         | `Int`      | NOT NULL    |         |                                                                           |
+| `agreed`           | `Int`      | NOT NULL    |         |                                                                           |
+| `note`             | `String`   | NULL        |         | Why judging again ended early: budget \| errors \| no_model \| no_results |
+| `createdAt`        | `DateTime` | NOT NULL    |         |                                                                           |
+
+#### Indexes
+
+- `@@index([createdAt])`
+- `@@unique([monitorId, kind, day])`
+
+#### Definition
+
+```sql
+CREATE TABLE "EvaluationReviewCheck" (
+    "id" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "monitorId" TEXT NOT NULL,
+    "kind" TEXT NOT NULL,
+    "day" TEXT NOT NULL,
+    "evaluatorVersion" INTEGER,
+    "compared" INTEGER NOT NULL,
+    "agreed" INTEGER NOT NULL,
+    "note" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "EvaluationReviewCheck_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "EvaluationReviewCheck_createdAt_idx" ON "EvaluationReviewCheck"("createdAt");
+
+CREATE UNIQUE INDEX "EvaluationReviewCheck_monitorId_kind_day_key" ON "EvaluationReviewCheck"("monitorId", "kind", "day");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.evaluationReviewCheck.findMany();
+```
+
+```sql
+SELECT
+  "public"."EvaluationReviewCheck"."id",
+  "public"."EvaluationReviewCheck"."projectId",
+  "public"."EvaluationReviewCheck"."monitorId",
+  "public"."EvaluationReviewCheck"."kind",
+  "public"."EvaluationReviewCheck"."day",
+  "public"."EvaluationReviewCheck"."evaluatorVersion",
+  "public"."EvaluationReviewCheck"."compared",
+  "public"."EvaluationReviewCheck"."agreed",
+  "public"."EvaluationReviewCheck"."note",
+  "public"."EvaluationReviewCheck"."createdAt"
+FROM
+  "public"."EvaluationReviewCheck"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.evaluationReviewCheck.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."EvaluationReviewCheck"."id"
+    FROM
+      "public"."EvaluationReviewCheck"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.evaluationReviewCheck.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."EvaluationReviewCheck"."id",
+  "public"."EvaluationReviewCheck"."projectId",
+  "public"."EvaluationReviewCheck"."monitorId",
+  "public"."EvaluationReviewCheck"."kind",
+  "public"."EvaluationReviewCheck"."day",
+  "public"."EvaluationReviewCheck"."evaluatorVersion",
+  "public"."EvaluationReviewCheck"."compared",
+  "public"."EvaluationReviewCheck"."agreed",
+  "public"."EvaluationReviewCheck"."note",
+  "public"."EvaluationReviewCheck"."createdAt"
+FROM
+  "public"."EvaluationReviewCheck"
+WHERE
+  (
+    "public"."EvaluationReviewCheck"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.evaluationReviewCheck.create({
+  data: {
+    id: "example",
+    projectId: "example",
+    monitorId: "example",
+    kind: "example",
+    day: "example",
+    compared: 1,
+    agreed: 1,
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."EvaluationReviewCheck" (
+    "id",
+    "projectId",
+    "monitorId",
+    "kind",
+    "day",
+    "compared",
+    "agreed",
+    "createdAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING
+  "public"."EvaluationReviewCheck"."id",
+  "public"."EvaluationReviewCheck"."projectId",
+  "public"."EvaluationReviewCheck"."monitorId",
+  "public"."EvaluationReviewCheck"."kind",
+  "public"."EvaluationReviewCheck"."day",
+  "public"."EvaluationReviewCheck"."evaluatorVersion",
+  "public"."EvaluationReviewCheck"."compared",
+  "public"."EvaluationReviewCheck"."agreed",
+  "public"."EvaluationReviewCheck"."note",
+  "public"."EvaluationReviewCheck"."createdAt"
+-- params: ["example","example","example","example","example","1","1","2026-01-01T00:00:00.000Z"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.evaluationReviewCheck.update({
+  where: { id: "example" },
+  data: { projectId: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."EvaluationReviewCheck"."id"
+FROM
+  "public"."EvaluationReviewCheck"
+WHERE
+  (
+    "public"."EvaluationReviewCheck"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."EvaluationReviewCheck"
+SET
+  "projectId" = $1
+WHERE
+  (
+    "public"."EvaluationReviewCheck"."id" IN ($2)
+    AND (
+      "public"."EvaluationReviewCheck"."id" = $3
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."EvaluationReviewCheck"."id",
+  "public"."EvaluationReviewCheck"."projectId",
+  "public"."EvaluationReviewCheck"."monitorId",
+  "public"."EvaluationReviewCheck"."kind",
+  "public"."EvaluationReviewCheck"."day",
+  "public"."EvaluationReviewCheck"."evaluatorVersion",
+  "public"."EvaluationReviewCheck"."compared",
+  "public"."EvaluationReviewCheck"."agreed",
+  "public"."EvaluationReviewCheck"."note",
+  "public"."EvaluationReviewCheck"."createdAt"
+-- params: ["example","<id of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.evaluationReviewCheck.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."EvaluationReviewCheck"
+WHERE
+  (
+    "public"."EvaluationReviewCheck"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."EvaluationReviewCheck"."id",
+  "public"."EvaluationReviewCheck"."projectId",
+  "public"."EvaluationReviewCheck"."monitorId",
+  "public"."EvaluationReviewCheck"."kind",
+  "public"."EvaluationReviewCheck"."day",
+  "public"."EvaluationReviewCheck"."evaluatorVersion",
+  "public"."EvaluationReviewCheck"."compared",
+  "public"."EvaluationReviewCheck"."agreed",
+  "public"."EvaluationReviewCheck"."note",
+  "public"."EvaluationReviewCheck"."createdAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-EvaluationAuditResult"></a>
+
+### EvaluationAuditResult
+
+One result of an online evaluation judged again by a stronger model (ADR-283). It is never a row
+of evaluation_runs, so nothing a customer reads as a result changes. Erased with its trace.
+
+| Field              | Type       | Constraints | Default | Description                                 |
+| ------------------ | ---------- | ----------- | ------- | ------------------------------------------- |
+| `id`               | `String`   | PK NOT NULL |         |                                             |
+| `projectId`        | `String`   | NOT NULL    |         |                                             |
+| `monitorId`        | `String`   | NOT NULL    |         |                                             |
+| `evaluationId`     | `String`   | NOT NULL    |         | The stored result that was judged again     |
+| `traceId`          | `String`   | NOT NULL    |         |                                             |
+| `evaluatorVersion` | `Int`      | NULL        |         |                                             |
+| `model`            | `String`   | NOT NULL    |         |                                             |
+| `day`              | `String`   | NOT NULL    |         | The UTC day it was judged again, YYYY-MM-DD |
+| `agreement`        | `String`   | NOT NULL    |         | agrees \| differs \| not_compared           |
+| `passed`           | `Boolean`  | NULL        |         |                                             |
+| `label`            | `String`   | NULL        |         |                                             |
+| `error`            | `String`   | NULL        |         |                                             |
+| `costUsd`          | `Float`    | NULL        |         |                                             |
+| `createdAt`        | `DateTime` | NOT NULL    |         |                                             |
+
+#### Indexes
+
+- `@@index([projectId, traceId])`
+- `@@index([projectId, monitorId, createdAt])`
+- `@@index([createdAt])`
+- `@@unique([projectId, evaluationId])`
+
+#### Definition
+
+```sql
+CREATE TABLE "EvaluationAuditResult" (
+    "id" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "monitorId" TEXT NOT NULL,
+    "evaluationId" TEXT NOT NULL,
+    "traceId" TEXT NOT NULL,
+    "evaluatorVersion" INTEGER,
+    "model" TEXT NOT NULL,
+    "day" TEXT NOT NULL,
+    "agreement" TEXT NOT NULL,
+    "passed" BOOLEAN,
+    "label" TEXT,
+    "error" TEXT,
+    "costUsd" DOUBLE PRECISION,
+    "createdAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "EvaluationAuditResult_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "EvaluationAuditResult_projectId_traceId_idx" ON "EvaluationAuditResult"("projectId", "traceId");
+
+CREATE INDEX "EvaluationAuditResult_projectId_monitorId_createdAt_idx" ON "EvaluationAuditResult"("projectId", "monitorId", "createdAt");
+
+CREATE INDEX "EvaluationAuditResult_createdAt_idx" ON "EvaluationAuditResult"("createdAt");
+
+CREATE UNIQUE INDEX "EvaluationAuditResult_projectId_evaluationId_key" ON "EvaluationAuditResult"("projectId", "evaluationId");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.evaluationAuditResult.findMany();
+```
+
+```sql
+SELECT
+  "public"."EvaluationAuditResult"."id",
+  "public"."EvaluationAuditResult"."projectId",
+  "public"."EvaluationAuditResult"."monitorId",
+  "public"."EvaluationAuditResult"."evaluationId",
+  "public"."EvaluationAuditResult"."traceId",
+  "public"."EvaluationAuditResult"."evaluatorVersion",
+  "public"."EvaluationAuditResult"."model",
+  "public"."EvaluationAuditResult"."day",
+  "public"."EvaluationAuditResult"."agreement",
+  "public"."EvaluationAuditResult"."passed",
+  "public"."EvaluationAuditResult"."label",
+  "public"."EvaluationAuditResult"."error",
+  "public"."EvaluationAuditResult"."costUsd",
+  "public"."EvaluationAuditResult"."createdAt"
+FROM
+  "public"."EvaluationAuditResult"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.evaluationAuditResult.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."EvaluationAuditResult"."id"
+    FROM
+      "public"."EvaluationAuditResult"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.evaluationAuditResult.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."EvaluationAuditResult"."id",
+  "public"."EvaluationAuditResult"."projectId",
+  "public"."EvaluationAuditResult"."monitorId",
+  "public"."EvaluationAuditResult"."evaluationId",
+  "public"."EvaluationAuditResult"."traceId",
+  "public"."EvaluationAuditResult"."evaluatorVersion",
+  "public"."EvaluationAuditResult"."model",
+  "public"."EvaluationAuditResult"."day",
+  "public"."EvaluationAuditResult"."agreement",
+  "public"."EvaluationAuditResult"."passed",
+  "public"."EvaluationAuditResult"."label",
+  "public"."EvaluationAuditResult"."error",
+  "public"."EvaluationAuditResult"."costUsd",
+  "public"."EvaluationAuditResult"."createdAt"
+FROM
+  "public"."EvaluationAuditResult"
+WHERE
+  (
+    "public"."EvaluationAuditResult"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.evaluationAuditResult.create({
+  data: {
+    id: "example",
+    projectId: "example",
+    monitorId: "example",
+    evaluationId: "example",
+    traceId: "example",
+    model: "example",
+    day: "example",
+    agreement: "example",
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."EvaluationAuditResult" (
+    "id",
+    "projectId",
+    "monitorId",
+    "evaluationId",
+    "traceId",
+    "model",
+    "day",
+    "agreement",
+    "createdAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING
+  "public"."EvaluationAuditResult"."id",
+  "public"."EvaluationAuditResult"."projectId",
+  "public"."EvaluationAuditResult"."monitorId",
+  "public"."EvaluationAuditResult"."evaluationId",
+  "public"."EvaluationAuditResult"."traceId",
+  "public"."EvaluationAuditResult"."evaluatorVersion",
+  "public"."EvaluationAuditResult"."model",
+  "public"."EvaluationAuditResult"."day",
+  "public"."EvaluationAuditResult"."agreement",
+  "public"."EvaluationAuditResult"."passed",
+  "public"."EvaluationAuditResult"."label",
+  "public"."EvaluationAuditResult"."error",
+  "public"."EvaluationAuditResult"."costUsd",
+  "public"."EvaluationAuditResult"."createdAt"
+-- params: ["example","example","example","example","example","example","example","example","2026-01-01T00:00:00.000Z"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.evaluationAuditResult.update({
+  where: { id: "example" },
+  data: { projectId: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."EvaluationAuditResult"."id"
+FROM
+  "public"."EvaluationAuditResult"
+WHERE
+  (
+    "public"."EvaluationAuditResult"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."EvaluationAuditResult"
+SET
+  "projectId" = $1
+WHERE
+  (
+    "public"."EvaluationAuditResult"."id" IN ($2)
+    AND (
+      "public"."EvaluationAuditResult"."id" = $3
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."EvaluationAuditResult"."id",
+  "public"."EvaluationAuditResult"."projectId",
+  "public"."EvaluationAuditResult"."monitorId",
+  "public"."EvaluationAuditResult"."evaluationId",
+  "public"."EvaluationAuditResult"."traceId",
+  "public"."EvaluationAuditResult"."evaluatorVersion",
+  "public"."EvaluationAuditResult"."model",
+  "public"."EvaluationAuditResult"."day",
+  "public"."EvaluationAuditResult"."agreement",
+  "public"."EvaluationAuditResult"."passed",
+  "public"."EvaluationAuditResult"."label",
+  "public"."EvaluationAuditResult"."error",
+  "public"."EvaluationAuditResult"."costUsd",
+  "public"."EvaluationAuditResult"."createdAt"
+-- params: ["example","<id of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.evaluationAuditResult.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."EvaluationAuditResult"
+WHERE
+  (
+    "public"."EvaluationAuditResult"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."EvaluationAuditResult"."id",
+  "public"."EvaluationAuditResult"."projectId",
+  "public"."EvaluationAuditResult"."monitorId",
+  "public"."EvaluationAuditResult"."evaluationId",
+  "public"."EvaluationAuditResult"."traceId",
+  "public"."EvaluationAuditResult"."evaluatorVersion",
+  "public"."EvaluationAuditResult"."model",
+  "public"."EvaluationAuditResult"."day",
+  "public"."EvaluationAuditResult"."agreement",
+  "public"."EvaluationAuditResult"."passed",
+  "public"."EvaluationAuditResult"."label",
+  "public"."EvaluationAuditResult"."error",
+  "public"."EvaluationAuditResult"."costUsd",
+  "public"."EvaluationAuditResult"."createdAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-EvaluationAuditSwitch"></a>
+
+### EvaluationAuditSwitch
+
+The online evaluations a member lets a stronger model judge again; no row means off (ADR-283).
+
+| Field         | Type       | Constraints | Default | Description |
+| ------------- | ---------- | ----------- | ------- | ----------- |
+| `monitorId`   | `String`   | PK NOT NULL |         |             |
+| `projectId`   | `String`   | NOT NULL    |         |             |
+| `enabledById` | `String`   | NOT NULL    |         |             |
+| `enabledAt`   | `DateTime` | NOT NULL    |         |             |
+
+#### Definition
+
+```sql
+CREATE TABLE "EvaluationAuditSwitch" (
+    "monitorId" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "enabledById" TEXT NOT NULL,
+    "enabledAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "EvaluationAuditSwitch_pkey" PRIMARY KEY ("monitorId")
+);
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.evaluationAuditSwitch.findMany();
+```
+
+```sql
+SELECT
+  "public"."EvaluationAuditSwitch"."monitorId",
+  "public"."EvaluationAuditSwitch"."projectId",
+  "public"."EvaluationAuditSwitch"."enabledById",
+  "public"."EvaluationAuditSwitch"."enabledAt"
+FROM
+  "public"."EvaluationAuditSwitch"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.evaluationAuditSwitch.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."EvaluationAuditSwitch"."monitorId"
+    FROM
+      "public"."EvaluationAuditSwitch"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.evaluationAuditSwitch.findUnique({ where: { monitorId: "example" } });
+```
+
+```sql
+SELECT
+  "public"."EvaluationAuditSwitch"."monitorId",
+  "public"."EvaluationAuditSwitch"."projectId",
+  "public"."EvaluationAuditSwitch"."enabledById",
+  "public"."EvaluationAuditSwitch"."enabledAt"
+FROM
+  "public"."EvaluationAuditSwitch"
+WHERE
+  (
+    "public"."EvaluationAuditSwitch"."monitorId" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.evaluationAuditSwitch.create({
+  data: {
+    monitorId: "example",
+    projectId: "example",
+    enabledById: "example",
+    enabledAt: new Date("2026-01-01T00:00:00.000Z"),
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."EvaluationAuditSwitch" (
+    "monitorId",
+    "projectId",
+    "enabledById",
+    "enabledAt"
+  )
+VALUES
+  ($1, $2, $3, $4)
+RETURNING
+  "public"."EvaluationAuditSwitch"."monitorId",
+  "public"."EvaluationAuditSwitch"."projectId",
+  "public"."EvaluationAuditSwitch"."enabledById",
+  "public"."EvaluationAuditSwitch"."enabledAt"
+-- params: ["example","example","example","2026-01-01T00:00:00.000Z"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.evaluationAuditSwitch.update({
+  where: { monitorId: "example" },
+  data: { projectId: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."EvaluationAuditSwitch"."monitorId"
+FROM
+  "public"."EvaluationAuditSwitch"
+WHERE
+  (
+    "public"."EvaluationAuditSwitch"."monitorId" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."EvaluationAuditSwitch"
+SET
+  "projectId" = $1
+WHERE
+  (
+    "public"."EvaluationAuditSwitch"."monitorId" IN ($2)
+    AND (
+      "public"."EvaluationAuditSwitch"."monitorId" = $3
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."EvaluationAuditSwitch"."monitorId",
+  "public"."EvaluationAuditSwitch"."projectId",
+  "public"."EvaluationAuditSwitch"."enabledById",
+  "public"."EvaluationAuditSwitch"."enabledAt"
+-- params: ["example","<monitorId of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.evaluationAuditSwitch.delete({ where: { monitorId: "example" } });
+```
+
+```sql
+DELETE FROM "public"."EvaluationAuditSwitch"
+WHERE
+  (
+    "public"."EvaluationAuditSwitch"."monitorId" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."EvaluationAuditSwitch"."monitorId",
+  "public"."EvaluationAuditSwitch"."projectId",
+  "public"."EvaluationAuditSwitch"."enabledById",
+  "public"."EvaluationAuditSwitch"."enabledAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-OnlineEvaluationBackfill"></a>
+
+### OnlineEvaluationBackfill
+
+One backfill of an online evaluation over the traces a project already stores: where it stands,
+what it counted and spent, and how it ended (ADR-277).
+
+| Field              | Type       | Constraints | Default | Description                                                                                   |
+| ------------------ | ---------- | ----------- | ------- | --------------------------------------------------------------------------------------------- |
+| `id`               | `String`   | PK NOT NULL |         |                                                                                               |
+| `projectId`        | `String`   | NOT NULL    |         |                                                                                               |
+| `monitorId`        | `String`   | NOT NULL    |         |                                                                                               |
+| `runningMonitorId` | `String`   | UNIQUE NULL |         | The evaluation while the backfill runs, null once it ended: one runs per evaluation at a time |
+| `evaluatorVersion` | `Int`      | NULL        |         | The evaluator version that judges, null for an evaluation with no saved evaluator             |
+| `monitorRevision`  | `DateTime` | NOT NULL    |         | The evaluation's updatedAt when the backfill started; an edit since stops it                  |
+| `fromAt`           | `DateTime` | NOT NULL    |         |                                                                                               |
+| `toAt`             | `DateTime` | NOT NULL    |         |                                                                                               |
+| `status`           | `String`   | NOT NULL    |         | running, done or stopped                                                                      |
+| `stopReason`       | `String`   | NULL        |         | user, amount, budget, changed, errors, limit, not_enabled, off, removed or stalled            |
+| `stopDetail`       | `String`   | NULL        |         | The budget that stopped it by name, or the last error after 50 in a row                       |
+| `cursorAt`         | `DateTime` | NULL        |         | The last trace read, newest first; null before the first page                                 |
+| `cursorTraceId`    | `String`   | NULL        |         |                                                                                               |
+| `readAll`          | `Boolean`  | NOT NULL    | `false` | Every page was read; it ends once the sent traces settled                                     |
+| `expected`         | `Int`      | NOT NULL    | `0`     | How many traces the preview said it would judge                                               |
+| `checked`          | `Int`      | NOT NULL    | `0`     |                                                                                               |
+| `matched`          | `Int`      | NOT NULL    | `0`     |                                                                                               |
+| `alreadyJudged`    | `Int`      | NOT NULL    | `0`     |                                                                                               |
+| `sent`             | `Int`      | NOT NULL    | `0`     |                                                                                               |
+| `judged`           | `Int`      | NOT NULL    | `0`     |                                                                                               |
+| `skipped`          | `Int`      | NOT NULL    | `0`     |                                                                                               |
+| `failed`           | `Int`      | NOT NULL    | `0`     |                                                                                               |
+| `errorStreak`      | `Int`      | NOT NULL    | `0`     |                                                                                               |
+| `spentUsd`         | `Float`    | NOT NULL    | `0`     |                                                                                               |
+| `limitUsd`         | `Float`    | NULL        |         | The most it spends; null only for an evaluation that pays no judge                            |
+| `createdById`      | `String`   | NULL        |         |                                                                                               |
+| `createdAt`        | `DateTime` | NOT NULL    |         |                                                                                               |
+| `progressedAt`     | `DateTime` | NOT NULL    |         | When a page was read or a trace settled last                                                  |
+| `finishedAt`       | `DateTime` | NULL        |         |                                                                                               |
+
+#### Indexes
+
+- `@@index([projectId, monitorId, createdAt])`
+
+#### Definition
+
+```sql
+CREATE TABLE "OnlineEvaluationBackfill" (
+    "id" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "monitorId" TEXT NOT NULL,
+    "runningMonitorId" TEXT,
+    "evaluatorVersion" INTEGER,
+    "monitorRevision" TIMESTAMP(3) NOT NULL,
+    "fromAt" TIMESTAMP(3) NOT NULL,
+    "toAt" TIMESTAMP(3) NOT NULL,
+    "status" TEXT NOT NULL,
+    "stopReason" TEXT,
+    "stopDetail" TEXT,
+    "cursorAt" TIMESTAMP(3),
+    "cursorTraceId" TEXT,
+    "readAll" BOOLEAN NOT NULL DEFAULT false,
+    "expected" INTEGER NOT NULL DEFAULT 0,
+    "checked" INTEGER NOT NULL DEFAULT 0,
+    "matched" INTEGER NOT NULL DEFAULT 0,
+    "alreadyJudged" INTEGER NOT NULL DEFAULT 0,
+    "sent" INTEGER NOT NULL DEFAULT 0,
+    "judged" INTEGER NOT NULL DEFAULT 0,
+    "skipped" INTEGER NOT NULL DEFAULT 0,
+    "failed" INTEGER NOT NULL DEFAULT 0,
+    "errorStreak" INTEGER NOT NULL DEFAULT 0,
+    "spentUsd" DOUBLE PRECISION NOT NULL DEFAULT 0,
+    "limitUsd" DOUBLE PRECISION,
+    "createdById" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL,
+    "progressedAt" TIMESTAMP(3) NOT NULL,
+    "finishedAt" TIMESTAMP(3),
+
+    CONSTRAINT "OnlineEvaluationBackfill_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "OnlineEvaluationBackfill_runningMonitorId_key" ON "OnlineEvaluationBackfill"("runningMonitorId");
+
+CREATE INDEX "OnlineEvaluationBackfill_projectId_monitorId_createdAt_idx" ON "OnlineEvaluationBackfill"("projectId", "monitorId", "createdAt");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.onlineEvaluationBackfill.findMany();
+```
+
+```sql
+SELECT
+  "public"."OnlineEvaluationBackfill"."id",
+  "public"."OnlineEvaluationBackfill"."projectId",
+  "public"."OnlineEvaluationBackfill"."monitorId",
+  "public"."OnlineEvaluationBackfill"."runningMonitorId",
+  "public"."OnlineEvaluationBackfill"."evaluatorVersion",
+  "public"."OnlineEvaluationBackfill"."monitorRevision",
+  "public"."OnlineEvaluationBackfill"."fromAt",
+  "public"."OnlineEvaluationBackfill"."toAt",
+  "public"."OnlineEvaluationBackfill"."status",
+  "public"."OnlineEvaluationBackfill"."stopReason",
+  "public"."OnlineEvaluationBackfill"."stopDetail",
+  "public"."OnlineEvaluationBackfill"."cursorAt",
+  "public"."OnlineEvaluationBackfill"."cursorTraceId",
+  "public"."OnlineEvaluationBackfill"."readAll",
+  "public"."OnlineEvaluationBackfill"."expected",
+  "public"."OnlineEvaluationBackfill"."checked",
+  "public"."OnlineEvaluationBackfill"."matched",
+  "public"."OnlineEvaluationBackfill"."alreadyJudged",
+  "public"."OnlineEvaluationBackfill"."sent",
+  "public"."OnlineEvaluationBackfill"."judged",
+  "public"."OnlineEvaluationBackfill"."skipped",
+  "public"."OnlineEvaluationBackfill"."failed",
+  "public"."OnlineEvaluationBackfill"."errorStreak",
+  "public"."OnlineEvaluationBackfill"."spentUsd",
+  "public"."OnlineEvaluationBackfill"."limitUsd",
+  "public"."OnlineEvaluationBackfill"."createdById",
+  "public"."OnlineEvaluationBackfill"."createdAt",
+  "public"."OnlineEvaluationBackfill"."progressedAt",
+  "public"."OnlineEvaluationBackfill"."finishedAt"
+FROM
+  "public"."OnlineEvaluationBackfill"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.onlineEvaluationBackfill.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."OnlineEvaluationBackfill"."id"
+    FROM
+      "public"."OnlineEvaluationBackfill"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.onlineEvaluationBackfill.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."OnlineEvaluationBackfill"."id",
+  "public"."OnlineEvaluationBackfill"."projectId",
+  "public"."OnlineEvaluationBackfill"."monitorId",
+  "public"."OnlineEvaluationBackfill"."runningMonitorId",
+  "public"."OnlineEvaluationBackfill"."evaluatorVersion",
+  "public"."OnlineEvaluationBackfill"."monitorRevision",
+  "public"."OnlineEvaluationBackfill"."fromAt",
+  "public"."OnlineEvaluationBackfill"."toAt",
+  "public"."OnlineEvaluationBackfill"."status",
+  "public"."OnlineEvaluationBackfill"."stopReason",
+  "public"."OnlineEvaluationBackfill"."stopDetail",
+  "public"."OnlineEvaluationBackfill"."cursorAt",
+  "public"."OnlineEvaluationBackfill"."cursorTraceId",
+  "public"."OnlineEvaluationBackfill"."readAll",
+  "public"."OnlineEvaluationBackfill"."expected",
+  "public"."OnlineEvaluationBackfill"."checked",
+  "public"."OnlineEvaluationBackfill"."matched",
+  "public"."OnlineEvaluationBackfill"."alreadyJudged",
+  "public"."OnlineEvaluationBackfill"."sent",
+  "public"."OnlineEvaluationBackfill"."judged",
+  "public"."OnlineEvaluationBackfill"."skipped",
+  "public"."OnlineEvaluationBackfill"."failed",
+  "public"."OnlineEvaluationBackfill"."errorStreak",
+  "public"."OnlineEvaluationBackfill"."spentUsd",
+  "public"."OnlineEvaluationBackfill"."limitUsd",
+  "public"."OnlineEvaluationBackfill"."createdById",
+  "public"."OnlineEvaluationBackfill"."createdAt",
+  "public"."OnlineEvaluationBackfill"."progressedAt",
+  "public"."OnlineEvaluationBackfill"."finishedAt"
+FROM
+  "public"."OnlineEvaluationBackfill"
+WHERE
+  (
+    "public"."OnlineEvaluationBackfill"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.onlineEvaluationBackfill.create({
+  data: {
+    id: "example",
+    projectId: "example",
+    monitorId: "example",
+    monitorRevision: new Date("2026-01-01T00:00:00.000Z"),
+    fromAt: new Date("2026-01-01T00:00:00.000Z"),
+    toAt: new Date("2026-01-01T00:00:00.000Z"),
+    status: "example",
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    progressedAt: new Date("2026-01-01T00:00:00.000Z"),
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."OnlineEvaluationBackfill" (
+    "id",
+    "projectId",
+    "monitorId",
+    "monitorRevision",
+    "fromAt",
+    "toAt",
+    "status",
+    "readAll",
+    "expected",
+    "checked",
+    "matched",
+    "alreadyJudged",
+    "sent",
+    "judged",
+    "skipped",
+    "failed",
+    "errorStreak",
+    "spentUsd",
+    "createdAt",
+    "progressedAt"
+  )
+VALUES
+  (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7,
+    $8,
+    $9,
+    $10,
+    $11,
+    $12,
+    $13,
+    $14,
+    $15,
+    $16,
+    $17,
+    $18,
+    $19,
+    $20
+  )
+RETURNING
+  "public"."OnlineEvaluationBackfill"."id",
+  "public"."OnlineEvaluationBackfill"."projectId",
+  "public"."OnlineEvaluationBackfill"."monitorId",
+  "public"."OnlineEvaluationBackfill"."runningMonitorId",
+  "public"."OnlineEvaluationBackfill"."evaluatorVersion",
+  "public"."OnlineEvaluationBackfill"."monitorRevision",
+  "public"."OnlineEvaluationBackfill"."fromAt",
+  "public"."OnlineEvaluationBackfill"."toAt",
+  "public"."OnlineEvaluationBackfill"."status",
+  "public"."OnlineEvaluationBackfill"."stopReason",
+  "public"."OnlineEvaluationBackfill"."stopDetail",
+  "public"."OnlineEvaluationBackfill"."cursorAt",
+  "public"."OnlineEvaluationBackfill"."cursorTraceId",
+  "public"."OnlineEvaluationBackfill"."readAll",
+  "public"."OnlineEvaluationBackfill"."expected",
+  "public"."OnlineEvaluationBackfill"."checked",
+  "public"."OnlineEvaluationBackfill"."matched",
+  "public"."OnlineEvaluationBackfill"."alreadyJudged",
+  "public"."OnlineEvaluationBackfill"."sent",
+  "public"."OnlineEvaluationBackfill"."judged",
+  "public"."OnlineEvaluationBackfill"."skipped",
+  "public"."OnlineEvaluationBackfill"."failed",
+  "public"."OnlineEvaluationBackfill"."errorStreak",
+  "public"."OnlineEvaluationBackfill"."spentUsd",
+  "public"."OnlineEvaluationBackfill"."limitUsd",
+  "public"."OnlineEvaluationBackfill"."createdById",
+  "public"."OnlineEvaluationBackfill"."createdAt",
+  "public"."OnlineEvaluationBackfill"."progressedAt",
+  "public"."OnlineEvaluationBackfill"."finishedAt"
+-- params: ["example","example","example","2026-01-01T00:00:00.000Z","2026-01-01T00:00:00.000Z","2026-01-01T00:00:00.000Z","example",false,"0","0","0","0","0","0","0","0","0","0","2026-01-01T00:00:00.000Z","2026-01-01T00:00:00.000Z"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.onlineEvaluationBackfill.update({
+  where: { id: "example" },
+  data: { projectId: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."OnlineEvaluationBackfill"."id"
+FROM
+  "public"."OnlineEvaluationBackfill"
+WHERE
+  (
+    "public"."OnlineEvaluationBackfill"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."OnlineEvaluationBackfill"
+SET
+  "projectId" = $1
+WHERE
+  (
+    "public"."OnlineEvaluationBackfill"."id" IN ($2)
+    AND (
+      "public"."OnlineEvaluationBackfill"."id" = $3
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."OnlineEvaluationBackfill"."id",
+  "public"."OnlineEvaluationBackfill"."projectId",
+  "public"."OnlineEvaluationBackfill"."monitorId",
+  "public"."OnlineEvaluationBackfill"."runningMonitorId",
+  "public"."OnlineEvaluationBackfill"."evaluatorVersion",
+  "public"."OnlineEvaluationBackfill"."monitorRevision",
+  "public"."OnlineEvaluationBackfill"."fromAt",
+  "public"."OnlineEvaluationBackfill"."toAt",
+  "public"."OnlineEvaluationBackfill"."status",
+  "public"."OnlineEvaluationBackfill"."stopReason",
+  "public"."OnlineEvaluationBackfill"."stopDetail",
+  "public"."OnlineEvaluationBackfill"."cursorAt",
+  "public"."OnlineEvaluationBackfill"."cursorTraceId",
+  "public"."OnlineEvaluationBackfill"."readAll",
+  "public"."OnlineEvaluationBackfill"."expected",
+  "public"."OnlineEvaluationBackfill"."checked",
+  "public"."OnlineEvaluationBackfill"."matched",
+  "public"."OnlineEvaluationBackfill"."alreadyJudged",
+  "public"."OnlineEvaluationBackfill"."sent",
+  "public"."OnlineEvaluationBackfill"."judged",
+  "public"."OnlineEvaluationBackfill"."skipped",
+  "public"."OnlineEvaluationBackfill"."failed",
+  "public"."OnlineEvaluationBackfill"."errorStreak",
+  "public"."OnlineEvaluationBackfill"."spentUsd",
+  "public"."OnlineEvaluationBackfill"."limitUsd",
+  "public"."OnlineEvaluationBackfill"."createdById",
+  "public"."OnlineEvaluationBackfill"."createdAt",
+  "public"."OnlineEvaluationBackfill"."progressedAt",
+  "public"."OnlineEvaluationBackfill"."finishedAt"
+-- params: ["example","<id of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.onlineEvaluationBackfill.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."OnlineEvaluationBackfill"
+WHERE
+  (
+    "public"."OnlineEvaluationBackfill"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."OnlineEvaluationBackfill"."id",
+  "public"."OnlineEvaluationBackfill"."projectId",
+  "public"."OnlineEvaluationBackfill"."monitorId",
+  "public"."OnlineEvaluationBackfill"."runningMonitorId",
+  "public"."OnlineEvaluationBackfill"."evaluatorVersion",
+  "public"."OnlineEvaluationBackfill"."monitorRevision",
+  "public"."OnlineEvaluationBackfill"."fromAt",
+  "public"."OnlineEvaluationBackfill"."toAt",
+  "public"."OnlineEvaluationBackfill"."status",
+  "public"."OnlineEvaluationBackfill"."stopReason",
+  "public"."OnlineEvaluationBackfill"."stopDetail",
+  "public"."OnlineEvaluationBackfill"."cursorAt",
+  "public"."OnlineEvaluationBackfill"."cursorTraceId",
+  "public"."OnlineEvaluationBackfill"."readAll",
+  "public"."OnlineEvaluationBackfill"."expected",
+  "public"."OnlineEvaluationBackfill"."checked",
+  "public"."OnlineEvaluationBackfill"."matched",
+  "public"."OnlineEvaluationBackfill"."alreadyJudged",
+  "public"."OnlineEvaluationBackfill"."sent",
+  "public"."OnlineEvaluationBackfill"."judged",
+  "public"."OnlineEvaluationBackfill"."skipped",
+  "public"."OnlineEvaluationBackfill"."failed",
+  "public"."OnlineEvaluationBackfill"."errorStreak",
+  "public"."OnlineEvaluationBackfill"."spentUsd",
+  "public"."OnlineEvaluationBackfill"."limitUsd",
+  "public"."OnlineEvaluationBackfill"."createdById",
+  "public"."OnlineEvaluationBackfill"."createdAt",
+  "public"."OnlineEvaluationBackfill"."progressedAt",
+  "public"."OnlineEvaluationBackfill"."finishedAt"
 -- params: ["example"]
 ```
 
@@ -28334,6 +31551,473 @@ WHERE
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
+```
+
+</details>
+
+<a id="model-EvaluationTopic"></a>
+
+### EvaluationTopic
+
+A topic an online evaluation's topic clustering found (ADR-262): its name, and the centroid and
+p95 distance later windows assign by. Kept apart from `Topic`, which the daily clustering owns.
+
+| Field             | Type       | Constraints | Default | Description |
+| ----------------- | ---------- | ----------- | ------- | ----------- |
+| `id`              | `String`   | PK NOT NULL |         |             |
+| `projectId`       | `String`   | NOT NULL    |         |             |
+| `monitorId`       | `String`   | NOT NULL    |         |             |
+| `name`            | `String`   | NOT NULL    |         |             |
+| `centroid`        | `Json`     | NOT NULL    |         |             |
+| `p95Distance`     | `Float`    | NOT NULL    |         |             |
+| `embeddingsModel` | `String`   | NOT NULL    |         |             |
+| `createdAt`       | `DateTime` | NOT NULL    | `now()` |             |
+
+#### Indexes
+
+- `@@index([projectId, monitorId])`
+
+#### Definition
+
+```sql
+CREATE TABLE "EvaluationTopic" (
+    "id" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "monitorId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "centroid" JSONB NOT NULL,
+    "p95Distance" DOUBLE PRECISION NOT NULL,
+    "embeddingsModel" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "EvaluationTopic_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "EvaluationTopic_projectId_monitorId_idx" ON "EvaluationTopic"("projectId", "monitorId");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.evaluationTopic.findMany();
+```
+
+```sql
+SELECT
+  "public"."EvaluationTopic"."id",
+  "public"."EvaluationTopic"."projectId",
+  "public"."EvaluationTopic"."monitorId",
+  "public"."EvaluationTopic"."name",
+  "public"."EvaluationTopic"."centroid",
+  "public"."EvaluationTopic"."p95Distance",
+  "public"."EvaluationTopic"."embeddingsModel",
+  "public"."EvaluationTopic"."createdAt"
+FROM
+  "public"."EvaluationTopic"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.evaluationTopic.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."EvaluationTopic"."id"
+    FROM
+      "public"."EvaluationTopic"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.evaluationTopic.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."EvaluationTopic"."id",
+  "public"."EvaluationTopic"."projectId",
+  "public"."EvaluationTopic"."monitorId",
+  "public"."EvaluationTopic"."name",
+  "public"."EvaluationTopic"."centroid",
+  "public"."EvaluationTopic"."p95Distance",
+  "public"."EvaluationTopic"."embeddingsModel",
+  "public"."EvaluationTopic"."createdAt"
+FROM
+  "public"."EvaluationTopic"
+WHERE
+  (
+    "public"."EvaluationTopic"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.evaluationTopic.create({
+  data: {
+    id: "example",
+    projectId: "example",
+    monitorId: "example",
+    name: "example",
+    centroid: {},
+    p95Distance: 1.5,
+    embeddingsModel: "example",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."EvaluationTopic" (
+    "id",
+    "projectId",
+    "monitorId",
+    "name",
+    "centroid",
+    "p95Distance",
+    "embeddingsModel",
+    "createdAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING
+  "public"."EvaluationTopic"."id",
+  "public"."EvaluationTopic"."projectId",
+  "public"."EvaluationTopic"."monitorId",
+  "public"."EvaluationTopic"."name",
+  "public"."EvaluationTopic"."centroid",
+  "public"."EvaluationTopic"."p95Distance",
+  "public"."EvaluationTopic"."embeddingsModel",
+  "public"."EvaluationTopic"."createdAt"
+-- params: ["example","example","example","example","{}","1.5","example","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.evaluationTopic.update({ where: { id: "example" }, data: { projectId: "example" } });
+```
+
+```sql
+SELECT
+  "public"."EvaluationTopic"."id"
+FROM
+  "public"."EvaluationTopic"
+WHERE
+  (
+    "public"."EvaluationTopic"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."EvaluationTopic"
+SET
+  "projectId" = $1
+WHERE
+  (
+    "public"."EvaluationTopic"."id" IN ($2)
+    AND (
+      "public"."EvaluationTopic"."id" = $3
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."EvaluationTopic"."id",
+  "public"."EvaluationTopic"."projectId",
+  "public"."EvaluationTopic"."monitorId",
+  "public"."EvaluationTopic"."name",
+  "public"."EvaluationTopic"."centroid",
+  "public"."EvaluationTopic"."p95Distance",
+  "public"."EvaluationTopic"."embeddingsModel",
+  "public"."EvaluationTopic"."createdAt"
+-- params: ["example","<id of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.evaluationTopic.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."EvaluationTopic"
+WHERE
+  (
+    "public"."EvaluationTopic"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."EvaluationTopic"."id",
+  "public"."EvaluationTopic"."projectId",
+  "public"."EvaluationTopic"."monitorId",
+  "public"."EvaluationTopic"."name",
+  "public"."EvaluationTopic"."centroid",
+  "public"."EvaluationTopic"."p95Distance",
+  "public"."EvaluationTopic"."embeddingsModel",
+  "public"."EvaluationTopic"."createdAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-TopicDefaultEvaluation"></a>
+
+### TopicDefaultEvaluation
+
+The online evaluation a project's topics are read from (at most one per project), and the move
+from the daily topic clustering that created it: where its backfill got to and when it finished.
+
+| Field            | Type       | Constraints | Default              | Description                                                                                                                                                                  |
+| ---------------- | ---------- | ----------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `projectId`      | `String`   | PK NOT NULL |                      |                                                                                                                                                                              |
+| `evaluatorId`    | `String`   | NOT NULL    |                      |                                                                                                                                                                              |
+| `monitorId`      | `String`   | NULL        |                      | The move's derived online evaluation id, written with the row; null once the move finished without one.                                                                      |
+| `monitorCreated` | `Boolean`  | NOT NULL    | `false`              | Whether the move created its online evaluation; it creates it only while this is false.                                                                                      |
+| `backfillAfter`  | `String`   | NULL        |                      | The backfill's window and last sent trace, `<since>..<before>\|<ts>:<traceId>`; saved as `<since>..<before>\|` when the evaluation is marked created, before the first page. |
+| `movedAt`        | `DateTime` | NULL        |                      |                                                                                                                                                                              |
+| `version`        | `Int`      | NOT NULL    | `0`                  | Bumped by every write; a write lands only on the version its pass last read (ADR-266).                                                                                       |
+| `createdAt`      | `DateTime` | NOT NULL    | `now()`              |                                                                                                                                                                              |
+| `updatedAt`      | `DateTime` | NOT NULL    | `now()` `@updatedAt` |                                                                                                                                                                              |
+
+#### Definition
+
+```sql
+CREATE TABLE "TopicDefaultEvaluation" (
+    "projectId" TEXT NOT NULL,
+    "evaluatorId" TEXT NOT NULL,
+    "monitorId" TEXT,
+    "monitorCreated" BOOLEAN NOT NULL DEFAULT false,
+    "backfillAfter" TEXT,
+    "movedAt" TIMESTAMP(3),
+    "version" INTEGER NOT NULL DEFAULT 0,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "TopicDefaultEvaluation_pkey" PRIMARY KEY ("projectId")
+);
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.topicDefaultEvaluation.findMany();
+```
+
+```sql
+SELECT
+  "public"."TopicDefaultEvaluation"."projectId",
+  "public"."TopicDefaultEvaluation"."evaluatorId",
+  "public"."TopicDefaultEvaluation"."monitorId",
+  "public"."TopicDefaultEvaluation"."monitorCreated",
+  "public"."TopicDefaultEvaluation"."backfillAfter",
+  "public"."TopicDefaultEvaluation"."movedAt",
+  "public"."TopicDefaultEvaluation"."version",
+  "public"."TopicDefaultEvaluation"."createdAt",
+  "public"."TopicDefaultEvaluation"."updatedAt"
+FROM
+  "public"."TopicDefaultEvaluation"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.topicDefaultEvaluation.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."TopicDefaultEvaluation"."projectId"
+    FROM
+      "public"."TopicDefaultEvaluation"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.topicDefaultEvaluation.findUnique({ where: { projectId: "example" } });
+```
+
+```sql
+SELECT
+  "public"."TopicDefaultEvaluation"."projectId",
+  "public"."TopicDefaultEvaluation"."evaluatorId",
+  "public"."TopicDefaultEvaluation"."monitorId",
+  "public"."TopicDefaultEvaluation"."monitorCreated",
+  "public"."TopicDefaultEvaluation"."backfillAfter",
+  "public"."TopicDefaultEvaluation"."movedAt",
+  "public"."TopicDefaultEvaluation"."version",
+  "public"."TopicDefaultEvaluation"."createdAt",
+  "public"."TopicDefaultEvaluation"."updatedAt"
+FROM
+  "public"."TopicDefaultEvaluation"
+WHERE
+  (
+    "public"."TopicDefaultEvaluation"."projectId" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.topicDefaultEvaluation.create({
+  data: { projectId: "example", evaluatorId: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."TopicDefaultEvaluation" (
+    "projectId",
+    "evaluatorId",
+    "monitorCreated",
+    "version",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6)
+RETURNING
+  "public"."TopicDefaultEvaluation"."projectId",
+  "public"."TopicDefaultEvaluation"."evaluatorId",
+  "public"."TopicDefaultEvaluation"."monitorId",
+  "public"."TopicDefaultEvaluation"."monitorCreated",
+  "public"."TopicDefaultEvaluation"."backfillAfter",
+  "public"."TopicDefaultEvaluation"."movedAt",
+  "public"."TopicDefaultEvaluation"."version",
+  "public"."TopicDefaultEvaluation"."createdAt",
+  "public"."TopicDefaultEvaluation"."updatedAt"
+-- params: ["example","example",false,"0","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.topicDefaultEvaluation.update({
+  where: { projectId: "example" },
+  data: { evaluatorId: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."TopicDefaultEvaluation"."projectId"
+FROM
+  "public"."TopicDefaultEvaluation"
+WHERE
+  (
+    "public"."TopicDefaultEvaluation"."projectId" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."TopicDefaultEvaluation"
+SET
+  "evaluatorId" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."TopicDefaultEvaluation"."projectId" IN ($3)
+    AND (
+      "public"."TopicDefaultEvaluation"."projectId" = $4
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."TopicDefaultEvaluation"."projectId",
+  "public"."TopicDefaultEvaluation"."evaluatorId",
+  "public"."TopicDefaultEvaluation"."monitorId",
+  "public"."TopicDefaultEvaluation"."monitorCreated",
+  "public"."TopicDefaultEvaluation"."backfillAfter",
+  "public"."TopicDefaultEvaluation"."movedAt",
+  "public"."TopicDefaultEvaluation"."version",
+  "public"."TopicDefaultEvaluation"."createdAt",
+  "public"."TopicDefaultEvaluation"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<projectId of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.topicDefaultEvaluation.delete({ where: { projectId: "example" } });
+```
+
+```sql
+DELETE FROM "public"."TopicDefaultEvaluation"
+WHERE
+  (
+    "public"."TopicDefaultEvaluation"."projectId" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."TopicDefaultEvaluation"."projectId",
+  "public"."TopicDefaultEvaluation"."evaluatorId",
+  "public"."TopicDefaultEvaluation"."monitorId",
+  "public"."TopicDefaultEvaluation"."monitorCreated",
+  "public"."TopicDefaultEvaluation"."backfillAfter",
+  "public"."TopicDefaultEvaluation"."movedAt",
+  "public"."TopicDefaultEvaluation"."version",
+  "public"."TopicDefaultEvaluation"."createdAt",
+  "public"."TopicDefaultEvaluation"."updatedAt"
+-- params: ["example"]
 ```
 
 </details>
@@ -30593,6 +34277,243 @@ RETURNING
 
 </details>
 
+<a id="model-DashboardSidebarPlacement"></a>
+
+### DashboardSidebarPlacement
+
+One member's own placement of a board in a product sidebar, over its shared home (ADR-003).
+
+| Field            | Type       | Constraints | Default              | Description                                                                                 |
+| ---------------- | ---------- | ----------- | -------------------- | ------------------------------------------------------------------------------------------- |
+| `id`             | `String`   | PK NOT NULL | `nanoid()`           |                                                                                             |
+| `userId`         | `String`   | NOT NULL    |                      |                                                                                             |
+| `organizationId` | `String`   | NOT NULL    |                      |                                                                                             |
+| `homeProduct`    | `String`   | NOT NULL    |                      | The sidebar the placement is in: llm-ops or me (Coding agents).                             |
+| `dashboardId`    | `String`   | NOT NULL    |                      |                                                                                             |
+| `placement`      | `String`   | NOT NULL    |                      | "added" lists the board there for the member; "removed" leaves it out. The last write wins. |
+| `createdAt`      | `DateTime` | NOT NULL    | `now()`              |                                                                                             |
+| `updatedAt`      | `DateTime` | NOT NULL    | `now()` `@updatedAt` |                                                                                             |
+
+#### Indexes
+
+- `@@unique([userId, organizationId, homeProduct, dashboardId], map: "DashboardSidebarPlacement_member_board_key")`
+
+#### Definition
+
+```sql
+CREATE TABLE "DashboardSidebarPlacement" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "homeProduct" TEXT NOT NULL,
+    "dashboardId" TEXT NOT NULL,
+    "placement" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "DashboardSidebarPlacement_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "DashboardSidebarPlacement_member_board_key" ON "DashboardSidebarPlacement"("userId", "organizationId", "homeProduct", "dashboardId");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.dashboardSidebarPlacement.findMany();
+```
+
+```sql
+SELECT
+  "public"."DashboardSidebarPlacement"."id",
+  "public"."DashboardSidebarPlacement"."userId",
+  "public"."DashboardSidebarPlacement"."organizationId",
+  "public"."DashboardSidebarPlacement"."homeProduct",
+  "public"."DashboardSidebarPlacement"."dashboardId",
+  "public"."DashboardSidebarPlacement"."placement",
+  "public"."DashboardSidebarPlacement"."createdAt",
+  "public"."DashboardSidebarPlacement"."updatedAt"
+FROM
+  "public"."DashboardSidebarPlacement"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.dashboardSidebarPlacement.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."DashboardSidebarPlacement"."id"
+    FROM
+      "public"."DashboardSidebarPlacement"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.dashboardSidebarPlacement.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."DashboardSidebarPlacement"."id",
+  "public"."DashboardSidebarPlacement"."userId",
+  "public"."DashboardSidebarPlacement"."organizationId",
+  "public"."DashboardSidebarPlacement"."homeProduct",
+  "public"."DashboardSidebarPlacement"."dashboardId",
+  "public"."DashboardSidebarPlacement"."placement",
+  "public"."DashboardSidebarPlacement"."createdAt",
+  "public"."DashboardSidebarPlacement"."updatedAt"
+FROM
+  "public"."DashboardSidebarPlacement"
+WHERE
+  (
+    "public"."DashboardSidebarPlacement"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.dashboardSidebarPlacement.create({
+  data: {
+    userId: "example",
+    organizationId: "example",
+    homeProduct: "example",
+    dashboardId: "example",
+    placement: "example",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."DashboardSidebarPlacement" (
+    "id",
+    "userId",
+    "organizationId",
+    "homeProduct",
+    "dashboardId",
+    "placement",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING
+  "public"."DashboardSidebarPlacement"."id",
+  "public"."DashboardSidebarPlacement"."userId",
+  "public"."DashboardSidebarPlacement"."organizationId",
+  "public"."DashboardSidebarPlacement"."homeProduct",
+  "public"."DashboardSidebarPlacement"."dashboardId",
+  "public"."DashboardSidebarPlacement"."placement",
+  "public"."DashboardSidebarPlacement"."createdAt",
+  "public"."DashboardSidebarPlacement"."updatedAt"
+-- params: ["<nanoid()>","example","example","example","example","example","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.dashboardSidebarPlacement.update({
+  where: { id: "example" },
+  data: { userId: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."DashboardSidebarPlacement"."id"
+FROM
+  "public"."DashboardSidebarPlacement"
+WHERE
+  (
+    "public"."DashboardSidebarPlacement"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."DashboardSidebarPlacement"
+SET
+  "userId" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."DashboardSidebarPlacement"."id" IN ($3)
+    AND (
+      "public"."DashboardSidebarPlacement"."id" = $4
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."DashboardSidebarPlacement"."id",
+  "public"."DashboardSidebarPlacement"."userId",
+  "public"."DashboardSidebarPlacement"."organizationId",
+  "public"."DashboardSidebarPlacement"."homeProduct",
+  "public"."DashboardSidebarPlacement"."dashboardId",
+  "public"."DashboardSidebarPlacement"."placement",
+  "public"."DashboardSidebarPlacement"."createdAt",
+  "public"."DashboardSidebarPlacement"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<id of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.dashboardSidebarPlacement.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."DashboardSidebarPlacement"
+WHERE
+  (
+    "public"."DashboardSidebarPlacement"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."DashboardSidebarPlacement"."id",
+  "public"."DashboardSidebarPlacement"."userId",
+  "public"."DashboardSidebarPlacement"."organizationId",
+  "public"."DashboardSidebarPlacement"."homeProduct",
+  "public"."DashboardSidebarPlacement"."dashboardId",
+  "public"."DashboardSidebarPlacement"."placement",
+  "public"."DashboardSidebarPlacement"."createdAt",
+  "public"."DashboardSidebarPlacement"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
 <a id="model-DashboardsV2"></a>
 
 ### DashboardsV2
@@ -30601,20 +34522,21 @@ A Dashboards v2 board, apart from the Analytics Reports boards in Dashboard. Boa
 made before the split were copied here with their ids, so stars and insight
 pointers still name them. No relation, per the database rule.
 
-| Field                 | Type                                     | Constraints | Default              | Description                                                                                                                                                         |
-| --------------------- | ---------------------------------------- | ----------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                  | `String`                                 | PK NOT NULL | `nanoid()`           |                                                                                                                                                                     |
-| `projectId`           | `String`                                 | NOT NULL    |                      | The project that owns the board; only there can it be edited.                                                                                                       |
-| `name`                | `String`                                 | NOT NULL    |                      |                                                                                                                                                                     |
-| `description`         | `String`                                 | NULL        |                      | Free text under the board's name; null until a member writes one.                                                                                                   |
-| `createdById`         | `String`                                 | NULL        |                      | The member who created it; null for boards that predate authorship.                                                                                                 |
-| `scope`               | [`DashboardScope`](#enum-DashboardScope) | NOT NULL    | `PROJECT`            | Who sees it. Only the author changes it; a board with no author stays PROJECT.                                                                                      |
-| `organizationId`      | `String`                                 | NULL        |                      | The owning project's organization, stamped when the board is first set to ORGANIZATION; null before.                                                                |
-| `homeProduct`         | `String`                                 | NOT NULL    | `"llm-ops"`          | The product whose sidebar lists it: llm-ops, me, gateway or governance (ADR-002, decision 8). Every board made before homes existed is llm-ops.                     |
-| `myDashboardOfUserId` | `String`                                 | NULL        |                      | The member whose own My dashboard this is, whatever it is named; null on every other board. Rows made before the column are filled by dashboard:mark-my-dashboards. |
-| `excludedOrigins`     | `Json`                                   | NULL        |                      | Deprecated: unused since each widget query names its own sources (dashboards-v2 AC200, 2026-10-28); dropped in a later migration, once no serving release reads it. |
-| `createdAt`           | `DateTime`                               | NOT NULL    | `now()`              |                                                                                                                                                                     |
-| `updatedAt`           | `DateTime`                               | NOT NULL    | `now()` `@updatedAt` |                                                                                                                                                                     |
+| Field                 | Type                                     | Constraints | Default              | Description                                                                                                                                                            |
+| --------------------- | ---------------------------------------- | ----------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                  | `String`                                 | PK NOT NULL | `nanoid()`           |                                                                                                                                                                        |
+| `projectId`           | `String`                                 | NOT NULL    |                      | The project that owns the board; only there can it be edited.                                                                                                          |
+| `name`                | `String`                                 | NOT NULL    |                      |                                                                                                                                                                        |
+| `description`         | `String`                                 | NULL        |                      | Free text under the board's name; null until a member writes one.                                                                                                      |
+| `createdById`         | `String`                                 | NULL        |                      | The member who created it; null for boards that predate authorship.                                                                                                    |
+| `scope`               | [`DashboardScope`](#enum-DashboardScope) | NOT NULL    | `PROJECT`            | Who sees it. Only the author changes it; a board with no author stays PROJECT.                                                                                         |
+| `organizationId`      | `String`                                 | NULL        |                      | The owning project's organization, stamped when the board is first set to ORGANIZATION; null before.                                                                   |
+| `homeProduct`         | `String`                                 | NOT NULL    | `"llm-ops"`          | The product whose sidebar lists it: llm-ops, me, gateway or governance (ADR-002, decision 8). Every board made before homes existed is llm-ops.                        |
+| `myDashboardOfUserId` | `String`                                 | NULL        |                      | The member whose own My dashboard this is, whatever it is named; null on every other board. Rows made before the column are filled by dashboard:mark-my-dashboards.    |
+| `excludedOrigins`     | `Json`                                   | NULL        |                      | Deprecated: unused since each widget query names its own sources (dashboards-v2 AC200, 2026-10-28); dropped in a later migration, once no serving release reads it.    |
+| `dataFrom`            | `Json`                                   | NULL        |                      | Where every widget reads (ADR-003, decision 5): a project, a member's coding agents, Gateway or Governance, as JSON; null on a board whose Data from was never picked. |
+| `createdAt`           | `DateTime`                               | NOT NULL    | `now()`              |                                                                                                                                                                        |
+| `updatedAt`           | `DateTime`                               | NOT NULL    | `now()` `@updatedAt` |                                                                                                                                                                        |
 
 #### Indexes
 
@@ -30635,6 +34557,7 @@ CREATE TABLE "DashboardsV2" (
     "homeProduct" TEXT NOT NULL DEFAULT 'llm-ops',
     "myDashboardOfUserId" TEXT,
     "excludedOrigins" JSONB,
+    "dataFrom" JSONB,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -30667,6 +34590,7 @@ SELECT
   "public"."DashboardsV2"."homeProduct",
   "public"."DashboardsV2"."myDashboardOfUserId",
   "public"."DashboardsV2"."excludedOrigins",
+  "public"."DashboardsV2"."dataFrom",
   "public"."DashboardsV2"."createdAt",
   "public"."DashboardsV2"."updatedAt"
 FROM
@@ -30719,6 +34643,7 @@ SELECT
   "public"."DashboardsV2"."homeProduct",
   "public"."DashboardsV2"."myDashboardOfUserId",
   "public"."DashboardsV2"."excludedOrigins",
+  "public"."DashboardsV2"."dataFrom",
   "public"."DashboardsV2"."createdAt",
   "public"."DashboardsV2"."updatedAt"
 FROM
@@ -30773,6 +34698,7 @@ RETURNING
   "public"."DashboardsV2"."homeProduct",
   "public"."DashboardsV2"."myDashboardOfUserId",
   "public"."DashboardsV2"."excludedOrigins",
+  "public"."DashboardsV2"."dataFrom",
   "public"."DashboardsV2"."createdAt",
   "public"."DashboardsV2"."updatedAt"
 -- params: ["<nanoid()>","example","example","PROJECT","llm-ops","<now()>","<now()>"]
@@ -30823,6 +34749,7 @@ RETURNING
   "public"."DashboardsV2"."homeProduct",
   "public"."DashboardsV2"."myDashboardOfUserId",
   "public"."DashboardsV2"."excludedOrigins",
+  "public"."DashboardsV2"."dataFrom",
   "public"."DashboardsV2"."createdAt",
   "public"."DashboardsV2"."updatedAt"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<id of the rows above>","example"]
@@ -30852,6 +34779,7 @@ RETURNING
   "public"."DashboardsV2"."homeProduct",
   "public"."DashboardsV2"."myDashboardOfUserId",
   "public"."DashboardsV2"."excludedOrigins",
+  "public"."DashboardsV2"."dataFrom",
   "public"."DashboardsV2"."createdAt",
   "public"."DashboardsV2"."updatedAt"
 -- params: ["example"]
@@ -31120,43 +35048,50 @@ One insight in its owner's inbox in a project, folded from its `insight` aggrega
 (modules/insight). A read model: rebuildable by replaying the event log. Epochs in
 milliseconds.
 
-| Field                      | Type     | Constraints | Default  | Description                                                                                                                                                                                |
-| -------------------------- | -------- | ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`                       | `String` | PK NOT NULL |          | The insight id, which is also its aggregate id.                                                                                                                                            |
-| `projectId`                | `String` | NOT NULL    |          |                                                                                                                                                                                            |
-| `title`                    | `String` | NOT NULL    |          |                                                                                                                                                                                            |
-| `body`                     | `String` | NOT NULL    |          |                                                                                                                                                                                            |
-| `tone`                     | `String` | NOT NULL    |          | bad \| watch \| good                                                                                                                                                                       |
-| `topic`                    | `String` | NULL        |          |                                                                                                                                                                                            |
-| `validDays`                | `Int`    | NOT NULL    |          |                                                                                                                                                                                            |
-| `lwql`                     | `String` | NULL        |          |                                                                                                                                                                                            |
-| `sourceConversationId`     | `String` | NULL        |          |                                                                                                                                                                                            |
-| `sourceMessageId`          | `String` | NULL        |          |                                                                                                                                                                                            |
-| `filedByUserId`            | `String` | NULL        |          |                                                                                                                                                                                            |
-| `filedAt`                  | `Float`  | NOT NULL    |          |                                                                                                                                                                                            |
-| `renewedAt`                | `Float`  | NULL        |          | Set by a later run that found the insight still true.                                                                                                                                      |
-| `createdAt`                | `Float`  | NOT NULL    |          |                                                                                                                                                                                            |
-| `updatedAt`                | `Float`  | NOT NULL    |          |                                                                                                                                                                                            |
-| `occurredAt`               | `Float`  | NOT NULL    |          |                                                                                                                                                                                            |
-| `acceptedAt`               | `Float`  | NOT NULL    |          |                                                                                                                                                                                            |
-| `lastEventId`              | `String` | NOT NULL    |          |                                                                                                                                                                                            |
-| `projectionVersion`        | `String` | NOT NULL    |          |                                                                                                                                                                                            |
-| `boardId`                  | `String` | NULL        |          | The board and widget it came from. A pointer only, never a relation: the row reads the same once either is deleted, so the names are kept as filed.                                        |
-| `boardName`                | `String` | NULL        |          |                                                                                                                                                                                            |
-| `widgetId`                 | `String` | NULL        |          |                                                                                                                                                                                            |
-| `widgetName`               | `String` | NULL        |          |                                                                                                                                                                                            |
-| `filedVia`                 | `String` | NOT NULL    | `"chat"` | chat \| run                                                                                                                                                                                |
-| `replayStart`              | `Float`  | NULL        |          | The fixed window `lwql` replays over (epoch milliseconds, half-open) and its step.                                                                                                         |
-| `replayEnd`                | `Float`  | NULL        |          |                                                                                                                                                                                            |
-| `replayGranularitySeconds` | `Int`    | NULL        |          |                                                                                                                                                                                            |
-| `replayContext`            | `Json`   | NULL        |          | The values in force when it was filed: `{ period, parameters }`.                                                                                                                           |
-| `ownerUserId`              | `String` | NULL        |          | Whose insight it is: the one person who reads it. NULL on a row folded before the column existed, which is owned by whoever filed it (`filedByUserId`).                                    |
-| `findingKey`               | `String` | NULL        |          | The stable key a daily run matches a repeated finding by, so it renews the insight and files no twin. NULL for an insight saved from a chat and on a row folded before the column existed. |
+| Field                      | Type     | Constraints | Default    | Description                                                                                                                                                                                |
+| -------------------------- | -------- | ----------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`                       | `String` | PK NOT NULL |            | The insight id, which is also its aggregate id.                                                                                                                                            |
+| `projectId`                | `String` | NOT NULL    |            |                                                                                                                                                                                            |
+| `title`                    | `String` | NOT NULL    |            |                                                                                                                                                                                            |
+| `body`                     | `String` | NOT NULL    |            |                                                                                                                                                                                            |
+| `tone`                     | `String` | NOT NULL    |            | bad \| watch \| good                                                                                                                                                                       |
+| `topic`                    | `String` | NULL        |            |                                                                                                                                                                                            |
+| `validDays`                | `Int`    | NOT NULL    |            |                                                                                                                                                                                            |
+| `lwql`                     | `String` | NULL        |            |                                                                                                                                                                                            |
+| `sourceConversationId`     | `String` | NULL        |            |                                                                                                                                                                                            |
+| `sourceMessageId`          | `String` | NULL        |            |                                                                                                                                                                                            |
+| `filedByUserId`            | `String` | NULL        |            |                                                                                                                                                                                            |
+| `filedAt`                  | `Float`  | NOT NULL    |            |                                                                                                                                                                                            |
+| `renewedAt`                | `Float`  | NULL        |            | Set by a later run that found the insight still true.                                                                                                                                      |
+| `createdAt`                | `Float`  | NOT NULL    |            |                                                                                                                                                                                            |
+| `updatedAt`                | `Float`  | NOT NULL    |            |                                                                                                                                                                                            |
+| `occurredAt`               | `Float`  | NOT NULL    |            |                                                                                                                                                                                            |
+| `acceptedAt`               | `Float`  | NOT NULL    |            |                                                                                                                                                                                            |
+| `lastEventId`              | `String` | NOT NULL    |            |                                                                                                                                                                                            |
+| `projectionVersion`        | `String` | NOT NULL    |            |                                                                                                                                                                                            |
+| `boardId`                  | `String` | NULL        |            | The board and widget it came from. A pointer only, never a relation: the row reads the same once either is deleted, so the names are kept as filed.                                        |
+| `boardName`                | `String` | NULL        |            |                                                                                                                                                                                            |
+| `widgetId`                 | `String` | NULL        |            |                                                                                                                                                                                            |
+| `widgetName`               | `String` | NULL        |            |                                                                                                                                                                                            |
+| `filedVia`                 | `String` | NOT NULL    | `"chat"`   | chat \| run                                                                                                                                                                                |
+| `replayStart`              | `Float`  | NULL        |            | The fixed window `lwql` replays over (epoch milliseconds, half-open) and its step.                                                                                                         |
+| `replayEnd`                | `Float`  | NULL        |            |                                                                                                                                                                                            |
+| `replayGranularitySeconds` | `Int`    | NULL        |            |                                                                                                                                                                                            |
+| `replayContext`            | `Json`   | NULL        |            | The values in force when it was filed: `{ period, parameters }`.                                                                                                                           |
+| `ownerUserId`              | `String` | NULL        |            | Whose insight it is: the one person who reads it. NULL on a row folded before the column existed, which is owned by whoever filed it (`filedByUserId`).                                    |
+| `findingKey`               | `String` | NULL        |            | The stable key a daily run matches a repeated finding by, so it renews the insight and files no twin. NULL for an insight saved from a chat and on a row folded before the column existed. |
+| `actions`                  | `Json`   | NULL        |            | Up to three `{ id, label, prompt }` a run proposed, the primary first. NULL on a row folded before the column existed, which reads as none.                                                |
+| `draft`                    | `Json`   | NULL        |            | `{ body, header }` the card previews; NULL when there is none.                                                                                                                             |
+| `audience`                 | `String` | NOT NULL    | `"person"` | person \| team. A team insight is the project's, read by every reader, and its owner column is NULL; every row folded before the column existed is "person".                               |
+| `turnSource`               | `Json`   | NULL        |            | `{ kind, ref }` of the Langy turn that filed it; NULL when that turn had none.                                                                                                             |
+| `turnSourceKey`            | `String` | NULL        |            | `turnSource` as one exact-match text (kind, then ref sorted by key), so a lookup by source is an index probe and not a JSON comparison. NULL with `turnSource`.                            |
 
 #### Indexes
 
 - `@@index([projectId, filedAt])`
 - `@@index([projectId, ownerUserId, filedAt])`
+- `@@index([projectId, audience, filedAt])`
+- `@@index([projectId, turnSourceKey])`
 
 #### Definition
 
@@ -31192,6 +35127,11 @@ CREATE TABLE "InsightProjection" (
     "replayContext" JSONB,
     "ownerUserId" TEXT,
     "findingKey" TEXT,
+    "actions" JSONB,
+    "draft" JSONB,
+    "audience" TEXT NOT NULL DEFAULT 'person',
+    "turnSource" JSONB,
+    "turnSourceKey" TEXT,
 
     CONSTRAINT "InsightProjection_pkey" PRIMARY KEY ("id")
 );
@@ -31199,6 +35139,10 @@ CREATE TABLE "InsightProjection" (
 CREATE INDEX "InsightProjection_projectId_filedAt_idx" ON "InsightProjection"("projectId", "filedAt");
 
 CREATE INDEX "InsightProjection_projectId_ownerUserId_filedAt_idx" ON "InsightProjection"("projectId", "ownerUserId", "filedAt");
+
+CREATE INDEX "InsightProjection_projectId_audience_filedAt_idx" ON "InsightProjection"("projectId", "audience", "filedAt");
+
+CREATE INDEX "InsightProjection_projectId_turnSourceKey_idx" ON "InsightProjection"("projectId", "turnSourceKey");
 ```
 
 <details>
@@ -31241,7 +35185,12 @@ SELECT
   "public"."InsightProjection"."replayGranularitySeconds",
   "public"."InsightProjection"."replayContext",
   "public"."InsightProjection"."ownerUserId",
-  "public"."InsightProjection"."findingKey"
+  "public"."InsightProjection"."findingKey",
+  "public"."InsightProjection"."actions",
+  "public"."InsightProjection"."draft",
+  "public"."InsightProjection"."audience",
+  "public"."InsightProjection"."turnSource",
+  "public"."InsightProjection"."turnSourceKey"
 FROM
   "public"."InsightProjection"
 WHERE
@@ -31311,7 +35260,12 @@ SELECT
   "public"."InsightProjection"."replayGranularitySeconds",
   "public"."InsightProjection"."replayContext",
   "public"."InsightProjection"."ownerUserId",
-  "public"."InsightProjection"."findingKey"
+  "public"."InsightProjection"."findingKey",
+  "public"."InsightProjection"."actions",
+  "public"."InsightProjection"."draft",
+  "public"."InsightProjection"."audience",
+  "public"."InsightProjection"."turnSource",
+  "public"."InsightProjection"."turnSourceKey"
 FROM
   "public"."InsightProjection"
 WHERE
@@ -31364,7 +35318,8 @@ INSERT INTO
     "acceptedAt",
     "lastEventId",
     "projectionVersion",
-    "filedVia"
+    "filedVia",
+    "audience"
   )
 VALUES
   (
@@ -31381,7 +35336,8 @@ VALUES
     $11,
     $12,
     $13,
-    $14
+    $14,
+    $15
   )
 RETURNING
   "public"."InsightProjection"."id",
@@ -31413,8 +35369,13 @@ RETURNING
   "public"."InsightProjection"."replayGranularitySeconds",
   "public"."InsightProjection"."replayContext",
   "public"."InsightProjection"."ownerUserId",
-  "public"."InsightProjection"."findingKey"
--- params: ["example","example","example","example","example","1","1.5","1.5","1.5","1.5","1.5","example","example","chat"]
+  "public"."InsightProjection"."findingKey",
+  "public"."InsightProjection"."actions",
+  "public"."InsightProjection"."draft",
+  "public"."InsightProjection"."audience",
+  "public"."InsightProjection"."turnSource",
+  "public"."InsightProjection"."turnSourceKey"
+-- params: ["example","example","example","example","example","1","1.5","1.5","1.5","1.5","1.5","example","example","chat","person"]
 ```
 
 **update**: Update a row
@@ -31480,7 +35441,12 @@ RETURNING
   "public"."InsightProjection"."replayGranularitySeconds",
   "public"."InsightProjection"."replayContext",
   "public"."InsightProjection"."ownerUserId",
-  "public"."InsightProjection"."findingKey"
+  "public"."InsightProjection"."findingKey",
+  "public"."InsightProjection"."actions",
+  "public"."InsightProjection"."draft",
+  "public"."InsightProjection"."audience",
+  "public"."InsightProjection"."turnSource",
+  "public"."InsightProjection"."turnSourceKey"
 -- params: ["example","<id of the rows above>","example"]
 ```
 
@@ -31527,7 +35493,12 @@ RETURNING
   "public"."InsightProjection"."replayGranularitySeconds",
   "public"."InsightProjection"."replayContext",
   "public"."InsightProjection"."ownerUserId",
-  "public"."InsightProjection"."findingKey"
+  "public"."InsightProjection"."findingKey",
+  "public"."InsightProjection"."actions",
+  "public"."InsightProjection"."draft",
+  "public"."InsightProjection"."audience",
+  "public"."InsightProjection"."turnSource",
+  "public"."InsightProjection"."turnSourceKey"
 -- params: ["example"]
 ```
 
@@ -31537,24 +35508,29 @@ RETURNING
 
 ### InsightReaderProjection
 
-One reader's own state on one insight (seen, done, kept), folded from the same stream.
-An insight has one reader today, its owner; a later forward may add more.
+One reader's own state on one insight (seen, done, kept, postponed, acted), folded from the
+same stream: a personal insight's owner, or each member reading a team insight.
 
-| Field               | Type     | Constraints | Default | Description |
-| ------------------- | -------- | ----------- | ------- | ----------- |
-| `id`                | `String` | PK NOT NULL |         |             |
-| `projectId`         | `String` | NOT NULL    |         |             |
-| `insightId`         | `String` | NOT NULL    |         |             |
-| `userId`            | `String` | NOT NULL    |         |             |
-| `seenAt`            | `Float`  | NULL        |         |             |
-| `archivedAt`        | `Float`  | NULL        |         |             |
-| `keptAt`            | `Float`  | NULL        |         |             |
-| `createdAt`         | `Float`  | NOT NULL    |         |             |
-| `updatedAt`         | `Float`  | NOT NULL    |         |             |
-| `occurredAt`        | `Float`  | NOT NULL    |         |             |
-| `acceptedAt`        | `Float`  | NOT NULL    |         |             |
-| `lastEventId`       | `String` | NOT NULL    |         |             |
-| `projectionVersion` | `String` | NOT NULL    |         |             |
+| Field               | Type     | Constraints | Default | Description                                                                                                                                    |
+| ------------------- | -------- | ----------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                | `String` | PK NOT NULL |         |                                                                                                                                                |
+| `projectId`         | `String` | NOT NULL    |         |                                                                                                                                                |
+| `insightId`         | `String` | NOT NULL    |         |                                                                                                                                                |
+| `userId`            | `String` | NOT NULL    |         |                                                                                                                                                |
+| `seenAt`            | `Float`  | NULL        |         |                                                                                                                                                |
+| `archivedAt`        | `Float`  | NULL        |         |                                                                                                                                                |
+| `keptAt`            | `Float`  | NULL        |         |                                                                                                                                                |
+| `postponedUntil`    | `Float`  | NULL        |         | Out of the reader's Inbox until then; NULL when not postponed.                                                                                 |
+| `postponedAt`       | `Float`  | NULL        |         | When they postponed it; NULL when not postponed.                                                                                               |
+| `actedAt`           | `Float`  | NULL        |         | Their last press or comment on the card: when, action \| comment, and the action a press named (NULL for a comment). NULL until they made one. |
+| `actionKind`        | `String` | NULL        |         |                                                                                                                                                |
+| `actionId`          | `String` | NULL        |         |                                                                                                                                                |
+| `createdAt`         | `Float`  | NOT NULL    |         |                                                                                                                                                |
+| `updatedAt`         | `Float`  | NOT NULL    |         |                                                                                                                                                |
+| `occurredAt`        | `Float`  | NOT NULL    |         |                                                                                                                                                |
+| `acceptedAt`        | `Float`  | NOT NULL    |         |                                                                                                                                                |
+| `lastEventId`       | `String` | NOT NULL    |         |                                                                                                                                                |
+| `projectionVersion` | `String` | NOT NULL    |         |                                                                                                                                                |
 
 #### Indexes
 
@@ -31572,6 +35548,11 @@ CREATE TABLE "InsightReaderProjection" (
     "seenAt" DOUBLE PRECISION,
     "archivedAt" DOUBLE PRECISION,
     "keptAt" DOUBLE PRECISION,
+    "postponedUntil" DOUBLE PRECISION,
+    "postponedAt" DOUBLE PRECISION,
+    "actedAt" DOUBLE PRECISION,
+    "actionKind" TEXT,
+    "actionId" TEXT,
     "createdAt" DOUBLE PRECISION NOT NULL,
     "updatedAt" DOUBLE PRECISION NOT NULL,
     "occurredAt" DOUBLE PRECISION NOT NULL,
@@ -31605,6 +35586,11 @@ SELECT
   "public"."InsightReaderProjection"."seenAt",
   "public"."InsightReaderProjection"."archivedAt",
   "public"."InsightReaderProjection"."keptAt",
+  "public"."InsightReaderProjection"."postponedUntil",
+  "public"."InsightReaderProjection"."postponedAt",
+  "public"."InsightReaderProjection"."actedAt",
+  "public"."InsightReaderProjection"."actionKind",
+  "public"."InsightReaderProjection"."actionId",
   "public"."InsightReaderProjection"."createdAt",
   "public"."InsightReaderProjection"."updatedAt",
   "public"."InsightReaderProjection"."occurredAt",
@@ -31658,6 +35644,11 @@ SELECT
   "public"."InsightReaderProjection"."seenAt",
   "public"."InsightReaderProjection"."archivedAt",
   "public"."InsightReaderProjection"."keptAt",
+  "public"."InsightReaderProjection"."postponedUntil",
+  "public"."InsightReaderProjection"."postponedAt",
+  "public"."InsightReaderProjection"."actedAt",
+  "public"."InsightReaderProjection"."actionKind",
+  "public"."InsightReaderProjection"."actionId",
   "public"."InsightReaderProjection"."createdAt",
   "public"."InsightReaderProjection"."updatedAt",
   "public"."InsightReaderProjection"."occurredAt",
@@ -31721,6 +35712,11 @@ RETURNING
   "public"."InsightReaderProjection"."seenAt",
   "public"."InsightReaderProjection"."archivedAt",
   "public"."InsightReaderProjection"."keptAt",
+  "public"."InsightReaderProjection"."postponedUntil",
+  "public"."InsightReaderProjection"."postponedAt",
+  "public"."InsightReaderProjection"."actedAt",
+  "public"."InsightReaderProjection"."actionKind",
+  "public"."InsightReaderProjection"."actionId",
   "public"."InsightReaderProjection"."createdAt",
   "public"."InsightReaderProjection"."updatedAt",
   "public"."InsightReaderProjection"."occurredAt",
@@ -31774,6 +35770,11 @@ RETURNING
   "public"."InsightReaderProjection"."seenAt",
   "public"."InsightReaderProjection"."archivedAt",
   "public"."InsightReaderProjection"."keptAt",
+  "public"."InsightReaderProjection"."postponedUntil",
+  "public"."InsightReaderProjection"."postponedAt",
+  "public"."InsightReaderProjection"."actedAt",
+  "public"."InsightReaderProjection"."actionKind",
+  "public"."InsightReaderProjection"."actionId",
   "public"."InsightReaderProjection"."createdAt",
   "public"."InsightReaderProjection"."updatedAt",
   "public"."InsightReaderProjection"."occurredAt",
@@ -31804,6 +35805,11 @@ RETURNING
   "public"."InsightReaderProjection"."seenAt",
   "public"."InsightReaderProjection"."archivedAt",
   "public"."InsightReaderProjection"."keptAt",
+  "public"."InsightReaderProjection"."postponedUntil",
+  "public"."InsightReaderProjection"."postponedAt",
+  "public"."InsightReaderProjection"."actedAt",
+  "public"."InsightReaderProjection"."actionKind",
+  "public"."InsightReaderProjection"."actionId",
   "public"."InsightReaderProjection"."createdAt",
   "public"."InsightReaderProjection"."updatedAt",
   "public"."InsightReaderProjection"."occurredAt",
@@ -31836,6 +35842,7 @@ replaying the event log. Epochs in milliseconds.
 | `hour`                  | `Int`    | NULL        |               |                                                                                                                                                            |
 | `timezone`              | `String` | NULL        |               |                                                                                                                                                            |
 | `maxInsights`           | `Int`    | NULL        |               |                                                                                                                                                            |
+| `instructions`          | `String` | NULL        |               | The person's writing notes for the run: plain text, at most 500 characters. NULL when they wrote none.                                                     |
 | `lastRunId`             | `String` | NULL        |               | The last run that recorded an outcome. NULL until one did.                                                                                                 |
 | `lastRunAt`             | `Float`  | NULL        |               |                                                                                                                                                            |
 | `lastRunOutcome`        | `String` | NULL        |               | filed \| nothing \| failed \| skipped                                                                                                                      |
@@ -31843,6 +35850,7 @@ replaying the event log. Epochs in milliseconds.
 | `lastRunFiled`          | `Int`    | NULL        |               |                                                                                                                                                            |
 | `lastRunRenewed`        | `Int`    | NULL        |               | How many insights the run found still true and renewed.                                                                                                    |
 | `lastRunConversationId` | `String` | NULL        |               |                                                                                                                                                            |
+| `conversationId`        | `String` | NULL        |               | The Langy conversation a card's actions and comments post into: the first one a settled run named, kept. NULL until a run named one.                       |
 | `consecutiveSkips`      | `Int`    | NOT NULL    | `0`           | The scheduled days in a row whose run ended skipped, and the slot of the newest counted.                                                                   |
 | `skipStreakSlot`        | `Float`  | NULL        |               |                                                                                                                                                            |
 | `createdAt`             | `Float`  | NOT NULL    |               |                                                                                                                                                            |
@@ -31871,6 +35879,7 @@ CREATE TABLE "InsightDailyScheduleProjection" (
     "hour" INTEGER,
     "timezone" TEXT,
     "maxInsights" INTEGER,
+    "instructions" TEXT,
     "lastRunId" TEXT,
     "lastRunAt" DOUBLE PRECISION,
     "lastRunOutcome" TEXT,
@@ -31878,6 +35887,7 @@ CREATE TABLE "InsightDailyScheduleProjection" (
     "lastRunFiled" INTEGER,
     "lastRunRenewed" INTEGER,
     "lastRunConversationId" TEXT,
+    "conversationId" TEXT,
     "consecutiveSkips" INTEGER NOT NULL DEFAULT 0,
     "skipStreakSlot" DOUBLE PRECISION,
     "createdAt" DOUBLE PRECISION NOT NULL,
@@ -31915,6 +35925,7 @@ SELECT
   "public"."InsightDailyScheduleProjection"."hour",
   "public"."InsightDailyScheduleProjection"."timezone",
   "public"."InsightDailyScheduleProjection"."maxInsights",
+  "public"."InsightDailyScheduleProjection"."instructions",
   "public"."InsightDailyScheduleProjection"."lastRunId",
   "public"."InsightDailyScheduleProjection"."lastRunAt",
   "public"."InsightDailyScheduleProjection"."lastRunOutcome",
@@ -31922,6 +35933,7 @@ SELECT
   "public"."InsightDailyScheduleProjection"."lastRunFiled",
   "public"."InsightDailyScheduleProjection"."lastRunRenewed",
   "public"."InsightDailyScheduleProjection"."lastRunConversationId",
+  "public"."InsightDailyScheduleProjection"."conversationId",
   "public"."InsightDailyScheduleProjection"."consecutiveSkips",
   "public"."InsightDailyScheduleProjection"."skipStreakSlot",
   "public"."InsightDailyScheduleProjection"."createdAt",
@@ -31981,6 +35993,7 @@ SELECT
   "public"."InsightDailyScheduleProjection"."hour",
   "public"."InsightDailyScheduleProjection"."timezone",
   "public"."InsightDailyScheduleProjection"."maxInsights",
+  "public"."InsightDailyScheduleProjection"."instructions",
   "public"."InsightDailyScheduleProjection"."lastRunId",
   "public"."InsightDailyScheduleProjection"."lastRunAt",
   "public"."InsightDailyScheduleProjection"."lastRunOutcome",
@@ -31988,6 +36001,7 @@ SELECT
   "public"."InsightDailyScheduleProjection"."lastRunFiled",
   "public"."InsightDailyScheduleProjection"."lastRunRenewed",
   "public"."InsightDailyScheduleProjection"."lastRunConversationId",
+  "public"."InsightDailyScheduleProjection"."conversationId",
   "public"."InsightDailyScheduleProjection"."consecutiveSkips",
   "public"."InsightDailyScheduleProjection"."skipStreakSlot",
   "public"."InsightDailyScheduleProjection"."createdAt",
@@ -32078,6 +36092,7 @@ RETURNING
   "public"."InsightDailyScheduleProjection"."hour",
   "public"."InsightDailyScheduleProjection"."timezone",
   "public"."InsightDailyScheduleProjection"."maxInsights",
+  "public"."InsightDailyScheduleProjection"."instructions",
   "public"."InsightDailyScheduleProjection"."lastRunId",
   "public"."InsightDailyScheduleProjection"."lastRunAt",
   "public"."InsightDailyScheduleProjection"."lastRunOutcome",
@@ -32085,6 +36100,7 @@ RETURNING
   "public"."InsightDailyScheduleProjection"."lastRunFiled",
   "public"."InsightDailyScheduleProjection"."lastRunRenewed",
   "public"."InsightDailyScheduleProjection"."lastRunConversationId",
+  "public"."InsightDailyScheduleProjection"."conversationId",
   "public"."InsightDailyScheduleProjection"."consecutiveSkips",
   "public"."InsightDailyScheduleProjection"."skipStreakSlot",
   "public"."InsightDailyScheduleProjection"."createdAt",
@@ -32144,6 +36160,7 @@ RETURNING
   "public"."InsightDailyScheduleProjection"."hour",
   "public"."InsightDailyScheduleProjection"."timezone",
   "public"."InsightDailyScheduleProjection"."maxInsights",
+  "public"."InsightDailyScheduleProjection"."instructions",
   "public"."InsightDailyScheduleProjection"."lastRunId",
   "public"."InsightDailyScheduleProjection"."lastRunAt",
   "public"."InsightDailyScheduleProjection"."lastRunOutcome",
@@ -32151,6 +36168,7 @@ RETURNING
   "public"."InsightDailyScheduleProjection"."lastRunFiled",
   "public"."InsightDailyScheduleProjection"."lastRunRenewed",
   "public"."InsightDailyScheduleProjection"."lastRunConversationId",
+  "public"."InsightDailyScheduleProjection"."conversationId",
   "public"."InsightDailyScheduleProjection"."consecutiveSkips",
   "public"."InsightDailyScheduleProjection"."skipStreakSlot",
   "public"."InsightDailyScheduleProjection"."createdAt",
@@ -32187,6 +36205,7 @@ RETURNING
   "public"."InsightDailyScheduleProjection"."hour",
   "public"."InsightDailyScheduleProjection"."timezone",
   "public"."InsightDailyScheduleProjection"."maxInsights",
+  "public"."InsightDailyScheduleProjection"."instructions",
   "public"."InsightDailyScheduleProjection"."lastRunId",
   "public"."InsightDailyScheduleProjection"."lastRunAt",
   "public"."InsightDailyScheduleProjection"."lastRunOutcome",
@@ -32194,6 +36213,7 @@ RETURNING
   "public"."InsightDailyScheduleProjection"."lastRunFiled",
   "public"."InsightDailyScheduleProjection"."lastRunRenewed",
   "public"."InsightDailyScheduleProjection"."lastRunConversationId",
+  "public"."InsightDailyScheduleProjection"."conversationId",
   "public"."InsightDailyScheduleProjection"."consecutiveSkips",
   "public"."InsightDailyScheduleProjection"."skipStreakSlot",
   "public"."InsightDailyScheduleProjection"."createdAt",
@@ -33150,12 +37170,18 @@ SELECT
   "public"."Trigger"."actionParams",
   "public"."Trigger"."filters",
   "public"."Trigger"."filterQuery",
+  "public"."Trigger"."query",
+  "public"."Trigger"."matchPlan",
+  "public"."Trigger"."monitorId",
+  "public"."Trigger"."queryMigration",
   "public"."Trigger"."lastRunAt",
   "public"."Trigger"."createdAt",
   "public"."Trigger"."updatedAt",
   "public"."Trigger"."active",
   "public"."Trigger"."pausedReason",
   "public"."Trigger"."pausedAt",
+  "public"."Trigger"."queryRefusedAt",
+  "public"."Trigger"."savedById",
   "public"."Trigger"."message",
   "public"."Trigger"."deleted",
   "public"."Trigger"."alertType"::text,
@@ -33182,6 +37208,8 @@ SELECT
   "public"."TriggerSent"."projectId",
   "public"."TriggerSent"."resolvedAt",
   "public"."TriggerSent"."openIncidentKey",
+  "public"."TriggerSent"."groupKey",
+  "public"."TriggerSent"."sendPendingAt",
   "public"."TriggerSent"."createdAt",
   "public"."TriggerSent"."updatedAt"
 FROM
@@ -33465,9 +37493,9 @@ WHERE
 | `projectId`    | `String`   | NOT NULL → [Project.id](#model-Project)       |                      |             |
 | `data`         | `Json`     | NOT NULL                                      | `"{}"`               |             |
 | `status`       | `String`   | NOT NULL                                      |                      |             |
-| `score`        | `Float`    | NOT NULL                                      |                      |             |
+| `score`        | `Float`    | NULL                                          |                      |             |
 | `label`        | `String`   | NULL                                          |                      |             |
-| `passed`       | `Boolean`  | NOT NULL                                      |                      |             |
+| `passed`       | `Boolean`  | NULL                                          |                      |             |
 | `details`      | `String`   | NOT NULL                                      |                      |             |
 | `cost`         | `Float`    | NOT NULL                                      |                      |             |
 | `datasetSlug`  | `String`   | NOT NULL                                      |                      |             |
@@ -33498,9 +37526,9 @@ CREATE TABLE "BatchEvaluation" (
     "projectId" TEXT NOT NULL,
     "data" JSONB NOT NULL DEFAULT '{}',
     "status" TEXT NOT NULL,
-    "score" DOUBLE PRECISION NOT NULL,
+    "score" DOUBLE PRECISION,
     "label" TEXT,
-    "passed" BOOLEAN NOT NULL,
+    "passed" BOOLEAN,
     "details" TEXT NOT NULL,
     "cost" DOUBLE PRECISION NOT NULL,
     "datasetSlug" TEXT NOT NULL,
@@ -33748,8 +37776,6 @@ await prisma.batchEvaluation.create({
     experimentId: "example",
     projectId: "example",
     status: "example",
-    score: 1.5,
-    passed: true,
     details: "example",
     cost: 1.5,
     datasetSlug: "example",
@@ -33767,8 +37793,6 @@ INSERT INTO
     "projectId",
     "data",
     "status",
-    "score",
-    "passed",
     "details",
     "cost",
     "datasetSlug",
@@ -33778,22 +37802,7 @@ INSERT INTO
     "updatedAt"
   )
 VALUES
-  (
-    $1,
-    $2,
-    $3,
-    $4,
-    $5,
-    $6,
-    $7,
-    $8,
-    $9,
-    $10,
-    $11,
-    $12,
-    $13,
-    $14
-  )
+  ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING
   "public"."BatchEvaluation"."id",
   "public"."BatchEvaluation"."experimentId",
@@ -33810,7 +37819,7 @@ RETURNING
   "public"."BatchEvaluation"."evaluation",
   "public"."BatchEvaluation"."createdAt",
   "public"."BatchEvaluation"."updatedAt"
--- params: ["<nanoid()>","example","example","{}","example","1.5",true,"example","1.5","example","example","example","<now()>","<now()>"]
+-- params: ["<nanoid()>","example","example","{}","example","example","1.5","example","example","example","<now()>","<now()>"]
 ```
 
 **update**: Update a row
@@ -33916,12 +37925,18 @@ RETURNING
 | `actionParams`         | `Json`                                 | NOT NULL                                           |                      |             |
 | `filters`              | `Json`                                 | NOT NULL                                           |                      |             |
 | `filterQuery`          | `String`                               | NULL                                               |                      |             |
+| `query`                | `String`                               | NULL                                               |                      |             |
+| `matchPlan`            | `Json`                                 | NULL                                               |                      |             |
+| `monitorId`            | `String`                               | NULL                                               |                      |             |
+| `queryMigration`       | `Json`                                 | NULL                                               |                      |             |
 | `lastRunAt`            | `Float`                                | NOT NULL                                           | `0`                  |             |
 | `createdAt`            | `DateTime`                             | NOT NULL                                           | `now()`              |             |
 | `updatedAt`            | `DateTime`                             | NOT NULL                                           | `now()` `@updatedAt` |             |
 | `active`               | `Boolean`                              | NOT NULL                                           | `true`               |             |
 | `pausedReason`         | `String`                               | NULL                                               |                      |             |
 | `pausedAt`             | `DateTime` `@db.Timestamptz(3)`        | NULL                                               |                      |             |
+| `queryRefusedAt`       | `DateTime` `@db.Timestamptz(3)`        | NULL                                               |                      |             |
+| `savedById`            | `String`                               | NULL                                               |                      |             |
 | `message`              | `String`                               | NULL                                               |                      |             |
 | `deleted`              | `Boolean`                              | NOT NULL                                           | `false`              |             |
 | `alertType`            | [`AlertType`](#enum-AlertType)         | NULL                                               |                      |             |
@@ -33936,6 +37951,7 @@ RETURNING
 #### Indexes
 
 - `@@index([projectId])`
+- `@@index([projectId, monitorId])`
 
 #### References
 
@@ -33960,12 +37976,18 @@ CREATE TABLE "Trigger" (
     "actionParams" JSONB NOT NULL,
     "filters" JSONB NOT NULL,
     "filterQuery" TEXT,
+    "query" TEXT,
+    "matchPlan" JSONB,
+    "monitorId" TEXT,
+    "queryMigration" JSONB,
     "lastRunAt" DOUBLE PRECISION NOT NULL DEFAULT 0,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "active" BOOLEAN NOT NULL DEFAULT true,
     "pausedReason" TEXT,
     "pausedAt" TIMESTAMPTZ(3),
+    "queryRefusedAt" TIMESTAMPTZ(3),
+    "savedById" TEXT,
     "message" TEXT,
     "deleted" BOOLEAN NOT NULL DEFAULT false,
     "alertType" "AlertType",
@@ -33983,6 +38005,8 @@ CREATE TABLE "Trigger" (
 CREATE UNIQUE INDEX "Trigger_customGraphId_key" ON "Trigger"("customGraphId");
 
 CREATE INDEX "Trigger_projectId_idx" ON "Trigger"("projectId");
+
+CREATE INDEX "Trigger_projectId_monitorId_idx" ON "Trigger"("projectId", "monitorId");
 ```
 
 <details>
@@ -34004,12 +38028,18 @@ SELECT
   "public"."Trigger"."actionParams",
   "public"."Trigger"."filters",
   "public"."Trigger"."filterQuery",
+  "public"."Trigger"."query",
+  "public"."Trigger"."matchPlan",
+  "public"."Trigger"."monitorId",
+  "public"."Trigger"."queryMigration",
   "public"."Trigger"."lastRunAt",
   "public"."Trigger"."createdAt",
   "public"."Trigger"."updatedAt",
   "public"."Trigger"."active",
   "public"."Trigger"."pausedReason",
   "public"."Trigger"."pausedAt",
+  "public"."Trigger"."queryRefusedAt",
+  "public"."Trigger"."savedById",
   "public"."Trigger"."message",
   "public"."Trigger"."deleted",
   "public"."Trigger"."alertType"::text,
@@ -34076,12 +38106,18 @@ SELECT
   "public"."Trigger"."actionParams",
   "public"."Trigger"."filters",
   "public"."Trigger"."filterQuery",
+  "public"."Trigger"."query",
+  "public"."Trigger"."matchPlan",
+  "public"."Trigger"."monitorId",
+  "public"."Trigger"."queryMigration",
   "public"."Trigger"."lastRunAt",
   "public"."Trigger"."createdAt",
   "public"."Trigger"."updatedAt",
   "public"."Trigger"."active",
   "public"."Trigger"."pausedReason",
   "public"."Trigger"."pausedAt",
+  "public"."Trigger"."queryRefusedAt",
+  "public"."Trigger"."savedById",
   "public"."Trigger"."message",
   "public"."Trigger"."deleted",
   "public"."Trigger"."alertType"::text,
@@ -34148,6 +38184,8 @@ SELECT
   "public"."TriggerSent"."projectId",
   "public"."TriggerSent"."resolvedAt",
   "public"."TriggerSent"."openIncidentKey",
+  "public"."TriggerSent"."groupKey",
+  "public"."TriggerSent"."sendPendingAt",
   "public"."TriggerSent"."createdAt",
   "public"."TriggerSent"."updatedAt"
 FROM
@@ -34241,12 +38279,18 @@ SELECT
   "public"."Trigger"."actionParams",
   "public"."Trigger"."filters",
   "public"."Trigger"."filterQuery",
+  "public"."Trigger"."query",
+  "public"."Trigger"."matchPlan",
+  "public"."Trigger"."monitorId",
+  "public"."Trigger"."queryMigration",
   "public"."Trigger"."lastRunAt",
   "public"."Trigger"."createdAt",
   "public"."Trigger"."updatedAt",
   "public"."Trigger"."active",
   "public"."Trigger"."pausedReason",
   "public"."Trigger"."pausedAt",
+  "public"."Trigger"."queryRefusedAt",
+  "public"."Trigger"."savedById",
   "public"."Trigger"."message",
   "public"."Trigger"."deleted",
   "public"."Trigger"."alertType"::text,
@@ -34329,12 +38373,18 @@ RETURNING
   "public"."Trigger"."actionParams",
   "public"."Trigger"."filters",
   "public"."Trigger"."filterQuery",
+  "public"."Trigger"."query",
+  "public"."Trigger"."matchPlan",
+  "public"."Trigger"."monitorId",
+  "public"."Trigger"."queryMigration",
   "public"."Trigger"."lastRunAt",
   "public"."Trigger"."createdAt",
   "public"."Trigger"."updatedAt",
   "public"."Trigger"."active",
   "public"."Trigger"."pausedReason",
   "public"."Trigger"."pausedAt",
+  "public"."Trigger"."queryRefusedAt",
+  "public"."Trigger"."savedById",
   "public"."Trigger"."message",
   "public"."Trigger"."deleted",
   "public"."Trigger"."alertType"::text,
@@ -34391,12 +38441,18 @@ RETURNING
   "public"."Trigger"."actionParams",
   "public"."Trigger"."filters",
   "public"."Trigger"."filterQuery",
+  "public"."Trigger"."query",
+  "public"."Trigger"."matchPlan",
+  "public"."Trigger"."monitorId",
+  "public"."Trigger"."queryMigration",
   "public"."Trigger"."lastRunAt",
   "public"."Trigger"."createdAt",
   "public"."Trigger"."updatedAt",
   "public"."Trigger"."active",
   "public"."Trigger"."pausedReason",
   "public"."Trigger"."pausedAt",
+  "public"."Trigger"."queryRefusedAt",
+  "public"."Trigger"."savedById",
   "public"."Trigger"."message",
   "public"."Trigger"."deleted",
   "public"."Trigger"."alertType"::text,
@@ -34432,12 +38488,18 @@ RETURNING
   "public"."Trigger"."actionParams",
   "public"."Trigger"."filters",
   "public"."Trigger"."filterQuery",
+  "public"."Trigger"."query",
+  "public"."Trigger"."matchPlan",
+  "public"."Trigger"."monitorId",
+  "public"."Trigger"."queryMigration",
   "public"."Trigger"."lastRunAt",
   "public"."Trigger"."createdAt",
   "public"."Trigger"."updatedAt",
   "public"."Trigger"."active",
   "public"."Trigger"."pausedReason",
   "public"."Trigger"."pausedAt",
+  "public"."Trigger"."queryRefusedAt",
+  "public"."Trigger"."savedById",
   "public"."Trigger"."message",
   "public"."Trigger"."deleted",
   "public"."Trigger"."alertType"::text,
@@ -35332,6 +39394,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -35350,6 +39413,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -35913,12 +39978,18 @@ SELECT
   "public"."Trigger"."actionParams",
   "public"."Trigger"."filters",
   "public"."Trigger"."filterQuery",
+  "public"."Trigger"."query",
+  "public"."Trigger"."matchPlan",
+  "public"."Trigger"."monitorId",
+  "public"."Trigger"."queryMigration",
   "public"."Trigger"."lastRunAt",
   "public"."Trigger"."createdAt",
   "public"."Trigger"."updatedAt",
   "public"."Trigger"."active",
   "public"."Trigger"."pausedReason",
   "public"."Trigger"."pausedAt",
+  "public"."Trigger"."queryRefusedAt",
+  "public"."Trigger"."savedById",
   "public"."Trigger"."message",
   "public"."Trigger"."deleted",
   "public"."Trigger"."alertType"::text,
@@ -36370,9 +40441,22 @@ SELECT
   "public"."Monitor"."updatedAt",
   "public"."Monitor"."autoPausedAt",
   "public"."Monitor"."autoPausedReason",
+  "public"."Monitor"."autoPausedCause",
   "public"."Monitor"."evaluatorLabel",
   "public"."Monitor"."createdById",
-  "public"."Monitor"."updatedById"
+  "public"."Monitor"."updatedById",
+  "public"."Monitor"."query",
+  "public"."Monitor"."endRule",
+  "public"."Monitor"."schedule",
+  "public"."Monitor"."dailyCapUsd",
+  "public"."Monitor"."cappedUntil",
+  "public"."Monitor"."matchPlan",
+  "public"."Monitor"."systemCreated",
+  "public"."Monitor"."batchStartsAt",
+  "public"."Monitor"."evaluatorSince",
+  "public"."Monitor"."piiEnabledAt",
+  "public"."Monitor"."piiPriceConfirmedAt",
+  "public"."Monitor"."preconditionsAfterQuery"
 FROM
   "public"."Monitor"
 WHERE
@@ -36574,6 +40658,296 @@ WHERE
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
+```
+
+</details>
+
+<a id="model-ExperimentResultFeedback"></a>
+
+### ExperimentResultFeedback
+
+One person's verdict on one stored output of an experiment. Plain ids, no relations.
+
+| Field          | Type       | Constraints | Default              | Description                                                                      |
+| -------------- | ---------- | ----------- | -------------------- | -------------------------------------------------------------------------------- |
+| `id`           | `String`   | PK NOT NULL |                      |                                                                                  |
+| `projectId`    | `String`   | NOT NULL    |                      |                                                                                  |
+| `experimentId` | `String`   | NOT NULL    |                      |                                                                                  |
+| `resultKey`    | `String`   | NOT NULL    |                      | "v1:" + sha256 of the output judged; see experiment-result-feedback-key.rules.ts |
+| `runId`        | `String`   | NOT NULL    |                      | The run it was last given in; information only, not part of the identity.        |
+| `rowIndex`     | `Int`      | NOT NULL    |                      | The run's row, not the board's.                                                  |
+| `targetId`     | `String`   | NOT NULL    |                      |                                                                                  |
+| `traceId`      | `String`   | NULL        |                      |                                                                                  |
+| `userId`       | `String`   | NULL        |                      | Null once the author is erased.                                                  |
+| `verdict`      | `String`   | NOT NULL    |                      | "up" or "down", checked by Zod at the boundary.                                  |
+| `comment`      | `String`   | NULL        |                      |                                                                                  |
+| `category`     | `String`   | NULL        |                      | A short free-text label the author put on the output; checked for length by Zod. |
+| `createdAt`    | `DateTime` | NOT NULL    | `now()`              |                                                                                  |
+| `updatedAt`    | `DateTime` | NOT NULL    | `now()` `@updatedAt` |                                                                                  |
+
+#### Indexes
+
+- `@@index([projectId, traceId])`
+- `@@index([userId])`
+- `@@unique([projectId, experimentId, resultKey, userId], map: "ExperimentResultFeedback_result_author_key")`
+
+#### Definition
+
+```sql
+CREATE TABLE "ExperimentResultFeedback" (
+    "id" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "experimentId" TEXT NOT NULL,
+    "resultKey" TEXT NOT NULL,
+    "runId" TEXT NOT NULL,
+    "rowIndex" INTEGER NOT NULL,
+    "targetId" TEXT NOT NULL,
+    "traceId" TEXT,
+    "userId" TEXT,
+    "verdict" TEXT NOT NULL,
+    "comment" TEXT,
+    "category" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "ExperimentResultFeedback_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "ExperimentResultFeedback_projectId_traceId_idx" ON "ExperimentResultFeedback"("projectId", "traceId");
+
+CREATE INDEX "ExperimentResultFeedback_userId_idx" ON "ExperimentResultFeedback"("userId");
+
+CREATE UNIQUE INDEX "ExperimentResultFeedback_result_author_key" ON "ExperimentResultFeedback"("projectId", "experimentId", "resultKey", "userId");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.experimentResultFeedback.findMany();
+```
+
+```sql
+SELECT
+  "public"."ExperimentResultFeedback"."id",
+  "public"."ExperimentResultFeedback"."projectId",
+  "public"."ExperimentResultFeedback"."experimentId",
+  "public"."ExperimentResultFeedback"."resultKey",
+  "public"."ExperimentResultFeedback"."runId",
+  "public"."ExperimentResultFeedback"."rowIndex",
+  "public"."ExperimentResultFeedback"."targetId",
+  "public"."ExperimentResultFeedback"."traceId",
+  "public"."ExperimentResultFeedback"."userId",
+  "public"."ExperimentResultFeedback"."verdict",
+  "public"."ExperimentResultFeedback"."comment",
+  "public"."ExperimentResultFeedback"."category",
+  "public"."ExperimentResultFeedback"."createdAt",
+  "public"."ExperimentResultFeedback"."updatedAt"
+FROM
+  "public"."ExperimentResultFeedback"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.experimentResultFeedback.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."ExperimentResultFeedback"."id"
+    FROM
+      "public"."ExperimentResultFeedback"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.experimentResultFeedback.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."ExperimentResultFeedback"."id",
+  "public"."ExperimentResultFeedback"."projectId",
+  "public"."ExperimentResultFeedback"."experimentId",
+  "public"."ExperimentResultFeedback"."resultKey",
+  "public"."ExperimentResultFeedback"."runId",
+  "public"."ExperimentResultFeedback"."rowIndex",
+  "public"."ExperimentResultFeedback"."targetId",
+  "public"."ExperimentResultFeedback"."traceId",
+  "public"."ExperimentResultFeedback"."userId",
+  "public"."ExperimentResultFeedback"."verdict",
+  "public"."ExperimentResultFeedback"."comment",
+  "public"."ExperimentResultFeedback"."category",
+  "public"."ExperimentResultFeedback"."createdAt",
+  "public"."ExperimentResultFeedback"."updatedAt"
+FROM
+  "public"."ExperimentResultFeedback"
+WHERE
+  (
+    "public"."ExperimentResultFeedback"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.experimentResultFeedback.create({
+  data: {
+    id: "example",
+    projectId: "example",
+    experimentId: "example",
+    resultKey: "example",
+    runId: "example",
+    rowIndex: 1,
+    targetId: "example",
+    verdict: "example",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."ExperimentResultFeedback" (
+    "id",
+    "projectId",
+    "experimentId",
+    "resultKey",
+    "runId",
+    "rowIndex",
+    "targetId",
+    "verdict",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+RETURNING
+  "public"."ExperimentResultFeedback"."id",
+  "public"."ExperimentResultFeedback"."projectId",
+  "public"."ExperimentResultFeedback"."experimentId",
+  "public"."ExperimentResultFeedback"."resultKey",
+  "public"."ExperimentResultFeedback"."runId",
+  "public"."ExperimentResultFeedback"."rowIndex",
+  "public"."ExperimentResultFeedback"."targetId",
+  "public"."ExperimentResultFeedback"."traceId",
+  "public"."ExperimentResultFeedback"."userId",
+  "public"."ExperimentResultFeedback"."verdict",
+  "public"."ExperimentResultFeedback"."comment",
+  "public"."ExperimentResultFeedback"."category",
+  "public"."ExperimentResultFeedback"."createdAt",
+  "public"."ExperimentResultFeedback"."updatedAt"
+-- params: ["example","example","example","example","example","1","example","example","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.experimentResultFeedback.update({
+  where: { id: "example" },
+  data: { projectId: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."ExperimentResultFeedback"."id"
+FROM
+  "public"."ExperimentResultFeedback"
+WHERE
+  (
+    "public"."ExperimentResultFeedback"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."ExperimentResultFeedback"
+SET
+  "projectId" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."ExperimentResultFeedback"."id" IN ($3)
+    AND (
+      "public"."ExperimentResultFeedback"."id" = $4
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."ExperimentResultFeedback"."id",
+  "public"."ExperimentResultFeedback"."projectId",
+  "public"."ExperimentResultFeedback"."experimentId",
+  "public"."ExperimentResultFeedback"."resultKey",
+  "public"."ExperimentResultFeedback"."runId",
+  "public"."ExperimentResultFeedback"."rowIndex",
+  "public"."ExperimentResultFeedback"."targetId",
+  "public"."ExperimentResultFeedback"."traceId",
+  "public"."ExperimentResultFeedback"."userId",
+  "public"."ExperimentResultFeedback"."verdict",
+  "public"."ExperimentResultFeedback"."comment",
+  "public"."ExperimentResultFeedback"."category",
+  "public"."ExperimentResultFeedback"."createdAt",
+  "public"."ExperimentResultFeedback"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<id of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.experimentResultFeedback.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."ExperimentResultFeedback"
+WHERE
+  (
+    "public"."ExperimentResultFeedback"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."ExperimentResultFeedback"."id",
+  "public"."ExperimentResultFeedback"."projectId",
+  "public"."ExperimentResultFeedback"."experimentId",
+  "public"."ExperimentResultFeedback"."resultKey",
+  "public"."ExperimentResultFeedback"."runId",
+  "public"."ExperimentResultFeedback"."rowIndex",
+  "public"."ExperimentResultFeedback"."targetId",
+  "public"."ExperimentResultFeedback"."traceId",
+  "public"."ExperimentResultFeedback"."userId",
+  "public"."ExperimentResultFeedback"."verdict",
+  "public"."ExperimentResultFeedback"."comment",
+  "public"."ExperimentResultFeedback"."category",
+  "public"."ExperimentResultFeedback"."createdAt",
+  "public"."ExperimentResultFeedback"."updatedAt"
+-- params: ["example"]
 ```
 
 </details>
@@ -36893,6 +41267,7 @@ RETURNING
 | `anchorKind`     | `String`   | NULL                                    |                      |             |
 | `anchorId`       | `String`   | NULL                                    |                      |             |
 | `anchorPath`     | `String`   | NULL                                    |                      |             |
+| `correction`     | `Json`     | NULL                                    |                      |             |
 
 #### Indexes
 
@@ -36925,6 +41300,7 @@ CREATE TABLE "Annotation" (
     "anchorKind" TEXT,
     "anchorId" TEXT,
     "anchorPath" TEXT,
+    "correction" JSONB,
 
     CONSTRAINT "Annotation_pkey" PRIMARY KEY ("id")
 );
@@ -36964,7 +41340,8 @@ SELECT
   "public"."Annotation"."expectedOutput",
   "public"."Annotation"."anchorKind",
   "public"."Annotation"."anchorId",
-  "public"."Annotation"."anchorPath"
+  "public"."Annotation"."anchorPath",
+  "public"."Annotation"."correction"
 FROM
   "public"."Annotation"
 WHERE
@@ -37018,7 +41395,8 @@ SELECT
   "public"."Annotation"."expectedOutput",
   "public"."Annotation"."anchorKind",
   "public"."Annotation"."anchorId",
-  "public"."Annotation"."anchorPath"
+  "public"."Annotation"."anchorPath",
+  "public"."Annotation"."correction"
 FROM
   "public"."Annotation"
 WHERE
@@ -37122,7 +41500,8 @@ SELECT
   "public"."Annotation"."expectedOutput",
   "public"."Annotation"."anchorKind",
   "public"."Annotation"."anchorId",
-  "public"."Annotation"."anchorPath"
+  "public"."Annotation"."anchorPath",
+  "public"."Annotation"."correction"
 FROM
   "public"."Annotation"
 WHERE
@@ -37168,7 +41547,8 @@ RETURNING
   "public"."Annotation"."expectedOutput",
   "public"."Annotation"."anchorKind",
   "public"."Annotation"."anchorId",
-  "public"."Annotation"."anchorPath"
+  "public"."Annotation"."anchorPath",
+  "public"."Annotation"."correction"
 -- params: ["<nanoid()>","example","example","<now()>","<now()>"]
 ```
 
@@ -37220,7 +41600,8 @@ RETURNING
   "public"."Annotation"."expectedOutput",
   "public"."Annotation"."anchorKind",
   "public"."Annotation"."anchorId",
-  "public"."Annotation"."anchorPath"
+  "public"."Annotation"."anchorPath",
+  "public"."Annotation"."correction"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<id of the rows above>","example"]
 ```
 
@@ -37251,7 +41632,8 @@ RETURNING
   "public"."Annotation"."expectedOutput",
   "public"."Annotation"."anchorKind",
   "public"."Annotation"."anchorId",
-  "public"."Annotation"."anchorPath"
+  "public"."Annotation"."anchorPath",
+  "public"."Annotation"."correction"
 -- params: ["example"]
 ```
 
@@ -38718,6 +43100,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -38736,6 +43119,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -39119,6 +43504,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -39137,6 +43523,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -39550,6 +43938,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -39568,6 +43957,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -39765,6 +44156,8 @@ The source of truth remains the ClickHouse event log.
 | `Title` (`title`)                               | `String`                                                         | NULL        |                 |                                                                                                                                                                                                       |
 | `TitleSource` (`titleSource`)                   | [`LangyProjectionTitleSource`](#enum-LangyProjectionTitleSource) | NOT NULL    |                 | derived \| auto \| user — governs auto-title precedence (user is sticky).                                                                                                                             |
 | `Origin` (`origin`)                             | `String`                                                         | NOT NULL    | `"interactive"` | Who started the conversation: `interactive` for the person in the panel, `run` for a module acting for them with nobody at the keyboard. A row folded before the column existed reads as interactive. |
+| `ScopeType` (`scopeType`)                       | `String`                                                         | NULL        |                 | The kind of project the conversation belongs to (ADR-232): llm_ops_project, gateway_project, governance_project or personal_project. Null when none was recorded, so the project decides it.          |
+| `Visibility` (`visibility`)                     | `String`                                                         | NULL        |                 | team or private (ADR-232). Null on a row folded before the column, which reads as private.                                                                                                            |
 | `Status` (`status`)                             | `String`                                                         | NOT NULL    |                 |                                                                                                                                                                                                       |
 | `IsShared` (`isShared`)                         | `Boolean`                                                        | NOT NULL    | `false`         |                                                                                                                                                                                                       |
 | `SharedAt` (`sharedAt`)                         | `Float`                                                          | NULL        |                 |                                                                                                                                                                                                       |
@@ -39803,6 +44196,8 @@ CREATE TABLE "LangyConversationProjection" (
     "title" TEXT,
     "titleSource" "LangyProjectionTitleSource" NOT NULL,
     "origin" TEXT NOT NULL DEFAULT 'interactive',
+    "scopeType" TEXT,
+    "visibility" TEXT,
     "status" TEXT NOT NULL,
     "isShared" BOOLEAN NOT NULL DEFAULT false,
     "sharedAt" DOUBLE PRECISION,
@@ -39852,6 +44247,8 @@ SELECT
   "public"."LangyConversationProjection"."title",
   "public"."LangyConversationProjection"."titleSource"::text,
   "public"."LangyConversationProjection"."origin",
+  "public"."LangyConversationProjection"."scopeType",
+  "public"."LangyConversationProjection"."visibility",
   "public"."LangyConversationProjection"."status",
   "public"."LangyConversationProjection"."isShared",
   "public"."LangyConversationProjection"."sharedAt",
@@ -39919,6 +44316,8 @@ SELECT
   "public"."LangyConversationProjection"."title",
   "public"."LangyConversationProjection"."titleSource"::text,
   "public"."LangyConversationProjection"."origin",
+  "public"."LangyConversationProjection"."scopeType",
+  "public"."LangyConversationProjection"."visibility",
   "public"."LangyConversationProjection"."status",
   "public"."LangyConversationProjection"."isShared",
   "public"."LangyConversationProjection"."sharedAt",
@@ -40020,6 +44419,8 @@ RETURNING
   "public"."LangyConversationProjection"."title",
   "public"."LangyConversationProjection"."titleSource"::text,
   "public"."LangyConversationProjection"."origin",
+  "public"."LangyConversationProjection"."scopeType",
+  "public"."LangyConversationProjection"."visibility",
   "public"."LangyConversationProjection"."status",
   "public"."LangyConversationProjection"."isShared",
   "public"."LangyConversationProjection"."sharedAt",
@@ -40087,6 +44488,8 @@ RETURNING
   "public"."LangyConversationProjection"."title",
   "public"."LangyConversationProjection"."titleSource"::text,
   "public"."LangyConversationProjection"."origin",
+  "public"."LangyConversationProjection"."scopeType",
+  "public"."LangyConversationProjection"."visibility",
   "public"."LangyConversationProjection"."status",
   "public"."LangyConversationProjection"."isShared",
   "public"."LangyConversationProjection"."sharedAt",
@@ -40131,6 +44534,8 @@ RETURNING
   "public"."LangyConversationProjection"."title",
   "public"."LangyConversationProjection"."titleSource"::text,
   "public"."LangyConversationProjection"."origin",
+  "public"."LangyConversationProjection"."scopeType",
+  "public"."LangyConversationProjection"."visibility",
   "public"."LangyConversationProjection"."status",
   "public"."LangyConversationProjection"."isShared",
   "public"."LangyConversationProjection"."sharedAt",
@@ -41272,19 +45677,20 @@ RETURNING
 
 Rebuildable operational message fact. One source event produces one row.
 
-| Field                               | Type     | Constraints | Default    | Description |
-| ----------------------------------- | -------- | ----------- | ---------- | ----------- |
-| `id`                                | `String` | PK NOT NULL | `nanoid()` |             |
-| `projectId`                         | `String` | NOT NULL    |            |             |
-| `ConversationId` (`conversationId`) | `String` | NOT NULL    |            |             |
-| `MessageId` (`messageId`)           | `String` | NOT NULL    |            |             |
-| `Role` (`role`)                     | `String` | NOT NULL    |            |             |
-| `Parts` (`parts`)                   | `Json`   | NOT NULL    |            |             |
-| `SourceEventId` (`sourceEventId`)   | `String` | NOT NULL    |            |             |
-| `OccurredAt` (`occurredAt`)         | `Float`  | NOT NULL    |            |             |
-| `AcceptedAt` (`acceptedAt`)         | `Float`  | NOT NULL    |            |             |
-| `CreatedAt` (`createdAt`)           | `Float`  | NOT NULL    |            |             |
-| `UpdatedAt` (`updatedAt`)           | `Float`  | NOT NULL    |            |             |
+| Field                               | Type     | Constraints | Default    | Description                                                                            |
+| ----------------------------------- | -------- | ----------- | ---------- | -------------------------------------------------------------------------------------- |
+| `id`                                | `String` | PK NOT NULL | `nanoid()` |                                                                                        |
+| `projectId`                         | `String` | NOT NULL    |            |                                                                                        |
+| `ConversationId` (`conversationId`) | `String` | NOT NULL    |            |                                                                                        |
+| `MessageId` (`messageId`)           | `String` | NOT NULL    |            |                                                                                        |
+| `Role` (`role`)                     | `String` | NOT NULL    |            |                                                                                        |
+| `Parts` (`parts`)                   | `Json`   | NOT NULL    |            |                                                                                        |
+| `UserId` (`userId`)                 | `String` | NULL        |            | Who sent the message; null for an answer, an import, or a row from before it was kept. |
+| `SourceEventId` (`sourceEventId`)   | `String` | NOT NULL    |            |                                                                                        |
+| `OccurredAt` (`occurredAt`)         | `Float`  | NOT NULL    |            |                                                                                        |
+| `AcceptedAt` (`acceptedAt`)         | `Float`  | NOT NULL    |            |                                                                                        |
+| `CreatedAt` (`createdAt`)           | `Float`  | NOT NULL    |            |                                                                                        |
+| `UpdatedAt` (`updatedAt`)           | `Float`  | NOT NULL    |            |                                                                                        |
 
 #### Indexes
 
@@ -41302,6 +45708,7 @@ CREATE TABLE "LangyMessageProjection" (
     "messageId" TEXT NOT NULL,
     "role" TEXT NOT NULL,
     "parts" JSONB NOT NULL,
+    "userId" TEXT,
     "sourceEventId" TEXT NOT NULL,
     "occurredAt" DOUBLE PRECISION NOT NULL,
     "acceptedAt" DOUBLE PRECISION NOT NULL,
@@ -41335,6 +45742,7 @@ SELECT
   "public"."LangyMessageProjection"."messageId",
   "public"."LangyMessageProjection"."role",
   "public"."LangyMessageProjection"."parts",
+  "public"."LangyMessageProjection"."userId",
   "public"."LangyMessageProjection"."sourceEventId",
   "public"."LangyMessageProjection"."occurredAt",
   "public"."LangyMessageProjection"."acceptedAt",
@@ -41386,6 +45794,7 @@ SELECT
   "public"."LangyMessageProjection"."messageId",
   "public"."LangyMessageProjection"."role",
   "public"."LangyMessageProjection"."parts",
+  "public"."LangyMessageProjection"."userId",
   "public"."LangyMessageProjection"."sourceEventId",
   "public"."LangyMessageProjection"."occurredAt",
   "public"."LangyMessageProjection"."acceptedAt",
@@ -41448,6 +45857,7 @@ RETURNING
   "public"."LangyMessageProjection"."messageId",
   "public"."LangyMessageProjection"."role",
   "public"."LangyMessageProjection"."parts",
+  "public"."LangyMessageProjection"."userId",
   "public"."LangyMessageProjection"."sourceEventId",
   "public"."LangyMessageProjection"."occurredAt",
   "public"."LangyMessageProjection"."acceptedAt",
@@ -41499,6 +45909,7 @@ RETURNING
   "public"."LangyMessageProjection"."messageId",
   "public"."LangyMessageProjection"."role",
   "public"."LangyMessageProjection"."parts",
+  "public"."LangyMessageProjection"."userId",
   "public"."LangyMessageProjection"."sourceEventId",
   "public"."LangyMessageProjection"."occurredAt",
   "public"."LangyMessageProjection"."acceptedAt",
@@ -41527,6 +45938,7 @@ RETURNING
   "public"."LangyMessageProjection"."messageId",
   "public"."LangyMessageProjection"."role",
   "public"."LangyMessageProjection"."parts",
+  "public"."LangyMessageProjection"."userId",
   "public"."LangyMessageProjection"."sourceEventId",
   "public"."LangyMessageProjection"."occurredAt",
   "public"."LangyMessageProjection"."acceptedAt",
@@ -41928,6 +46340,8 @@ RETURNING
 | `projectId`       | `String`   | NOT NULL → [Project.id](#model-Project)     |                      |             |
 | `resolvedAt`      | `DateTime` | NULL                                        |                      |             |
 | `openIncidentKey` | `String`   | UNIQUE NULL                                 |                      |             |
+| `groupKey`        | `String`   | NULL                                        |                      |             |
+| `sendPendingAt`   | `DateTime` | NULL                                        |                      |             |
 | `createdAt`       | `DateTime` | NOT NULL                                    | `now()`              |             |
 | `updatedAt`       | `DateTime` | NOT NULL                                    | `now()` `@updatedAt` |             |
 
@@ -41957,6 +46371,8 @@ CREATE TABLE "TriggerSent" (
     "projectId" TEXT NOT NULL,
     "resolvedAt" TIMESTAMP(3),
     "openIncidentKey" TEXT,
+    "groupKey" TEXT,
+    "sendPendingAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -41996,6 +46412,8 @@ SELECT
   "public"."TriggerSent"."projectId",
   "public"."TriggerSent"."resolvedAt",
   "public"."TriggerSent"."openIncidentKey",
+  "public"."TriggerSent"."groupKey",
+  "public"."TriggerSent"."sendPendingAt",
   "public"."TriggerSent"."createdAt",
   "public"."TriggerSent"."updatedAt"
 FROM
@@ -42045,6 +46463,8 @@ SELECT
   "public"."TriggerSent"."projectId",
   "public"."TriggerSent"."resolvedAt",
   "public"."TriggerSent"."openIncidentKey",
+  "public"."TriggerSent"."groupKey",
+  "public"."TriggerSent"."sendPendingAt",
   "public"."TriggerSent"."createdAt",
   "public"."TriggerSent"."updatedAt"
 FROM
@@ -42126,12 +46546,18 @@ SELECT
   "public"."Trigger"."actionParams",
   "public"."Trigger"."filters",
   "public"."Trigger"."filterQuery",
+  "public"."Trigger"."query",
+  "public"."Trigger"."matchPlan",
+  "public"."Trigger"."monitorId",
+  "public"."Trigger"."queryMigration",
   "public"."Trigger"."lastRunAt",
   "public"."Trigger"."createdAt",
   "public"."Trigger"."updatedAt",
   "public"."Trigger"."active",
   "public"."Trigger"."pausedReason",
   "public"."Trigger"."pausedAt",
+  "public"."Trigger"."queryRefusedAt",
+  "public"."Trigger"."savedById",
   "public"."Trigger"."message",
   "public"."Trigger"."deleted",
   "public"."Trigger"."alertType"::text,
@@ -42166,6 +46592,8 @@ SELECT
   "public"."TriggerSent"."projectId",
   "public"."TriggerSent"."resolvedAt",
   "public"."TriggerSent"."openIncidentKey",
+  "public"."TriggerSent"."groupKey",
+  "public"."TriggerSent"."sendPendingAt",
   "public"."TriggerSent"."createdAt",
   "public"."TriggerSent"."updatedAt"
 FROM
@@ -42207,6 +46635,8 @@ RETURNING
   "public"."TriggerSent"."projectId",
   "public"."TriggerSent"."resolvedAt",
   "public"."TriggerSent"."openIncidentKey",
+  "public"."TriggerSent"."groupKey",
+  "public"."TriggerSent"."sendPendingAt",
   "public"."TriggerSent"."createdAt",
   "public"."TriggerSent"."updatedAt"
 -- params: ["<nanoid()>","example","example","<now()>","<now()>"]
@@ -42254,6 +46684,8 @@ RETURNING
   "public"."TriggerSent"."projectId",
   "public"."TriggerSent"."resolvedAt",
   "public"."TriggerSent"."openIncidentKey",
+  "public"."TriggerSent"."groupKey",
+  "public"."TriggerSent"."sendPendingAt",
   "public"."TriggerSent"."createdAt",
   "public"."TriggerSent"."updatedAt"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<id of the rows above>","example"]
@@ -42280,6 +46712,8 @@ RETURNING
   "public"."TriggerSent"."projectId",
   "public"."TriggerSent"."resolvedAt",
   "public"."TriggerSent"."openIncidentKey",
+  "public"."TriggerSent"."groupKey",
+  "public"."TriggerSent"."sendPendingAt",
   "public"."TriggerSent"."createdAt",
   "public"."TriggerSent"."updatedAt"
 -- params: ["example"]
@@ -42423,12 +46857,18 @@ SELECT
   "public"."Trigger"."actionParams",
   "public"."Trigger"."filters",
   "public"."Trigger"."filterQuery",
+  "public"."Trigger"."query",
+  "public"."Trigger"."matchPlan",
+  "public"."Trigger"."monitorId",
+  "public"."Trigger"."queryMigration",
   "public"."Trigger"."lastRunAt",
   "public"."Trigger"."createdAt",
   "public"."Trigger"."updatedAt",
   "public"."Trigger"."active",
   "public"."Trigger"."pausedReason",
   "public"."Trigger"."pausedAt",
+  "public"."Trigger"."queryRefusedAt",
+  "public"."Trigger"."savedById",
   "public"."Trigger"."message",
   "public"."Trigger"."deleted",
   "public"."Trigger"."alertType"::text,
@@ -48069,6 +52509,478 @@ RETURNING
 
 </details>
 
+<a id="model-PrivateModelEndpoint"></a>
+
+### PrivateModelEndpoint
+
+A private endpoint staff registered for one organization (ADR-203): the exact addresses of a
+PrivateLink endpoint's interfaces and the one port it serves. Owned by model-provider.
+
+| Field            | Type       | Constraints | Default              | Description |
+| ---------------- | ---------- | ----------- | -------------------- | ----------- |
+| `id`             | `String`   | PK NOT NULL |                      |             |
+| `organizationId` | `String`   | NOT NULL    |                      |             |
+| `name`           | `String`   | NOT NULL    |                      |             |
+| `region`         | `String`   | NOT NULL    |                      |             |
+| `addresses`      | `String[]` | NOT NULL    |                      |             |
+| `port`           | `Int`      | NOT NULL    |                      |             |
+| `createdById`    | `String`   | NULL        |                      |             |
+| `createdAt`      | `DateTime` | NOT NULL    | `now()`              |             |
+| `updatedAt`      | `DateTime` | NOT NULL    | `now()` `@updatedAt` |             |
+
+#### Indexes
+
+- `@@index([organizationId])`
+
+#### Definition
+
+```sql
+CREATE TABLE "PrivateModelEndpoint" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "region" TEXT NOT NULL,
+    "addresses" TEXT[],
+    "port" INTEGER NOT NULL,
+    "createdById" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "PrivateModelEndpoint_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "PrivateModelEndpoint_organizationId_idx" ON "PrivateModelEndpoint"("organizationId");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.privateModelEndpoint.findMany();
+```
+
+```sql
+SELECT
+  "public"."PrivateModelEndpoint"."id",
+  "public"."PrivateModelEndpoint"."organizationId",
+  "public"."PrivateModelEndpoint"."name",
+  "public"."PrivateModelEndpoint"."region",
+  "public"."PrivateModelEndpoint"."addresses",
+  "public"."PrivateModelEndpoint"."port",
+  "public"."PrivateModelEndpoint"."createdById",
+  "public"."PrivateModelEndpoint"."createdAt",
+  "public"."PrivateModelEndpoint"."updatedAt"
+FROM
+  "public"."PrivateModelEndpoint"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.privateModelEndpoint.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."PrivateModelEndpoint"."id"
+    FROM
+      "public"."PrivateModelEndpoint"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.privateModelEndpoint.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."PrivateModelEndpoint"."id",
+  "public"."PrivateModelEndpoint"."organizationId",
+  "public"."PrivateModelEndpoint"."name",
+  "public"."PrivateModelEndpoint"."region",
+  "public"."PrivateModelEndpoint"."addresses",
+  "public"."PrivateModelEndpoint"."port",
+  "public"."PrivateModelEndpoint"."createdById",
+  "public"."PrivateModelEndpoint"."createdAt",
+  "public"."PrivateModelEndpoint"."updatedAt"
+FROM
+  "public"."PrivateModelEndpoint"
+WHERE
+  (
+    "public"."PrivateModelEndpoint"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.privateModelEndpoint.create({
+  data: {
+    id: "example",
+    organizationId: "example",
+    name: "example",
+    region: "example",
+    addresses: ["example"],
+    port: 1,
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."PrivateModelEndpoint" (
+    "id",
+    "organizationId",
+    "name",
+    "region",
+    "addresses",
+    "port",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING
+  "public"."PrivateModelEndpoint"."id",
+  "public"."PrivateModelEndpoint"."organizationId",
+  "public"."PrivateModelEndpoint"."name",
+  "public"."PrivateModelEndpoint"."region",
+  "public"."PrivateModelEndpoint"."addresses",
+  "public"."PrivateModelEndpoint"."port",
+  "public"."PrivateModelEndpoint"."createdById",
+  "public"."PrivateModelEndpoint"."createdAt",
+  "public"."PrivateModelEndpoint"."updatedAt"
+-- params: ["example","example","example","example",["example"],"1","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.privateModelEndpoint.update({
+  where: { id: "example" },
+  data: { organizationId: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."PrivateModelEndpoint"."id"
+FROM
+  "public"."PrivateModelEndpoint"
+WHERE
+  (
+    "public"."PrivateModelEndpoint"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."PrivateModelEndpoint"
+SET
+  "organizationId" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."PrivateModelEndpoint"."id" IN ($3)
+    AND (
+      "public"."PrivateModelEndpoint"."id" = $4
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."PrivateModelEndpoint"."id",
+  "public"."PrivateModelEndpoint"."organizationId",
+  "public"."PrivateModelEndpoint"."name",
+  "public"."PrivateModelEndpoint"."region",
+  "public"."PrivateModelEndpoint"."addresses",
+  "public"."PrivateModelEndpoint"."port",
+  "public"."PrivateModelEndpoint"."createdById",
+  "public"."PrivateModelEndpoint"."createdAt",
+  "public"."PrivateModelEndpoint"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<id of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.privateModelEndpoint.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."PrivateModelEndpoint"
+WHERE
+  (
+    "public"."PrivateModelEndpoint"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."PrivateModelEndpoint"."id",
+  "public"."PrivateModelEndpoint"."organizationId",
+  "public"."PrivateModelEndpoint"."name",
+  "public"."PrivateModelEndpoint"."region",
+  "public"."PrivateModelEndpoint"."addresses",
+  "public"."PrivateModelEndpoint"."port",
+  "public"."PrivateModelEndpoint"."createdById",
+  "public"."PrivateModelEndpoint"."createdAt",
+  "public"."PrivateModelEndpoint"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-PrivateModelEndpointBinding"></a>
+
+### PrivateModelEndpointBinding
+
+A hostname an organization bound to one of its own private endpoints (ADR-203). The endpoint
+is a plain column: the owning service removes the bindings with the endpoint.
+
+| Field            | Type       | Constraints | Default              | Description |
+| ---------------- | ---------- | ----------- | -------------------- | ----------- |
+| `id`             | `String`   | PK NOT NULL |                      |             |
+| `organizationId` | `String`   | NOT NULL    |                      |             |
+| `endpointId`     | `String`   | NOT NULL    |                      |             |
+| `hostname`       | `String`   | NOT NULL    |                      |             |
+| `createdById`    | `String`   | NULL        |                      |             |
+| `createdAt`      | `DateTime` | NOT NULL    | `now()`              |             |
+| `updatedAt`      | `DateTime` | NOT NULL    | `now()` `@updatedAt` |             |
+
+#### Indexes
+
+- `@@index([endpointId])`
+- `@@unique([organizationId, hostname])`
+
+#### Definition
+
+```sql
+CREATE TABLE "PrivateModelEndpointBinding" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "endpointId" TEXT NOT NULL,
+    "hostname" TEXT NOT NULL,
+    "createdById" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "PrivateModelEndpointBinding_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "PrivateModelEndpointBinding_endpointId_idx" ON "PrivateModelEndpointBinding"("endpointId");
+
+CREATE UNIQUE INDEX "PrivateModelEndpointBinding_organizationId_hostname_key" ON "PrivateModelEndpointBinding"("organizationId", "hostname");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.privateModelEndpointBinding.findMany();
+```
+
+```sql
+SELECT
+  "public"."PrivateModelEndpointBinding"."id",
+  "public"."PrivateModelEndpointBinding"."organizationId",
+  "public"."PrivateModelEndpointBinding"."endpointId",
+  "public"."PrivateModelEndpointBinding"."hostname",
+  "public"."PrivateModelEndpointBinding"."createdById",
+  "public"."PrivateModelEndpointBinding"."createdAt",
+  "public"."PrivateModelEndpointBinding"."updatedAt"
+FROM
+  "public"."PrivateModelEndpointBinding"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.privateModelEndpointBinding.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."PrivateModelEndpointBinding"."id"
+    FROM
+      "public"."PrivateModelEndpointBinding"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.privateModelEndpointBinding.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."PrivateModelEndpointBinding"."id",
+  "public"."PrivateModelEndpointBinding"."organizationId",
+  "public"."PrivateModelEndpointBinding"."endpointId",
+  "public"."PrivateModelEndpointBinding"."hostname",
+  "public"."PrivateModelEndpointBinding"."createdById",
+  "public"."PrivateModelEndpointBinding"."createdAt",
+  "public"."PrivateModelEndpointBinding"."updatedAt"
+FROM
+  "public"."PrivateModelEndpointBinding"
+WHERE
+  (
+    "public"."PrivateModelEndpointBinding"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.privateModelEndpointBinding.create({
+  data: { id: "example", organizationId: "example", endpointId: "example", hostname: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."PrivateModelEndpointBinding" (
+    "id",
+    "organizationId",
+    "endpointId",
+    "hostname",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6)
+RETURNING
+  "public"."PrivateModelEndpointBinding"."id",
+  "public"."PrivateModelEndpointBinding"."organizationId",
+  "public"."PrivateModelEndpointBinding"."endpointId",
+  "public"."PrivateModelEndpointBinding"."hostname",
+  "public"."PrivateModelEndpointBinding"."createdById",
+  "public"."PrivateModelEndpointBinding"."createdAt",
+  "public"."PrivateModelEndpointBinding"."updatedAt"
+-- params: ["example","example","example","example","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.privateModelEndpointBinding.update({
+  where: { id: "example" },
+  data: { organizationId: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."PrivateModelEndpointBinding"."id"
+FROM
+  "public"."PrivateModelEndpointBinding"
+WHERE
+  (
+    "public"."PrivateModelEndpointBinding"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."PrivateModelEndpointBinding"
+SET
+  "organizationId" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."PrivateModelEndpointBinding"."id" IN ($3)
+    AND (
+      "public"."PrivateModelEndpointBinding"."id" = $4
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."PrivateModelEndpointBinding"."id",
+  "public"."PrivateModelEndpointBinding"."organizationId",
+  "public"."PrivateModelEndpointBinding"."endpointId",
+  "public"."PrivateModelEndpointBinding"."hostname",
+  "public"."PrivateModelEndpointBinding"."createdById",
+  "public"."PrivateModelEndpointBinding"."createdAt",
+  "public"."PrivateModelEndpointBinding"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<id of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.privateModelEndpointBinding.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."PrivateModelEndpointBinding"
+WHERE
+  (
+    "public"."PrivateModelEndpointBinding"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."PrivateModelEndpointBinding"."id",
+  "public"."PrivateModelEndpointBinding"."organizationId",
+  "public"."PrivateModelEndpointBinding"."endpointId",
+  "public"."PrivateModelEndpointBinding"."hostname",
+  "public"."PrivateModelEndpointBinding"."createdById",
+  "public"."PrivateModelEndpointBinding"."createdAt",
+  "public"."PrivateModelEndpointBinding"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
 <a id="model-Workflow"></a>
 
 ### Workflow
@@ -48487,8 +53399,12 @@ SELECT
   "public"."Evaluator"."slug",
   "public"."Evaluator"."type",
   "public"."Evaluator"."config",
+  "public"."Evaluator"."engine",
   "public"."Evaluator"."workflowId",
+  "public"."Evaluator"."workflowVersionId",
   "public"."Evaluator"."copiedFromEvaluatorId",
+  "public"."Evaluator"."templateId",
+  "public"."Evaluator"."templateVersion",
   "public"."Evaluator"."archivedAt",
   "public"."Evaluator"."createdAt",
   "public"."Evaluator"."updatedAt",
@@ -51145,6 +56061,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -51163,6 +56080,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -51861,6 +56780,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -51879,6 +56799,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -52272,6 +57194,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -52290,6 +57213,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -53481,21 +58406,25 @@ RETURNING
 
 ![Evaluator and the models it relates to](tables/Evaluator.svg)
 
-| Field                   | Type       | Constraints                             | Default              | Description |
-| ----------------------- | ---------- | --------------------------------------- | -------------------- | ----------- |
-| `id`                    | `String`   | PK NOT NULL                             | `nanoid()`           |             |
-| `projectId`             | `String`   | NOT NULL → [Project.id](#model-Project) |                      |             |
-| `name`                  | `String`   | NOT NULL                                |                      |             |
-| `slug`                  | `String`   | NULL                                    |                      |             |
-| `type`                  | `String`   | NOT NULL                                |                      |             |
-| `config`                | `Json`     | NOT NULL                                |                      |             |
-| `workflowId`            | `String`   | NULL → [Workflow.id](#model-Workflow)   |                      |             |
-| `copiedFromEvaluatorId` | `String`   | NULL → [Evaluator.id](#model-Evaluator) |                      |             |
-| `archivedAt`            | `DateTime` | NULL                                    |                      |             |
-| `createdAt`             | `DateTime` | NOT NULL                                | `now()`              |             |
-| `updatedAt`             | `DateTime` | NOT NULL                                | `now()` `@updatedAt` |             |
-| `createdById`           | `String`   | NULL                                    |                      |             |
-| `updatedById`           | `String`   | NULL                                    |                      |             |
+| Field                   | Type       | Constraints                             | Default              | Description                                                                                   |
+| ----------------------- | ---------- | --------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------- |
+| `id`                    | `String`   | PK NOT NULL                             | `nanoid()`           |                                                                                               |
+| `projectId`             | `String`   | NOT NULL → [Project.id](#model-Project) |                      |                                                                                               |
+| `name`                  | `String`   | NOT NULL                                |                      |                                                                                               |
+| `slug`                  | `String`   | NULL                                    |                      |                                                                                               |
+| `type`                  | `String`   | NOT NULL                                |                      |                                                                                               |
+| `config`                | `Json`     | NOT NULL                                |                      |                                                                                               |
+| `engine`                | `Json`     | NULL                                    |                      | How the evaluator judges (evaluatorEngineSchema, ADR-234); null until a write records it.     |
+| `workflowId`            | `String`   | NULL → [Workflow.id](#model-Workflow)   |                      |                                                                                               |
+| `workflowVersionId`     | `String`   | NULL                                    |                      | The workflow version a workflow evaluator runs; null runs the published one.                  |
+| `copiedFromEvaluatorId` | `String`   | NULL → [Evaluator.id](#model-Evaluator) |                      |                                                                                               |
+| `templateId`            | `String`   | NULL                                    |                      | The shipped template this evaluator was made from and its version (ADR-265); never re-synced. |
+| `templateVersion`       | `Int`      | NULL                                    |                      |                                                                                               |
+| `archivedAt`            | `DateTime` | NULL                                    |                      |                                                                                               |
+| `createdAt`             | `DateTime` | NOT NULL                                | `now()`              |                                                                                               |
+| `updatedAt`             | `DateTime` | NOT NULL                                | `now()` `@updatedAt` |                                                                                               |
+| `createdById`           | `String`   | NULL                                    |                      |                                                                                               |
+| `updatedById`           | `String`   | NULL                                    |                      |                                                                                               |
 
 #### Indexes
 
@@ -53526,8 +58455,12 @@ CREATE TABLE "Evaluator" (
     "slug" TEXT,
     "type" TEXT NOT NULL,
     "config" JSONB NOT NULL,
+    "engine" JSONB,
     "workflowId" TEXT,
+    "workflowVersionId" TEXT,
     "copiedFromEvaluatorId" TEXT,
+    "templateId" TEXT,
+    "templateVersion" INTEGER,
     "archivedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -53563,8 +58496,12 @@ SELECT
   "public"."Evaluator"."slug",
   "public"."Evaluator"."type",
   "public"."Evaluator"."config",
+  "public"."Evaluator"."engine",
   "public"."Evaluator"."workflowId",
+  "public"."Evaluator"."workflowVersionId",
   "public"."Evaluator"."copiedFromEvaluatorId",
+  "public"."Evaluator"."templateId",
+  "public"."Evaluator"."templateVersion",
   "public"."Evaluator"."archivedAt",
   "public"."Evaluator"."createdAt",
   "public"."Evaluator"."updatedAt",
@@ -53625,8 +58562,12 @@ SELECT
   "public"."Evaluator"."slug",
   "public"."Evaluator"."type",
   "public"."Evaluator"."config",
+  "public"."Evaluator"."engine",
   "public"."Evaluator"."workflowId",
+  "public"."Evaluator"."workflowVersionId",
   "public"."Evaluator"."copiedFromEvaluatorId",
+  "public"."Evaluator"."templateId",
+  "public"."Evaluator"."templateVersion",
   "public"."Evaluator"."archivedAt",
   "public"."Evaluator"."createdAt",
   "public"."Evaluator"."updatedAt",
@@ -53711,8 +58652,12 @@ SELECT
   "public"."Evaluator"."slug",
   "public"."Evaluator"."type",
   "public"."Evaluator"."config",
+  "public"."Evaluator"."engine",
   "public"."Evaluator"."workflowId",
+  "public"."Evaluator"."workflowVersionId",
   "public"."Evaluator"."copiedFromEvaluatorId",
+  "public"."Evaluator"."templateId",
+  "public"."Evaluator"."templateVersion",
   "public"."Evaluator"."archivedAt",
   "public"."Evaluator"."createdAt",
   "public"."Evaluator"."updatedAt",
@@ -53733,8 +58678,12 @@ SELECT
   "public"."Evaluator"."slug",
   "public"."Evaluator"."type",
   "public"."Evaluator"."config",
+  "public"."Evaluator"."engine",
   "public"."Evaluator"."workflowId",
+  "public"."Evaluator"."workflowVersionId",
   "public"."Evaluator"."copiedFromEvaluatorId",
+  "public"."Evaluator"."templateId",
+  "public"."Evaluator"."templateVersion",
   "public"."Evaluator"."archivedAt",
   "public"."Evaluator"."createdAt",
   "public"."Evaluator"."updatedAt",
@@ -53768,9 +58717,22 @@ SELECT
   "public"."Monitor"."updatedAt",
   "public"."Monitor"."autoPausedAt",
   "public"."Monitor"."autoPausedReason",
+  "public"."Monitor"."autoPausedCause",
   "public"."Monitor"."evaluatorLabel",
   "public"."Monitor"."createdById",
-  "public"."Monitor"."updatedById"
+  "public"."Monitor"."updatedById",
+  "public"."Monitor"."query",
+  "public"."Monitor"."endRule",
+  "public"."Monitor"."schedule",
+  "public"."Monitor"."dailyCapUsd",
+  "public"."Monitor"."cappedUntil",
+  "public"."Monitor"."matchPlan",
+  "public"."Monitor"."systemCreated",
+  "public"."Monitor"."batchStartsAt",
+  "public"."Monitor"."evaluatorSince",
+  "public"."Monitor"."piiEnabledAt",
+  "public"."Monitor"."piiPriceConfirmedAt",
+  "public"."Monitor"."preconditionsAfterQuery"
 FROM
   "public"."Monitor"
 WHERE
@@ -53785,6 +58747,9 @@ SELECT
   "public"."GatewayGuardrail"."name",
   "public"."GatewayGuardrail"."description",
   "public"."GatewayGuardrail"."evaluatorId",
+  "public"."GatewayGuardrail"."evaluatorLabel",
+  "public"."GatewayGuardrail"."variables",
+  "public"."GatewayGuardrail"."usesMonitor",
   "public"."GatewayGuardrail"."direction"::text,
   "public"."GatewayGuardrail"."failureMode"::text,
   "public"."GatewayGuardrail"."archivedAt",
@@ -53815,8 +58780,12 @@ SELECT
   "public"."Evaluator"."slug",
   "public"."Evaluator"."type",
   "public"."Evaluator"."config",
+  "public"."Evaluator"."engine",
   "public"."Evaluator"."workflowId",
+  "public"."Evaluator"."workflowVersionId",
   "public"."Evaluator"."copiedFromEvaluatorId",
+  "public"."Evaluator"."templateId",
+  "public"."Evaluator"."templateVersion",
   "public"."Evaluator"."archivedAt",
   "public"."Evaluator"."createdAt",
   "public"."Evaluator"."updatedAt",
@@ -53864,8 +58833,12 @@ RETURNING
   "public"."Evaluator"."slug",
   "public"."Evaluator"."type",
   "public"."Evaluator"."config",
+  "public"."Evaluator"."engine",
   "public"."Evaluator"."workflowId",
+  "public"."Evaluator"."workflowVersionId",
   "public"."Evaluator"."copiedFromEvaluatorId",
+  "public"."Evaluator"."templateId",
+  "public"."Evaluator"."templateVersion",
   "public"."Evaluator"."archivedAt",
   "public"."Evaluator"."createdAt",
   "public"."Evaluator"."updatedAt",
@@ -53929,8 +58902,12 @@ RETURNING
   "public"."Evaluator"."slug",
   "public"."Evaluator"."type",
   "public"."Evaluator"."config",
+  "public"."Evaluator"."engine",
   "public"."Evaluator"."workflowId",
+  "public"."Evaluator"."workflowVersionId",
   "public"."Evaluator"."copiedFromEvaluatorId",
+  "public"."Evaluator"."templateId",
+  "public"."Evaluator"."templateVersion",
   "public"."Evaluator"."archivedAt",
   "public"."Evaluator"."createdAt",
   "public"."Evaluator"."updatedAt",
@@ -53959,8 +58936,12 @@ RETURNING
   "public"."Evaluator"."slug",
   "public"."Evaluator"."type",
   "public"."Evaluator"."config",
+  "public"."Evaluator"."engine",
   "public"."Evaluator"."workflowId",
+  "public"."Evaluator"."workflowVersionId",
   "public"."Evaluator"."copiedFromEvaluatorId",
+  "public"."Evaluator"."templateId",
+  "public"."Evaluator"."templateVersion",
   "public"."Evaluator"."archivedAt",
   "public"."Evaluator"."createdAt",
   "public"."Evaluator"."updatedAt",
@@ -54029,20 +59010,22 @@ OFFSET
 
 One immutable snapshot of an evaluator; the Evaluator row is always the latest.
 
-| Field           | Type       | Constraints | Default | Description                                                                 |
-| --------------- | ---------- | ----------- | ------- | --------------------------------------------------------------------------- |
-| `id`            | `String`   | PK NOT NULL |         |                                                                             |
-| `projectId`     | `String`   | NOT NULL    |         |                                                                             |
-| `evaluatorId`   | `String`   | NOT NULL    |         |                                                                             |
-| `version`       | `Int`      | NOT NULL    |         |                                                                             |
-| `name`          | `String`   | NOT NULL    |         |                                                                             |
-| `type`          | `String`   | NOT NULL    |         |                                                                             |
-| `config`        | `Json`     | NOT NULL    |         |                                                                             |
-| `workflowId`    | `String`   | NULL        |         |                                                                             |
-| `commitMessage` | `String`   | NULL        |         |                                                                             |
-| `authorId`      | `String`   | NULL        |         |                                                                             |
-| `authorKind`    | `String`   | NULL        |         | "user", "api_key" or "system": who wrote the version when authorId is null. |
-| `createdAt`     | `DateTime` | NOT NULL    | `now()` |                                                                             |
+| Field               | Type       | Constraints | Default | Description                                                                       |
+| ------------------- | ---------- | ----------- | ------- | --------------------------------------------------------------------------------- |
+| `id`                | `String`   | PK NOT NULL |         |                                                                                   |
+| `projectId`         | `String`   | NOT NULL    |         |                                                                                   |
+| `evaluatorId`       | `String`   | NOT NULL    |         |                                                                                   |
+| `version`           | `Int`      | NOT NULL    |         |                                                                                   |
+| `name`              | `String`   | NOT NULL    |         |                                                                                   |
+| `type`              | `String`   | NOT NULL    |         |                                                                                   |
+| `config`            | `Json`     | NOT NULL    |         |                                                                                   |
+| `engine`            | `Json`     | NULL        |         | The engine this version snapshots (ADR-234); null for versions written before it. |
+| `workflowId`        | `String`   | NULL        |         |                                                                                   |
+| `workflowVersionId` | `String`   | NULL        |         | The workflow version this version runs; null runs the published one.              |
+| `commitMessage`     | `String`   | NULL        |         |                                                                                   |
+| `authorId`          | `String`   | NULL        |         |                                                                                   |
+| `authorKind`        | `String`   | NULL        |         | "user", "api_key" or "system": who wrote the version when authorId is null.       |
+| `createdAt`         | `DateTime` | NOT NULL    | `now()` |                                                                                   |
 
 #### Indexes
 
@@ -54060,7 +59043,9 @@ CREATE TABLE "EvaluatorVersion" (
     "name" TEXT NOT NULL,
     "type" TEXT NOT NULL,
     "config" JSONB NOT NULL,
+    "engine" JSONB,
     "workflowId" TEXT,
+    "workflowVersionId" TEXT,
     "commitMessage" TEXT,
     "authorId" TEXT,
     "authorKind" TEXT,
@@ -54092,7 +59077,9 @@ SELECT
   "public"."EvaluatorVersion"."name",
   "public"."EvaluatorVersion"."type",
   "public"."EvaluatorVersion"."config",
+  "public"."EvaluatorVersion"."engine",
   "public"."EvaluatorVersion"."workflowId",
+  "public"."EvaluatorVersion"."workflowVersionId",
   "public"."EvaluatorVersion"."commitMessage",
   "public"."EvaluatorVersion"."authorId",
   "public"."EvaluatorVersion"."authorKind",
@@ -54144,7 +59131,9 @@ SELECT
   "public"."EvaluatorVersion"."name",
   "public"."EvaluatorVersion"."type",
   "public"."EvaluatorVersion"."config",
+  "public"."EvaluatorVersion"."engine",
   "public"."EvaluatorVersion"."workflowId",
+  "public"."EvaluatorVersion"."workflowVersionId",
   "public"."EvaluatorVersion"."commitMessage",
   "public"."EvaluatorVersion"."authorId",
   "public"."EvaluatorVersion"."authorKind",
@@ -54201,7 +59190,9 @@ RETURNING
   "public"."EvaluatorVersion"."name",
   "public"."EvaluatorVersion"."type",
   "public"."EvaluatorVersion"."config",
+  "public"."EvaluatorVersion"."engine",
   "public"."EvaluatorVersion"."workflowId",
+  "public"."EvaluatorVersion"."workflowVersionId",
   "public"."EvaluatorVersion"."commitMessage",
   "public"."EvaluatorVersion"."authorId",
   "public"."EvaluatorVersion"."authorKind",
@@ -54250,7 +59241,9 @@ RETURNING
   "public"."EvaluatorVersion"."name",
   "public"."EvaluatorVersion"."type",
   "public"."EvaluatorVersion"."config",
+  "public"."EvaluatorVersion"."engine",
   "public"."EvaluatorVersion"."workflowId",
+  "public"."EvaluatorVersion"."workflowVersionId",
   "public"."EvaluatorVersion"."commitMessage",
   "public"."EvaluatorVersion"."authorId",
   "public"."EvaluatorVersion"."authorKind",
@@ -54279,7 +59272,9 @@ RETURNING
   "public"."EvaluatorVersion"."name",
   "public"."EvaluatorVersion"."type",
   "public"."EvaluatorVersion"."config",
+  "public"."EvaluatorVersion"."engine",
   "public"."EvaluatorVersion"."workflowId",
+  "public"."EvaluatorVersion"."workflowVersionId",
   "public"."EvaluatorVersion"."commitMessage",
   "public"."EvaluatorVersion"."authorId",
   "public"."EvaluatorVersion"."authorKind",
@@ -54786,6 +59781,7 @@ SELECT
   "public"."SimulationSuite"."judgeModel",
   "public"."SimulationSuite"."traceQuietPeriodMs",
   "public"."SimulationSuite"."traceWaitTimeoutMs",
+  "public"."SimulationSuite"."maxParallel",
   "public"."SimulationSuite"."kind",
   "public"."SimulationSuite"."scope",
   "public"."SimulationSuite"."fields",
@@ -55425,6 +60421,7 @@ RETURNING
 | `judgeModel`         | `String`   | NULL                                    |                      |             |
 | `traceQuietPeriodMs` | `Int`      | NULL                                    |                      |             |
 | `traceWaitTimeoutMs` | `Int`      | NULL                                    |                      |             |
+| `maxParallel`        | `Int`      | NULL                                    |                      |             |
 | `kind`               | `String`   | NOT NULL                                | `"run_plan"`         |             |
 | `scope`              | `Json`     | NULL                                    |                      |             |
 | `fields`             | `Json`     | NULL                                    |                      |             |
@@ -55466,6 +60463,7 @@ CREATE TABLE "SimulationSuite" (
     "judgeModel" TEXT,
     "traceQuietPeriodMs" INTEGER,
     "traceWaitTimeoutMs" INTEGER,
+    "maxParallel" INTEGER,
     "kind" TEXT NOT NULL DEFAULT 'run_plan',
     "scope" JSONB,
     "fields" JSONB,
@@ -55510,6 +60508,7 @@ SELECT
   "public"."SimulationSuite"."judgeModel",
   "public"."SimulationSuite"."traceQuietPeriodMs",
   "public"."SimulationSuite"."traceWaitTimeoutMs",
+  "public"."SimulationSuite"."maxParallel",
   "public"."SimulationSuite"."kind",
   "public"."SimulationSuite"."scope",
   "public"."SimulationSuite"."fields",
@@ -55572,6 +60571,7 @@ SELECT
   "public"."SimulationSuite"."judgeModel",
   "public"."SimulationSuite"."traceQuietPeriodMs",
   "public"."SimulationSuite"."traceWaitTimeoutMs",
+  "public"."SimulationSuite"."maxParallel",
   "public"."SimulationSuite"."kind",
   "public"."SimulationSuite"."scope",
   "public"."SimulationSuite"."fields",
@@ -55684,6 +60684,7 @@ SELECT
   "public"."SimulationSuite"."judgeModel",
   "public"."SimulationSuite"."traceQuietPeriodMs",
   "public"."SimulationSuite"."traceWaitTimeoutMs",
+  "public"."SimulationSuite"."maxParallel",
   "public"."SimulationSuite"."kind",
   "public"."SimulationSuite"."scope",
   "public"."SimulationSuite"."fields",
@@ -55753,6 +60754,7 @@ RETURNING
   "public"."SimulationSuite"."judgeModel",
   "public"."SimulationSuite"."traceQuietPeriodMs",
   "public"."SimulationSuite"."traceWaitTimeoutMs",
+  "public"."SimulationSuite"."maxParallel",
   "public"."SimulationSuite"."kind",
   "public"."SimulationSuite"."scope",
   "public"."SimulationSuite"."fields",
@@ -55813,6 +60815,7 @@ RETURNING
   "public"."SimulationSuite"."judgeModel",
   "public"."SimulationSuite"."traceQuietPeriodMs",
   "public"."SimulationSuite"."traceWaitTimeoutMs",
+  "public"."SimulationSuite"."maxParallel",
   "public"."SimulationSuite"."kind",
   "public"."SimulationSuite"."scope",
   "public"."SimulationSuite"."fields",
@@ -55852,6 +60855,7 @@ RETURNING
   "public"."SimulationSuite"."judgeModel",
   "public"."SimulationSuite"."traceQuietPeriodMs",
   "public"."SimulationSuite"."traceWaitTimeoutMs",
+  "public"."SimulationSuite"."maxParallel",
   "public"."SimulationSuite"."kind",
   "public"."SimulationSuite"."scope",
   "public"."SimulationSuite"."fields",
@@ -56215,6 +61219,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -56233,6 +61238,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -57365,6 +62372,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -57383,6 +62391,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -58961,6 +63971,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -58979,6 +63990,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -60337,6 +65350,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -60355,6 +65369,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -65376,6 +70392,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -65394,6 +70411,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -66003,20 +71022,23 @@ RETURNING
 
 ![GatewayGuardrail and the models it relates to](tables/GatewayGuardrail.svg)
 
-| Field         | Type                                                               | Constraints                                 | Default              | Description |
-| ------------- | ------------------------------------------------------------------ | ------------------------------------------- | -------------------- | ----------- |
-| `id`          | `String`                                                           | PK NOT NULL                                 | `nanoid()`           |             |
-| `projectId`   | `String`                                                           | NOT NULL → [Project.id](#model-Project)     |                      |             |
-| `name`        | `String`                                                           | NOT NULL                                    |                      |             |
-| `description` | `String`                                                           | NULL                                        |                      |             |
-| `evaluatorId` | `String`                                                           | NOT NULL → [Evaluator.id](#model-Evaluator) |                      |             |
-| `direction`   | [`GatewayGuardrailDirection`](#enum-GatewayGuardrailDirection)     | NOT NULL                                    |                      |             |
-| `failureMode` | [`GatewayGuardrailFailureMode`](#enum-GatewayGuardrailFailureMode) | NOT NULL                                    | `FAIL_CLOSED`        |             |
-| `archivedAt`  | `DateTime`                                                         | NULL                                        |                      |             |
-| `createdAt`   | `DateTime`                                                         | NOT NULL                                    | `now()`              |             |
-| `updatedAt`   | `DateTime`                                                         | NOT NULL                                    | `now()` `@updatedAt` |             |
-| `createdById` | `String`                                                           | NULL → [User.id](#model-User)               |                      |             |
-| `updatedById` | `String`                                                           | NULL → [User.id](#model-User)               |                      |             |
+| Field            | Type                                                               | Constraints                                 | Default              | Description                                                                                   |
+| ---------------- | ------------------------------------------------------------------ | ------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------- |
+| `id`             | `String`                                                           | PK NOT NULL                                 | `nanoid()`           |                                                                                               |
+| `projectId`      | `String`                                                           | NOT NULL → [Project.id](#model-Project)     |                      |                                                                                               |
+| `name`           | `String`                                                           | NOT NULL                                    |                      |                                                                                               |
+| `description`    | `String`                                                           | NULL                                        |                      |                                                                                               |
+| `evaluatorId`    | `String`                                                           | NOT NULL → [Evaluator.id](#model-Evaluator) |                      |                                                                                               |
+| `evaluatorLabel` | `String`                                                           | NULL                                        |                      | The deploy label the evaluator runs at; null runs its latest version (ADR-285).               |
+| `variables`      | `Json`                                                             | NULL                                        |                      | Which part of the call each evaluator variable reads: { name: "input" \| "output" }.          |
+| `usesMonitor`    | `Boolean`                                                          | NOT NULL                                    | `true`               | Whether the evaluator's AS_GUARDRAIL monitor says what runs, as for every row before ADR-285. |
+| `direction`      | [`GatewayGuardrailDirection`](#enum-GatewayGuardrailDirection)     | NOT NULL                                    |                      |                                                                                               |
+| `failureMode`    | [`GatewayGuardrailFailureMode`](#enum-GatewayGuardrailFailureMode) | NOT NULL                                    | `FAIL_CLOSED`        |                                                                                               |
+| `archivedAt`     | `DateTime`                                                         | NULL                                        |                      |                                                                                               |
+| `createdAt`      | `DateTime`                                                         | NOT NULL                                    | `now()`              |                                                                                               |
+| `updatedAt`      | `DateTime`                                                         | NOT NULL                                    | `now()` `@updatedAt` |                                                                                               |
+| `createdById`    | `String`                                                           | NULL → [User.id](#model-User)               |                      |                                                                                               |
+| `updatedById`    | `String`                                                           | NULL → [User.id](#model-User)               |                      |                                                                                               |
 
 #### Indexes
 
@@ -66040,6 +71062,9 @@ CREATE TABLE "GatewayGuardrail" (
     "name" TEXT NOT NULL,
     "description" TEXT,
     "evaluatorId" TEXT NOT NULL,
+    "evaluatorLabel" TEXT,
+    "variables" JSONB,
+    "usesMonitor" BOOLEAN NOT NULL DEFAULT true,
     "direction" "GatewayGuardrailDirection" NOT NULL,
     "failureMode" "GatewayGuardrailFailureMode" NOT NULL DEFAULT 'FAIL_CLOSED',
     "archivedAt" TIMESTAMP(3),
@@ -66074,6 +71099,9 @@ SELECT
   "public"."GatewayGuardrail"."name",
   "public"."GatewayGuardrail"."description",
   "public"."GatewayGuardrail"."evaluatorId",
+  "public"."GatewayGuardrail"."evaluatorLabel",
+  "public"."GatewayGuardrail"."variables",
+  "public"."GatewayGuardrail"."usesMonitor",
   "public"."GatewayGuardrail"."direction"::text,
   "public"."GatewayGuardrail"."failureMode"::text,
   "public"."GatewayGuardrail"."archivedAt",
@@ -66128,6 +71156,9 @@ SELECT
   "public"."GatewayGuardrail"."name",
   "public"."GatewayGuardrail"."description",
   "public"."GatewayGuardrail"."evaluatorId",
+  "public"."GatewayGuardrail"."evaluatorLabel",
+  "public"."GatewayGuardrail"."variables",
+  "public"."GatewayGuardrail"."usesMonitor",
   "public"."GatewayGuardrail"."direction"::text,
   "public"."GatewayGuardrail"."failureMode"::text,
   "public"."GatewayGuardrail"."archivedAt",
@@ -66190,8 +71221,12 @@ SELECT
   "public"."Evaluator"."slug",
   "public"."Evaluator"."type",
   "public"."Evaluator"."config",
+  "public"."Evaluator"."engine",
   "public"."Evaluator"."workflowId",
+  "public"."Evaluator"."workflowVersionId",
   "public"."Evaluator"."copiedFromEvaluatorId",
+  "public"."Evaluator"."templateId",
+  "public"."Evaluator"."templateVersion",
   "public"."Evaluator"."archivedAt",
   "public"."Evaluator"."createdAt",
   "public"."Evaluator"."updatedAt",
@@ -66285,6 +71320,9 @@ SELECT
   "public"."GatewayGuardrail"."name",
   "public"."GatewayGuardrail"."description",
   "public"."GatewayGuardrail"."evaluatorId",
+  "public"."GatewayGuardrail"."evaluatorLabel",
+  "public"."GatewayGuardrail"."variables",
+  "public"."GatewayGuardrail"."usesMonitor",
   "public"."GatewayGuardrail"."direction"::text,
   "public"."GatewayGuardrail"."failureMode"::text,
   "public"."GatewayGuardrail"."archivedAt",
@@ -66321,6 +71359,7 @@ INSERT INTO
     "projectId",
     "name",
     "evaluatorId",
+    "usesMonitor",
     "direction",
     "failureMode",
     "createdAt",
@@ -66332,12 +71371,13 @@ VALUES
     $2,
     $3,
     $4,
-    CAST($5::text AS "public"."GatewayGuardrailDirection"),
+    $5,
+    CAST($6::text AS "public"."GatewayGuardrailDirection"),
     CAST(
-      $6::text AS "public"."GatewayGuardrailFailureMode"
+      $7::text AS "public"."GatewayGuardrailFailureMode"
     ),
-    $7,
-    $8
+    $8,
+    $9
   )
 RETURNING
   "public"."GatewayGuardrail"."id",
@@ -66345,6 +71385,9 @@ RETURNING
   "public"."GatewayGuardrail"."name",
   "public"."GatewayGuardrail"."description",
   "public"."GatewayGuardrail"."evaluatorId",
+  "public"."GatewayGuardrail"."evaluatorLabel",
+  "public"."GatewayGuardrail"."variables",
+  "public"."GatewayGuardrail"."usesMonitor",
   "public"."GatewayGuardrail"."direction"::text,
   "public"."GatewayGuardrail"."failureMode"::text,
   "public"."GatewayGuardrail"."archivedAt",
@@ -66352,7 +71395,7 @@ RETURNING
   "public"."GatewayGuardrail"."updatedAt",
   "public"."GatewayGuardrail"."createdById",
   "public"."GatewayGuardrail"."updatedById"
--- params: ["<nanoid()>","example","example","example","PRE","FAIL_CLOSED","<now()>","<now()>"]
+-- params: ["<nanoid()>","example","example","example",true,"PRE","FAIL_CLOSED","<now()>","<now()>"]
 ```
 
 **update**: Update a row
@@ -66395,6 +71438,9 @@ RETURNING
   "public"."GatewayGuardrail"."name",
   "public"."GatewayGuardrail"."description",
   "public"."GatewayGuardrail"."evaluatorId",
+  "public"."GatewayGuardrail"."evaluatorLabel",
+  "public"."GatewayGuardrail"."variables",
+  "public"."GatewayGuardrail"."usesMonitor",
   "public"."GatewayGuardrail"."direction"::text,
   "public"."GatewayGuardrail"."failureMode"::text,
   "public"."GatewayGuardrail"."archivedAt",
@@ -66424,6 +71470,9 @@ RETURNING
   "public"."GatewayGuardrail"."name",
   "public"."GatewayGuardrail"."description",
   "public"."GatewayGuardrail"."evaluatorId",
+  "public"."GatewayGuardrail"."evaluatorLabel",
+  "public"."GatewayGuardrail"."variables",
+  "public"."GatewayGuardrail"."usesMonitor",
   "public"."GatewayGuardrail"."direction"::text,
   "public"."GatewayGuardrail"."failureMode"::text,
   "public"."GatewayGuardrail"."archivedAt",
@@ -66681,6 +71730,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -66699,6 +71749,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -67184,6 +72236,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -67202,6 +72255,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -67678,6 +72733,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -67696,6 +72752,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -68136,6 +73194,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -68154,6 +73213,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -69087,6 +74148,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -69105,6 +74167,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -71409,6 +76473,7 @@ SELECT
   "public"."Organization"."ssoProvider",
   "public"."Organization"."domainJoin",
   "public"."Organization"."joinerRole"::text,
+  "public"."Organization"."directorySeat",
   "public"."Organization"."joinDomains",
   "public"."Organization"."presenceEnabled",
   "public"."Organization"."traceSharingEnabled",
@@ -71427,6 +76492,8 @@ SELECT
   "public"."Organization"."instantEvalsEnabledByUserId",
   "public"."Organization"."piiRedactionModelAcceptedAt",
   "public"."Organization"."piiRedactionModelAcceptedByUserId",
+  "public"."Organization"."piiChecksPriceAcceptedAt",
+  "public"."Organization"."piiChecksPriceAcceptedByUserId",
   "public"."Organization"."connectLastSyncAt",
   "public"."Organization"."connectLastSyncError"
 FROM
@@ -82731,6 +87798,1479 @@ RETURNING
 
 </details>
 
+<a id="model-CreditPurchase"></a>
+
+### CreditPurchase
+
+One prepaid credits purchase (ADR-250): a one-off Stripe Checkout payment, spent first on
+billable Strict PII checks for 12 months. Billing owns it. Amounts are whole US cents.
+
+| Field                     | Type       | Constraints     | Default      | Description                                                                                                      |
+| ------------------------- | ---------- | --------------- | ------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `id`                      | `String`   | PK NOT NULL     | `nanoid()`   |                                                                                                                  |
+| `organizationId`          | `String`   | NOT NULL        |              |                                                                                                                  |
+| `amountUsdCents`          | `Int`      | NOT NULL        |              | The credit bought, in US cents, whatever currency the card was charged in.                                       |
+| `chargedAmountMinor`      | `Int`      | NOT NULL        |              | What the card was charged before VAT, in the minor unit of `chargedCurrency` (the same number in EUR as in USD). |
+| `chargedCurrency`         | `String`   | NOT NULL        |              | "USD" or "EUR".                                                                                                  |
+| `stripeCheckoutSessionId` | `String`   | UNIQUE NOT NULL |              | One purchase per paid checkout: a replayed webhook finds this row.                                               |
+| `stripePaymentIntentId`   | `String`   | NULL            |              |                                                                                                                  |
+| `stripeInvoiceId`         | `String`   | NULL            |              |                                                                                                                  |
+| `purchasedByUserId`       | `String`   | NULL            |              |                                                                                                                  |
+| `purchasedAt`             | `DateTime` | NOT NULL        |              | When our webhook recorded the paid checkout, never Stripe's event time.                                          |
+| `expiresAt`               | `DateTime` | NOT NULL        |              | purchasedAt plus 12 calendar months.                                                                             |
+| `state`                   | `String`   | NOT NULL        | `"paid"`     | "paid", "disputed", "kept" (a dispute we won) or "refunded_by_stripe".                                           |
+| `disputedAt`              | `DateTime` | NULL            |              |                                                                                                                  |
+| `keptAt`                  | `DateTime` | NULL            |              |                                                                                                                  |
+| `refundedAt`              | `DateTime` | NULL            |              |                                                                                                                  |
+| `depletionNoticeSentAt`   | `DateTime` | NULL            |              | When "Your credits ran out" went out for this, the newest purchase.                                              |
+| `createdAt`               | `DateTime` | NOT NULL        | `now()`      |                                                                                                                  |
+| `updatedAt`               | `DateTime` | NOT NULL        | `@updatedAt` |                                                                                                                  |
+
+#### Indexes
+
+- `@@index([organizationId])`
+- `@@index([stripePaymentIntentId])`
+
+#### Definition
+
+```sql
+CREATE TABLE "CreditPurchase" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "amountUsdCents" INTEGER NOT NULL,
+    "chargedAmountMinor" INTEGER NOT NULL,
+    "chargedCurrency" TEXT NOT NULL,
+    "stripeCheckoutSessionId" TEXT NOT NULL,
+    "stripePaymentIntentId" TEXT,
+    "stripeInvoiceId" TEXT,
+    "purchasedByUserId" TEXT,
+    "purchasedAt" TIMESTAMP(3) NOT NULL,
+    "expiresAt" TIMESTAMP(3) NOT NULL,
+    "state" TEXT NOT NULL DEFAULT 'paid',
+    "disputedAt" TIMESTAMP(3),
+    "keptAt" TIMESTAMP(3),
+    "refundedAt" TIMESTAMP(3),
+    "depletionNoticeSentAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "CreditPurchase_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "CreditPurchase_stripeCheckoutSessionId_key" ON "CreditPurchase"("stripeCheckoutSessionId");
+
+CREATE INDEX "CreditPurchase_organizationId_idx" ON "CreditPurchase"("organizationId");
+
+CREATE INDEX "CreditPurchase_stripePaymentIntentId_idx" ON "CreditPurchase"("stripePaymentIntentId");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.creditPurchase.findMany();
+```
+
+```sql
+SELECT
+  "public"."CreditPurchase"."id",
+  "public"."CreditPurchase"."organizationId",
+  "public"."CreditPurchase"."amountUsdCents",
+  "public"."CreditPurchase"."chargedAmountMinor",
+  "public"."CreditPurchase"."chargedCurrency",
+  "public"."CreditPurchase"."stripeCheckoutSessionId",
+  "public"."CreditPurchase"."stripePaymentIntentId",
+  "public"."CreditPurchase"."stripeInvoiceId",
+  "public"."CreditPurchase"."purchasedByUserId",
+  "public"."CreditPurchase"."purchasedAt",
+  "public"."CreditPurchase"."expiresAt",
+  "public"."CreditPurchase"."state",
+  "public"."CreditPurchase"."disputedAt",
+  "public"."CreditPurchase"."keptAt",
+  "public"."CreditPurchase"."refundedAt",
+  "public"."CreditPurchase"."depletionNoticeSentAt",
+  "public"."CreditPurchase"."createdAt",
+  "public"."CreditPurchase"."updatedAt"
+FROM
+  "public"."CreditPurchase"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.creditPurchase.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."CreditPurchase"."id"
+    FROM
+      "public"."CreditPurchase"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.creditPurchase.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."CreditPurchase"."id",
+  "public"."CreditPurchase"."organizationId",
+  "public"."CreditPurchase"."amountUsdCents",
+  "public"."CreditPurchase"."chargedAmountMinor",
+  "public"."CreditPurchase"."chargedCurrency",
+  "public"."CreditPurchase"."stripeCheckoutSessionId",
+  "public"."CreditPurchase"."stripePaymentIntentId",
+  "public"."CreditPurchase"."stripeInvoiceId",
+  "public"."CreditPurchase"."purchasedByUserId",
+  "public"."CreditPurchase"."purchasedAt",
+  "public"."CreditPurchase"."expiresAt",
+  "public"."CreditPurchase"."state",
+  "public"."CreditPurchase"."disputedAt",
+  "public"."CreditPurchase"."keptAt",
+  "public"."CreditPurchase"."refundedAt",
+  "public"."CreditPurchase"."depletionNoticeSentAt",
+  "public"."CreditPurchase"."createdAt",
+  "public"."CreditPurchase"."updatedAt"
+FROM
+  "public"."CreditPurchase"
+WHERE
+  (
+    "public"."CreditPurchase"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.creditPurchase.create({
+  data: {
+    organizationId: "example",
+    amountUsdCents: 1,
+    chargedAmountMinor: 1,
+    chargedCurrency: "example",
+    stripeCheckoutSessionId: "example",
+    purchasedAt: new Date("2026-01-01T00:00:00.000Z"),
+    expiresAt: new Date("2026-01-01T00:00:00.000Z"),
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."CreditPurchase" (
+    "id",
+    "organizationId",
+    "amountUsdCents",
+    "chargedAmountMinor",
+    "chargedCurrency",
+    "stripeCheckoutSessionId",
+    "purchasedAt",
+    "expiresAt",
+    "state",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+RETURNING
+  "public"."CreditPurchase"."id",
+  "public"."CreditPurchase"."organizationId",
+  "public"."CreditPurchase"."amountUsdCents",
+  "public"."CreditPurchase"."chargedAmountMinor",
+  "public"."CreditPurchase"."chargedCurrency",
+  "public"."CreditPurchase"."stripeCheckoutSessionId",
+  "public"."CreditPurchase"."stripePaymentIntentId",
+  "public"."CreditPurchase"."stripeInvoiceId",
+  "public"."CreditPurchase"."purchasedByUserId",
+  "public"."CreditPurchase"."purchasedAt",
+  "public"."CreditPurchase"."expiresAt",
+  "public"."CreditPurchase"."state",
+  "public"."CreditPurchase"."disputedAt",
+  "public"."CreditPurchase"."keptAt",
+  "public"."CreditPurchase"."refundedAt",
+  "public"."CreditPurchase"."depletionNoticeSentAt",
+  "public"."CreditPurchase"."createdAt",
+  "public"."CreditPurchase"."updatedAt"
+-- params: ["<nanoid()>","example","1","1","example","example","2026-01-01T00:00:00.000Z","2026-01-01T00:00:00.000Z","paid","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.creditPurchase.update({
+  where: { id: "example" },
+  data: { organizationId: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."CreditPurchase"."id"
+FROM
+  "public"."CreditPurchase"
+WHERE
+  (
+    "public"."CreditPurchase"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."CreditPurchase"
+SET
+  "organizationId" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."CreditPurchase"."id" IN ($3)
+    AND (
+      "public"."CreditPurchase"."id" = $4
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."CreditPurchase"."id",
+  "public"."CreditPurchase"."organizationId",
+  "public"."CreditPurchase"."amountUsdCents",
+  "public"."CreditPurchase"."chargedAmountMinor",
+  "public"."CreditPurchase"."chargedCurrency",
+  "public"."CreditPurchase"."stripeCheckoutSessionId",
+  "public"."CreditPurchase"."stripePaymentIntentId",
+  "public"."CreditPurchase"."stripeInvoiceId",
+  "public"."CreditPurchase"."purchasedByUserId",
+  "public"."CreditPurchase"."purchasedAt",
+  "public"."CreditPurchase"."expiresAt",
+  "public"."CreditPurchase"."state",
+  "public"."CreditPurchase"."disputedAt",
+  "public"."CreditPurchase"."keptAt",
+  "public"."CreditPurchase"."refundedAt",
+  "public"."CreditPurchase"."depletionNoticeSentAt",
+  "public"."CreditPurchase"."createdAt",
+  "public"."CreditPurchase"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<id of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.creditPurchase.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."CreditPurchase"
+WHERE
+  (
+    "public"."CreditPurchase"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."CreditPurchase"."id",
+  "public"."CreditPurchase"."organizationId",
+  "public"."CreditPurchase"."amountUsdCents",
+  "public"."CreditPurchase"."chargedAmountMinor",
+  "public"."CreditPurchase"."chargedCurrency",
+  "public"."CreditPurchase"."stripeCheckoutSessionId",
+  "public"."CreditPurchase"."stripePaymentIntentId",
+  "public"."CreditPurchase"."stripeInvoiceId",
+  "public"."CreditPurchase"."purchasedByUserId",
+  "public"."CreditPurchase"."purchasedAt",
+  "public"."CreditPurchase"."expiresAt",
+  "public"."CreditPurchase"."state",
+  "public"."CreditPurchase"."disputedAt",
+  "public"."CreditPurchase"."keptAt",
+  "public"."CreditPurchase"."refundedAt",
+  "public"."CreditPurchase"."depletionNoticeSentAt",
+  "public"."CreditPurchase"."createdAt",
+  "public"."CreditPurchase"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-CreditPurchaseDispute"></a>
+
+### CreditPurchaseDispute
+
+One Stripe dispute on a credits purchase's payment (ADR-250 decision 18): each stamped once,
+at our clock. The purchase pays for nothing while any of its disputes is open.
+
+| Field                   | Type       | Constraints | Default      | Description                                                                  |
+| ----------------------- | ---------- | ----------- | ------------ | ---------------------------------------------------------------------------- |
+| `id`                    | `String`   | PK NOT NULL | `nanoid()`   |                                                                              |
+| `organizationId`        | `String`   | NOT NULL    |              |                                                                              |
+| `creditPurchaseId`      | `String`   | NOT NULL    |              |                                                                              |
+| `stripePaymentIntentId` | `String`   | NOT NULL    |              |                                                                              |
+| `stripeDisputeId`       | `String`   | NOT NULL    |              | Stripe's dispute id (dp_...).                                                |
+| `disputedAt`            | `DateTime` | NOT NULL    |              | When we recorded the chargeback, or the win when its opening was never seen. |
+| `keptAt`                | `DateTime` | NULL        |              | When we recorded the win; null while the dispute stops the credit.           |
+| `createdAt`             | `DateTime` | NOT NULL    | `now()`      |                                                                              |
+| `updatedAt`             | `DateTime` | NOT NULL    | `@updatedAt` |                                                                              |
+
+#### Indexes
+
+- `@@index([organizationId])`
+- `@@index([stripePaymentIntentId])`
+- `@@unique([creditPurchaseId, stripeDisputeId])`
+
+#### Definition
+
+```sql
+CREATE TABLE "CreditPurchaseDispute" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "creditPurchaseId" TEXT NOT NULL,
+    "stripePaymentIntentId" TEXT NOT NULL,
+    "stripeDisputeId" TEXT NOT NULL,
+    "disputedAt" TIMESTAMP(3) NOT NULL,
+    "keptAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "CreditPurchaseDispute_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "CreditPurchaseDispute_organizationId_idx" ON "CreditPurchaseDispute"("organizationId");
+
+CREATE INDEX "CreditPurchaseDispute_stripePaymentIntentId_idx" ON "CreditPurchaseDispute"("stripePaymentIntentId");
+
+CREATE UNIQUE INDEX "CreditPurchaseDispute_creditPurchaseId_stripeDisputeId_key" ON "CreditPurchaseDispute"("creditPurchaseId", "stripeDisputeId");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.creditPurchaseDispute.findMany();
+```
+
+```sql
+SELECT
+  "public"."CreditPurchaseDispute"."id",
+  "public"."CreditPurchaseDispute"."organizationId",
+  "public"."CreditPurchaseDispute"."creditPurchaseId",
+  "public"."CreditPurchaseDispute"."stripePaymentIntentId",
+  "public"."CreditPurchaseDispute"."stripeDisputeId",
+  "public"."CreditPurchaseDispute"."disputedAt",
+  "public"."CreditPurchaseDispute"."keptAt",
+  "public"."CreditPurchaseDispute"."createdAt",
+  "public"."CreditPurchaseDispute"."updatedAt"
+FROM
+  "public"."CreditPurchaseDispute"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.creditPurchaseDispute.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."CreditPurchaseDispute"."id"
+    FROM
+      "public"."CreditPurchaseDispute"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.creditPurchaseDispute.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."CreditPurchaseDispute"."id",
+  "public"."CreditPurchaseDispute"."organizationId",
+  "public"."CreditPurchaseDispute"."creditPurchaseId",
+  "public"."CreditPurchaseDispute"."stripePaymentIntentId",
+  "public"."CreditPurchaseDispute"."stripeDisputeId",
+  "public"."CreditPurchaseDispute"."disputedAt",
+  "public"."CreditPurchaseDispute"."keptAt",
+  "public"."CreditPurchaseDispute"."createdAt",
+  "public"."CreditPurchaseDispute"."updatedAt"
+FROM
+  "public"."CreditPurchaseDispute"
+WHERE
+  (
+    "public"."CreditPurchaseDispute"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.creditPurchaseDispute.create({
+  data: {
+    organizationId: "example",
+    creditPurchaseId: "example",
+    stripePaymentIntentId: "example",
+    stripeDisputeId: "example",
+    disputedAt: new Date("2026-01-01T00:00:00.000Z"),
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."CreditPurchaseDispute" (
+    "id",
+    "organizationId",
+    "creditPurchaseId",
+    "stripePaymentIntentId",
+    "stripeDisputeId",
+    "disputedAt",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING
+  "public"."CreditPurchaseDispute"."id",
+  "public"."CreditPurchaseDispute"."organizationId",
+  "public"."CreditPurchaseDispute"."creditPurchaseId",
+  "public"."CreditPurchaseDispute"."stripePaymentIntentId",
+  "public"."CreditPurchaseDispute"."stripeDisputeId",
+  "public"."CreditPurchaseDispute"."disputedAt",
+  "public"."CreditPurchaseDispute"."keptAt",
+  "public"."CreditPurchaseDispute"."createdAt",
+  "public"."CreditPurchaseDispute"."updatedAt"
+-- params: ["<nanoid()>","example","example","example","example","2026-01-01T00:00:00.000Z","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.creditPurchaseDispute.update({
+  where: { id: "example" },
+  data: { organizationId: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."CreditPurchaseDispute"."id"
+FROM
+  "public"."CreditPurchaseDispute"
+WHERE
+  (
+    "public"."CreditPurchaseDispute"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."CreditPurchaseDispute"
+SET
+  "organizationId" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."CreditPurchaseDispute"."id" IN ($3)
+    AND (
+      "public"."CreditPurchaseDispute"."id" = $4
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."CreditPurchaseDispute"."id",
+  "public"."CreditPurchaseDispute"."organizationId",
+  "public"."CreditPurchaseDispute"."creditPurchaseId",
+  "public"."CreditPurchaseDispute"."stripePaymentIntentId",
+  "public"."CreditPurchaseDispute"."stripeDisputeId",
+  "public"."CreditPurchaseDispute"."disputedAt",
+  "public"."CreditPurchaseDispute"."keptAt",
+  "public"."CreditPurchaseDispute"."createdAt",
+  "public"."CreditPurchaseDispute"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<id of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.creditPurchaseDispute.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."CreditPurchaseDispute"
+WHERE
+  (
+    "public"."CreditPurchaseDispute"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."CreditPurchaseDispute"."id",
+  "public"."CreditPurchaseDispute"."organizationId",
+  "public"."CreditPurchaseDispute"."creditPurchaseId",
+  "public"."CreditPurchaseDispute"."stripePaymentIntentId",
+  "public"."CreditPurchaseDispute"."stripeDisputeId",
+  "public"."CreditPurchaseDispute"."disputedAt",
+  "public"."CreditPurchaseDispute"."keptAt",
+  "public"."CreditPurchaseDispute"."createdAt",
+  "public"."CreditPurchaseDispute"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-CreditAutoTopUpAgreement"></a>
+
+### CreditAutoTopUpAgreement
+
+An organisation's agreement to auto top-up of prepaid credits (ADR-253), kept for good: a new
+agreement ends the one before as replaced, and no row is deleted (Visa stored credentials).
+
+| Field                     | Type       | Constraints     | Default      | Description                                                                                        |
+| ------------------------- | ---------- | --------------- | ------------ | -------------------------------------------------------------------------------------------------- |
+| `id`                      | `String`   | PK NOT NULL     | `nanoid()`   |                                                                                                    |
+| `organizationId`          | `String`   | NOT NULL        |              |                                                                                                    |
+| `status`                  | `String`   | NOT NULL        | `"on"`       | "on", "paused" (a top-up waits for the cardholder) or "ended".                                     |
+| `amountUsdCents`          | `Int`      | NOT NULL        |              | The credit each top-up adds, in US cents: the purchase's amount.                                   |
+| `chargedAmountMinor`      | `Int`      | NOT NULL        |              | What each top-up charges before tax, in the minor unit of `chargedCurrency`.                       |
+| `chargedCurrency`         | `String`   | NOT NULL        |              |                                                                                                    |
+| `thresholdUsdCents`       | `Int`      | NOT NULL        |              |                                                                                                    |
+| `monthlyLimitUsdCents`    | `Int`      | NOT NULL        |              |                                                                                                    |
+| `stripeCustomerId`        | `String`   | NOT NULL        |              |                                                                                                    |
+| `stripePaymentMethodId`   | `String`   | NOT NULL        |              | The card saved at the checkout that turned it on.                                                  |
+| `cardBrand`               | `String`   | NOT NULL        |              |                                                                                                    |
+| `cardLast4`               | `String`   | NOT NULL        |              |                                                                                                    |
+| `termsVersion`            | `String`   | NOT NULL        |              |                                                                                                    |
+| `termsText`               | `String`   | NOT NULL        |              | The exact wording shown beside the box and above Pay.                                              |
+| `agreedByUserId`          | `String`   | NULL            |              |                                                                                                    |
+| `agreedAt`                | `DateTime` | NOT NULL        |              |                                                                                                    |
+| `stripeCheckoutSessionId` | `String`   | UNIQUE NOT NULL |              | The paid checkout that turned it on: a replayed webhook finds this row.                            |
+| `inFlightAttemptId`       | `String`   | NULL            |              | The one top-up charging now, claimed by a conditional write.                                       |
+| `pausedAt`                | `DateTime` | NULL            |              |                                                                                                    |
+| `confirmMailPending`      | `Boolean`  | NOT NULL        | `false`      | The pause's "confirm this payment" email is still to be sent; the sweep sends it again.            |
+| `limitNoticeMonth`        | `String`   | NULL            |              | The UTC month ("2026-12") the "monthly limit reached" email went out for.                          |
+| `endedAt`                 | `DateTime` | NULL            |              |                                                                                                    |
+| `endReason`               | `String`   | NULL            |              | "turned_off", "declined", "not_confirmed", "not_chargeable", "disputed", "refunded" or "replaced". |
+| `endedByUserId`           | `String`   | NULL            |              |                                                                                                    |
+| `createdAt`               | `DateTime` | NOT NULL        | `now()`      |                                                                                                    |
+| `updatedAt`               | `DateTime` | NOT NULL        | `@updatedAt` |                                                                                                    |
+
+#### Indexes
+
+- `@@index([organizationId])`
+
+#### Definition
+
+```sql
+CREATE TABLE "CreditAutoTopUpAgreement" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "status" TEXT NOT NULL DEFAULT 'on',
+    "amountUsdCents" INTEGER NOT NULL,
+    "chargedAmountMinor" INTEGER NOT NULL,
+    "chargedCurrency" TEXT NOT NULL,
+    "thresholdUsdCents" INTEGER NOT NULL,
+    "monthlyLimitUsdCents" INTEGER NOT NULL,
+    "stripeCustomerId" TEXT NOT NULL,
+    "stripePaymentMethodId" TEXT NOT NULL,
+    "cardBrand" TEXT NOT NULL,
+    "cardLast4" TEXT NOT NULL,
+    "termsVersion" TEXT NOT NULL,
+    "termsText" TEXT NOT NULL,
+    "agreedByUserId" TEXT,
+    "agreedAt" TIMESTAMP(3) NOT NULL,
+    "stripeCheckoutSessionId" TEXT NOT NULL,
+    "inFlightAttemptId" TEXT,
+    "pausedAt" TIMESTAMP(3),
+    "confirmMailPending" BOOLEAN NOT NULL DEFAULT false,
+    "limitNoticeMonth" TEXT,
+    "endedAt" TIMESTAMP(3),
+    "endReason" TEXT,
+    "endedByUserId" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "CreditAutoTopUpAgreement_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "CreditAutoTopUpAgreement_stripeCheckoutSessionId_key" ON "CreditAutoTopUpAgreement"("stripeCheckoutSessionId");
+
+CREATE INDEX "CreditAutoTopUpAgreement_organizationId_idx" ON "CreditAutoTopUpAgreement"("organizationId");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.creditAutoTopUpAgreement.findMany();
+```
+
+```sql
+SELECT
+  "public"."CreditAutoTopUpAgreement"."id",
+  "public"."CreditAutoTopUpAgreement"."organizationId",
+  "public"."CreditAutoTopUpAgreement"."status",
+  "public"."CreditAutoTopUpAgreement"."amountUsdCents",
+  "public"."CreditAutoTopUpAgreement"."chargedAmountMinor",
+  "public"."CreditAutoTopUpAgreement"."chargedCurrency",
+  "public"."CreditAutoTopUpAgreement"."thresholdUsdCents",
+  "public"."CreditAutoTopUpAgreement"."monthlyLimitUsdCents",
+  "public"."CreditAutoTopUpAgreement"."stripeCustomerId",
+  "public"."CreditAutoTopUpAgreement"."stripePaymentMethodId",
+  "public"."CreditAutoTopUpAgreement"."cardBrand",
+  "public"."CreditAutoTopUpAgreement"."cardLast4",
+  "public"."CreditAutoTopUpAgreement"."termsVersion",
+  "public"."CreditAutoTopUpAgreement"."termsText",
+  "public"."CreditAutoTopUpAgreement"."agreedByUserId",
+  "public"."CreditAutoTopUpAgreement"."agreedAt",
+  "public"."CreditAutoTopUpAgreement"."stripeCheckoutSessionId",
+  "public"."CreditAutoTopUpAgreement"."inFlightAttemptId",
+  "public"."CreditAutoTopUpAgreement"."pausedAt",
+  "public"."CreditAutoTopUpAgreement"."confirmMailPending",
+  "public"."CreditAutoTopUpAgreement"."limitNoticeMonth",
+  "public"."CreditAutoTopUpAgreement"."endedAt",
+  "public"."CreditAutoTopUpAgreement"."endReason",
+  "public"."CreditAutoTopUpAgreement"."endedByUserId",
+  "public"."CreditAutoTopUpAgreement"."createdAt",
+  "public"."CreditAutoTopUpAgreement"."updatedAt"
+FROM
+  "public"."CreditAutoTopUpAgreement"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.creditAutoTopUpAgreement.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."CreditAutoTopUpAgreement"."id"
+    FROM
+      "public"."CreditAutoTopUpAgreement"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.creditAutoTopUpAgreement.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."CreditAutoTopUpAgreement"."id",
+  "public"."CreditAutoTopUpAgreement"."organizationId",
+  "public"."CreditAutoTopUpAgreement"."status",
+  "public"."CreditAutoTopUpAgreement"."amountUsdCents",
+  "public"."CreditAutoTopUpAgreement"."chargedAmountMinor",
+  "public"."CreditAutoTopUpAgreement"."chargedCurrency",
+  "public"."CreditAutoTopUpAgreement"."thresholdUsdCents",
+  "public"."CreditAutoTopUpAgreement"."monthlyLimitUsdCents",
+  "public"."CreditAutoTopUpAgreement"."stripeCustomerId",
+  "public"."CreditAutoTopUpAgreement"."stripePaymentMethodId",
+  "public"."CreditAutoTopUpAgreement"."cardBrand",
+  "public"."CreditAutoTopUpAgreement"."cardLast4",
+  "public"."CreditAutoTopUpAgreement"."termsVersion",
+  "public"."CreditAutoTopUpAgreement"."termsText",
+  "public"."CreditAutoTopUpAgreement"."agreedByUserId",
+  "public"."CreditAutoTopUpAgreement"."agreedAt",
+  "public"."CreditAutoTopUpAgreement"."stripeCheckoutSessionId",
+  "public"."CreditAutoTopUpAgreement"."inFlightAttemptId",
+  "public"."CreditAutoTopUpAgreement"."pausedAt",
+  "public"."CreditAutoTopUpAgreement"."confirmMailPending",
+  "public"."CreditAutoTopUpAgreement"."limitNoticeMonth",
+  "public"."CreditAutoTopUpAgreement"."endedAt",
+  "public"."CreditAutoTopUpAgreement"."endReason",
+  "public"."CreditAutoTopUpAgreement"."endedByUserId",
+  "public"."CreditAutoTopUpAgreement"."createdAt",
+  "public"."CreditAutoTopUpAgreement"."updatedAt"
+FROM
+  "public"."CreditAutoTopUpAgreement"
+WHERE
+  (
+    "public"."CreditAutoTopUpAgreement"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.creditAutoTopUpAgreement.create({
+  data: {
+    organizationId: "example",
+    amountUsdCents: 1,
+    chargedAmountMinor: 1,
+    chargedCurrency: "example",
+    thresholdUsdCents: 1,
+    monthlyLimitUsdCents: 1,
+    stripeCustomerId: "example",
+    stripePaymentMethodId: "example",
+    cardBrand: "example",
+    cardLast4: "example",
+    termsVersion: "example",
+    termsText: "example",
+    agreedAt: new Date("2026-01-01T00:00:00.000Z"),
+    stripeCheckoutSessionId: "example",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."CreditAutoTopUpAgreement" (
+    "id",
+    "organizationId",
+    "status",
+    "amountUsdCents",
+    "chargedAmountMinor",
+    "chargedCurrency",
+    "thresholdUsdCents",
+    "monthlyLimitUsdCents",
+    "stripeCustomerId",
+    "stripePaymentMethodId",
+    "cardBrand",
+    "cardLast4",
+    "termsVersion",
+    "termsText",
+    "agreedAt",
+    "stripeCheckoutSessionId",
+    "confirmMailPending",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7,
+    $8,
+    $9,
+    $10,
+    $11,
+    $12,
+    $13,
+    $14,
+    $15,
+    $16,
+    $17,
+    $18,
+    $19
+  )
+RETURNING
+  "public"."CreditAutoTopUpAgreement"."id",
+  "public"."CreditAutoTopUpAgreement"."organizationId",
+  "public"."CreditAutoTopUpAgreement"."status",
+  "public"."CreditAutoTopUpAgreement"."amountUsdCents",
+  "public"."CreditAutoTopUpAgreement"."chargedAmountMinor",
+  "public"."CreditAutoTopUpAgreement"."chargedCurrency",
+  "public"."CreditAutoTopUpAgreement"."thresholdUsdCents",
+  "public"."CreditAutoTopUpAgreement"."monthlyLimitUsdCents",
+  "public"."CreditAutoTopUpAgreement"."stripeCustomerId",
+  "public"."CreditAutoTopUpAgreement"."stripePaymentMethodId",
+  "public"."CreditAutoTopUpAgreement"."cardBrand",
+  "public"."CreditAutoTopUpAgreement"."cardLast4",
+  "public"."CreditAutoTopUpAgreement"."termsVersion",
+  "public"."CreditAutoTopUpAgreement"."termsText",
+  "public"."CreditAutoTopUpAgreement"."agreedByUserId",
+  "public"."CreditAutoTopUpAgreement"."agreedAt",
+  "public"."CreditAutoTopUpAgreement"."stripeCheckoutSessionId",
+  "public"."CreditAutoTopUpAgreement"."inFlightAttemptId",
+  "public"."CreditAutoTopUpAgreement"."pausedAt",
+  "public"."CreditAutoTopUpAgreement"."confirmMailPending",
+  "public"."CreditAutoTopUpAgreement"."limitNoticeMonth",
+  "public"."CreditAutoTopUpAgreement"."endedAt",
+  "public"."CreditAutoTopUpAgreement"."endReason",
+  "public"."CreditAutoTopUpAgreement"."endedByUserId",
+  "public"."CreditAutoTopUpAgreement"."createdAt",
+  "public"."CreditAutoTopUpAgreement"."updatedAt"
+-- params: ["<nanoid()>","example","on","1","1","example","1","1","example","example","example","example","example","example","2026-01-01T00:00:00.000Z","example",false,"<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.creditAutoTopUpAgreement.update({
+  where: { id: "example" },
+  data: { organizationId: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."CreditAutoTopUpAgreement"."id"
+FROM
+  "public"."CreditAutoTopUpAgreement"
+WHERE
+  (
+    "public"."CreditAutoTopUpAgreement"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."CreditAutoTopUpAgreement"
+SET
+  "organizationId" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."CreditAutoTopUpAgreement"."id" IN ($3)
+    AND (
+      "public"."CreditAutoTopUpAgreement"."id" = $4
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."CreditAutoTopUpAgreement"."id",
+  "public"."CreditAutoTopUpAgreement"."organizationId",
+  "public"."CreditAutoTopUpAgreement"."status",
+  "public"."CreditAutoTopUpAgreement"."amountUsdCents",
+  "public"."CreditAutoTopUpAgreement"."chargedAmountMinor",
+  "public"."CreditAutoTopUpAgreement"."chargedCurrency",
+  "public"."CreditAutoTopUpAgreement"."thresholdUsdCents",
+  "public"."CreditAutoTopUpAgreement"."monthlyLimitUsdCents",
+  "public"."CreditAutoTopUpAgreement"."stripeCustomerId",
+  "public"."CreditAutoTopUpAgreement"."stripePaymentMethodId",
+  "public"."CreditAutoTopUpAgreement"."cardBrand",
+  "public"."CreditAutoTopUpAgreement"."cardLast4",
+  "public"."CreditAutoTopUpAgreement"."termsVersion",
+  "public"."CreditAutoTopUpAgreement"."termsText",
+  "public"."CreditAutoTopUpAgreement"."agreedByUserId",
+  "public"."CreditAutoTopUpAgreement"."agreedAt",
+  "public"."CreditAutoTopUpAgreement"."stripeCheckoutSessionId",
+  "public"."CreditAutoTopUpAgreement"."inFlightAttemptId",
+  "public"."CreditAutoTopUpAgreement"."pausedAt",
+  "public"."CreditAutoTopUpAgreement"."confirmMailPending",
+  "public"."CreditAutoTopUpAgreement"."limitNoticeMonth",
+  "public"."CreditAutoTopUpAgreement"."endedAt",
+  "public"."CreditAutoTopUpAgreement"."endReason",
+  "public"."CreditAutoTopUpAgreement"."endedByUserId",
+  "public"."CreditAutoTopUpAgreement"."createdAt",
+  "public"."CreditAutoTopUpAgreement"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<id of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.creditAutoTopUpAgreement.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."CreditAutoTopUpAgreement"
+WHERE
+  (
+    "public"."CreditAutoTopUpAgreement"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."CreditAutoTopUpAgreement"."id",
+  "public"."CreditAutoTopUpAgreement"."organizationId",
+  "public"."CreditAutoTopUpAgreement"."status",
+  "public"."CreditAutoTopUpAgreement"."amountUsdCents",
+  "public"."CreditAutoTopUpAgreement"."chargedAmountMinor",
+  "public"."CreditAutoTopUpAgreement"."chargedCurrency",
+  "public"."CreditAutoTopUpAgreement"."thresholdUsdCents",
+  "public"."CreditAutoTopUpAgreement"."monthlyLimitUsdCents",
+  "public"."CreditAutoTopUpAgreement"."stripeCustomerId",
+  "public"."CreditAutoTopUpAgreement"."stripePaymentMethodId",
+  "public"."CreditAutoTopUpAgreement"."cardBrand",
+  "public"."CreditAutoTopUpAgreement"."cardLast4",
+  "public"."CreditAutoTopUpAgreement"."termsVersion",
+  "public"."CreditAutoTopUpAgreement"."termsText",
+  "public"."CreditAutoTopUpAgreement"."agreedByUserId",
+  "public"."CreditAutoTopUpAgreement"."agreedAt",
+  "public"."CreditAutoTopUpAgreement"."stripeCheckoutSessionId",
+  "public"."CreditAutoTopUpAgreement"."inFlightAttemptId",
+  "public"."CreditAutoTopUpAgreement"."pausedAt",
+  "public"."CreditAutoTopUpAgreement"."confirmMailPending",
+  "public"."CreditAutoTopUpAgreement"."limitNoticeMonth",
+  "public"."CreditAutoTopUpAgreement"."endedAt",
+  "public"."CreditAutoTopUpAgreement"."endReason",
+  "public"."CreditAutoTopUpAgreement"."endedByUserId",
+  "public"."CreditAutoTopUpAgreement"."createdAt",
+  "public"."CreditAutoTopUpAgreement"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-CreditAutoTopUpAttempt"></a>
+
+### CreditAutoTopUpAttempt
+
+One auto top-up charge (ADR-253); its id is the Stripe idempotency key of every call it makes.
+
+| Field                | Type       | Constraints | Default      | Description                                                                                 |
+| -------------------- | ---------- | ----------- | ------------ | ------------------------------------------------------------------------------------------- |
+| `id`                 | `String`   | PK NOT NULL |              |                                                                                             |
+| `agreementId`        | `String`   | NOT NULL    |              |                                                                                             |
+| `organizationId`     | `String`   | NOT NULL    |              |                                                                                             |
+| `amountUsdCents`     | `Int`      | NOT NULL    |              |                                                                                             |
+| `chargedAmountMinor` | `Int`      | NOT NULL    |              |                                                                                             |
+| `chargedCurrency`    | `String`   | NOT NULL    |              |                                                                                             |
+| `status`             | `String`   | NOT NULL    | `"charging"` | "claimed" (not yet sent), "charging", "paid", "needs_confirmation", "declined" or "voided". |
+| `stripeInvoiceId`    | `String`   | UNIQUE NULL |              |                                                                                             |
+| `confirmUrl`         | `String`   | NULL        |              | The invoice's page, where the cardholder confirms a payment the bank asked about.           |
+| `failureCode`        | `String`   | NULL        |              |                                                                                             |
+| `startedAt`          | `DateTime` | NOT NULL    |              |                                                                                             |
+| `settledAt`          | `DateTime` | NULL        |              |                                                                                             |
+| `createdAt`          | `DateTime` | NOT NULL    | `now()`      |                                                                                             |
+| `updatedAt`          | `DateTime` | NOT NULL    | `@updatedAt` |                                                                                             |
+
+#### Indexes
+
+- `@@index([organizationId, startedAt])`
+
+#### Definition
+
+```sql
+CREATE TABLE "CreditAutoTopUpAttempt" (
+    "id" TEXT NOT NULL,
+    "agreementId" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "amountUsdCents" INTEGER NOT NULL,
+    "chargedAmountMinor" INTEGER NOT NULL,
+    "chargedCurrency" TEXT NOT NULL,
+    "status" TEXT NOT NULL DEFAULT 'charging',
+    "stripeInvoiceId" TEXT,
+    "confirmUrl" TEXT,
+    "failureCode" TEXT,
+    "startedAt" TIMESTAMP(3) NOT NULL,
+    "settledAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "CreditAutoTopUpAttempt_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "CreditAutoTopUpAttempt_stripeInvoiceId_key" ON "CreditAutoTopUpAttempt"("stripeInvoiceId");
+
+CREATE INDEX "CreditAutoTopUpAttempt_organizationId_startedAt_idx" ON "CreditAutoTopUpAttempt"("organizationId", "startedAt");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.creditAutoTopUpAttempt.findMany();
+```
+
+```sql
+SELECT
+  "public"."CreditAutoTopUpAttempt"."id",
+  "public"."CreditAutoTopUpAttempt"."agreementId",
+  "public"."CreditAutoTopUpAttempt"."organizationId",
+  "public"."CreditAutoTopUpAttempt"."amountUsdCents",
+  "public"."CreditAutoTopUpAttempt"."chargedAmountMinor",
+  "public"."CreditAutoTopUpAttempt"."chargedCurrency",
+  "public"."CreditAutoTopUpAttempt"."status",
+  "public"."CreditAutoTopUpAttempt"."stripeInvoiceId",
+  "public"."CreditAutoTopUpAttempt"."confirmUrl",
+  "public"."CreditAutoTopUpAttempt"."failureCode",
+  "public"."CreditAutoTopUpAttempt"."startedAt",
+  "public"."CreditAutoTopUpAttempt"."settledAt",
+  "public"."CreditAutoTopUpAttempt"."createdAt",
+  "public"."CreditAutoTopUpAttempt"."updatedAt"
+FROM
+  "public"."CreditAutoTopUpAttempt"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.creditAutoTopUpAttempt.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."CreditAutoTopUpAttempt"."id"
+    FROM
+      "public"."CreditAutoTopUpAttempt"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.creditAutoTopUpAttempt.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."CreditAutoTopUpAttempt"."id",
+  "public"."CreditAutoTopUpAttempt"."agreementId",
+  "public"."CreditAutoTopUpAttempt"."organizationId",
+  "public"."CreditAutoTopUpAttempt"."amountUsdCents",
+  "public"."CreditAutoTopUpAttempt"."chargedAmountMinor",
+  "public"."CreditAutoTopUpAttempt"."chargedCurrency",
+  "public"."CreditAutoTopUpAttempt"."status",
+  "public"."CreditAutoTopUpAttempt"."stripeInvoiceId",
+  "public"."CreditAutoTopUpAttempt"."confirmUrl",
+  "public"."CreditAutoTopUpAttempt"."failureCode",
+  "public"."CreditAutoTopUpAttempt"."startedAt",
+  "public"."CreditAutoTopUpAttempt"."settledAt",
+  "public"."CreditAutoTopUpAttempt"."createdAt",
+  "public"."CreditAutoTopUpAttempt"."updatedAt"
+FROM
+  "public"."CreditAutoTopUpAttempt"
+WHERE
+  (
+    "public"."CreditAutoTopUpAttempt"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.creditAutoTopUpAttempt.create({
+  data: {
+    id: "example",
+    agreementId: "example",
+    organizationId: "example",
+    amountUsdCents: 1,
+    chargedAmountMinor: 1,
+    chargedCurrency: "example",
+    startedAt: new Date("2026-01-01T00:00:00.000Z"),
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."CreditAutoTopUpAttempt" (
+    "id",
+    "agreementId",
+    "organizationId",
+    "amountUsdCents",
+    "chargedAmountMinor",
+    "chargedCurrency",
+    "status",
+    "startedAt",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+RETURNING
+  "public"."CreditAutoTopUpAttempt"."id",
+  "public"."CreditAutoTopUpAttempt"."agreementId",
+  "public"."CreditAutoTopUpAttempt"."organizationId",
+  "public"."CreditAutoTopUpAttempt"."amountUsdCents",
+  "public"."CreditAutoTopUpAttempt"."chargedAmountMinor",
+  "public"."CreditAutoTopUpAttempt"."chargedCurrency",
+  "public"."CreditAutoTopUpAttempt"."status",
+  "public"."CreditAutoTopUpAttempt"."stripeInvoiceId",
+  "public"."CreditAutoTopUpAttempt"."confirmUrl",
+  "public"."CreditAutoTopUpAttempt"."failureCode",
+  "public"."CreditAutoTopUpAttempt"."startedAt",
+  "public"."CreditAutoTopUpAttempt"."settledAt",
+  "public"."CreditAutoTopUpAttempt"."createdAt",
+  "public"."CreditAutoTopUpAttempt"."updatedAt"
+-- params: ["example","example","example","1","1","example","charging","2026-01-01T00:00:00.000Z","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.creditAutoTopUpAttempt.update({
+  where: { id: "example" },
+  data: { agreementId: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."CreditAutoTopUpAttempt"."id"
+FROM
+  "public"."CreditAutoTopUpAttempt"
+WHERE
+  (
+    "public"."CreditAutoTopUpAttempt"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."CreditAutoTopUpAttempt"
+SET
+  "agreementId" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."CreditAutoTopUpAttempt"."id" IN ($3)
+    AND (
+      "public"."CreditAutoTopUpAttempt"."id" = $4
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."CreditAutoTopUpAttempt"."id",
+  "public"."CreditAutoTopUpAttempt"."agreementId",
+  "public"."CreditAutoTopUpAttempt"."organizationId",
+  "public"."CreditAutoTopUpAttempt"."amountUsdCents",
+  "public"."CreditAutoTopUpAttempt"."chargedAmountMinor",
+  "public"."CreditAutoTopUpAttempt"."chargedCurrency",
+  "public"."CreditAutoTopUpAttempt"."status",
+  "public"."CreditAutoTopUpAttempt"."stripeInvoiceId",
+  "public"."CreditAutoTopUpAttempt"."confirmUrl",
+  "public"."CreditAutoTopUpAttempt"."failureCode",
+  "public"."CreditAutoTopUpAttempt"."startedAt",
+  "public"."CreditAutoTopUpAttempt"."settledAt",
+  "public"."CreditAutoTopUpAttempt"."createdAt",
+  "public"."CreditAutoTopUpAttempt"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<id of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.creditAutoTopUpAttempt.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."CreditAutoTopUpAttempt"
+WHERE
+  (
+    "public"."CreditAutoTopUpAttempt"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."CreditAutoTopUpAttempt"."id",
+  "public"."CreditAutoTopUpAttempt"."agreementId",
+  "public"."CreditAutoTopUpAttempt"."organizationId",
+  "public"."CreditAutoTopUpAttempt"."amountUsdCents",
+  "public"."CreditAutoTopUpAttempt"."chargedAmountMinor",
+  "public"."CreditAutoTopUpAttempt"."chargedCurrency",
+  "public"."CreditAutoTopUpAttempt"."status",
+  "public"."CreditAutoTopUpAttempt"."stripeInvoiceId",
+  "public"."CreditAutoTopUpAttempt"."confirmUrl",
+  "public"."CreditAutoTopUpAttempt"."failureCode",
+  "public"."CreditAutoTopUpAttempt"."startedAt",
+  "public"."CreditAutoTopUpAttempt"."settledAt",
+  "public"."CreditAutoTopUpAttempt"."createdAt",
+  "public"."CreditAutoTopUpAttempt"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-CreditPaymentFailureNotice"></a>
+
+### CreditPaymentFailureNotice
+
+One "your credits payment did not go through" email per failed credits checkout (ADR-250
+decision 14): claimed before sending, so a redelivered webhook sends nothing.
+
+| Field                     | Type       | Constraints     | Default    | Description                                          |
+| ------------------------- | ---------- | --------------- | ---------- | ---------------------------------------------------- |
+| `id`                      | `String`   | PK NOT NULL     | `nanoid()` |                                                      |
+| `organizationId`          | `String`   | NOT NULL        |            |                                                      |
+| `stripeCheckoutSessionId` | `String`   | UNIQUE NOT NULL |            |                                                      |
+| `claimedAt`               | `DateTime` | NOT NULL        |            | When the email was claimed, just before it was sent. |
+| `createdAt`               | `DateTime` | NOT NULL        | `now()`    |                                                      |
+
+#### Indexes
+
+- `@@index([organizationId])`
+
+#### Definition
+
+```sql
+CREATE TABLE "CreditPaymentFailureNotice" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "stripeCheckoutSessionId" TEXT NOT NULL,
+    "claimedAt" TIMESTAMP(3) NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "CreditPaymentFailureNotice_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "CreditPaymentFailureNotice_stripeCheckoutSessionId_key" ON "CreditPaymentFailureNotice"("stripeCheckoutSessionId");
+
+CREATE INDEX "CreditPaymentFailureNotice_organizationId_idx" ON "CreditPaymentFailureNotice"("organizationId");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.creditPaymentFailureNotice.findMany();
+```
+
+```sql
+SELECT
+  "public"."CreditPaymentFailureNotice"."id",
+  "public"."CreditPaymentFailureNotice"."organizationId",
+  "public"."CreditPaymentFailureNotice"."stripeCheckoutSessionId",
+  "public"."CreditPaymentFailureNotice"."claimedAt",
+  "public"."CreditPaymentFailureNotice"."createdAt"
+FROM
+  "public"."CreditPaymentFailureNotice"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.creditPaymentFailureNotice.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."CreditPaymentFailureNotice"."id"
+    FROM
+      "public"."CreditPaymentFailureNotice"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.creditPaymentFailureNotice.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."CreditPaymentFailureNotice"."id",
+  "public"."CreditPaymentFailureNotice"."organizationId",
+  "public"."CreditPaymentFailureNotice"."stripeCheckoutSessionId",
+  "public"."CreditPaymentFailureNotice"."claimedAt",
+  "public"."CreditPaymentFailureNotice"."createdAt"
+FROM
+  "public"."CreditPaymentFailureNotice"
+WHERE
+  (
+    "public"."CreditPaymentFailureNotice"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.creditPaymentFailureNotice.create({
+  data: {
+    organizationId: "example",
+    stripeCheckoutSessionId: "example",
+    claimedAt: new Date("2026-01-01T00:00:00.000Z"),
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."CreditPaymentFailureNotice" (
+    "id",
+    "organizationId",
+    "stripeCheckoutSessionId",
+    "claimedAt",
+    "createdAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5)
+RETURNING
+  "public"."CreditPaymentFailureNotice"."id",
+  "public"."CreditPaymentFailureNotice"."organizationId",
+  "public"."CreditPaymentFailureNotice"."stripeCheckoutSessionId",
+  "public"."CreditPaymentFailureNotice"."claimedAt",
+  "public"."CreditPaymentFailureNotice"."createdAt"
+-- params: ["<nanoid()>","example","example","2026-01-01T00:00:00.000Z","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.creditPaymentFailureNotice.update({
+  where: { id: "example" },
+  data: { organizationId: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."CreditPaymentFailureNotice"."id"
+FROM
+  "public"."CreditPaymentFailureNotice"
+WHERE
+  (
+    "public"."CreditPaymentFailureNotice"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."CreditPaymentFailureNotice"
+SET
+  "organizationId" = $1
+WHERE
+  (
+    "public"."CreditPaymentFailureNotice"."id" IN ($2)
+    AND (
+      "public"."CreditPaymentFailureNotice"."id" = $3
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."CreditPaymentFailureNotice"."id",
+  "public"."CreditPaymentFailureNotice"."organizationId",
+  "public"."CreditPaymentFailureNotice"."stripeCheckoutSessionId",
+  "public"."CreditPaymentFailureNotice"."claimedAt",
+  "public"."CreditPaymentFailureNotice"."createdAt"
+-- params: ["example","<id of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.creditPaymentFailureNotice.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."CreditPaymentFailureNotice"
+WHERE
+  (
+    "public"."CreditPaymentFailureNotice"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."CreditPaymentFailureNotice"."id",
+  "public"."CreditPaymentFailureNotice"."organizationId",
+  "public"."CreditPaymentFailureNotice"."stripeCheckoutSessionId",
+  "public"."CreditPaymentFailureNotice"."claimedAt",
+  "public"."CreditPaymentFailureNotice"."createdAt"
+-- params: ["example"]
+```
+
+</details>
+
 <a id="model-InstanceIdentity"></a>
 
 ### InstanceIdentity
@@ -87083,7 +93623,7 @@ RETURNING
 
 ### DigestSettings
 
-The digest's one settings row. `armed` is the weekly send's master switch; it starts off.
+The digest's one settings row. `armed` is unread, kept until a later drop (digest ADR-006).
 
 | Field             | Type       | Constraints | Default       | Description |
 | ----------------- | ---------- | ----------- | ------------- | ----------- |
@@ -88596,6 +95136,334 @@ RETURNING
 
 </details>
 
+<a id="model-SignUpCard"></a>
+
+### SignUpCard
+
+One person's card in #new-signups (ADR-228): the state it is drawn from, each event's personal
+details, and its Slack message. Found by its inbox; swept at 90 days. Erasure tombstones the
+row (no address, details or state left); what stays in Slack follows ADR-228's own cleanup
+rules, not this row's. Platform-wide. Owned by the organization module.
+
+| Field              | Type       | Constraints     | Default      | Description                                                                                                                                          |
+| ------------------ | ---------- | --------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cardKey`          | `String`   | PK NOT NULL     |              | A random id, the card's aggregate id in the event log: nothing links it to a person once this row is erased.                                         |
+| `inbox`            | `String`   | UNIQUE NOT NULL |              | The inbox the card is found by (`cardInboxOf`): every alias of one inbox shares it.                                                                  |
+| `email`            | `String`   | NOT NULL        |              | The first address seen for this inbox.                                                                                                               |
+| `details`          | `Json`     | NOT NULL        | `"{}"`       | Each event's personal details (address, company and organisation names), by event key.                                                               |
+| `state`            | `Json`     | NULL            |              | The card lane's fold: verdict, chips, thread lines, applied keys, announcement. Null until then.                                                     |
+| `verdict`          | `String`   | NULL            |              | The verdict word, beside the state, for the flood count and the digest.                                                                              |
+| `announcement`     | `String`   | NULL            |              | null not shown yet, `held` for the flood digest, `digest`, or `card` shown.                                                                          |
+| `userIds`          | `String[]` | NOT NULL        | `[]`         | Live card: every account linked to its inbox. Tombstone or account marker: the accounts it refuses (ADR-228 v4 bot review).                          |
+| `postedLineKeys`   | `String[]` | NOT NULL        |              | Event keys whose thread line Slack has.                                                                                                              |
+| `scrubbedLineKeys` | `String[]` | NOT NULL        | `[]`         | Line keys of an erased account scrubbed from a live card, for its lane to delete in Slack.                                                           |
+| `scrubs`           | `Int`      | NOT NULL        | `0`          | Counts scrubs of an erased account: a lane's save from before one fails and is retried.                                                              |
+| `pendingLineKey`   | `String`   | NULL            |              | The line being posted when a run stopped; looked up in the thread before it is posted again.                                                         |
+| `slackChannel`     | `String`   | NULL            |              |                                                                                                                                                      |
+| `slackTs`          | `String`   | NULL            |              |                                                                                                                                                      |
+| `erasedAt`         | `DateTime` | NULL            |              | Set when the person was erased: the row is a tombstone (no address, no details) that stops a late event recreating the card, until the 90-day sweep. |
+| `announcedAt`      | `DateTime` | NULL            |              | When the card last turned shown or held; the flood counts refusals by it.                                                                            |
+| `unsent`           | `Json`     | NULL            |              | Events whose send failed in their request, by event key: the digest run sends them again.                                                            |
+| `erasedPost`       | `Json`     | NULL            |              | On a tombstone: the message key and attempt time of a post whose id was never saved, so a retried lane can find that message and delete it.          |
+| `createdAt`        | `DateTime` | NOT NULL        | `now()`      |                                                                                                                                                      |
+| `updatedAt`        | `DateTime` | NOT NULL        | `@updatedAt` |                                                                                                                                                      |
+
+#### Indexes
+
+- `@@index([userIds])`
+- `@@index([announcement, createdAt])`
+- `@@index([announcedAt])`
+- `@@index([createdAt])`
+
+#### Definition
+
+```sql
+CREATE TABLE "SignUpCard" (
+    "cardKey" TEXT NOT NULL,
+    "inbox" TEXT NOT NULL,
+    "email" TEXT NOT NULL,
+    "details" JSONB NOT NULL DEFAULT '{}',
+    "state" JSONB,
+    "verdict" TEXT,
+    "announcement" TEXT,
+    "userIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "postedLineKeys" TEXT[],
+    "scrubbedLineKeys" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "scrubs" INTEGER NOT NULL DEFAULT 0,
+    "pendingLineKey" TEXT,
+    "slackChannel" TEXT,
+    "slackTs" TEXT,
+    "erasedAt" TIMESTAMP(3),
+    "announcedAt" TIMESTAMP(3),
+    "unsent" JSONB,
+    "erasedPost" JSONB,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "SignUpCard_pkey" PRIMARY KEY ("cardKey")
+);
+
+CREATE UNIQUE INDEX "SignUpCard_inbox_key" ON "SignUpCard"("inbox");
+
+CREATE INDEX "SignUpCard_userIds_idx" ON "SignUpCard" USING GIN ("userIds");
+
+CREATE INDEX "SignUpCard_announcement_createdAt_idx" ON "SignUpCard"("announcement", "createdAt");
+
+CREATE INDEX "SignUpCard_announcedAt_idx" ON "SignUpCard"("announcedAt");
+
+CREATE INDEX "SignUpCard_createdAt_idx" ON "SignUpCard"("createdAt");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.signUpCard.findMany();
+```
+
+```sql
+SELECT
+  "public"."SignUpCard"."cardKey",
+  "public"."SignUpCard"."inbox",
+  "public"."SignUpCard"."email",
+  "public"."SignUpCard"."details",
+  "public"."SignUpCard"."state",
+  "public"."SignUpCard"."verdict",
+  "public"."SignUpCard"."announcement",
+  "public"."SignUpCard"."userIds",
+  "public"."SignUpCard"."postedLineKeys",
+  "public"."SignUpCard"."scrubbedLineKeys",
+  "public"."SignUpCard"."scrubs",
+  "public"."SignUpCard"."pendingLineKey",
+  "public"."SignUpCard"."slackChannel",
+  "public"."SignUpCard"."slackTs",
+  "public"."SignUpCard"."erasedAt",
+  "public"."SignUpCard"."announcedAt",
+  "public"."SignUpCard"."unsent",
+  "public"."SignUpCard"."erasedPost",
+  "public"."SignUpCard"."createdAt",
+  "public"."SignUpCard"."updatedAt"
+FROM
+  "public"."SignUpCard"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.signUpCard.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."SignUpCard"."cardKey"
+    FROM
+      "public"."SignUpCard"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.signUpCard.findUnique({ where: { cardKey: "example" } });
+```
+
+```sql
+SELECT
+  "public"."SignUpCard"."cardKey",
+  "public"."SignUpCard"."inbox",
+  "public"."SignUpCard"."email",
+  "public"."SignUpCard"."details",
+  "public"."SignUpCard"."state",
+  "public"."SignUpCard"."verdict",
+  "public"."SignUpCard"."announcement",
+  "public"."SignUpCard"."userIds",
+  "public"."SignUpCard"."postedLineKeys",
+  "public"."SignUpCard"."scrubbedLineKeys",
+  "public"."SignUpCard"."scrubs",
+  "public"."SignUpCard"."pendingLineKey",
+  "public"."SignUpCard"."slackChannel",
+  "public"."SignUpCard"."slackTs",
+  "public"."SignUpCard"."erasedAt",
+  "public"."SignUpCard"."announcedAt",
+  "public"."SignUpCard"."unsent",
+  "public"."SignUpCard"."erasedPost",
+  "public"."SignUpCard"."createdAt",
+  "public"."SignUpCard"."updatedAt"
+FROM
+  "public"."SignUpCard"
+WHERE
+  (
+    "public"."SignUpCard"."cardKey" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.signUpCard.create({
+  data: { cardKey: "example", inbox: "example", email: "example", postedLineKeys: ["example"] },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."SignUpCard" (
+    "cardKey",
+    "inbox",
+    "email",
+    "details",
+    "userIds",
+    "postedLineKeys",
+    "scrubbedLineKeys",
+    "scrubs",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+RETURNING
+  "public"."SignUpCard"."cardKey",
+  "public"."SignUpCard"."inbox",
+  "public"."SignUpCard"."email",
+  "public"."SignUpCard"."details",
+  "public"."SignUpCard"."state",
+  "public"."SignUpCard"."verdict",
+  "public"."SignUpCard"."announcement",
+  "public"."SignUpCard"."userIds",
+  "public"."SignUpCard"."postedLineKeys",
+  "public"."SignUpCard"."scrubbedLineKeys",
+  "public"."SignUpCard"."scrubs",
+  "public"."SignUpCard"."pendingLineKey",
+  "public"."SignUpCard"."slackChannel",
+  "public"."SignUpCard"."slackTs",
+  "public"."SignUpCard"."erasedAt",
+  "public"."SignUpCard"."announcedAt",
+  "public"."SignUpCard"."unsent",
+  "public"."SignUpCard"."erasedPost",
+  "public"."SignUpCard"."createdAt",
+  "public"."SignUpCard"."updatedAt"
+-- params: ["example","example","example","{}",[],["example"],[],"0","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.signUpCard.update({ where: { cardKey: "example" }, data: { inbox: "example" } });
+```
+
+```sql
+SELECT
+  "public"."SignUpCard"."cardKey"
+FROM
+  "public"."SignUpCard"
+WHERE
+  (
+    "public"."SignUpCard"."cardKey" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."SignUpCard"
+SET
+  "inbox" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."SignUpCard"."cardKey" IN ($3)
+    AND (
+      "public"."SignUpCard"."cardKey" = $4
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."SignUpCard"."cardKey",
+  "public"."SignUpCard"."inbox",
+  "public"."SignUpCard"."email",
+  "public"."SignUpCard"."details",
+  "public"."SignUpCard"."state",
+  "public"."SignUpCard"."verdict",
+  "public"."SignUpCard"."announcement",
+  "public"."SignUpCard"."userIds",
+  "public"."SignUpCard"."postedLineKeys",
+  "public"."SignUpCard"."scrubbedLineKeys",
+  "public"."SignUpCard"."scrubs",
+  "public"."SignUpCard"."pendingLineKey",
+  "public"."SignUpCard"."slackChannel",
+  "public"."SignUpCard"."slackTs",
+  "public"."SignUpCard"."erasedAt",
+  "public"."SignUpCard"."announcedAt",
+  "public"."SignUpCard"."unsent",
+  "public"."SignUpCard"."erasedPost",
+  "public"."SignUpCard"."createdAt",
+  "public"."SignUpCard"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<cardKey of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.signUpCard.delete({ where: { cardKey: "example" } });
+```
+
+```sql
+DELETE FROM "public"."SignUpCard"
+WHERE
+  (
+    "public"."SignUpCard"."cardKey" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."SignUpCard"."cardKey",
+  "public"."SignUpCard"."inbox",
+  "public"."SignUpCard"."email",
+  "public"."SignUpCard"."details",
+  "public"."SignUpCard"."state",
+  "public"."SignUpCard"."verdict",
+  "public"."SignUpCard"."announcement",
+  "public"."SignUpCard"."userIds",
+  "public"."SignUpCard"."postedLineKeys",
+  "public"."SignUpCard"."scrubbedLineKeys",
+  "public"."SignUpCard"."scrubs",
+  "public"."SignUpCard"."pendingLineKey",
+  "public"."SignUpCard"."slackChannel",
+  "public"."SignUpCard"."slackTs",
+  "public"."SignUpCard"."erasedAt",
+  "public"."SignUpCard"."announcedAt",
+  "public"."SignUpCard"."unsent",
+  "public"."SignUpCard"."erasedPost",
+  "public"."SignUpCard"."createdAt",
+  "public"."SignUpCard"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
 <a id="model-PlusAddressDomain"></a>
 
 ### PlusAddressDomain
@@ -89063,6 +95931,598 @@ RETURNING
 
 </details>
 
+<a id="model-PiiRedactionDailyUsage"></a>
+
+### PiiRedactionDailyUsage
+
+PII redaction model usage per UTC day, organization, use ("trace_masking", "evaluator") and
+outcome, owned by data-privacy: batches, texts, characters, model calls and held repeats.
+The free columns sum its unpriced calls: billable characters, and what they cost LangWatch.
+
+| Field              | Type                  | Constraints | Default      | Description |
+| ------------------ | --------------------- | ----------- | ------------ | ----------- |
+| `day`              | `DateTime` `@db.Date` | PK NOT NULL |              |             |
+| `organizationId`   | `String`              | PK NOT NULL |              |             |
+| `use`              | `String`              | PK NOT NULL |              |             |
+| `outcome`          | `String`              | PK NOT NULL |              |             |
+| `batches`          | `Int`                 | NOT NULL    | `0`          |             |
+| `texts`            | `BigInt`              | NOT NULL    | `"0"`        |             |
+| `characters`       | `BigInt`              | NOT NULL    | `"0"`        |             |
+| `calls`            | `BigInt`              | NOT NULL    | `"0"`        |             |
+| `heldTexts`        | `BigInt`              | NOT NULL    | `"0"`        |             |
+| `heldCalls`        | `BigInt`              | NOT NULL    | `"0"`        |             |
+| `oversizedBatches` | `Int`                 | NOT NULL    | `0`          |             |
+| `freeCharacters`   | `BigInt`              | NOT NULL    | `"0"`        |             |
+| `freeCostNanoUsd`  | `BigInt`              | NOT NULL    | `"0"`        |             |
+| `updatedAt`        | `DateTime`            | NOT NULL    | `@updatedAt` |             |
+
+#### Indexes
+
+- `@@id([day, organizationId, use, outcome])`
+
+#### Definition
+
+```sql
+CREATE TABLE "PiiRedactionDailyUsage" (
+    "day" DATE NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "use" TEXT NOT NULL,
+    "outcome" TEXT NOT NULL,
+    "batches" INTEGER NOT NULL DEFAULT 0,
+    "texts" BIGINT NOT NULL DEFAULT 0,
+    "characters" BIGINT NOT NULL DEFAULT 0,
+    "calls" BIGINT NOT NULL DEFAULT 0,
+    "heldTexts" BIGINT NOT NULL DEFAULT 0,
+    "heldCalls" BIGINT NOT NULL DEFAULT 0,
+    "oversizedBatches" INTEGER NOT NULL DEFAULT 0,
+    "freeCharacters" BIGINT NOT NULL DEFAULT 0,
+    "freeCostNanoUsd" BIGINT NOT NULL DEFAULT 0,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "PiiRedactionDailyUsage_pkey" PRIMARY KEY ("day","organizationId","use","outcome")
+);
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.piiRedactionDailyUsage.findMany();
+```
+
+```sql
+SELECT
+  "public"."PiiRedactionDailyUsage"."day",
+  "public"."PiiRedactionDailyUsage"."organizationId",
+  "public"."PiiRedactionDailyUsage"."use",
+  "public"."PiiRedactionDailyUsage"."outcome",
+  "public"."PiiRedactionDailyUsage"."batches",
+  "public"."PiiRedactionDailyUsage"."texts",
+  "public"."PiiRedactionDailyUsage"."characters",
+  "public"."PiiRedactionDailyUsage"."calls",
+  "public"."PiiRedactionDailyUsage"."heldTexts",
+  "public"."PiiRedactionDailyUsage"."heldCalls",
+  "public"."PiiRedactionDailyUsage"."oversizedBatches",
+  "public"."PiiRedactionDailyUsage"."freeCharacters",
+  "public"."PiiRedactionDailyUsage"."freeCostNanoUsd",
+  "public"."PiiRedactionDailyUsage"."updatedAt"
+FROM
+  "public"."PiiRedactionDailyUsage"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.piiRedactionDailyUsage.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."PiiRedactionDailyUsage"."day",
+      "public"."PiiRedactionDailyUsage"."organizationId",
+      "public"."PiiRedactionDailyUsage"."use",
+      "public"."PiiRedactionDailyUsage"."outcome"
+    FROM
+      "public"."PiiRedactionDailyUsage"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.piiRedactionDailyUsage.findUnique({
+  where: {
+    day_organizationId_use_outcome: {
+      day: new Date("2026-01-01T00:00:00.000Z"),
+      organizationId: "example",
+      use: "example",
+      outcome: "example",
+    },
+  },
+});
+```
+
+```sql
+SELECT
+  "public"."PiiRedactionDailyUsage"."day",
+  "public"."PiiRedactionDailyUsage"."organizationId",
+  "public"."PiiRedactionDailyUsage"."use",
+  "public"."PiiRedactionDailyUsage"."outcome",
+  "public"."PiiRedactionDailyUsage"."batches",
+  "public"."PiiRedactionDailyUsage"."texts",
+  "public"."PiiRedactionDailyUsage"."characters",
+  "public"."PiiRedactionDailyUsage"."calls",
+  "public"."PiiRedactionDailyUsage"."heldTexts",
+  "public"."PiiRedactionDailyUsage"."heldCalls",
+  "public"."PiiRedactionDailyUsage"."oversizedBatches",
+  "public"."PiiRedactionDailyUsage"."freeCharacters",
+  "public"."PiiRedactionDailyUsage"."freeCostNanoUsd",
+  "public"."PiiRedactionDailyUsage"."updatedAt"
+FROM
+  "public"."PiiRedactionDailyUsage"
+WHERE
+  (
+    (
+      "public"."PiiRedactionDailyUsage"."day" = $1
+      AND "public"."PiiRedactionDailyUsage"."organizationId" = $2
+      AND "public"."PiiRedactionDailyUsage"."use" = $3
+      AND "public"."PiiRedactionDailyUsage"."outcome" = $4
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $5
+OFFSET
+  $6
+-- params: ["2026-01-01T00:00:00.000Z","example","example","example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.piiRedactionDailyUsage.create({
+  data: {
+    day: new Date("2026-01-01T00:00:00.000Z"),
+    organizationId: "example",
+    use: "example",
+    outcome: "example",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."PiiRedactionDailyUsage" (
+    "day",
+    "organizationId",
+    "use",
+    "outcome",
+    "batches",
+    "texts",
+    "characters",
+    "calls",
+    "heldTexts",
+    "heldCalls",
+    "oversizedBatches",
+    "freeCharacters",
+    "freeCostNanoUsd",
+    "updatedAt"
+  )
+VALUES
+  (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7,
+    $8,
+    $9,
+    $10,
+    $11,
+    $12,
+    $13,
+    $14
+  )
+RETURNING
+  "public"."PiiRedactionDailyUsage"."day",
+  "public"."PiiRedactionDailyUsage"."organizationId",
+  "public"."PiiRedactionDailyUsage"."use",
+  "public"."PiiRedactionDailyUsage"."outcome",
+  "public"."PiiRedactionDailyUsage"."batches",
+  "public"."PiiRedactionDailyUsage"."texts",
+  "public"."PiiRedactionDailyUsage"."characters",
+  "public"."PiiRedactionDailyUsage"."calls",
+  "public"."PiiRedactionDailyUsage"."heldTexts",
+  "public"."PiiRedactionDailyUsage"."heldCalls",
+  "public"."PiiRedactionDailyUsage"."oversizedBatches",
+  "public"."PiiRedactionDailyUsage"."freeCharacters",
+  "public"."PiiRedactionDailyUsage"."freeCostNanoUsd",
+  "public"."PiiRedactionDailyUsage"."updatedAt"
+-- params: ["2026-01-01T00:00:00.000Z","example","example","example","0","0","0","0","0","0","0","0","0","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.piiRedactionDailyUsage.update({
+  where: {
+    day_organizationId_use_outcome: {
+      day: new Date("2026-01-01T00:00:00.000Z"),
+      organizationId: "example",
+      use: "example",
+      outcome: "example",
+    },
+  },
+  data: { batches: 1 },
+});
+```
+
+```sql
+SELECT
+  "public"."PiiRedactionDailyUsage"."day",
+  "public"."PiiRedactionDailyUsage"."organizationId",
+  "public"."PiiRedactionDailyUsage"."use",
+  "public"."PiiRedactionDailyUsage"."outcome"
+FROM
+  "public"."PiiRedactionDailyUsage"
+WHERE
+  (
+    (
+      "public"."PiiRedactionDailyUsage"."day" = $1
+      AND "public"."PiiRedactionDailyUsage"."organizationId" = $2
+      AND "public"."PiiRedactionDailyUsage"."use" = $3
+      AND "public"."PiiRedactionDailyUsage"."outcome" = $4
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $5
+OFFSET
+  $6
+-- params: ["2026-01-01T00:00:00.000Z","example","example","example","1","0"]
+
+UPDATE "public"."PiiRedactionDailyUsage"
+SET
+  "batches" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    (
+      "public"."PiiRedactionDailyUsage"."day" IN ($3)
+      AND "public"."PiiRedactionDailyUsage"."organizationId" IN ($4)
+      AND "public"."PiiRedactionDailyUsage"."use" IN ($5)
+      AND "public"."PiiRedactionDailyUsage"."outcome" IN ($6)
+    )
+    AND (
+      (
+        "public"."PiiRedactionDailyUsage"."day" = $7
+        AND "public"."PiiRedactionDailyUsage"."organizationId" = $8
+        AND "public"."PiiRedactionDailyUsage"."use" = $9
+        AND "public"."PiiRedactionDailyUsage"."outcome" = $10
+      )
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."PiiRedactionDailyUsage"."day",
+  "public"."PiiRedactionDailyUsage"."organizationId",
+  "public"."PiiRedactionDailyUsage"."use",
+  "public"."PiiRedactionDailyUsage"."outcome",
+  "public"."PiiRedactionDailyUsage"."batches",
+  "public"."PiiRedactionDailyUsage"."texts",
+  "public"."PiiRedactionDailyUsage"."characters",
+  "public"."PiiRedactionDailyUsage"."calls",
+  "public"."PiiRedactionDailyUsage"."heldTexts",
+  "public"."PiiRedactionDailyUsage"."heldCalls",
+  "public"."PiiRedactionDailyUsage"."oversizedBatches",
+  "public"."PiiRedactionDailyUsage"."freeCharacters",
+  "public"."PiiRedactionDailyUsage"."freeCostNanoUsd",
+  "public"."PiiRedactionDailyUsage"."updatedAt"
+-- params: ["1",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<day of the rows above>","<organizationId of the rows above>","<use of the rows above>","<outcome of the rows above>","2026-01-01T00:00:00.000Z","example","example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.piiRedactionDailyUsage.delete({
+  where: {
+    day_organizationId_use_outcome: {
+      day: new Date("2026-01-01T00:00:00.000Z"),
+      organizationId: "example",
+      use: "example",
+      outcome: "example",
+    },
+  },
+});
+```
+
+```sql
+DELETE FROM "public"."PiiRedactionDailyUsage"
+WHERE
+  (
+    (
+      "public"."PiiRedactionDailyUsage"."day" = $1
+      AND "public"."PiiRedactionDailyUsage"."organizationId" = $2
+      AND "public"."PiiRedactionDailyUsage"."use" = $3
+      AND "public"."PiiRedactionDailyUsage"."outcome" = $4
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."PiiRedactionDailyUsage"."day",
+  "public"."PiiRedactionDailyUsage"."organizationId",
+  "public"."PiiRedactionDailyUsage"."use",
+  "public"."PiiRedactionDailyUsage"."outcome",
+  "public"."PiiRedactionDailyUsage"."batches",
+  "public"."PiiRedactionDailyUsage"."texts",
+  "public"."PiiRedactionDailyUsage"."characters",
+  "public"."PiiRedactionDailyUsage"."calls",
+  "public"."PiiRedactionDailyUsage"."heldTexts",
+  "public"."PiiRedactionDailyUsage"."heldCalls",
+  "public"."PiiRedactionDailyUsage"."oversizedBatches",
+  "public"."PiiRedactionDailyUsage"."freeCharacters",
+  "public"."PiiRedactionDailyUsage"."freeCostNanoUsd",
+  "public"."PiiRedactionDailyUsage"."updatedAt"
+-- params: ["2026-01-01T00:00:00.000Z","example","example","example"]
+```
+
+</details>
+
+<a id="model-PiiModelFinancing"></a>
+
+### PiiModelFinancing
+
+An organization whose PII redaction model LangWatch pays for, owned by data-privacy: when one
+of its admins accepted paying instead, whether staff keep it free whatever its admins change,
+and the last month operators heard its cap was reached.
+
+| Field                         | Type                  | Constraints | Default      | Description                                                                               |
+| ----------------------------- | --------------------- | ----------- | ------------ | ----------------------------------------------------------------------------------------- |
+| `organizationId`              | `String`              | PK NOT NULL |              |                                                                                           |
+| `endedAt`                     | `DateTime`            | NULL        |              |                                                                                           |
+| `endedByUserId`               | `String`              | NULL        |              |                                                                                           |
+| `keptFree`                    | `Boolean`             | NOT NULL    | `false`      |                                                                                           |
+| `capNoticedMonth`             | `DateTime` `@db.Date` | NULL        |              |                                                                                           |
+| `checksFreeMonthlyNanoUsd`    | `BigInt`              | NULL        |              | Staff keep PII checks free up to this much a month at list price; null when not.          |
+| `checksMaximumNanoUsd`        | `BigInt`              | NULL        |              | The monthly maximum staff set on PII checks; null for the default.                        |
+| `checksNoticedMonth`          | `DateTime` `@db.Date` | NULL        |              | The last maximum notice sent for checks, kept as capNoticedMonth is.                      |
+| `checksNoticedMaximumNanoUsd` | `BigInt`              | NULL        |              | The maximum that notice named, and whether the checks were paid for; another has its own. |
+| `checksNoticedCharged`        | `Boolean`             | NULL        |              |                                                                                           |
+| `updatedAt`                   | `DateTime`            | NOT NULL    | `@updatedAt` |                                                                                           |
+
+#### Definition
+
+```sql
+CREATE TABLE "PiiModelFinancing" (
+    "organizationId" TEXT NOT NULL,
+    "endedAt" TIMESTAMP(3),
+    "endedByUserId" TEXT,
+    "keptFree" BOOLEAN NOT NULL DEFAULT false,
+    "capNoticedMonth" DATE,
+    "checksFreeMonthlyNanoUsd" BIGINT,
+    "checksMaximumNanoUsd" BIGINT,
+    "checksNoticedMonth" DATE,
+    "checksNoticedMaximumNanoUsd" BIGINT,
+    "checksNoticedCharged" BOOLEAN,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "PiiModelFinancing_pkey" PRIMARY KEY ("organizationId")
+);
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.piiModelFinancing.findMany();
+```
+
+```sql
+SELECT
+  "public"."PiiModelFinancing"."organizationId",
+  "public"."PiiModelFinancing"."endedAt",
+  "public"."PiiModelFinancing"."endedByUserId",
+  "public"."PiiModelFinancing"."keptFree",
+  "public"."PiiModelFinancing"."capNoticedMonth",
+  "public"."PiiModelFinancing"."checksFreeMonthlyNanoUsd",
+  "public"."PiiModelFinancing"."checksMaximumNanoUsd",
+  "public"."PiiModelFinancing"."checksNoticedMonth",
+  "public"."PiiModelFinancing"."checksNoticedMaximumNanoUsd",
+  "public"."PiiModelFinancing"."checksNoticedCharged",
+  "public"."PiiModelFinancing"."updatedAt"
+FROM
+  "public"."PiiModelFinancing"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.piiModelFinancing.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."PiiModelFinancing"."organizationId"
+    FROM
+      "public"."PiiModelFinancing"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.piiModelFinancing.findUnique({ where: { organizationId: "example" } });
+```
+
+```sql
+SELECT
+  "public"."PiiModelFinancing"."organizationId",
+  "public"."PiiModelFinancing"."endedAt",
+  "public"."PiiModelFinancing"."endedByUserId",
+  "public"."PiiModelFinancing"."keptFree",
+  "public"."PiiModelFinancing"."capNoticedMonth",
+  "public"."PiiModelFinancing"."checksFreeMonthlyNanoUsd",
+  "public"."PiiModelFinancing"."checksMaximumNanoUsd",
+  "public"."PiiModelFinancing"."checksNoticedMonth",
+  "public"."PiiModelFinancing"."checksNoticedMaximumNanoUsd",
+  "public"."PiiModelFinancing"."checksNoticedCharged",
+  "public"."PiiModelFinancing"."updatedAt"
+FROM
+  "public"."PiiModelFinancing"
+WHERE
+  (
+    "public"."PiiModelFinancing"."organizationId" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.piiModelFinancing.create({ data: { organizationId: "example" } });
+```
+
+```sql
+INSERT INTO
+  "public"."PiiModelFinancing" ("organizationId", "keptFree", "updatedAt")
+VALUES
+  ($1, $2, $3)
+RETURNING
+  "public"."PiiModelFinancing"."organizationId",
+  "public"."PiiModelFinancing"."endedAt",
+  "public"."PiiModelFinancing"."endedByUserId",
+  "public"."PiiModelFinancing"."keptFree",
+  "public"."PiiModelFinancing"."capNoticedMonth",
+  "public"."PiiModelFinancing"."checksFreeMonthlyNanoUsd",
+  "public"."PiiModelFinancing"."checksMaximumNanoUsd",
+  "public"."PiiModelFinancing"."checksNoticedMonth",
+  "public"."PiiModelFinancing"."checksNoticedMaximumNanoUsd",
+  "public"."PiiModelFinancing"."checksNoticedCharged",
+  "public"."PiiModelFinancing"."updatedAt"
+-- params: ["example",false,"<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.piiModelFinancing.update({
+  where: { organizationId: "example" },
+  data: { endedAt: new Date("2026-01-01T00:00:00.000Z") },
+});
+```
+
+```sql
+SELECT
+  "public"."PiiModelFinancing"."organizationId"
+FROM
+  "public"."PiiModelFinancing"
+WHERE
+  (
+    "public"."PiiModelFinancing"."organizationId" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."PiiModelFinancing"
+SET
+  "endedAt" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."PiiModelFinancing"."organizationId" IN ($3)
+    AND (
+      "public"."PiiModelFinancing"."organizationId" = $4
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."PiiModelFinancing"."organizationId",
+  "public"."PiiModelFinancing"."endedAt",
+  "public"."PiiModelFinancing"."endedByUserId",
+  "public"."PiiModelFinancing"."keptFree",
+  "public"."PiiModelFinancing"."capNoticedMonth",
+  "public"."PiiModelFinancing"."checksFreeMonthlyNanoUsd",
+  "public"."PiiModelFinancing"."checksMaximumNanoUsd",
+  "public"."PiiModelFinancing"."checksNoticedMonth",
+  "public"."PiiModelFinancing"."checksNoticedMaximumNanoUsd",
+  "public"."PiiModelFinancing"."checksNoticedCharged",
+  "public"."PiiModelFinancing"."updatedAt"
+-- params: ["2026-01-01T00:00:00.000Z",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<organizationId of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.piiModelFinancing.delete({ where: { organizationId: "example" } });
+```
+
+```sql
+DELETE FROM "public"."PiiModelFinancing"
+WHERE
+  (
+    "public"."PiiModelFinancing"."organizationId" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."PiiModelFinancing"."organizationId",
+  "public"."PiiModelFinancing"."endedAt",
+  "public"."PiiModelFinancing"."endedByUserId",
+  "public"."PiiModelFinancing"."keptFree",
+  "public"."PiiModelFinancing"."capNoticedMonth",
+  "public"."PiiModelFinancing"."checksFreeMonthlyNanoUsd",
+  "public"."PiiModelFinancing"."checksMaximumNanoUsd",
+  "public"."PiiModelFinancing"."checksNoticedMonth",
+  "public"."PiiModelFinancing"."checksNoticedMaximumNanoUsd",
+  "public"."PiiModelFinancing"."checksNoticedCharged",
+  "public"."PiiModelFinancing"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
 ## Enums
 
 <a id="enum-SsoConnectionMigrationPhase"></a>
@@ -89325,11 +96785,12 @@ CREATE TYPE "EvaluationExecutionMode" AS ENUM ('ON_MESSAGE', 'AS_GUARDRAIL', 'MA
 - `GUARDRAIL`
 - `CLUSTERING`
 - `BATCH_EVALUATION`
+- `EVALUATION_TEST`
 
 #### Definition
 
 ```sql
-CREATE TYPE "CostType" AS ENUM ('TRACE_CHECK', 'GUARDRAIL', 'CLUSTERING', 'BATCH_EVALUATION');
+CREATE TYPE "CostType" AS ENUM ('TRACE_CHECK', 'GUARDRAIL', 'CLUSTERING', 'BATCH_EVALUATION', 'EVALUATION_TEST');
 ```
 
 <a id="enum-CostReferenceType"></a>
@@ -89372,11 +96833,12 @@ CREATE TYPE "DashboardScope" AS ENUM ('PRIVATE', 'PROJECT', 'ORGANIZATION');
 - `ADD_TO_ANNOTATION_QUEUE`
 - `SEND_SLACK_MESSAGE`
 - `SEND_WEBHOOK`
+- `ADD_LABEL`
 
 #### Definition
 
 ```sql
-CREATE TYPE "TriggerAction" AS ENUM ('SEND_EMAIL', 'ADD_TO_DATASET', 'ADD_TO_ANNOTATION_QUEUE', 'SEND_SLACK_MESSAGE', 'SEND_WEBHOOK');
+CREATE TYPE "TriggerAction" AS ENUM ('SEND_EMAIL', 'ADD_TO_DATASET', 'ADD_TO_ANNOTATION_QUEUE', 'SEND_SLACK_MESSAGE', 'SEND_WEBHOOK', 'ADD_LABEL');
 ```
 
 <a id="enum-TriggerKind"></a>

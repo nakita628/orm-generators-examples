@@ -16,6 +16,8 @@ class ApiKeys extends Model
     protected $fillable = [
         'name',
         'secret',
+        'scope',
+        'scopeConfig',
         'createdBy',
         'lastUpdatedAt',
     ];

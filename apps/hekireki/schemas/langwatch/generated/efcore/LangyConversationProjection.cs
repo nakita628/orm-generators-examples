@@ -33,6 +33,18 @@ public partial class LangyConversationProjection
     /// </summary>
     public string Origin { get; set; } = "interactive";
 
+    /// <summary>
+    /// The kind of project the conversation belongs to (ADR-232): llm_ops_project,
+    /// gateway_project, governance_project or personal_project. Null when none was recorded,
+    /// so the project decides it.
+    /// </summary>
+    public string? ScopeType { get; set; }
+
+    /// <summary>
+    /// team or private (ADR-232). Null on a row folded before the column, which reads as private.
+    /// </summary>
+    public string? Visibility { get; set; }
+
     public string Status { get; set; } = null!;
 
     public bool IsShared { get; set; } = false;

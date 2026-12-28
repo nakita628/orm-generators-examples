@@ -22,6 +22,8 @@ pub struct Model {
     pub embed_id: i32,
     #[sea_orm(column_name = "usersId")]
     pub users_id: Option<i32>,
+    #[sea_orm(column_name = "feedbackScore")]
+    pub feedback_score: Option<bool>,
     #[sea_orm(column_name = "createdAt", default_expr = "Expr::current_timestamp()")]
     pub created_at: PrismaDateTime,
 }

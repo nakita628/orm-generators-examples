@@ -66,11 +66,6 @@ class LiteLLMBudgetTable extends Model
         'temp_budget_expiry' => 'datetime',
     ];
 
-    public function scopes(): HasMany
-    {
-        return $this->hasMany(LiteLLMBudgetScope::class, 'budget_id');
-    }
-
     public function apps(): HasMany
     {
         return $this->hasMany(LiteLLMAppTable::class, 'budget_id');

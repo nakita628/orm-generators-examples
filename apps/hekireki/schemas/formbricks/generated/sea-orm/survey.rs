@@ -83,6 +83,8 @@ pub struct Model {
     pub visibility_changed_at: Option<DateTime>,
     #[sea_orm(column_name = "visibilityChangedById", column_type = "Text")]
     pub visibility_changed_by_id: Option<String>,
+    #[sea_orm(column_name = "highestQuestionNumber", default_value = 0)]
+    pub highest_question_number: i32,
     #[sea_orm(default_value = "draft")]
     pub status: SurveyStatus,
     /// [SurveyWelcomeCard]
@@ -124,6 +126,8 @@ pub struct Model {
     pub close_on: Option<DateTime>,
     #[sea_orm(column_name = "archivedAt", column_type = "custom(\"timestamp(3)\")")]
     pub archived_at: Option<DateTime>,
+    #[sea_orm(column_name = "purgingAt", column_type = "custom(\"timestamp(3)\")")]
+    pub purging_at: Option<DateTime>,
     /// [SurveyClosedMessage]
     #[sea_orm(column_name = "surveyClosedMessage", column_type = "JsonBinary")]
     pub survey_closed_message: Option<Json>,
@@ -245,8 +249,14 @@ pub enum Relation {
         fk_name = "Survey_brandKitId_fkey"
     )]
     BrandKit,
+    #[sea_orm(has_many = "super::survey_team_collaborator::Entity")]
+    TeamCollaborators,
+    #[sea_orm(has_many = "super::survey_user_collaborator::Entity")]
+    UserCollaborators,
     #[sea_orm(has_many = "super::response::Entity")]
     Responses,
+    #[sea_orm(has_many = "super::survey_invite::Entity")]
+    SurveyInvites,
     #[sea_orm(has_many = "super::survey_quota::Entity")]
     Quotas,
     #[sea_orm(has_many = "super::survey_trigger::Entity")]
@@ -265,14 +275,20 @@ pub enum Relation {
     FollowUps,
     #[sea_orm(has_many = "super::feedback_source_formbricks_mapping::Entity")]
     FeedbackSourceMappings,
+    #[sea_orm(has_many = "super::feedback_source_survey_scope::Entity")]
+    FeedbackSourceScopes,
     #[sea_orm(has_many = "super::retention_exemption::Entity")]
     RetentionExemptions,
     #[sea_orm(has_many = "super::retention_notice::Entity")]
     RetentionNotices,
     #[sea_orm(has_many = "super::creative::Entity")]
     Creatives,
+    #[sea_orm(has_many = "super::distribution::Entity")]
+    Distributions,
     #[sea_orm(has_many = "super::attachment_export::Entity")]
     AttachmentExports,
+    #[sea_orm(has_one = "super::survey_preview_link::Entity")]
+    PreviewLink,
     #[sea_orm(has_one = "super::retention_survey_restore::Entity")]
     RetentionRestore,
 }
@@ -301,9 +317,27 @@ impl Related<super::brand_kit::Entity> for Entity {
     }
 }
 
+impl Related<super::survey_team_collaborator::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::TeamCollaborators.def()
+    }
+}
+
+impl Related<super::survey_user_collaborator::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::UserCollaborators.def()
+    }
+}
+
 impl Related<super::response::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Responses.def()
+    }
+}
+
+impl Related<super::survey_invite::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::SurveyInvites.def()
     }
 }
 
@@ -361,6 +395,12 @@ impl Related<super::feedback_source_formbricks_mapping::Entity> for Entity {
     }
 }
 
+impl Related<super::feedback_source_survey_scope::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::FeedbackSourceScopes.def()
+    }
+}
+
 impl Related<super::retention_exemption::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::RetentionExemptions.def()
@@ -379,9 +419,21 @@ impl Related<super::creative::Entity> for Entity {
     }
 }
 
+impl Related<super::distribution::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Distributions.def()
+    }
+}
+
 impl Related<super::attachment_export::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::AttachmentExports.def()
+    }
+}
+
+impl Related<super::survey_preview_link::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::PreviewLink.def()
     }
 }
 

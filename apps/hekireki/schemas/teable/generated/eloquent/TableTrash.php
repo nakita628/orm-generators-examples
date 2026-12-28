@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class TableTrash extends Model
 {
@@ -38,5 +39,10 @@ class TableTrash extends Model
         }
 
         return parent::save($options);
+    }
+
+    public function members(): HasMany
+    {
+        return $this->hasMany(RecordTrashMember::class, 'operation_id');
     }
 }

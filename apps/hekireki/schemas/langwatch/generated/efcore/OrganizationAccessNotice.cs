@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 
 namespace LangWatch.Models;
 
@@ -15,7 +16,7 @@ public partial class OrganizationAccessNotice
     public string OrganizationId { get; set; } = null!;
 
     /// <summary>
-    /// seat_request | idp_refused
+    /// seat_request | idp_refused | team_access
     /// </summary>
     public string Kind { get; set; } = null!;
 
@@ -41,4 +42,19 @@ public partial class OrganizationAccessNotice
     /// Set once the notice was handed to the mailer; null if a send never started.
     /// </summary>
     public DateTime? MailedAt { get; set; }
+
+    /// <summary>
+    /// Set once the mail reached its recipients; a set mailedAt without it is a send in flight.
+    /// </summary>
+    public DateTime? DeliveredAt { get; set; }
+
+    /// <summary>
+    /// The project link a team access ask named, null when it named none.
+    /// </summary>
+    public string? ProjectSlug { get; set; }
+
+    /// <summary>
+    /// Recipients this notice's mail already reached, so a retry mails only the rest.
+    /// </summary>
+    public List<string>? MailedToUserIds { get; set; } = new List<string>();
 }

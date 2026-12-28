@@ -1138,6 +1138,10 @@ class OrganizationUser(Base):
     """Set when admission wrote this membership disabled because no seat was free: the person
     is waiting for one. Cleared when the membership is enabled.
     """
+    seat_pending_lite: Mapped[bool] = mapped_column("seatPendingLite", default=False, server_default=text("false"))
+    """Set with seatPendingSince for a directory arrival the organization lands on a Lite Member
+    seat: they wait for a Lite seat, so a freed full seat never admits them.
+    """
 
     __table_args__ = (
         Index("OrganizationUser_organizationId_idx", "organizationId"),
@@ -1219,6 +1223,20 @@ class SeatRequest(Base):
         Index("SeatRequest_organizationId_email_key", "organizationId", "email", unique=True),
     )
 
+class OverseerAccessRequest(Base):
+    """An admin asked for overseer access to the organization's personal projects (modules/organization/
+    specs/overseer-access-request.feature). One row per organization; it never turns access on.
+    """
+
+    __tablename__ = "OverseerAccessRequest"
+
+    organization_id: Mapped[str] = mapped_column("organizationId", primary_key=True)
+    requested_by_user_id: Mapped[str] = mapped_column("requestedByUserId")
+    reason: Mapped[Optional[str]]
+    requested_at: Mapped[datetime] = mapped_column("requestedAt")
+    staff_notified_at: Mapped[Optional[datetime]] = mapped_column("staffNotifiedAt")
+    """When LangWatch staff were told; null while they were not."""
+
 class OrganizationSeatLease(Base):
     """Held by the one seat-taking write running on an organization (seat-requests.feature). A
     row past expiresAt is free to take; a holder deletes its own row when its write is done.
@@ -1232,6 +1250,54 @@ class OrganizationSeatLease(Base):
     expires_at: Mapped[datetime] = mapped_column("expiresAt")
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
 
+class ClickHouseServerMove(Base):
+    """An organization's move between ClickHouse servers, owned by process-stores: one row per
+    organization that ever moved. Which server serves it is `Organization.privateClickHouseLabel`.
+    Spec: specs/private-dataplane/clickhouse-live-switch.feature.
+    """
+
+    __tablename__ = "ClickHouseServerMove"
+
+    organization_id: Mapped[str] = mapped_column("organizationId", primary_key=True)
+    label: Mapped[str]
+    """The label of the staged route the organization moves to or back from."""
+    number: Mapped[int]
+    """Grows with every change, so a process reports exactly the state it follows."""
+    phase: Mapped[str]
+    """open | held"""
+    held_since: Mapped[Optional[datetime]] = mapped_column("heldSince")
+    """When the hold began, and when any reader opens it again unless its driver renews it."""
+    held_until: Mapped[Optional[datetime]] = mapped_column("heldUntil")
+    write_database: Mapped[Optional[str]] = mapped_column("writeDatabase")
+    """The database of aliases its writes go through; null while no move is prepared."""
+    write_role: Mapped[Optional[str]] = mapped_column("writeRole")
+    """On a managed server, which has no alias tables: the role its writes name instead."""
+    return_role: Mapped[Optional[str]] = mapped_column("returnRole")
+    """The role its writes name once a hold ran out, while the user's default role is closed."""
+    direction: Mapped[Optional[str]]
+    """out | back: the way `copiedSince` was copied, kept when a move is undone; null once switched."""
+    note: Mapped[Optional[str]]
+    """Why the state last changed, for the operator who reads it."""
+    copied_since: Mapped[Optional[datetime]] = mapped_column("copiedSince")
+    """Every row written before this is on the other server; null until a full copy ended."""
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+class ClickHouseServerMoveReport(Base):
+    """What each serving process follows of a move, stamped by the database's clock. A process that
+    serves (the upgrade ledger's roster) with no report here does not follow moves.
+    """
+
+    __tablename__ = "ClickHouseServerMoveReport"
+
+    organization_id: Mapped[str] = mapped_column("organizationId", primary_key=True)
+    process_id: Mapped[str] = mapped_column("processId", primary_key=True)
+    """The process id of the serving roster: `<host>:<pid>:<role>`."""
+    number: Mapped[int]
+    earlier_writes: Mapped[int] = mapped_column("earlierWrites")
+    """Writes that started under an earlier number and still run."""
+    reported_at: Mapped[datetime] = mapped_column("reportedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
 class OrganizationAccessNotice(Base):
     """The mail log for seat requests and refused sign-ins: at most one row per organization,
     kind, address and UTC day, each mailed at once.
@@ -1242,7 +1308,7 @@ class OrganizationAccessNotice(Base):
     id: Mapped[str] = mapped_column(primary_key=True)
     organization_id: Mapped[str] = mapped_column("organizationId")
     kind: Mapped[str]
-    """seat_request | idp_refused"""
+    """seat_request | idp_refused | team_access"""
     email: Mapped[str]
     name: Mapped[Optional[str]]
     idp: Mapped[Optional[str]]
@@ -1253,6 +1319,12 @@ class OrganizationAccessNotice(Base):
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     mailed_at: Mapped[Optional[datetime]] = mapped_column("mailedAt")
     """Set once the notice was handed to the mailer; null if a send never started."""
+    delivered_at: Mapped[Optional[datetime]] = mapped_column("deliveredAt")
+    """Set once the mail reached its recipients; a set mailedAt without it is a send in flight."""
+    project_slug: Mapped[Optional[str]] = mapped_column("projectSlug")
+    """The project link a team access ask named, null when it named none."""
+    mailed_to_user_ids: Mapped[list[str]] = mapped_column("mailedToUserIds", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    """Recipients this notice's mail already reached, so a retry mails only the rest."""
 
     __table_args__ = (
         Index("OrganizationAccessNotice_organizationId_kind_email_dayKey_key", "organizationId", "kind", "email", "dayKey", unique=True),
@@ -1408,6 +1480,12 @@ class Organization(Base):
     organisation settings page only; the join flow never asks, and an
     invitation always names its own role.
     """
+    directory_seat: Mapped[str] = mapped_column("directorySeat", default="FULL", server_default=text("'FULL'"))
+    """The seat a SCIM create or a first single sign-on lands on while one is
+    free: `FULL` (default, a full member seat) or `LITE` (a Lite Member seat,
+    an admin promotes later). A Developer joiner seat and a directory group
+    asserting the admin role are unaffected.
+    """
     join_domains: Mapped[list[str]] = mapped_column("joinDomains", ARRAY(Text), nullable=True)
     """The domains an administrator NAMED when turning automatic joining on.
     Empty means automatic joining admits nobody whatever `domainJoin` says -
@@ -1475,6 +1553,16 @@ class Organization(Base):
     """
     pii_redaction_model_accepted_by_user_id: Mapped[Optional[str]] = mapped_column("piiRedactionModelAcceptedByUserId")
     """The admin who accepted it, so the record names a person."""
+    pii_checks_price_accepted_at: Mapped[Optional[datetime]] = mapped_column("piiChecksPriceAcceptedAt")
+    """When an organization admin accepted the PII price for checks alone, or
+    LangWatch staff set it: PII evaluators, guardrails and /v1/pii (ADR-201
+    decision 15). Traces keep waiting for the acceptance above. Billing
+    counts from the earlier one.
+    """
+    pii_checks_price_accepted_by_user_id: Mapped[Optional[str]] = mapped_column("piiChecksPriceAcceptedByUserId")
+    """The admin who accepted it. Null beside a date: LangWatch staff set the
+    charge, and can take it away until an admin accepts.
+    """
     connect_last_sync_at: Mapped[Optional[datetime]] = mapped_column("connectLastSyncAt")
     """When the last license sync succeeded."""
     connect_last_sync_error: Mapped[Optional[str]] = mapped_column("connectLastSyncError")
@@ -1887,6 +1975,11 @@ class ScimToken(Base):
     secret, so a dump on its own is inert. Every new row is the latter.
     """
     description: Mapped[Optional[str]]
+    minted_by_api_key_id: Mapped[Optional[str]] = mapped_column("mintedByApiKeyId")
+    """The API key that minted this token, null when a person minted it. A key never
+    braids (ADR-201 §2), so a token it minted never adds anyone to a group that
+    confers braids:manage. No relation: a revoked key leaves its token's ceiling as it was.
+    """
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     last_used_at: Mapped[Optional[datetime]] = mapped_column("lastUsedAt")
 
@@ -2394,9 +2487,22 @@ class Monitor(Base):
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
     auto_paused_at: Mapped[Optional[datetime]] = mapped_column("autoPausedAt")
     auto_paused_reason: Mapped[Optional[str]] = mapped_column("autoPausedReason")
+    auto_paused_cause: Mapped[Optional[str]] = mapped_column("autoPausedCause")
     evaluator_label: Mapped[Optional[str]] = mapped_column("evaluatorLabel")
     created_by_id: Mapped[Optional[str]] = mapped_column("createdById")
     updated_by_id: Mapped[Optional[str]] = mapped_column("updatedById")
+    query: Mapped[Optional[str]]
+    end_rule: Mapped[Optional[dict[str, Any]]] = mapped_column("endRule", JSONB(none_as_null=True))
+    schedule: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
+    daily_cap_usd: Mapped[Optional[float]] = mapped_column("dailyCapUsd")
+    capped_until: Mapped[Optional[datetime]] = mapped_column("cappedUntil")
+    match_plan: Mapped[Optional[dict[str, Any]]] = mapped_column("matchPlan", JSONB(none_as_null=True))
+    system_created: Mapped[bool] = mapped_column("systemCreated", default=False, server_default=text("false"))
+    batch_starts_at: Mapped[Optional[datetime]] = mapped_column("batchStartsAt")
+    evaluator_since: Mapped[Optional[datetime]] = mapped_column("evaluatorSince")
+    pii_enabled_at: Mapped[Optional[datetime]] = mapped_column("piiEnabledAt")
+    pii_price_confirmed_at: Mapped[Optional[datetime]] = mapped_column("piiPriceConfirmedAt")
+    preconditions_after_query: Mapped[bool] = mapped_column("preconditionsAfterQuery", default=False, server_default=text("false"))
 
     __table_args__ = (
         Index("Monitor_experimentId_key", "experimentId", unique=True),
@@ -2409,12 +2515,195 @@ class Monitor(Base):
     experiment: Mapped[Optional["Experiment"]] = relationship(back_populates="monitor")
     evaluator: Mapped[Optional["Evaluator"]] = relationship(back_populates="monitors")
 
+class OnlineEvaluationBatchWindow(Base):
+    """One window of a batch-level online evaluation: what it matched and sent, and how it ended
+    (ADR-261). The window's end identifies it; a row is claimed before the window runs.
+    """
+
+    __tablename__ = "OnlineEvaluationBatchWindow"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    project_id: Mapped[str] = mapped_column("projectId")
+    monitor_id: Mapped[str] = mapped_column("monitorId")
+    period_start: Mapped[datetime] = mapped_column("periodStart")
+    period_end: Mapped[datetime] = mapped_column("periodEnd")
+    status: Mapped[str]
+    """running, judged, capped, limited, failed or crashed"""
+    matched: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    sent: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    error: Mapped[Optional[str]]
+    started_at: Mapped[datetime] = mapped_column("startedAt")
+    finished_at: Mapped[Optional[datetime]] = mapped_column("finishedAt")
+    reported_at: Mapped[Optional[datetime]] = mapped_column("reportedAt")
+    """When the batch clock recorded that the window's results settled (ADR-263)"""
+    late_read_at: Mapped[Optional[datetime]] = mapped_column("lateReadAt")
+    """Its late traces are judged up to this time (ADR-261); null on an older release's window"""
+    late_items: Mapped[list[str]] = mapped_column("lateItems", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    """The late traces, or their conversations, that matched and sent already count (ADR-261)"""
+    late_after_trace_id: Mapped[Optional[str]] = mapped_column("lateAfterTraceId")
+    """The last trace a full read of its late traces reached, and when the read began (ADR-261)"""
+    late_since_at: Mapped[Optional[datetime]] = mapped_column("lateSinceAt")
+    by_conversation: Mapped[Optional[bool]] = mapped_column("byConversation")
+    """Whether its items are conversations; null on an older release's window: traces"""
+
+    __table_args__ = (
+        Index("OnlineEvaluationBatchWindow_monitorId_periodEnd_idx", "monitorId", "periodEnd"),
+        Index("OnlineEvaluationBatchWindow_projectId_monitorId_periodEnd_key", "projectId", "monitorId", "periodEnd", unique=True),
+    )
+
+class EvaluationReviewBatch(Base):
+    """One batch of an online evaluation's results that people reviewed, and what each of them said
+    (ADR-283). It holds ids and the answers given, never trace text.
+    """
+
+    __tablename__ = "EvaluationReviewBatch"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    project_id: Mapped[str] = mapped_column("projectId")
+    monitor_id: Mapped[str] = mapped_column("monitorId")
+    evaluator_version: Mapped[Optional[int]] = mapped_column("evaluatorVersion")
+    """The evaluator version every result in the batch was judged with; null when it has none"""
+    items: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    """[{ evaluationId, traceId, passed, score, label }]"""
+    reviews: Mapped[dict[str, Any]] = mapped_column(JSONB, default=lambda: {}, server_default=text("'{}'"))
+    """By evaluation id: { outcome, userId, annotationId, at }"""
+    created_by_id: Mapped[str] = mapped_column("createdById")
+    created_at: Mapped[datetime] = mapped_column("createdAt")
+    closed_at: Mapped[Optional[datetime]] = mapped_column("closedAt")
+    open_monitor_id: Mapped[Optional[str]] = mapped_column("openMonitorId")
+    """The monitor's id while the batch is open and null after, so only one is open at a time"""
+
+    __table_args__ = (
+        Index("EvaluationReviewBatch_openMonitorId_key", "openMonitorId", unique=True),
+        Index("EvaluationReviewBatch_projectId_monitorId_closedAt_idx", "projectId", "monitorId", "closedAt"),
+    )
+
+class EvaluationReviewCheck(Base):
+    """What one daily check of an online evaluation counted (ADR-283): never a trace id or text."""
+
+    __tablename__ = "EvaluationReviewCheck"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    project_id: Mapped[str] = mapped_column("projectId")
+    monitor_id: Mapped[str] = mapped_column("monitorId")
+    kind: Mapped[str]
+    """thumbs | rejudge"""
+    day: Mapped[str]
+    """The UTC day it ran, YYYY-MM-DD"""
+    evaluator_version: Mapped[Optional[int]] = mapped_column("evaluatorVersion")
+    """The evaluator version it checked; null when the evaluation has none"""
+    compared: Mapped[int]
+    agreed: Mapped[int]
+    note: Mapped[Optional[str]]
+    """Why judging again ended early: budget | errors | no_model | no_results"""
+    created_at: Mapped[datetime] = mapped_column("createdAt")
+
+    __table_args__ = (
+        Index("EvaluationReviewCheck_createdAt_idx", "createdAt"),
+        Index("EvaluationReviewCheck_monitorId_kind_day_key", "monitorId", "kind", "day", unique=True),
+    )
+
+class EvaluationAuditResult(Base):
+    """One result of an online evaluation judged again by a stronger model (ADR-283). It is never a row
+    of evaluation_runs, so nothing a customer reads as a result changes. Erased with its trace.
+    """
+
+    __tablename__ = "EvaluationAuditResult"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    project_id: Mapped[str] = mapped_column("projectId")
+    monitor_id: Mapped[str] = mapped_column("monitorId")
+    evaluation_id: Mapped[str] = mapped_column("evaluationId")
+    """The stored result that was judged again"""
+    trace_id: Mapped[str] = mapped_column("traceId")
+    evaluator_version: Mapped[Optional[int]] = mapped_column("evaluatorVersion")
+    model: Mapped[str]
+    day: Mapped[str]
+    """The UTC day it was judged again, YYYY-MM-DD"""
+    agreement: Mapped[str]
+    """agrees | differs | not_compared"""
+    passed: Mapped[Optional[bool]]
+    label: Mapped[Optional[str]]
+    error: Mapped[Optional[str]]
+    cost_usd: Mapped[Optional[float]] = mapped_column("costUsd")
+    created_at: Mapped[datetime] = mapped_column("createdAt")
+
+    __table_args__ = (
+        Index("EvaluationAuditResult_projectId_traceId_idx", "projectId", "traceId"),
+        Index("EvaluationAuditResult_projectId_monitorId_createdAt_idx", "projectId", "monitorId", "createdAt"),
+        Index("EvaluationAuditResult_createdAt_idx", "createdAt"),
+        Index("EvaluationAuditResult_projectId_evaluationId_key", "projectId", "evaluationId", unique=True),
+    )
+
+class EvaluationAuditSwitch(Base):
+    """The online evaluations a member lets a stronger model judge again; no row means off (ADR-283)."""
+
+    __tablename__ = "EvaluationAuditSwitch"
+
+    monitor_id: Mapped[str] = mapped_column("monitorId", primary_key=True)
+    project_id: Mapped[str] = mapped_column("projectId")
+    enabled_by_id: Mapped[str] = mapped_column("enabledById")
+    enabled_at: Mapped[datetime] = mapped_column("enabledAt")
+
+class OnlineEvaluationBackfill(Base):
+    """One backfill of an online evaluation over the traces a project already stores: where it stands,
+    what it counted and spent, and how it ended (ADR-277).
+    """
+
+    __tablename__ = "OnlineEvaluationBackfill"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    project_id: Mapped[str] = mapped_column("projectId")
+    monitor_id: Mapped[str] = mapped_column("monitorId")
+    running_monitor_id: Mapped[Optional[str]] = mapped_column("runningMonitorId")
+    """The evaluation while the backfill runs, null once it ended: one runs per evaluation at a time"""
+    evaluator_version: Mapped[Optional[int]] = mapped_column("evaluatorVersion")
+    """The evaluator version that judges, null for an evaluation with no saved evaluator"""
+    monitor_revision: Mapped[datetime] = mapped_column("monitorRevision")
+    """The evaluation's updatedAt when the backfill started; an edit since stops it"""
+    from_at: Mapped[datetime] = mapped_column("fromAt")
+    to_at: Mapped[datetime] = mapped_column("toAt")
+    status: Mapped[str]
+    """running, done or stopped"""
+    stop_reason: Mapped[Optional[str]] = mapped_column("stopReason")
+    """user, amount, budget, changed, errors, limit, not_enabled, off, removed or stalled"""
+    stop_detail: Mapped[Optional[str]] = mapped_column("stopDetail")
+    """The budget that stopped it by name, or the last error after 50 in a row"""
+    cursor_at: Mapped[Optional[datetime]] = mapped_column("cursorAt")
+    """The last trace read, newest first; null before the first page"""
+    cursor_trace_id: Mapped[Optional[str]] = mapped_column("cursorTraceId")
+    read_all: Mapped[bool] = mapped_column("readAll", default=False, server_default=text("false"))
+    """Every page was read; it ends once the sent traces settled"""
+    expected: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    """How many traces the preview said it would judge"""
+    checked: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    matched: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    already_judged: Mapped[int] = mapped_column("alreadyJudged", default=0, server_default=text("0"))
+    sent: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    judged: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    skipped: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    failed: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    error_streak: Mapped[int] = mapped_column("errorStreak", default=0, server_default=text("0"))
+    spent_usd: Mapped[float] = mapped_column("spentUsd", default=0, server_default=text("0"))
+    limit_usd: Mapped[Optional[float]] = mapped_column("limitUsd")
+    """The most it spends; null only for an evaluation that pays no judge"""
+    created_by_id: Mapped[Optional[str]] = mapped_column("createdById")
+    created_at: Mapped[datetime] = mapped_column("createdAt")
+    progressed_at: Mapped[datetime] = mapped_column("progressedAt")
+    """When a page was read or a trace settled last"""
+    finished_at: Mapped[Optional[datetime]] = mapped_column("finishedAt")
+
+    __table_args__ = (
+        Index("OnlineEvaluationBackfill_runningMonitorId_key", "runningMonitorId", unique=True),
+        Index("OnlineEvaluationBackfill_projectId_monitorId_createdAt_idx", "projectId", "monitorId", "createdAt"),
+    )
+
 class Cost(Base):
     __tablename__ = "Cost"
 
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: nanoid.generate())
     project_id: Mapped[str] = mapped_column("projectId", ForeignKey("Project.id", ondelete="RESTRICT", onupdate="CASCADE", name="Cost_projectId_fkey"))
-    cost_type: Mapped[str] = mapped_column("costType", Enum("TRACE_CHECK", "GUARDRAIL", "CLUSTERING", "BATCH_EVALUATION", name="CostType"))
+    cost_type: Mapped[str] = mapped_column("costType", Enum("TRACE_CHECK", "GUARDRAIL", "CLUSTERING", "BATCH_EVALUATION", "EVALUATION_TEST", name="CostType"))
     cost_name: Mapped[Optional[str]] = mapped_column("costName")
     reference_type: Mapped[str] = mapped_column("referenceType", Enum("CHECK", "TRACE", "PROJECT", "BATCH", name="CostReferenceType"))
     reference_id: Mapped[str] = mapped_column("referenceId")
@@ -2469,6 +2758,49 @@ class Topic(Base):
     project: Mapped["Project"] = relationship(back_populates="topics")
     parent: Mapped[Optional["Topic"]] = relationship(remote_side=[id], back_populates="subtopics")
     subtopics: Mapped[list["Topic"]] = relationship(passive_deletes="all", back_populates="parent")
+
+class EvaluationTopic(Base):
+    """A topic an online evaluation's topic clustering found (ADR-262): its name, and the centroid and
+    p95 distance later windows assign by. Kept apart from `Topic`, which the daily clustering owns.
+    """
+
+    __tablename__ = "EvaluationTopic"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    project_id: Mapped[str] = mapped_column("projectId")
+    monitor_id: Mapped[str] = mapped_column("monitorId")
+    name: Mapped[str]
+    centroid: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    p95_distance: Mapped[float] = mapped_column("p95Distance")
+    embeddings_model: Mapped[str] = mapped_column("embeddingsModel")
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("EvaluationTopic_projectId_monitorId_idx", "projectId", "monitorId"),
+    )
+
+class TopicDefaultEvaluation(Base):
+    """The online evaluation a project's topics are read from (at most one per project), and the move
+    from the daily topic clustering that created it: where its backfill got to and when it finished.
+    """
+
+    __tablename__ = "TopicDefaultEvaluation"
+
+    project_id: Mapped[str] = mapped_column("projectId", primary_key=True)
+    evaluator_id: Mapped[str] = mapped_column("evaluatorId")
+    monitor_id: Mapped[Optional[str]] = mapped_column("monitorId")
+    """The move's derived online evaluation id, written with the row; null once the move finished without one."""
+    monitor_created: Mapped[bool] = mapped_column("monitorCreated", default=False, server_default=text("false"))
+    """Whether the move created its online evaluation; it creates it only while this is false."""
+    backfill_after: Mapped[Optional[str]] = mapped_column("backfillAfter")
+    """The backfill's window and last sent trace, `<since>..<before>|<ts>:<traceId>`; saved as
+    `<since>..<before>|` when the evaluation is marked created, before the first page.
+    """
+    moved_at: Mapped[Optional[datetime]] = mapped_column("movedAt")
+    version: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    """Bumped by every write; a write lands only on the version its pass last read (ADR-266)."""
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
 
 class Dataset(Base):
     __tablename__ = "Dataset"
@@ -2663,6 +2995,26 @@ class DashboardSidebarOrder(Base):
         Index("DashboardSidebarOrder_userId_organizationId_homeProduct_key", "userId", "organizationId", "homeProduct", unique=True),
     )
 
+class DashboardSidebarPlacement(Base):
+    """One member's own placement of a board in a product sidebar, over its shared home (ADR-003)."""
+
+    __tablename__ = "DashboardSidebarPlacement"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: nanoid.generate())
+    user_id: Mapped[str] = mapped_column("userId")
+    organization_id: Mapped[str] = mapped_column("organizationId")
+    home_product: Mapped[str] = mapped_column("homeProduct")
+    """The sidebar the placement is in: llm-ops or me (Coding agents)."""
+    dashboard_id: Mapped[str] = mapped_column("dashboardId")
+    placement: Mapped[str]
+    """"added" lists the board there for the member; "removed" leaves it out. The last write wins."""
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
+
+    __table_args__ = (
+        Index("DashboardSidebarPlacement_member_board_key", "userId", "organizationId", "homeProduct", "dashboardId", unique=True),
+    )
+
 class DashboardsV2(Base):
     """A Dashboards v2 board, apart from the Analytics Reports boards in Dashboard. Boards
     made before the split were copied here with their ids, so stars and insight
@@ -2696,6 +3048,10 @@ class DashboardsV2(Base):
     excluded_origins: Mapped[Optional[dict[str, Any]]] = mapped_column("excludedOrigins", JSONB(none_as_null=True))
     """Deprecated: unused since each widget query names its own sources (dashboards-v2 AC200,
     2026-10-28); dropped in a later migration, once no serving release reads it.
+    """
+    data_from: Mapped[Optional[dict[str, Any]]] = mapped_column("dataFrom", JSONB(none_as_null=True))
+    """Where every widget reads (ADR-003, decision 5): a project, a member's coding agents,
+    Gateway or Governance, as JSON; null on a board whose Data from was never picked.
     """
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
@@ -2785,15 +3141,33 @@ class InsightProjection(Base):
     and files no twin. NULL for an insight saved from a chat and on a row folded before
     the column existed.
     """
+    actions: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
+    """Up to three `{ id, label, prompt }` a run proposed, the primary first. NULL on a row
+    folded before the column existed, which reads as none.
+    """
+    draft: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
+    """`{ body, header }` the card previews; NULL when there is none."""
+    audience: Mapped[str] = mapped_column(default="person", server_default=text("'person'"))
+    """person | team. A team insight is the project's, read by every reader, and its owner
+    column is NULL; every row folded before the column existed is "person".
+    """
+    turn_source: Mapped[Optional[dict[str, Any]]] = mapped_column("turnSource", JSONB(none_as_null=True))
+    """`{ kind, ref }` of the Langy turn that filed it; NULL when that turn had none."""
+    turn_source_key: Mapped[Optional[str]] = mapped_column("turnSourceKey")
+    """`turnSource` as one exact-match text (kind, then ref sorted by key), so a lookup by
+    source is an index probe and not a JSON comparison. NULL with `turnSource`.
+    """
 
     __table_args__ = (
         Index("InsightProjection_projectId_filedAt_idx", "projectId", "filedAt"),
         Index("InsightProjection_projectId_ownerUserId_filedAt_idx", "projectId", "ownerUserId", "filedAt"),
+        Index("InsightProjection_projectId_audience_filedAt_idx", "projectId", "audience", "filedAt"),
+        Index("InsightProjection_projectId_turnSourceKey_idx", "projectId", "turnSourceKey"),
     )
 
 class InsightReaderProjection(Base):
-    """One reader's own state on one insight (seen, done, kept), folded from the same stream.
-    An insight has one reader today, its owner; a later forward may add more.
+    """One reader's own state on one insight (seen, done, kept, postponed, acted), folded from the
+    same stream: a personal insight's owner, or each member reading a team insight.
     """
 
     __tablename__ = "InsightReaderProjection"
@@ -2805,6 +3179,16 @@ class InsightReaderProjection(Base):
     seen_at: Mapped[Optional[float]] = mapped_column("seenAt")
     archived_at: Mapped[Optional[float]] = mapped_column("archivedAt")
     kept_at: Mapped[Optional[float]] = mapped_column("keptAt")
+    postponed_until: Mapped[Optional[float]] = mapped_column("postponedUntil")
+    """Out of the reader's Inbox until then; NULL when not postponed."""
+    postponed_at: Mapped[Optional[float]] = mapped_column("postponedAt")
+    """When they postponed it; NULL when not postponed."""
+    acted_at: Mapped[Optional[float]] = mapped_column("actedAt")
+    """Their last press or comment on the card: when, action | comment, and the action a
+    press named (NULL for a comment). NULL until they made one.
+    """
+    action_kind: Mapped[Optional[str]] = mapped_column("actionKind")
+    action_id: Mapped[Optional[str]] = mapped_column("actionId")
     created_at: Mapped[float] = mapped_column("createdAt")
     updated_at: Mapped[float] = mapped_column("updatedAt")
     occurred_at: Mapped[float] = mapped_column("occurredAt")
@@ -2842,6 +3226,10 @@ class InsightDailyScheduleProjection(Base):
     hour: Mapped[Optional[int]]
     timezone_: Mapped[Optional[str]] = mapped_column("timezone")
     max_insights: Mapped[Optional[int]] = mapped_column("maxInsights")
+    instructions: Mapped[Optional[str]]
+    """The person's writing notes for the run: plain text, at most 500 characters. NULL when
+    they wrote none.
+    """
     last_run_id: Mapped[Optional[str]] = mapped_column("lastRunId")
     """The last run that recorded an outcome. NULL until one did."""
     last_run_at: Mapped[Optional[float]] = mapped_column("lastRunAt")
@@ -2852,6 +3240,10 @@ class InsightDailyScheduleProjection(Base):
     last_run_renewed: Mapped[Optional[int]] = mapped_column("lastRunRenewed")
     """How many insights the run found still true and renewed."""
     last_run_conversation_id: Mapped[Optional[str]] = mapped_column("lastRunConversationId")
+    conversation_id: Mapped[Optional[str]] = mapped_column("conversationId")
+    """The Langy conversation a card's actions and comments post into: the first one a settled
+    run named, kept. NULL until a run named one.
+    """
     consecutive_skips: Mapped[int] = mapped_column("consecutiveSkips", default=0, server_default=text("0"))
     """The scheduled days in a row whose run ended skipped, and the slot of the newest counted."""
     skip_streak_slot: Mapped[Optional[float]] = mapped_column("skipStreakSlot")
@@ -2992,9 +3384,9 @@ class BatchEvaluation(Base):
     project_id: Mapped[str] = mapped_column("projectId", ForeignKey("Project.id", ondelete="RESTRICT", onupdate="CASCADE", name="BatchEvaluation_projectId_fkey"))
     data: Mapped[dict[str, Any]] = mapped_column(JSONB, default=lambda: {}, server_default=text("'{}'"))
     status: Mapped[str]
-    score: Mapped[float]
+    score: Mapped[Optional[float]]
     label: Mapped[Optional[str]]
-    passed: Mapped[bool]
+    passed: Mapped[Optional[bool]]
     details: Mapped[str]
     cost: Mapped[float]
     dataset_slug: Mapped[str] = mapped_column("datasetSlug")
@@ -3020,17 +3412,23 @@ class Trigger(Base):
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: nanoid.generate())
     name: Mapped[str]
     project_id: Mapped[str] = mapped_column("projectId", ForeignKey("Project.id", ondelete="RESTRICT", onupdate="CASCADE", name="Trigger_projectId_fkey"))
-    action: Mapped[str] = mapped_column(Enum("SEND_EMAIL", "ADD_TO_DATASET", "ADD_TO_ANNOTATION_QUEUE", "SEND_SLACK_MESSAGE", "SEND_WEBHOOK", name="TriggerAction"))
+    action: Mapped[str] = mapped_column(Enum("SEND_EMAIL", "ADD_TO_DATASET", "ADD_TO_ANNOTATION_QUEUE", "SEND_SLACK_MESSAGE", "SEND_WEBHOOK", "ADD_LABEL", name="TriggerAction"))
     trigger_kind: Mapped[str] = mapped_column("triggerKind", Enum("AUTOMATION", "ALERT", "REPORT", name="TriggerKind"), default="AUTOMATION", server_default=text("'AUTOMATION'"))
     action_params: Mapped[dict[str, Any]] = mapped_column("actionParams", JSONB)
     filters: Mapped[dict[str, Any]] = mapped_column(JSONB)
     filter_query: Mapped[Optional[str]] = mapped_column("filterQuery")
+    query: Mapped[Optional[str]]
+    match_plan: Mapped[Optional[dict[str, Any]]] = mapped_column("matchPlan", JSONB(none_as_null=True))
+    monitor_id: Mapped[Optional[str]] = mapped_column("monitorId")
+    query_migration: Mapped[Optional[dict[str, Any]]] = mapped_column("queryMigration", JSONB(none_as_null=True))
     last_run_at: Mapped[float] = mapped_column("lastRunAt", default=0, server_default=text("0"))
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
     active: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
     paused_reason: Mapped[Optional[str]] = mapped_column("pausedReason")
     paused_at: Mapped[Optional[datetime]] = mapped_column("pausedAt", UtcDateTimeTz(precision=3))
+    query_refused_at: Mapped[Optional[datetime]] = mapped_column("queryRefusedAt", UtcDateTimeTz(precision=3))
+    saved_by_id: Mapped[Optional[str]] = mapped_column("savedById")
     message: Mapped[Optional[str]]
     deleted: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     alert_type: Mapped[Optional[str]] = mapped_column("alertType", Enum("CRITICAL", "WARNING", "INFO", name="AlertType"))
@@ -3045,6 +3443,7 @@ class Trigger(Base):
     __table_args__ = (
         Index("Trigger_customGraphId_key", "customGraphId", unique=True),
         Index("Trigger_projectId_idx", "projectId"),
+        Index("Trigger_projectId_monitorId_idx", "projectId", "monitorId"),
     )
 
     project: Mapped["Project"] = relationship(back_populates="triggers")
@@ -3279,6 +3678,38 @@ class Experiment(Base):
     batch_evaluations: Mapped[list["BatchEvaluation"]] = relationship(passive_deletes="all", back_populates="experiment")
     monitor: Mapped[Optional["Monitor"]] = relationship(passive_deletes="all", back_populates="experiment")
 
+class ExperimentResultFeedback(Base):
+    """One person's verdict on one stored output of an experiment. Plain ids, no relations."""
+
+    __tablename__ = "ExperimentResultFeedback"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    project_id: Mapped[str] = mapped_column("projectId")
+    experiment_id: Mapped[str] = mapped_column("experimentId")
+    result_key: Mapped[str] = mapped_column("resultKey")
+    """"v1:" + sha256 of the output judged; see experiment-result-feedback-key.rules.ts"""
+    run_id: Mapped[str] = mapped_column("runId")
+    """The run it was last given in; information only, not part of the identity."""
+    row_index: Mapped[int] = mapped_column("rowIndex")
+    """The run's row, not the board's."""
+    target_id: Mapped[str] = mapped_column("targetId")
+    trace_id: Mapped[Optional[str]] = mapped_column("traceId")
+    user_id: Mapped[Optional[str]] = mapped_column("userId")
+    """Null once the author is erased."""
+    verdict: Mapped[str]
+    """"up" or "down", checked by Zod at the boundary."""
+    comment: Mapped[Optional[str]]
+    category: Mapped[Optional[str]]
+    """A short free-text label the author put on the output; checked for length by Zod."""
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
+
+    __table_args__ = (
+        Index("ExperimentResultFeedback_projectId_traceId_idx", "projectId", "traceId"),
+        Index("ExperimentResultFeedback_userId_idx", "userId"),
+        Index("ExperimentResultFeedback_result_author_key", "projectId", "experimentId", "resultKey", "userId", unique=True),
+    )
+
 class ExperimentVersion(Base):
     __tablename__ = "ExperimentVersion"
 
@@ -3342,6 +3773,7 @@ class Annotation(Base):
     anchor_kind: Mapped[Optional[str]] = mapped_column("anchorKind")
     anchor_id: Mapped[Optional[str]] = mapped_column("anchorId")
     anchor_path: Mapped[Optional[str]] = mapped_column("anchorPath")
+    correction: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
 
     __table_args__ = (
         Index("Annotation_projectId_idx", "projectId"),
@@ -3608,6 +4040,13 @@ class LangyConversationProjection(Base):
     module acting for them with nobody at the keyboard. A row folded before the column
     existed reads as interactive.
     """
+    scope_type: Mapped[Optional[str]] = mapped_column("scopeType")
+    """The kind of project the conversation belongs to (ADR-232): llm_ops_project,
+    gateway_project, governance_project or personal_project. Null when none was recorded,
+    so the project decides it.
+    """
+    visibility: Mapped[Optional[str]]
+    """team or private (ADR-232). Null on a row folded before the column, which reads as private."""
     status: Mapped[str]
     is_shared: Mapped[bool] = mapped_column("isShared", default=False, server_default=text("false"))
     shared_at: Mapped[Optional[float]] = mapped_column("sharedAt")
@@ -3769,6 +4208,8 @@ class LangyMessageProjection(Base):
     message_id: Mapped[str] = mapped_column("messageId")
     role: Mapped[str]
     parts: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    user_id: Mapped[Optional[str]] = mapped_column("userId")
+    """Who sent the message; null for an answer, an import, or a row from before it was kept."""
     source_event_id: Mapped[str] = mapped_column("sourceEventId")
     occurred_at: Mapped[float] = mapped_column("occurredAt")
     accepted_at: Mapped[float] = mapped_column("acceptedAt")
@@ -3812,6 +4253,8 @@ class TriggerSent(Base):
     project_id: Mapped[str] = mapped_column("projectId", ForeignKey("Project.id", ondelete="RESTRICT", onupdate="CASCADE", name="TriggerSent_projectId_fkey"))
     resolved_at: Mapped[Optional[datetime]] = mapped_column("resolvedAt")
     open_incident_key: Mapped[Optional[str]] = mapped_column("openIncidentKey")
+    group_key: Mapped[Optional[str]] = mapped_column("groupKey")
+    send_pending_at: Mapped[Optional[datetime]] = mapped_column("sendPendingAt")
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
 
@@ -4199,6 +4642,47 @@ class CustomLLMModelCost(Base):
         Index("CustomLLMModelCost_projectId_idx", "projectId"),
     )
 
+class PrivateModelEndpoint(Base):
+    """A private endpoint staff registered for one organization (ADR-203): the exact addresses of a
+    PrivateLink endpoint's interfaces and the one port it serves. Owned by model-provider.
+    """
+
+    __tablename__ = "PrivateModelEndpoint"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    organization_id: Mapped[str] = mapped_column("organizationId")
+    name: Mapped[str]
+    region: Mapped[str]
+    addresses: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True)
+    port: Mapped[int]
+    created_by_id: Mapped[Optional[str]] = mapped_column("createdById")
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
+
+    __table_args__ = (
+        Index("PrivateModelEndpoint_organizationId_idx", "organizationId"),
+    )
+
+class PrivateModelEndpointBinding(Base):
+    """A hostname an organization bound to one of its own private endpoints (ADR-203). The endpoint
+    is a plain column: the owning service removes the bindings with the endpoint.
+    """
+
+    __tablename__ = "PrivateModelEndpointBinding"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    organization_id: Mapped[str] = mapped_column("organizationId")
+    endpoint_id: Mapped[str] = mapped_column("endpointId")
+    hostname: Mapped[str]
+    created_by_id: Mapped[Optional[str]] = mapped_column("createdById")
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
+
+    __table_args__ = (
+        Index("PrivateModelEndpointBinding_endpointId_idx", "endpointId"),
+        Index("PrivateModelEndpointBinding_organizationId_hostname_key", "organizationId", "hostname", unique=True),
+    )
+
 class Workflow(Base):
     __tablename__ = "Workflow"
 
@@ -4563,8 +5047,15 @@ class Evaluator(Base):
     slug: Mapped[Optional[str]]
     type: Mapped[str]
     config: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    engine: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
+    """How the evaluator judges (evaluatorEngineSchema, ADR-234); null until a write records it."""
     workflow_id: Mapped[Optional[str]] = mapped_column("workflowId", ForeignKey("Workflow.id", ondelete="SET NULL", onupdate="CASCADE", name="Evaluator_workflowId_fkey"))
+    workflow_version_id: Mapped[Optional[str]] = mapped_column("workflowVersionId")
+    """The workflow version a workflow evaluator runs; null runs the published one."""
     copied_from_evaluator_id: Mapped[Optional[str]] = mapped_column("copiedFromEvaluatorId", ForeignKey("Evaluator.id", ondelete="RESTRICT", onupdate="RESTRICT", name="Evaluator_copiedFromEvaluatorId_fkey"))
+    template_id: Mapped[Optional[str]] = mapped_column("templateId")
+    """The shipped template this evaluator was made from and its version (ADR-265); never re-synced."""
+    template_version: Mapped[Optional[int]] = mapped_column("templateVersion")
     archived_at: Mapped[Optional[datetime]] = mapped_column("archivedAt")
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
@@ -4597,7 +5088,11 @@ class EvaluatorVersion(Base):
     name: Mapped[str]
     type: Mapped[str]
     config: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    engine: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
+    """The engine this version snapshots (ADR-234); null for versions written before it."""
     workflow_id: Mapped[Optional[str]] = mapped_column("workflowId")
+    workflow_version_id: Mapped[Optional[str]] = mapped_column("workflowVersionId")
+    """The workflow version this version runs; null runs the published one."""
     commit_message: Mapped[Optional[str]] = mapped_column("commitMessage")
     author_id: Mapped[Optional[str]] = mapped_column("authorId")
     author_kind: Mapped[Optional[str]] = mapped_column("authorKind")
@@ -4719,6 +5214,7 @@ class SimulationSuite(Base):
     judge_model: Mapped[Optional[str]] = mapped_column("judgeModel")
     trace_quiet_period_ms: Mapped[Optional[int]] = mapped_column("traceQuietPeriodMs")
     trace_wait_timeout_ms: Mapped[Optional[int]] = mapped_column("traceWaitTimeoutMs")
+    max_parallel: Mapped[Optional[int]] = mapped_column("maxParallel")
     kind: Mapped[str] = mapped_column(default="run_plan", server_default=text("'run_plan'"))
     scope: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
     fields: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
@@ -5553,6 +6049,12 @@ class GatewayGuardrail(Base):
     name: Mapped[str]
     description: Mapped[Optional[str]]
     evaluator_id: Mapped[str] = mapped_column("evaluatorId", ForeignKey("Evaluator.id", ondelete="RESTRICT", onupdate="CASCADE", name="GatewayGuardrail_evaluatorId_fkey"))
+    evaluator_label: Mapped[Optional[str]] = mapped_column("evaluatorLabel")
+    """The deploy label the evaluator runs at; null runs its latest version (ADR-285)."""
+    variables: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
+    """Which part of the call each evaluator variable reads: { name: "input" | "output" }."""
+    uses_monitor: Mapped[bool] = mapped_column("usesMonitor", default=True, server_default=text("true"))
+    """Whether the evaluator's AS_GUARDRAIL monitor says what runs, as for every row before ADR-285."""
     direction: Mapped[str] = mapped_column(Enum("PRE", "POST", "STREAM_CHUNK", name="GatewayGuardrailDirection"))
     failure_mode: Mapped[str] = mapped_column("failureMode", Enum("FAIL_OPEN", "FAIL_CLOSED", name="GatewayGuardrailFailureMode"), default="FAIL_CLOSED", server_default=text("'FAIL_CLOSED'"))
     archived_at: Mapped[Optional[datetime]] = mapped_column("archivedAt")
@@ -7374,6 +7876,167 @@ class BlockedSeatChange(Base):
         Index("BlockedSeatChange_organizationId_idx", "organizationId"),
     )
 
+class CreditPurchase(Base):
+    """One prepaid credits purchase (ADR-250): a one-off Stripe Checkout payment, spent first on
+    billable Strict PII checks for 12 months. Billing owns it. Amounts are whole US cents.
+    """
+
+    __tablename__ = "CreditPurchase"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: nanoid.generate())
+    organization_id: Mapped[str] = mapped_column("organizationId")
+    amount_usd_cents: Mapped[int] = mapped_column("amountUsdCents")
+    """The credit bought, in US cents, whatever currency the card was charged in."""
+    charged_amount_minor: Mapped[int] = mapped_column("chargedAmountMinor")
+    """What the card was charged before VAT, in the minor unit of `chargedCurrency` (the same number in EUR as in USD)."""
+    charged_currency: Mapped[str] = mapped_column("chargedCurrency")
+    """"USD" or "EUR"."""
+    stripe_checkout_session_id: Mapped[str] = mapped_column("stripeCheckoutSessionId")
+    """One purchase per paid checkout: a replayed webhook finds this row."""
+    stripe_payment_intent_id: Mapped[Optional[str]] = mapped_column("stripePaymentIntentId")
+    stripe_invoice_id: Mapped[Optional[str]] = mapped_column("stripeInvoiceId")
+    purchased_by_user_id: Mapped[Optional[str]] = mapped_column("purchasedByUserId")
+    purchased_at: Mapped[datetime] = mapped_column("purchasedAt")
+    """When our webhook recorded the paid checkout, never Stripe's event time."""
+    expires_at: Mapped[datetime] = mapped_column("expiresAt")
+    """purchasedAt plus 12 calendar months."""
+    state: Mapped[str] = mapped_column(default="paid", server_default=text("'paid'"))
+    """"paid", "disputed", "kept" (a dispute we won) or "refunded_by_stripe"."""
+    disputed_at: Mapped[Optional[datetime]] = mapped_column("disputedAt")
+    kept_at: Mapped[Optional[datetime]] = mapped_column("keptAt")
+    refunded_at: Mapped[Optional[datetime]] = mapped_column("refundedAt")
+    depletion_notice_sent_at: Mapped[Optional[datetime]] = mapped_column("depletionNoticeSentAt")
+    """When "Your credits ran out" went out for this, the newest purchase."""
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
+
+    __table_args__ = (
+        Index("CreditPurchase_stripeCheckoutSessionId_key", "stripeCheckoutSessionId", unique=True),
+        Index("CreditPurchase_organizationId_idx", "organizationId"),
+        Index("CreditPurchase_stripePaymentIntentId_idx", "stripePaymentIntentId"),
+    )
+
+class CreditPurchaseDispute(Base):
+    """One Stripe dispute on a credits purchase's payment (ADR-250 decision 18): each stamped once,
+    at our clock. The purchase pays for nothing while any of its disputes is open.
+    """
+
+    __tablename__ = "CreditPurchaseDispute"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: nanoid.generate())
+    organization_id: Mapped[str] = mapped_column("organizationId")
+    credit_purchase_id: Mapped[str] = mapped_column("creditPurchaseId")
+    stripe_payment_intent_id: Mapped[str] = mapped_column("stripePaymentIntentId")
+    stripe_dispute_id: Mapped[str] = mapped_column("stripeDisputeId")
+    """Stripe's dispute id (dp_...)."""
+    disputed_at: Mapped[datetime] = mapped_column("disputedAt")
+    """When we recorded the chargeback, or the win when its opening was never seen."""
+    kept_at: Mapped[Optional[datetime]] = mapped_column("keptAt")
+    """When we recorded the win; null while the dispute stops the credit."""
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
+
+    __table_args__ = (
+        Index("CreditPurchaseDispute_organizationId_idx", "organizationId"),
+        Index("CreditPurchaseDispute_stripePaymentIntentId_idx", "stripePaymentIntentId"),
+        Index("CreditPurchaseDispute_creditPurchaseId_stripeDisputeId_key", "creditPurchaseId", "stripeDisputeId", unique=True),
+    )
+
+class CreditAutoTopUpAgreement(Base):
+    """An organisation's agreement to auto top-up of prepaid credits (ADR-253), kept for good: a new
+    agreement ends the one before as replaced, and no row is deleted (Visa stored credentials).
+    """
+
+    __tablename__ = "CreditAutoTopUpAgreement"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: nanoid.generate())
+    organization_id: Mapped[str] = mapped_column("organizationId")
+    status: Mapped[str] = mapped_column(default="on", server_default=text("'on'"))
+    """"on", "paused" (a top-up waits for the cardholder) or "ended"."""
+    amount_usd_cents: Mapped[int] = mapped_column("amountUsdCents")
+    """The credit each top-up adds, in US cents: the purchase's amount."""
+    charged_amount_minor: Mapped[int] = mapped_column("chargedAmountMinor")
+    """What each top-up charges before tax, in the minor unit of `chargedCurrency`."""
+    charged_currency: Mapped[str] = mapped_column("chargedCurrency")
+    threshold_usd_cents: Mapped[int] = mapped_column("thresholdUsdCents")
+    monthly_limit_usd_cents: Mapped[int] = mapped_column("monthlyLimitUsdCents")
+    stripe_customer_id: Mapped[str] = mapped_column("stripeCustomerId")
+    stripe_payment_method_id: Mapped[str] = mapped_column("stripePaymentMethodId")
+    """The card saved at the checkout that turned it on."""
+    card_brand: Mapped[str] = mapped_column("cardBrand")
+    card_last4: Mapped[str] = mapped_column("cardLast4")
+    terms_version: Mapped[str] = mapped_column("termsVersion")
+    terms_text: Mapped[str] = mapped_column("termsText")
+    """The exact wording shown beside the box and above Pay."""
+    agreed_by_user_id: Mapped[Optional[str]] = mapped_column("agreedByUserId")
+    agreed_at: Mapped[datetime] = mapped_column("agreedAt")
+    stripe_checkout_session_id: Mapped[str] = mapped_column("stripeCheckoutSessionId")
+    """The paid checkout that turned it on: a replayed webhook finds this row."""
+    in_flight_attempt_id: Mapped[Optional[str]] = mapped_column("inFlightAttemptId")
+    """The one top-up charging now, claimed by a conditional write."""
+    paused_at: Mapped[Optional[datetime]] = mapped_column("pausedAt")
+    confirm_mail_pending: Mapped[bool] = mapped_column("confirmMailPending", default=False, server_default=text("false"))
+    """The pause's "confirm this payment" email is still to be sent; the sweep sends it again."""
+    limit_notice_month: Mapped[Optional[str]] = mapped_column("limitNoticeMonth")
+    """The UTC month ("2026-12") the "monthly limit reached" email went out for."""
+    ended_at: Mapped[Optional[datetime]] = mapped_column("endedAt")
+    end_reason: Mapped[Optional[str]] = mapped_column("endReason")
+    """"turned_off", "declined", "not_confirmed", "not_chargeable", "disputed", "refunded" or "replaced"."""
+    ended_by_user_id: Mapped[Optional[str]] = mapped_column("endedByUserId")
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
+
+    __table_args__ = (
+        Index("CreditAutoTopUpAgreement_stripeCheckoutSessionId_key", "stripeCheckoutSessionId", unique=True),
+        Index("CreditAutoTopUpAgreement_organizationId_idx", "organizationId"),
+    )
+
+class CreditAutoTopUpAttempt(Base):
+    """One auto top-up charge (ADR-253); its id is the Stripe idempotency key of every call it makes."""
+
+    __tablename__ = "CreditAutoTopUpAttempt"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    agreement_id: Mapped[str] = mapped_column("agreementId")
+    organization_id: Mapped[str] = mapped_column("organizationId")
+    amount_usd_cents: Mapped[int] = mapped_column("amountUsdCents")
+    charged_amount_minor: Mapped[int] = mapped_column("chargedAmountMinor")
+    charged_currency: Mapped[str] = mapped_column("chargedCurrency")
+    status: Mapped[str] = mapped_column(default="charging", server_default=text("'charging'"))
+    """"claimed" (not yet sent), "charging", "paid", "needs_confirmation", "declined" or "voided"."""
+    stripe_invoice_id: Mapped[Optional[str]] = mapped_column("stripeInvoiceId")
+    confirm_url: Mapped[Optional[str]] = mapped_column("confirmUrl")
+    """The invoice's page, where the cardholder confirms a payment the bank asked about."""
+    failure_code: Mapped[Optional[str]] = mapped_column("failureCode")
+    started_at: Mapped[datetime] = mapped_column("startedAt")
+    settled_at: Mapped[Optional[datetime]] = mapped_column("settledAt")
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
+
+    __table_args__ = (
+        Index("CreditAutoTopUpAttempt_stripeInvoiceId_key", "stripeInvoiceId", unique=True),
+        Index("CreditAutoTopUpAttempt_organizationId_startedAt_idx", "organizationId", "startedAt"),
+    )
+
+class CreditPaymentFailureNotice(Base):
+    """One "your credits payment did not go through" email per failed credits checkout (ADR-250
+    decision 14): claimed before sending, so a redelivered webhook sends nothing.
+    """
+
+    __tablename__ = "CreditPaymentFailureNotice"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: nanoid.generate())
+    organization_id: Mapped[str] = mapped_column("organizationId")
+    stripe_checkout_session_id: Mapped[str] = mapped_column("stripeCheckoutSessionId")
+    claimed_at: Mapped[datetime] = mapped_column("claimedAt")
+    """When the email was claimed, just before it was sent."""
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("CreditPaymentFailureNotice_stripeCheckoutSessionId_key", "stripeCheckoutSessionId", unique=True),
+        Index("CreditPaymentFailureNotice_organizationId_idx", "organizationId"),
+    )
+
 class InstanceIdentity(Base):
     """The identity this install presents to LangWatch (ADR-139, section 2).
 
@@ -7865,7 +8528,7 @@ class DigestSend(Base):
     )
 
 class DigestSettings(Base):
-    """The digest's one settings row. `armed` is the weekly send's master switch; it starts off."""
+    """The digest's one settings row. `armed` is unread, kept until a later drop (digest ADR-006)."""
 
     __tablename__ = "DigestSettings"
 
@@ -8033,6 +8696,68 @@ class SignUpReview(Base):
     """When an operator or an agent accepted it; null while it waits or when it never waited."""
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
 
+class SignUpCard(Base):
+    """One person's card in #new-signups (ADR-228): the state it is drawn from, each event's personal
+    details, and its Slack message. Found by its inbox; swept at 90 days. Erasure tombstones the
+    row (no address, details or state left); what stays in Slack follows ADR-228's own cleanup
+    rules, not this row's. Platform-wide. Owned by the organization module.
+    """
+
+    __tablename__ = "SignUpCard"
+
+    card_key: Mapped[str] = mapped_column("cardKey", primary_key=True)
+    """A random id, the card's aggregate id in the event log: nothing links it to a person once
+    this row is erased.
+    """
+    inbox: Mapped[str]
+    """The inbox the card is found by (`cardInboxOf`): every alias of one inbox shares it."""
+    email: Mapped[str]
+    """The first address seen for this inbox."""
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB, default=lambda: {}, server_default=text("'{}'"))
+    """Each event's personal details (address, company and organisation names), by event key."""
+    state: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
+    """The card lane's fold: verdict, chips, thread lines, applied keys, announcement. Null until then."""
+    verdict: Mapped[Optional[str]]
+    """The verdict word, beside the state, for the flood count and the digest."""
+    announcement: Mapped[Optional[str]]
+    """null not shown yet, `held` for the flood digest, `digest`, or `card` shown."""
+    user_ids: Mapped[list[str]] = mapped_column("userIds", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    """Live card: every account linked to its inbox. Tombstone or account marker: the accounts it
+    refuses (ADR-228 v4 bot review).
+    """
+    posted_line_keys: Mapped[list[str]] = mapped_column("postedLineKeys", ARRAY(Text), nullable=True)
+    """Event keys whose thread line Slack has."""
+    scrubbed_line_keys: Mapped[list[str]] = mapped_column("scrubbedLineKeys", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    """Line keys of an erased account scrubbed from a live card, for its lane to delete in Slack."""
+    scrubs: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    """Counts scrubs of an erased account: a lane's save from before one fails and is retried."""
+    pending_line_key: Mapped[Optional[str]] = mapped_column("pendingLineKey")
+    """The line being posted when a run stopped; looked up in the thread before it is posted again."""
+    slack_channel: Mapped[Optional[str]] = mapped_column("slackChannel")
+    slack_ts: Mapped[Optional[str]] = mapped_column("slackTs")
+    erased_at: Mapped[Optional[datetime]] = mapped_column("erasedAt")
+    """Set when the person was erased: the row is a tombstone (no address, no details) that stops a
+    late event recreating the card, until the 90-day sweep.
+    """
+    announced_at: Mapped[Optional[datetime]] = mapped_column("announcedAt")
+    """When the card last turned shown or held; the flood counts refusals by it."""
+    unsent: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
+    """Events whose send failed in their request, by event key: the digest run sends them again."""
+    erased_post: Mapped[Optional[dict[str, Any]]] = mapped_column("erasedPost", JSONB(none_as_null=True))
+    """On a tombstone: the message key and attempt time of a post whose id was never saved, so a
+    retried lane can find that message and delete it.
+    """
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
+
+    __table_args__ = (
+        Index("SignUpCard_inbox_key", "inbox", unique=True),
+        Index("SignUpCard_userIds_idx", "userIds", postgresql_using="gin"),
+        Index("SignUpCard_announcement_createdAt_idx", "announcement", "createdAt"),
+        Index("SignUpCard_announcedAt_idx", "announcedAt"),
+        Index("SignUpCard_createdAt_idx", "createdAt"),
+    )
+
 class PlusAddressDomain(Base):
     """The email domains that allow plus-addressed sign-ups (ADR-221); organization owns it."""
 
@@ -8066,4 +8791,51 @@ class PiiRedactionDailyOutcome(Base):
     organization_id: Mapped[str] = mapped_column("organizationId", primary_key=True)
     outcome: Mapped[str] = mapped_column(primary_key=True)
     batches: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
+
+class PiiRedactionDailyUsage(Base):
+    """PII redaction model usage per UTC day, organization, use ("trace_masking", "evaluator") and
+    outcome, owned by data-privacy: batches, texts, characters, model calls and held repeats.
+    The free columns sum its unpriced calls: billable characters, and what they cost LangWatch.
+    """
+
+    __tablename__ = "PiiRedactionDailyUsage"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    organization_id: Mapped[str] = mapped_column("organizationId", primary_key=True)
+    use: Mapped[str] = mapped_column(primary_key=True)
+    outcome: Mapped[str] = mapped_column(primary_key=True)
+    batches: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    texts: Mapped[int] = mapped_column(BigInteger, default=0, server_default=text("0"))
+    characters: Mapped[int] = mapped_column(BigInteger, default=0, server_default=text("0"))
+    calls: Mapped[int] = mapped_column(BigInteger, default=0, server_default=text("0"))
+    held_texts: Mapped[int] = mapped_column("heldTexts", BigInteger, default=0, server_default=text("0"))
+    held_calls: Mapped[int] = mapped_column("heldCalls", BigInteger, default=0, server_default=text("0"))
+    oversized_batches: Mapped[int] = mapped_column("oversizedBatches", default=0, server_default=text("0"))
+    free_characters: Mapped[int] = mapped_column("freeCharacters", BigInteger, default=0, server_default=text("0"))
+    free_cost_nano_usd: Mapped[int] = mapped_column("freeCostNanoUsd", BigInteger, default=0, server_default=text("0"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
+
+class PiiModelFinancing(Base):
+    """An organization whose PII redaction model LangWatch pays for, owned by data-privacy: when one
+    of its admins accepted paying instead, whether staff keep it free whatever its admins change,
+    and the last month operators heard its cap was reached.
+    """
+
+    __tablename__ = "PiiModelFinancing"
+
+    organization_id: Mapped[str] = mapped_column("organizationId", primary_key=True)
+    ended_at: Mapped[Optional[datetime]] = mapped_column("endedAt")
+    ended_by_user_id: Mapped[Optional[str]] = mapped_column("endedByUserId")
+    kept_free: Mapped[bool] = mapped_column("keptFree", default=False, server_default=text("false"))
+    cap_noticed_month: Mapped[Optional[date]] = mapped_column("capNoticedMonth", Date)
+    checks_free_monthly_nano_usd: Mapped[Optional[int]] = mapped_column("checksFreeMonthlyNanoUsd", BigInteger)
+    """Staff keep PII checks free up to this much a month at list price; null when not."""
+    checks_maximum_nano_usd: Mapped[Optional[int]] = mapped_column("checksMaximumNanoUsd", BigInteger)
+    """The monthly maximum staff set on PII checks; null for the default."""
+    checks_noticed_month: Mapped[Optional[date]] = mapped_column("checksNoticedMonth", Date)
+    """The last maximum notice sent for checks, kept as capNoticedMonth is."""
+    checks_noticed_maximum_nano_usd: Mapped[Optional[int]] = mapped_column("checksNoticedMaximumNanoUsd", BigInteger)
+    """The maximum that notice named, and whether the checks were paid for; another has its own."""
+    checks_noticed_charged: Mapped[Optional[bool]] = mapped_column("checksNoticedCharged")
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)

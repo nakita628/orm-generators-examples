@@ -3,9 +3,18 @@ use sea_orm::entity::prelude::*;
 use sea_orm::Set;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "LiteLLM_MemoryTable")]
 pub struct Model {
+    #[sea_orm(column_type = "Text")]
+    pub vector_key: Option<String>,
+    #[sea_orm(column_type = "Text")]
+    pub embedding_model: Option<String>,
+    pub embedding: Vec<f64>,
+    #[sea_orm(column_type = "Text")]
+    pub scope: Option<String>,
+    #[sea_orm(column_type = "Text")]
+    pub scope_id: Option<String>,
     #[sea_orm(primary_key, auto_increment = false)]
     #[sea_orm(column_type = "Text")]
     pub memory_id: String,

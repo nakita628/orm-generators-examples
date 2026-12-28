@@ -81,6 +81,24 @@ pub struct Model {
     /// the column existed.
     #[sea_orm(column_name = "findingKey", column_type = "Text")]
     pub finding_key: Option<String>,
+    /// Up to three `{ id, label, prompt }` a run proposed, the primary first. NULL on a row
+    /// folded before the column existed, which reads as none.
+    #[sea_orm(column_type = "JsonBinary")]
+    pub actions: Option<Json>,
+    /// `{ body, header }` the card previews; NULL when there is none.
+    #[sea_orm(column_type = "JsonBinary")]
+    pub draft: Option<Json>,
+    /// person | team. A team insight is the project's, read by every reader, and its owner
+    /// column is NULL; every row folded before the column existed is "person".
+    #[sea_orm(column_type = "Text", default_value = "person")]
+    pub audience: String,
+    /// `{ kind, ref }` of the Langy turn that filed it; NULL when that turn had none.
+    #[sea_orm(column_name = "turnSource", column_type = "JsonBinary")]
+    pub turn_source: Option<Json>,
+    /// `turnSource` as one exact-match text (kind, then ref sorted by key), so a lookup by
+    /// source is an index probe and not a JSON comparison. NULL with `turnSource`.
+    #[sea_orm(column_name = "turnSourceKey", column_type = "Text")]
+    pub turn_source_key: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

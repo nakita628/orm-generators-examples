@@ -16,6 +16,8 @@ pub mod graph_navigation;
 pub mod invitation;
 pub mod log;
 pub mod member_in_workspace;
+pub mod pending_file_deletion;
+pub mod pending_workspace_cleanup;
 pub mod plan;
 pub mod prelude;
 pub mod public_typebot;

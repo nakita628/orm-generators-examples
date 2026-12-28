@@ -223,6 +223,12 @@ class IntegrationType(models.TextChoices):
     custom = "custom"
 
 
+class ProfileDeletionStatus(models.TextChoices):
+    pending = "pending"
+    hidden = "hidden"
+    done = "done"
+
+
 class ImportStatus(models.TextChoices):
     pending = "pending"
     processing = "processing"
@@ -819,6 +825,29 @@ class ExportWatermark(models.Model):
         ]
         indexes = [
             models.Index(fields=["integration"]),
+        ]
+
+
+class ProfileDeletion(models.Model):
+    id = models.UUIDField(primary_key=True, db_default=RawSQL("gen_random_uuid()", []))
+    project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="profile_deletions", db_column="projectId", db_index=False)
+    profile_id = models.TextField(null=True, db_column="profileId")
+    status = models.TextField(choices=ProfileDeletionStatus.choices, default=ProfileDeletionStatus.pending, db_default=ProfileDeletionStatus.pending)
+    requested_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="requestedAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    session_ids = ArrayField(models.TextField(), db_column="sessionIds", default=list, db_default=[])
+    attempts = models.IntegerField(default=0, db_default=0)
+    next_attempt_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="nextAttemptAt")
+    hidden_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="hiddenAt")
+    completed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="completedAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "profile_deletions"
+        indexes = [
+            models.Index(fields=["project", "profile_id"]),
+            models.Index(fields=["status", "requested_at"]),
         ]
 
 

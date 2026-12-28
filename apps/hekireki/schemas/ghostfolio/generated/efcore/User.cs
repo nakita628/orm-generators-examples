@@ -33,6 +33,8 @@ public partial class User
 
     public Role Role { get; set; } = Role.User;
 
+    public virtual Scratchpad? Scratchpad { get; set; }
+
     public virtual Settings? Settings { get; set; }
 
     public virtual ICollection<Subscription> Subscriptions { get; set; } = new List<Subscription>();

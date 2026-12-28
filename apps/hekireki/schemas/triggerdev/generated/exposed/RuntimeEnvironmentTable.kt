@@ -12,13 +12,22 @@ import java.time.temporal.ChronoUnit
 object RuntimeEnvironmentTable : IdTable<String>("\"RuntimeEnvironment\"") {
     override val id = text("id").clientDefault { CUID.randomCUID1().toString() }.entityId()
     val slug = text("slug")
-    val apiKey = text("apiKey").uniqueIndex("\"RuntimeEnvironment_apiKey_key\"")
+    val apiKey = text("apiKey").nullable().uniqueIndex("\"RuntimeEnvironment_apiKey_key\"")
 
     /** Non-null prevents the root API key from being returned to users. */
     val rootApiKeyHiddenAt = pgTimestamp("rootApiKeyHiddenAt", 3).nullable()
 
     /** Non-null disables automatic root key injection into new deployed attempts. */
     val rootKeyInjectionDisabledAt = pgTimestamp("rootKeyInjectionDisabledAt", 3).nullable()
+
+    /** Public ES256 JWK that verifies the environment's server-signed public JWTs. */
+    val publicJwtVerificationKey = jsonb<String>("publicJwtVerificationKey", { it }, { it }).nullable()
+
+    /**
+     * The matching private key and the waitpoint callback secret, encrypted with the environment
+     * key. Created on first use together with `publicJwtVerificationKey`.
+     */
+    val serverSigningSecrets = jsonb<String>("serverSigningSecrets", { it }, { it }).nullable()
 
     /** @deprecated was for v2 */
     val pkApiKey = text("pkApiKey").uniqueIndex("\"RuntimeEnvironment_pkApiKey_key\"")

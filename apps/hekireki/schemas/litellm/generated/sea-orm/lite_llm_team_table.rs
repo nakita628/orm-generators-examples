@@ -102,6 +102,8 @@ pub enum Relation {
     ObjectPermission,
     #[sea_orm(has_many = "super::lite_llm_project_table::Entity")]
     Projects,
+    #[sea_orm(has_many = "super::lite_llm_artifact_table::Entity")]
+    Artifacts,
 }
 
 impl Related<super::lite_llm_organization_table::Entity> for Entity {
@@ -125,6 +127,12 @@ impl Related<super::lite_llm_object_permission_table::Entity> for Entity {
 impl Related<super::lite_llm_project_table::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Projects.def()
+    }
+}
+
+impl Related<super::lite_llm_artifact_table::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Artifacts.def()
     }
 }
 

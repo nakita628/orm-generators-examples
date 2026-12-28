@@ -236,6 +236,7 @@ Table table_query_observation_shard {
 Table schema_operation {
   id String [pk]
   type String [not null]
+  worker_lane String [default: 'production', not null]
   status String [not null]
   phase String [not null]
   resource_type String [not null]
@@ -255,6 +256,25 @@ Table schema_operation {
   created_by String [not null]
   last_modified_time DateTime
   last_modified_by String
+}
+
+Table provision_attempt {
+  resource_type String [not null]
+  resource_id String [not null]
+  base_id String
+  attempt_id String [not null]
+  owner String [not null]
+  started_time DateTime [default: `now()`, not null]
+  heartbeat_time DateTime [default: `now()`, not null]
+
+  indexes {
+    (resource_type, resource_id) [pk]
+  }
+
+  Note: '''Durable ownership evidence for one in-flight v1 provisioning attempt.
+A stale row is the only proof the reconciler accepts that the writer which
+left a resource `pending` is gone; a `pending` resource without one has an
+unknown owner and is never converged automatically.'''
 }
 
 Table field {
@@ -872,6 +892,48 @@ Table table_trash {
   created_by String [not null]
 }
 
+Table record_trash_member {
+  operation_id String [not null]
+  record_id String [not null]
+  table_id String [not null]
+  created_time DateTime [default: `now()`, not null]
+
+  indexes {
+    (operation_id, record_id) [pk]
+  }
+}
+
+Table record_trash_action {
+  table_id String [not null]
+  id String [not null]
+  sequence BigInt [increment, not null]
+  kind String [not null]
+  actor_id String [not null]
+  window_id String
+  state String [not null]
+  fence String
+  lease_until DateTime
+  finished_at DateTime
+  result Json
+
+  indexes {
+    (table_id, id) [pk]
+  }
+}
+
+Table record_trash_receipt {
+  table_id String [not null]
+  action_id String [not null]
+  deletion_id String [not null]
+  record_id String [not null]
+  outcome String [not null]
+  created_time DateTime [default: `now()`, not null]
+
+  indexes {
+    (table_id, action_id, record_id, deletion_id) [pk]
+  }
+}
+
 Table record_trash {
   id String [pk]
   table_id String [not null]
@@ -1211,6 +1273,8 @@ Ref oauth_app_secret_client_id_fk: oauth_app_secret.client_id > oauth_app.client
 Ref oauth_app_token_app_secret_id_fk: oauth_app_token.app_secret_id > oauth_app_secret.id [delete: cascade]
 
 Ref oauth_app_token_client_id_fk: oauth_app_token.client_id > oauth_app.client_id [delete: cascade]
+
+Ref record_trash_member_operation_id_fk: record_trash_member.operation_id > table_trash.id [delete: cascade, update: cascade]
 
 Ref plugin_install_plugin_id_fk: plugin_install.plugin_id > plugin.id [delete: cascade]
 

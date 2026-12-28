@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Evaluator extends \Illuminate\Database\Eloquent\Model
 {
@@ -47,6 +48,11 @@ class Evaluator extends \Illuminate\Database\Eloquent\Model
     public function createdByUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_user_id');
+    }
+
+    public function facetOutputConfig(): HasOne
+    {
+        return $this->hasOne(FacetEvaluatorOutputConfig::class, 'evaluator_id');
     }
 
     public function versions(): HasMany

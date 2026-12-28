@@ -23,7 +23,6 @@ class Project extends Model
     protected $fillable = [
         'name',
         'public',
-        'secret',
         'disabled',
         'disabledReason',
         'customer',
@@ -111,6 +110,16 @@ class Project extends Model
     public function apiRequests(): HasMany
     {
         return $this->hasMany(ApiRequest::class, 'projectId');
+    }
+
+    public function apiKeys(): HasMany
+    {
+        return $this->hasMany(ApiKey::class, 'projectId');
+    }
+
+    public function mcpConnections(): HasMany
+    {
+        return $this->hasMany(McpConnectionProject::class, 'projectId');
     }
 
     public function idempotencyKeys(): HasMany

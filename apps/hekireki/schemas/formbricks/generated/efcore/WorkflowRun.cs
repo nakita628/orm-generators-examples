@@ -66,6 +66,11 @@ public partial class WorkflowRun
     public virtual ICollection<WorkflowRunLog> Logs { get; set; } = new List<WorkflowRunLog>();
 
     /// <summary>
+    /// The schedule whose last run this is, read to skip a firing while it is unfinished (ADR 0084).
+    /// </summary>
+    public virtual ICollection<WorkflowSchedule> LastRunOfSchedules { get; set; } = new List<WorkflowSchedule>();
+
+    /// <summary>
     /// The caller's IP for a run started by a Webhook Secret URL call; shown in run detail.
     /// </summary>
     public string? CallerIp { get; set; }

@@ -446,7 +446,7 @@ class WorkoutSet(models.Model):
     set_index = models.IntegerField(db_column="setIndex")
     type = models.TextField(choices=WorkoutSetType.choices)
     types = EnumArrayField(models.TextField(choices=WorkoutSetType.choices), db_enum="\"WorkoutSetType\"", default=list)
-    values_int = ArrayField(models.IntegerField(), db_column="valuesInt", default=list, db_default=[])
+    values_int = ArrayField(models.FloatField(), db_column="valuesInt", default=list, db_default=[])
     values_sec = ArrayField(models.IntegerField(), db_column="valuesSec", default=list, db_default=[])
     units = EnumArrayField(models.TextField(choices=WorkoutSetUnit.choices), db_enum="\"WorkoutSetUnit\"", default=list)
     completed = models.BooleanField(default=False, db_default=False)
@@ -696,7 +696,7 @@ class ProgramSuggestedSet(models.Model):
     program_session_exercise = models.ForeignKey("ProgramSessionExercise", on_delete=models.CASCADE, related_name="suggested_sets", db_column="programSessionExerciseId", db_index=False)
     set_index = models.IntegerField(db_column="setIndex")
     types = EnumArrayField(models.TextField(choices=WorkoutSetType.choices), db_enum="\"WorkoutSetType\"", default=list)
-    values_int = ArrayField(models.IntegerField(), db_column="valuesInt", default=list, db_default=[])
+    values_int = ArrayField(models.FloatField(), db_column="valuesInt", default=list, db_default=[])
     values_sec = ArrayField(models.IntegerField(), db_column="valuesSec", default=list, db_default=[])
     units = EnumArrayField(models.TextField(choices=WorkoutSetUnit.choices), db_enum="\"WorkoutSetUnit\"", default=list)
 

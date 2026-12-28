@@ -24,6 +24,10 @@ public partial class LinkwardenContext : DbContext
 
     public virtual DbSet<Account> Accounts { get; set; }
 
+    public virtual DbSet<Session> Sessions { get; set; }
+
+    public virtual DbSet<Verification> Verifications { get; set; }
+
     public virtual DbSet<User> Users { get; set; }
 
     public virtual DbSet<VerificationToken> VerificationTokens { get; set; }
@@ -101,21 +105,113 @@ public partial class LinkwardenContext : DbContext
                 .HasValueGenerator<CuidGenerator>()
                 .HasColumnName("id");
             entity.Property(e => e.UserId).HasColumnName("userId");
-            entity.Property(e => e.Type).HasColumnName("type");
+            entity.Property(e => e.Type)
+                .ValueGeneratedNever()
+                .HasDefaultValue("oauth")
+                .HasColumnName("type");
             entity.Property(e => e.Provider).HasColumnName("provider");
             entity.Property(e => e.ProviderAccountId).HasColumnName("providerAccountId");
             entity.Property(e => e.RefreshToken).HasColumnName("refresh_token");
             entity.Property(e => e.AccessToken).HasColumnName("access_token");
-            entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
-            entity.Property(e => e.TokenType).HasColumnName("token_type");
             entity.Property(e => e.Scope).HasColumnName("scope");
             entity.Property(e => e.IdToken).HasColumnName("id_token");
-            entity.Property(e => e.SessionState).HasColumnName("session_state");
+            entity.Property(e => e.AccessTokenExpiresAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("accessTokenExpiresAt");
+            entity.Property(e => e.RefreshTokenExpiresAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("refreshTokenExpiresAt");
+            entity.Property(e => e.Password).HasColumnName("password");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+            entity.Property(e => e.UpdatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
 
             entity.HasOne(d => d.User).WithMany(p => p.Accounts)
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("Account_userId_fkey");
+        });
+
+        modelBuilder.Entity<Session>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("Session_pkey");
+
+            entity.ToTable("Session");
+
+            entity.HasIndex(e => e.Token, "Session_token_key").IsUnique();
+
+            entity.HasIndex(e => e.UserId, "Session_userId_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.Token).HasColumnName("token");
+            entity.Property(e => e.UserId).HasColumnName("userId");
+            entity.Property(e => e.ExpiresAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("expiresAt");
+            entity.Property(e => e.IpAddress).HasColumnName("ipAddress");
+            entity.Property(e => e.UserAgent).HasColumnName("userAgent");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+            entity.Property(e => e.UpdatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
+
+            entity.HasOne(d => d.User).WithMany(p => p.Sessions)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Session_userId_fkey");
+        });
+
+        modelBuilder.Entity<Verification>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("Verification_pkey");
+
+            entity.ToTable("Verification");
+
+            entity.HasIndex(e => e.Identifier, "Verification_identifier_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.Identifier).HasColumnName("identifier");
+            entity.Property(e => e.Value).HasColumnName("value");
+            entity.Property(e => e.ExpiresAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("expiresAt");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+            entity.Property(e => e.UpdatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
         });
 
         modelBuilder.Entity<User>(entity =>
@@ -216,6 +312,10 @@ public partial class LinkwardenContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(false)
                 .HasColumnName("archiveAsWaybackMachine");
+            entity.Property(e => e.HideCookieBannersAndAds)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("hideCookieBannersAndAds");
             entity.Property(e => e.ReferredBy).HasColumnName("referredBy");
             entity.Property(e => e.LastPickedAt)
                 .HasConversion<UtcClockConverter>()
@@ -237,14 +337,6 @@ public partial class LinkwardenContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(0)
                 .HasColumnName("sessionVersion");
-            entity.Property(e => e.PasswordRetries)
-                .ValueGeneratedNever()
-                .HasDefaultValue(0)
-                .HasColumnName("passwordRetries");
-            entity.Property(e => e.PasswordRetryAt)
-                .HasConversion<UtcClockConverter>()
-                .HasColumnType("timestamp(3) without time zone")
-                .HasColumnName("passwordRetryAt");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
@@ -452,6 +544,8 @@ public partial class LinkwardenContext : DbContext
             entity.HasIndex(e => e.CollectionId, "Link_collectionId_idx");
 
             entity.HasIndex(e => new { e.CollectionId, e.CollectionOrder, e.Id }, "Link_collectionId_collectionOrder_id_idx");
+
+            entity.HasIndex(e => e.CreatedById, "Link_createdById_idx");
 
             entity.Property(e => e.Id)
                 .UseSerialColumn()
@@ -870,6 +964,33 @@ public partial class LinkwardenContext : DbContext
     private void StampUpdatedAt()
     {
         var now = DateTime.UtcNow;
+        foreach (var entry in ChangeTracker.Entries<Account>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Session>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Verification>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
         foreach (var entry in ChangeTracker.Entries<User>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
@@ -998,18 +1119,18 @@ file sealed class CuidGenerator : ValueGenerator<string>
 #pragma warning restore VISLIB0001
 }
 
-file sealed class UuidV4GuidGenerator : ValueGenerator<Guid>
-{
-    public override bool GeneratesTemporaryValues => false;
-
-    public override Guid Next(EntityEntry entry) => Guid.NewGuid();
-}
-
 file sealed class UtcNowGenerator : ValueGenerator<DateTime>
 {
     public override bool GeneratesTemporaryValues => false;
 
     public override DateTime Next(EntityEntry entry) => DateTime.UtcNow;
+}
+
+file sealed class UuidV4GuidGenerator : ValueGenerator<Guid>
+{
+    public override bool GeneratesTemporaryValues => false;
+
+    public override Guid Next(EntityEntry entry) => Guid.NewGuid();
 }
 
 file sealed class UtcClockConverter : ValueConverter<DateTime, DateTime>

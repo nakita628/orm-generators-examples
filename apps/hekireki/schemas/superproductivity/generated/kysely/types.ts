@@ -208,6 +208,28 @@ export interface ConnectRequest {
   expires_at: ColumnType<string, bigint | number | string, bigint | number | string>
 }
 
+/**
+ * Sign-up link the owner of a server without SMTP creates; see
+ * src/private-install/private-install.store.ts. Redeeming deletes the row.
+ */
+export interface Invite {
+  id: string
+  token_hash: string
+  created_by: number
+  created_at: ColumnType<string, bigint | number | string, bigint | number | string>
+  expires_at: ColumnType<string, bigint | number | string, bigint | number | string>
+}
+
+/**
+ * The owner of a server without SMTP: at most one row (the CHECK on
+ * `singleton` lives in the migration). Set at owner setup or by
+ * scripts/set-owner.ts; deleting the owner's account empties it.
+ */
+export interface InstallOwner {
+  singleton: Generated<boolean>
+  user_id: number
+}
+
 export interface DB {
   users: User
   passkeys: Passkey
@@ -221,4 +243,6 @@ export interface DB {
   capture_connect_codes: CaptureConnectCode
   capture_auth: CaptureAuth
   connect_requests: ConnectRequest
+  invites: Invite
+  install_owner: InstallOwner
 }

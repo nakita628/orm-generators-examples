@@ -15,10 +15,19 @@
 # findingKey:: The stable key a daily run matches a repeated finding by, so it renews the insight
 #   and files no twin. NULL for an insight saved from a chat and on a row folded before
 #   the column existed.
+# actions:: Up to three `{ id, label, prompt }` a run proposed, the primary first. NULL on a row
+#   folded before the column existed, which reads as none.
+# draft:: `{ body, header }` the card previews; NULL when there is none.
+# audience:: person | team. A team insight is the project's, read by every reader, and its owner
+#   column is NULL; every row folded before the column existed is "person".
+# turnSource:: `{ kind, ref }` of the Langy turn that filed it; NULL when that turn had none.
+# turnSourceKey:: `turnSource` as one exact-match text (kind, then ref sorted by key), so a lookup by
+#   source is an index probe and not a JSON comparison. NULL with `turnSource`.
 class InsightProjection < ApplicationRecord
   self.table_name = "InsightProjection"
 
   attribute :filedVia, default: "chat"
+  attribute :audience, default: "person"
 
   validates :projectId, presence: true
   validates :title, presence: true

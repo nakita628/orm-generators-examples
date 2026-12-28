@@ -15,7 +15,9 @@ defmodule Formbricks.Workflow do
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           workspace: Formbricks.Workspace.t() | nil,
-          creator: Formbricks.User.t() | nil
+          creator: Formbricks.User.t() | nil,
+          schedule: Formbricks.WorkflowSchedule.t() | nil,
+          survey_invites: [Formbricks.SurveyInvite.t()]
         }
 
   schema "Workflow" do
@@ -33,6 +35,10 @@ defmodule Formbricks.Workflow do
     field(:created_by, :string, source: :createdBy)
     belongs_to(:workspace, Formbricks.Workspace, foreign_key: :workspace_id, define_field: false, type: :string)
     belongs_to(:creator, Formbricks.User, foreign_key: :created_by, define_field: false, type: :string)
+    # The next-run time of an enabled Schedule workflow (ADR 0083); none for any other.
+    has_one(:schedule, Formbricks.WorkflowSchedule, foreign_key: :workflow_id, references: :id)
+    # Invites its Create invite steps made; their `workflowId` is emptied when the workflow is deleted.
+    has_many(:survey_invites, Formbricks.SurveyInvite, foreign_key: :workflow_id, references: :id)
     timestamps(inserted_at_source: :created_at)
   end
 end

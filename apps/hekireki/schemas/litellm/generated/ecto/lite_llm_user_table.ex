@@ -39,7 +39,10 @@ defmodule LiteLLM.LiteLLMUserTable do
           organization_memberships: [LiteLLM.LiteLLMOrganizationMembership.t()],
           invitations_created: [LiteLLM.LiteLLMInvitationLink.t()],
           invitations_updated: [LiteLLM.LiteLLMInvitationLink.t()],
-          invitations_user: [LiteLLM.LiteLLMInvitationLink.t()]
+          invitations_user: [LiteLLM.LiteLLMInvitationLink.t()],
+          artifacts: [LiteLLM.LiteLLMArtifactTable.t()],
+          artifact_shares: [LiteLLM.LiteLLMArtifactShareTable.t()],
+          artifact_comments: [LiteLLM.LiteLLMArtifactCommentTable.t()]
         }
 
   schema "LiteLLM_UserTable" do
@@ -76,6 +79,9 @@ defmodule LiteLLM.LiteLLMUserTable do
     has_many(:invitations_created, LiteLLM.LiteLLMInvitationLink, foreign_key: :created_by, references: :user_id)
     has_many(:invitations_updated, LiteLLM.LiteLLMInvitationLink, foreign_key: :updated_by, references: :user_id)
     has_many(:invitations_user, LiteLLM.LiteLLMInvitationLink, foreign_key: :user_id, references: :user_id)
+    has_many(:artifacts, LiteLLM.LiteLLMArtifactTable, foreign_key: :user_id, references: :user_id)
+    has_many(:artifact_shares, LiteLLM.LiteLLMArtifactShareTable, foreign_key: :user_id, references: :user_id)
+    has_many(:artifact_comments, LiteLLM.LiteLLMArtifactCommentTable, foreign_key: :user_id, references: :user_id)
     timestamps(inserted_at_source: :created_at)
   end
 end

@@ -71,16 +71,25 @@ export const account = pgTable(
       .primaryKey()
       .$defaultFn(() => cuid()),
     userId: integer('userId').notNull(),
-    type: text('type').notNull(),
+    type: text('type').notNull().default('oauth'),
     provider: text('provider').notNull(),
     providerAccountId: text('providerAccountId').notNull(),
     refresh_token: text('refresh_token'),
     access_token: text('access_token'),
-    expires_at: integer('expires_at'),
-    token_type: text('token_type'),
     scope: text('scope'),
     id_token: text('id_token'),
-    session_state: text('session_state'),
+    accessTokenExpiresAt: timestamp('accessTokenExpiresAt', { precision: 3 }),
+    refreshTokenExpiresAt: timestamp('refreshTokenExpiresAt', { precision: 3 }),
+    password: text('password'),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow)
+      .$onUpdate(utcNow),
   },
   (table) => [
     uniqueIndex('Account_provider_providerAccountId_key').on(
@@ -91,6 +100,58 @@ export const account = pgTable(
       .onDelete('cascade')
       .onUpdate('cascade'),
   ],
+)
+
+export const session = pgTable(
+  'Session',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    token: text('token').notNull(),
+    userId: integer('userId').notNull(),
+    expiresAt: timestamp('expiresAt', { precision: 3 }).notNull(),
+    ipAddress: text('ipAddress'),
+    userAgent: text('userAgent'),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow)
+      .$onUpdate(utcNow),
+  },
+  (table) => [
+    uniqueIndex('Session_token_key').on(table.token),
+    index('Session_userId_idx').on(table.userId),
+    foreignKey({ name: 'Session_userId_fkey', columns: [table.userId], foreignColumns: [user.id] })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+export const verification = pgTable(
+  'Verification',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    identifier: text('identifier').notNull(),
+    value: text('value').notNull(),
+    expiresAt: timestamp('expiresAt', { precision: 3 }).notNull(),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow)
+      .$onUpdate(utcNow),
+  },
+  (table) => [index('Verification_identifier_idx').on(table.identifier)],
 )
 
 export const user = pgTable(
@@ -126,14 +187,13 @@ export const user = pgTable(
     archiveAsPDF: boolean('archiveAsPDF').notNull().default(true),
     archiveAsReadable: boolean('archiveAsReadable').notNull().default(true),
     archiveAsWaybackMachine: boolean('archiveAsWaybackMachine').notNull().default(false),
+    hideCookieBannersAndAds: boolean('hideCookieBannersAndAds').notNull().default(true),
     referredBy: text('referredBy'),
     lastPickedAt: timestamp('lastPickedAt', { precision: 3 }),
     acceptPromotionalEmails: boolean('acceptPromotionalEmails').notNull().default(false),
     shareUsageAnalytics: boolean('shareUsageAnalytics').notNull().default(true),
     trialEndEmailSent: boolean('trialEndEmailSent').notNull().default(false),
     sessionVersion: integer('sessionVersion').notNull().default(0),
-    passwordRetries: integer('passwordRetries').notNull().default(0),
-    passwordRetryAt: timestamp('passwordRetryAt', { precision: 3 }),
     createdAt: timestamp('createdAt', { precision: 3 })
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`)
@@ -349,6 +409,7 @@ export const link = pgTable(
       table.collectionOrder,
       table.id,
     ),
+    index('Link_createdById_idx').on(table.createdById),
     foreignKey({
       name: 'Link_createdById_fkey',
       columns: [table.createdById],
@@ -625,6 +686,8 @@ export const linkToTag = pgTable(
 export const relations = defineRelations(
   {
     account,
+    session,
+    verification,
     user,
     verificationToken,
     emailVerificationCode,
@@ -644,6 +707,7 @@ export const relations = defineRelations(
   },
   (r) => ({
     account: { user: r.one.user({ from: r.account.userId, to: r.user.id, optional: false }) },
+    session: { user: r.one.user({ from: r.session.userId, to: r.user.id, optional: false }) },
     user: {
       parentSubscription: r.one.subscription({
         from: r.user.parentSubscriptionId,
@@ -651,6 +715,7 @@ export const relations = defineRelations(
         alias: 'ChildUsers',
       }),
       accounts: r.many.account(),
+      sessions: r.many.session(),
       collections: r.many.collection({ alias: 'CollectionToUser' }),
       tags: r.many.tag(),
       pinnedLinks: r.many.link({

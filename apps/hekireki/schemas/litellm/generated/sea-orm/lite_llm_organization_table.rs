@@ -59,6 +59,8 @@ pub enum Relation {
         fk_name = "LiteLLM_OrganizationTable_object_permission_id_fkey"
     )]
     ObjectPermission,
+    #[sea_orm(has_many = "super::lite_llm_organization_budget_email::Entity")]
+    ThresholdEmails,
     #[sea_orm(has_many = "super::lite_llm_team_table::Entity")]
     Teams,
     #[sea_orm(has_many = "super::lite_llm_user_table::Entity")]
@@ -78,6 +80,12 @@ impl Related<super::lite_llm_budget_table::Entity> for Entity {
 impl Related<super::lite_llm_object_permission_table::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ObjectPermission.def()
+    }
+}
+
+impl Related<super::lite_llm_organization_budget_email::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ThresholdEmails.def()
     }
 }
 

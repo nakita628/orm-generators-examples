@@ -12,7 +12,11 @@ class BlobStorageIntegrationEntity(
 ) : Entity<String>(id) {
     companion object : EntityClass<String, BlobStorageIntegrationEntity>(BlobStorageIntegrationTable)
 
-    val project by ProjectEntity referencedOn BlobStorageIntegrationTable.id
+    var scope by BlobStorageIntegrationTable.scope
+    var projectId by BlobStorageIntegrationTable.projectId
+    var project by ProjectEntity optionalReferencedOn BlobStorageIntegrationTable.projectId
+    var orgId by BlobStorageIntegrationTable.orgId
+    var org by OrganizationEntity optionalReferencedOn BlobStorageIntegrationTable.orgId
     var type by BlobStorageIntegrationTable.type
     var bucketName by BlobStorageIntegrationTable.bucketName
     var prefix by BlobStorageIntegrationTable.prefix

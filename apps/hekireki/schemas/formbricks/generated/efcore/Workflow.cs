@@ -41,6 +41,16 @@ public partial class Workflow
     public virtual ICollection<WorkflowSample> Samples { get; set; } = new List<WorkflowSample>();
 
     /// <summary>
+    /// Invites its Create invite steps made; their `workflowId` is emptied when the workflow is deleted.
+    /// </summary>
+    public virtual ICollection<SurveyInvite> SurveyInvites { get; set; } = new List<SurveyInvite>();
+
+    /// <summary>
+    /// The next-run time of an enabled Schedule workflow (ADR 0083); none for any other.
+    /// </summary>
+    public virtual WorkflowSchedule? Schedule { get; set; }
+
+    /// <summary>
     /// Webhook Secret URL token (ADRs 0048, 0057): SHA-256 hash to check calls, and an encrypted copy so
     /// the editor can show the URL again. Never part of the definition, its versions or its copies.
     /// </summary>

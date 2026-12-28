@@ -119,6 +119,7 @@ Enum CostType {
   GUARDRAIL
   CLUSTERING
   BATCH_EVALUATION
+  EVALUATION_TEST
 }
 
 Enum CostReferenceType {
@@ -140,6 +141,7 @@ Enum TriggerAction {
   ADD_TO_ANNOTATION_QUEUE
   SEND_SLACK_MESSAGE
   SEND_WEBHOOK
+  ADD_LABEL
 }
 
 Enum TriggerKind {
@@ -1166,6 +1168,8 @@ removing and rejoining therefore cannot revive a delayed old attach.''']
 Anchors the 30-day seat hold (specs/licensing/seat-rotation.feature).''']
   seatPendingSince DateTime [note: '''Set when admission wrote this membership disabled because no seat was free: the person
 is waiting for one. Cleared when the membership is enabled.''']
+  seatPendingLite Boolean [default: false, not null, note: '''Set with seatPendingSince for a directory arrival the organization lands on a Lite Member
+seat: they wait for a Lite seat, so a freed full seat never admits them.''']
 
   indexes {
     (userId, organizationId) [pk]
@@ -1221,6 +1225,17 @@ still pending long after is one whose seat never landed, and is reopened.''']
 seat-requests.feature). One row per organization and address; reopening reuses the row.'''
 }
 
+Table OverseerAccessRequest {
+  organizationId String [pk]
+  requestedByUserId String [not null]
+  reason String
+  requestedAt DateTime [not null]
+  staffNotifiedAt DateTime [note: 'When LangWatch staff were told; null while they were not.']
+
+  Note: '''An admin asked for overseer access to the organization\'s personal projects (modules/organization/
+specs/overseer-access-request.feature). One row per organization; it never turns access on.'''
+}
+
 Table OrganizationSeatLease {
   organizationId String [pk]
   holder String [not null, note: 'Random per hold, so a release deletes only its own lease.']
@@ -1231,10 +1246,46 @@ Table OrganizationSeatLease {
 row past expiresAt is free to take; a holder deletes its own row when its write is done.'''
 }
 
+Table ClickHouseServerMove {
+  organizationId String [pk]
+  label String [not null, note: 'The label of the staged route the organization moves to or back from.']
+  number Int [not null, note: 'Grows with every change, so a process reports exactly the state it follows.']
+  phase String [not null, note: 'open | held']
+  heldSince DateTime [note: 'When the hold began, and when any reader opens it again unless its driver renews it.']
+  heldUntil DateTime
+  writeDatabase String [note: 'The database of aliases its writes go through; null while no move is prepared.']
+  writeRole String [note: 'On a managed server, which has no alias tables: the role its writes name instead.']
+  returnRole String [note: 'The role its writes name once a hold ran out, while the user\'s default role is closed.']
+  direction String [note: 'out | back: the way `copiedSince` was copied, kept when a move is undone; null once switched.']
+  note String [note: 'Why the state last changed, for the operator who reads it.']
+  copiedSince DateTime [note: 'Every row written before this is on the other server; null until a full copy ended.']
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [default: `now()`, not null]
+
+  Note: '''An organization\'s move between ClickHouse servers, owned by process-stores: one row per
+organization that ever moved. Which server serves it is `Organization.privateClickHouseLabel`.
+Spec: specs/private-dataplane/clickhouse-live-switch.feature.'''
+}
+
+Table ClickHouseServerMoveReport {
+  organizationId String [not null]
+  processId String [not null, note: 'The process id of the serving roster: `<host>:<pid>:<role>`.']
+  number Int [not null]
+  earlierWrites Int [not null, note: 'Writes that started under an earlier number and still run.']
+  reportedAt DateTime [default: `now()`, not null]
+
+  indexes {
+    (organizationId, processId) [pk]
+  }
+
+  Note: '''What each serving process follows of a move, stamped by the database\'s clock. A process that
+serves (the upgrade ledger\'s roster) with no report here does not follow moves.'''
+}
+
 Table OrganizationAccessNotice {
   id String [pk]
   organizationId String [not null]
-  kind String [not null, note: 'seat_request | idp_refused']
+  kind String [not null, note: 'seat_request | idp_refused | team_access']
   email String [not null]
   name String
   idp String
@@ -1242,6 +1293,9 @@ Table OrganizationAccessNotice {
   idpRefused Boolean [default: false, not null, note: 'Whether the seat request it announces was also refused by the identity provider.']
   createdAt DateTime [default: `now()`, not null]
   mailedAt DateTime [note: 'Set once the notice was handed to the mailer; null if a send never started.']
+  deliveredAt DateTime [note: 'Set once the mail reached its recipients; a set mailedAt without it is a send in flight.']
+  projectSlug String [note: 'The project link a team access ask named, null when it named none.']
+  mailedToUserIds String[] [not null, note: 'Recipients this notice\'s mail already reached, so a retry mails only the rest.']
 
   indexes {
     (organizationId, kind, email, dayKey) [unique]
@@ -1355,6 +1409,10 @@ a self-service domain join (`domainJoin`) or an SSO-admitted login.
 `MEMBER` (default, a Full seat) or `DEVELOPER` (ADR-171). Set on the
 organisation settings page only; the join flow never asks, and an
 invitation always names its own role.''']
+  directorySeat String [default: 'FULL', not null, note: '''The seat a SCIM create or a first single sign-on lands on while one is
+free: `FULL` (default, a full member seat) or `LITE` (a Lite Member seat,
+an admin promotes later). A Developer joiner seat and a directory group
+asserting the admin role are unaffected.''']
   joinDomains String[] [not null, note: '''The domains an administrator NAMED when turning automatic joining on.
 Empty means automatic joining admits nobody whatever `domainJoin` says -
 which is what keeps a setting left on from admitting a domain nobody
@@ -1403,6 +1461,12 @@ organization\'s consent to be billed for it on LangWatch Cloud (ADR-201
 decision 15). Null until then: Strict stays on the rule-based detector,
 unbilled, and billing counts no PII redaction spend from before it.''']
   piiRedactionModelAcceptedByUserId String [note: 'The admin who accepted it, so the record names a person.']
+  piiChecksPriceAcceptedAt DateTime [note: '''When an organization admin accepted the PII price for checks alone, or
+LangWatch staff set it: PII evaluators, guardrails and /v1/pii (ADR-201
+decision 15). Traces keep waiting for the acceptance above. Billing
+counts from the earlier one.''']
+  piiChecksPriceAcceptedByUserId String [note: '''The admin who accepted it. Null beside a date: LangWatch staff set the
+charge, and can take it away until an admin accepts.''']
   connectLastSyncAt DateTime [note: 'When the last license sync succeeded.']
   connectLastSyncError String [note: '''The code of the failure the last sync ended on, cleared on the next
 success. Settings, Connect renders the copy for it.''']
@@ -1652,6 +1716,9 @@ for a value a person chose — a database dump of those is a wordlist away
 from live credentials. `hmac-sha256` is keyed on the deployment\'s own
 secret, so a dump on its own is inert. Every new row is the latter.''']
   description String
+  mintedByApiKeyId String [note: '''The API key that minted this token, null when a person minted it. A key never
+braids (ADR-201 §2), so a token it minted never adds anyone to a group that
+confers braids:manage. No relation: a revoked key leaves its token\'s ceiling as it was.''']
   createdAt DateTime [default: `now()`, not null]
   lastUsedAt DateTime
 }
@@ -2001,13 +2068,156 @@ Table Monitor {
   updatedAt DateTime [default: `now()`, not null]
   autoPausedAt DateTime
   autoPausedReason String
+  autoPausedCause String
   evaluatorLabel String
   createdById String
   updatedById String
+  query String
+  endRule Json
+  schedule Json
+  dailyCapUsd Float
+  cappedUntil DateTime
+  matchPlan Json
+  systemCreated Boolean [default: false, not null]
+  batchStartsAt DateTime
+  evaluatorSince DateTime
+  piiEnabledAt DateTime
+  piiPriceConfirmedAt DateTime
+  preconditionsAfterQuery Boolean [default: false, not null]
 
   indexes {
     (projectId, slug) [unique]
   }
+}
+
+Table OnlineEvaluationBatchWindow {
+  id String [pk]
+  projectId String [not null]
+  monitorId String [not null]
+  periodStart DateTime [not null]
+  periodEnd DateTime [not null]
+  status String [not null, note: 'running, judged, capped, limited, failed or crashed']
+  matched Int [default: 0, not null]
+  sent Int [default: 0, not null]
+  error String
+  startedAt DateTime [not null]
+  finishedAt DateTime
+  reportedAt DateTime [note: 'When the batch clock recorded that the window\'s results settled (ADR-263)']
+  lateReadAt DateTime [note: 'Its late traces are judged up to this time (ADR-261); null on an older release\'s window']
+  lateItems String[] [not null, note: 'The late traces, or their conversations, that matched and sent already count (ADR-261)']
+  lateAfterTraceId String [note: 'The last trace a full read of its late traces reached, and when the read began (ADR-261)']
+  lateSinceAt DateTime
+  byConversation Boolean [note: 'Whether its items are conversations; null on an older release\'s window: traces']
+
+  indexes {
+    (projectId, monitorId, periodEnd) [unique]
+  }
+
+  Note: '''One window of a batch-level online evaluation: what it matched and sent, and how it ended
+(ADR-261). The window\'s end identifies it; a row is claimed before the window runs.'''
+}
+
+Table EvaluationReviewBatch {
+  id String [pk]
+  projectId String [not null]
+  monitorId String [not null]
+  evaluatorVersion Int [note: 'The evaluator version every result in the batch was judged with; null when it has none']
+  items Json [not null, note: '[{ evaluationId, traceId, passed, score, label }]']
+  reviews Json [default: '{}', not null, note: 'By evaluation id: { outcome, userId, annotationId, at }']
+  createdById String [not null]
+  createdAt DateTime [not null]
+  closedAt DateTime
+  openMonitorId String [unique, note: 'The monitor\'s id while the batch is open and null after, so only one is open at a time']
+
+  Note: '''One batch of an online evaluation\'s results that people reviewed, and what each of them said
+(ADR-283). It holds ids and the answers given, never trace text.'''
+}
+
+Table EvaluationReviewCheck {
+  id String [pk]
+  projectId String [not null]
+  monitorId String [not null]
+  kind String [not null, note: 'thumbs | rejudge']
+  day String [not null, note: 'The UTC day it ran, YYYY-MM-DD']
+  evaluatorVersion Int [note: 'The evaluator version it checked; null when the evaluation has none']
+  compared Int [not null]
+  agreed Int [not null]
+  note String [note: 'Why judging again ended early: budget | errors | no_model | no_results']
+  createdAt DateTime [not null]
+
+  indexes {
+    (monitorId, kind, day) [unique]
+  }
+
+  Note: 'What one daily check of an online evaluation counted (ADR-283): never a trace id or text.'
+}
+
+Table EvaluationAuditResult {
+  id String [pk]
+  projectId String [not null]
+  monitorId String [not null]
+  evaluationId String [not null, note: 'The stored result that was judged again']
+  traceId String [not null]
+  evaluatorVersion Int
+  model String [not null]
+  day String [not null, note: 'The UTC day it was judged again, YYYY-MM-DD']
+  agreement String [not null, note: 'agrees | differs | not_compared']
+  passed Boolean
+  label String
+  error String
+  costUsd Float
+  createdAt DateTime [not null]
+
+  indexes {
+    (projectId, evaluationId) [unique]
+  }
+
+  Note: '''One result of an online evaluation judged again by a stronger model (ADR-283). It is never a row
+of evaluation_runs, so nothing a customer reads as a result changes. Erased with its trace.'''
+}
+
+Table EvaluationAuditSwitch {
+  monitorId String [pk]
+  projectId String [not null]
+  enabledById String [not null]
+  enabledAt DateTime [not null]
+
+  Note: 'The online evaluations a member lets a stronger model judge again; no row means off (ADR-283).'
+}
+
+Table OnlineEvaluationBackfill {
+  id String [pk]
+  projectId String [not null]
+  monitorId String [not null]
+  runningMonitorId String [unique, note: 'The evaluation while the backfill runs, null once it ended: one runs per evaluation at a time']
+  evaluatorVersion Int [note: 'The evaluator version that judges, null for an evaluation with no saved evaluator']
+  monitorRevision DateTime [not null, note: 'The evaluation\'s updatedAt when the backfill started; an edit since stops it']
+  fromAt DateTime [not null]
+  toAt DateTime [not null]
+  status String [not null, note: 'running, done or stopped']
+  stopReason String [note: 'user, amount, budget, changed, errors, limit, not_enabled, off, removed or stalled']
+  stopDetail String [note: 'The budget that stopped it by name, or the last error after 50 in a row']
+  cursorAt DateTime [note: 'The last trace read, newest first; null before the first page']
+  cursorTraceId String
+  readAll Boolean [default: false, not null, note: 'Every page was read; it ends once the sent traces settled']
+  expected Int [default: 0, not null, note: 'How many traces the preview said it would judge']
+  checked Int [default: 0, not null]
+  matched Int [default: 0, not null]
+  alreadyJudged Int [default: 0, not null]
+  sent Int [default: 0, not null]
+  judged Int [default: 0, not null]
+  skipped Int [default: 0, not null]
+  failed Int [default: 0, not null]
+  errorStreak Int [default: 0, not null]
+  spentUsd Float [default: 0, not null]
+  limitUsd Float [note: 'The most it spends; null only for an evaluation that pays no judge']
+  createdById String
+  createdAt DateTime [not null]
+  progressedAt DateTime [not null, note: 'When a page was read or a trace settled last']
+  finishedAt DateTime
+
+  Note: '''One backfill of an online evaluation over the traces a project already stores: where it stands,
+what it counted and spent, and how it ended (ADR-277).'''
 }
 
 Table Cost {
@@ -2046,6 +2256,36 @@ TopicModelFoldProjection (cursor: TopicModelProjection) and is
 rebuildable by replay. Kept named `Topic` because it is the domain
 entity every surface reads — the `*Projection` suffix is reserved for
 cursor/read-model tables.'''
+}
+
+Table EvaluationTopic {
+  id String [pk]
+  projectId String [not null]
+  monitorId String [not null]
+  name String [not null]
+  centroid Json [not null]
+  p95Distance Float [not null]
+  embeddingsModel String [not null]
+  createdAt DateTime [default: `now()`, not null]
+
+  Note: '''A topic an online evaluation\'s topic clustering found (ADR-262): its name, and the centroid and
+p95 distance later windows assign by. Kept apart from `Topic`, which the daily clustering owns.'''
+}
+
+Table TopicDefaultEvaluation {
+  projectId String [pk]
+  evaluatorId String [not null]
+  monitorId String [note: 'The move\'s derived online evaluation id, written with the row; null once the move finished without one.']
+  monitorCreated Boolean [default: false, not null, note: 'Whether the move created its online evaluation; it creates it only while this is false.']
+  backfillAfter String [note: '''The backfill\'s window and last sent trace, `<since>..<before>|<ts>:<traceId>`; saved as
+`<since>..<before>|` when the evaluation is marked created, before the first page.''']
+  movedAt DateTime
+  version Int [default: 0, not null, note: 'Bumped by every write; a write lands only on the version its pass last read (ADR-266).']
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [default: `now()`, not null]
+
+  Note: '''The online evaluation a project\'s topics are read from (at most one per project), and the move
+from the daily topic clustering that created it: where its backfill got to and when it finished.'''
 }
 
 Table Dataset {
@@ -2184,6 +2424,23 @@ Table DashboardSidebarOrder {
   Note: 'One member\'s own order of a product sidebar\'s Dashboards section in one organization.'
 }
 
+Table DashboardSidebarPlacement {
+  id String [pk]
+  userId String [not null]
+  organizationId String [not null]
+  homeProduct String [not null, note: 'The sidebar the placement is in: llm-ops or me (Coding agents).']
+  dashboardId String [not null]
+  placement String [not null, note: '"added" lists the board there for the member; "removed" leaves it out. The last write wins.']
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [default: `now()`, not null]
+
+  indexes {
+    (userId, organizationId, homeProduct, dashboardId) [unique]
+  }
+
+  Note: 'One member\'s own placement of a board in a product sidebar, over its shared home (ADR-003).'
+}
+
 Table DashboardsV2 {
   id String [pk]
   projectId String [not null, note: 'The project that owns the board; only there can it be edited.']
@@ -2199,6 +2456,8 @@ decision 8). Every board made before homes existed is llm-ops.''']
 board. Rows made before the column are filled by dashboard:mark-my-dashboards.''']
   excludedOrigins Json [note: '''Deprecated: unused since each widget query names its own sources (dashboards-v2 AC200,
 2026-10-28); dropped in a later migration, once no serving release reads it.''']
+  dataFrom Json [note: '''Where every widget reads (ADR-003, decision 5): a project, a member\'s coding agents,
+Gateway or Governance, as JSON; null on a board whose Data from was never picked.''']
   createdAt DateTime [default: `now()`, not null]
   updatedAt DateTime [default: `now()`, not null]
 
@@ -2260,6 +2519,14 @@ column existed, which is owned by whoever filed it (`filedByUserId`).''']
   findingKey String [note: '''The stable key a daily run matches a repeated finding by, so it renews the insight
 and files no twin. NULL for an insight saved from a chat and on a row folded before
 the column existed.''']
+  actions Json [note: '''Up to three `{ id, label, prompt }` a run proposed, the primary first. NULL on a row
+folded before the column existed, which reads as none.''']
+  draft Json [note: '`{ body, header }` the card previews; NULL when there is none.']
+  audience String [default: 'person', not null, note: '''person | team. A team insight is the project\'s, read by every reader, and its owner
+column is NULL; every row folded before the column existed is "person".''']
+  turnSource Json [note: '`{ kind, ref }` of the Langy turn that filed it; NULL when that turn had none.']
+  turnSourceKey String [note: '''`turnSource` as one exact-match text (kind, then ref sorted by key), so a lookup by
+source is an index probe and not a JSON comparison. NULL with `turnSource`.''']
 
   Note: '''One insight in its owner\'s inbox in a project, folded from its `insight` aggregate
 (modules/insight). A read model: rebuildable by replaying the event log. Epochs in
@@ -2274,6 +2541,12 @@ Table InsightReaderProjection {
   seenAt Float
   archivedAt Float
   keptAt Float
+  postponedUntil Float [note: 'Out of the reader\'s Inbox until then; NULL when not postponed.']
+  postponedAt Float [note: 'When they postponed it; NULL when not postponed.']
+  actedAt Float [note: '''Their last press or comment on the card: when, action | comment, and the action a
+press named (NULL for a comment). NULL until they made one.''']
+  actionKind String
+  actionId String
   createdAt Float [not null]
   updatedAt Float [not null]
   occurredAt Float [not null]
@@ -2285,8 +2558,8 @@ Table InsightReaderProjection {
     (projectId, insightId, userId) [unique]
   }
 
-  Note: '''One reader\'s own state on one insight (seen, done, kept), folded from the same stream.
-An insight has one reader today, its owner; a later forward may add more.'''
+  Note: '''One reader\'s own state on one insight (seen, done, kept, postponed, acted), folded from the
+same stream: a personal insight\'s owner, or each member reading a team insight.'''
 }
 
 Table InsightDailyScheduleProjection {
@@ -2302,6 +2575,8 @@ it off. NULL while it is on, and when the person turned it off.''']
   hour Int
   timezone String
   maxInsights Int
+  instructions String [note: '''The person\'s writing notes for the run: plain text, at most 500 characters. NULL when
+they wrote none.''']
   lastRunId String [note: 'The last run that recorded an outcome. NULL until one did.']
   lastRunAt Float
   lastRunOutcome String [note: 'filed | nothing | failed | skipped']
@@ -2309,6 +2584,8 @@ it off. NULL while it is on, and when the person turned it off.''']
   lastRunFiled Int
   lastRunRenewed Int [note: 'How many insights the run found still true and renewed.']
   lastRunConversationId String
+  conversationId String [note: '''The Langy conversation a card\'s actions and comments post into: the first one a settled
+run named, kept. NULL until a run named one.''']
   consecutiveSkips Int [default: 0, not null, note: 'The scheduled days in a row whose run ended skipped, and the slot of the newest counted.']
   skipStreakSlot Float
   createdAt Float [not null]
@@ -2409,9 +2686,9 @@ Table BatchEvaluation {
   projectId String [not null]
   data Json [default: '{}', not null]
   status String [not null]
-  score Float [not null]
+  score Float
   label String
-  passed Boolean [not null]
+  passed Boolean
   details String [not null]
   cost Float [not null]
   datasetSlug String [not null]
@@ -2430,12 +2707,18 @@ Table Trigger {
   actionParams Json [not null]
   filters Json [not null]
   filterQuery String
+  query String
+  matchPlan Json
+  monitorId String
+  queryMigration Json
   lastRunAt Float [default: 0, not null]
   createdAt DateTime [default: `now()`, not null]
   updatedAt DateTime [default: `now()`, not null]
   active Boolean [default: true, not null]
   pausedReason String
   pausedAt DateTime
+  queryRefusedAt DateTime
+  savedById String
   message String
   deleted Boolean [default: false, not null]
   alertType AlertType
@@ -2611,6 +2894,29 @@ Table Experiment {
   }
 }
 
+Table ExperimentResultFeedback {
+  id String [pk]
+  projectId String [not null]
+  experimentId String [not null]
+  resultKey String [not null, note: '"v1:" + sha256 of the output judged; see experiment-result-feedback-key.rules.ts']
+  runId String [not null, note: 'The run it was last given in; information only, not part of the identity.']
+  rowIndex Int [not null, note: 'The run\'s row, not the board\'s.']
+  targetId String [not null]
+  traceId String
+  userId String [note: 'Null once the author is erased.']
+  verdict String [not null, note: '"up" or "down", checked by Zod at the boundary.']
+  comment String
+  category String [note: 'A short free-text label the author put on the output; checked for length by Zod.']
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [default: `now()`, not null]
+
+  indexes {
+    (projectId, experimentId, resultKey, userId) [unique]
+  }
+
+  Note: 'One person\'s verdict on one stored output of an experiment. Plain ids, no relations.'
+}
+
 Table ExperimentVersion {
   id String [pk]
   experimentId String [not null]
@@ -2659,6 +2965,7 @@ Table Annotation {
   anchorKind String
   anchorId String
   anchorPath String
+  correction Json
 }
 
 Table ModelProvider {
@@ -2837,6 +3144,10 @@ Table LangyConversationProjection {
   origin String [default: 'interactive', not null, note: '''Who started the conversation: `interactive` for the person in the panel, `run` for a
 module acting for them with nobody at the keyboard. A row folded before the column
 existed reads as interactive.''']
+  scopeType String [note: '''The kind of project the conversation belongs to (ADR-232): llm_ops_project,
+gateway_project, governance_project or personal_project. Null when none was recorded,
+so the project decides it.''']
+  visibility String [note: 'team or private (ADR-232). Null on a row folded before the column, which reads as private.']
   status String [not null]
   isShared Boolean [default: false, not null]
   sharedAt Float
@@ -2968,6 +3279,7 @@ Table LangyMessageProjection {
   messageId String [not null]
   role String [not null]
   parts Json [not null]
+  userId String [note: 'Who sent the message; null for an answer, an import, or a row from before it was kept.']
   sourceEventId String [not null]
   occurredAt Float [not null]
   acceptedAt Float [not null]
@@ -3005,6 +3317,8 @@ Table TriggerSent {
   projectId String [not null]
   resolvedAt DateTime
   openIncidentKey String [unique]
+  groupKey String
+  sendPendingAt DateTime
   createdAt DateTime [default: `now()`, not null]
   updatedAt DateTime [default: `now()`, not null]
 
@@ -3298,6 +3612,38 @@ Table CustomLLMModelCost {
   updatedAt DateTime [default: `now()`, not null]
 }
 
+Table PrivateModelEndpoint {
+  id String [pk]
+  organizationId String [not null]
+  name String [not null]
+  region String [not null]
+  addresses String[] [not null]
+  port Int [not null]
+  createdById String
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [default: `now()`, not null]
+
+  Note: '''A private endpoint staff registered for one organization (ADR-203): the exact addresses of a
+PrivateLink endpoint\'s interfaces and the one port it serves. Owned by model-provider.'''
+}
+
+Table PrivateModelEndpointBinding {
+  id String [pk]
+  organizationId String [not null]
+  endpointId String [not null]
+  hostname String [not null]
+  createdById String
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [default: `now()`, not null]
+
+  indexes {
+    (organizationId, hostname) [unique]
+  }
+
+  Note: '''A hostname an organization bound to one of its own private endpoints (ADR-203). The endpoint
+is a plain column: the owning service removes the bindings with the endpoint.'''
+}
+
 Table Workflow {
   id String [pk]
   projectId String [not null]
@@ -3529,8 +3875,12 @@ Table Evaluator {
   slug String
   type String [not null]
   config Json [not null]
+  engine Json [note: 'How the evaluator judges (evaluatorEngineSchema, ADR-234); null until a write records it.']
   workflowId String
+  workflowVersionId String [note: 'The workflow version a workflow evaluator runs; null runs the published one.']
   copiedFromEvaluatorId String
+  templateId String [note: 'The shipped template this evaluator was made from and its version (ADR-265); never re-synced.']
+  templateVersion Int
   archivedAt DateTime
   createdAt DateTime [default: `now()`, not null]
   updatedAt DateTime [default: `now()`, not null]
@@ -3550,7 +3900,9 @@ Table EvaluatorVersion {
   name String [not null]
   type String [not null]
   config Json [not null]
+  engine Json [note: 'The engine this version snapshots (ADR-234); null for versions written before it.']
   workflowId String
+  workflowVersionId String [note: 'The workflow version this version runs; null runs the published one.']
   commitMessage String
   authorId String
   authorKind String [note: '"user", "api_key" or "system": who wrote the version when authorId is null.']
@@ -3642,6 +3994,7 @@ Table SimulationSuite {
   judgeModel String
   traceQuietPeriodMs Int
   traceWaitTimeoutMs Int
+  maxParallel Int
   kind String [default: 'run_plan', not null]
   scope Json
   fields Json
@@ -4252,6 +4605,9 @@ Table GatewayGuardrail {
   name String [not null]
   description String
   evaluatorId String [not null]
+  evaluatorLabel String [note: 'The deploy label the evaluator runs at; null runs its latest version (ADR-285).']
+  variables Json [note: 'Which part of the call each evaluator variable reads: { name: "input" | "output" }.']
+  usesMonitor Boolean [default: true, not null, note: 'Whether the evaluator\'s AS_GUARDRAIL monitor says what runs, as for every row before ADR-285.']
   direction GatewayGuardrailDirection [not null]
   failureMode GatewayGuardrailFailureMode [default: 'FAIL_CLOSED', not null]
   archivedAt DateTime
@@ -5641,6 +5997,111 @@ Table BlockedSeatChange {
 kept until the admin who tried is told once that billing works again.'''
 }
 
+Table CreditPurchase {
+  id String [pk]
+  organizationId String [not null]
+  amountUsdCents Int [not null, note: 'The credit bought, in US cents, whatever currency the card was charged in.']
+  chargedAmountMinor Int [not null, note: 'What the card was charged before VAT, in the minor unit of `chargedCurrency` (the same number in EUR as in USD).']
+  chargedCurrency String [not null, note: '"USD" or "EUR".']
+  stripeCheckoutSessionId String [unique, not null, note: 'One purchase per paid checkout: a replayed webhook finds this row.']
+  stripePaymentIntentId String
+  stripeInvoiceId String
+  purchasedByUserId String
+  purchasedAt DateTime [not null, note: 'When our webhook recorded the paid checkout, never Stripe\'s event time.']
+  expiresAt DateTime [not null, note: 'purchasedAt plus 12 calendar months.']
+  state String [default: 'paid', not null, note: '"paid", "disputed", "kept" (a dispute we won) or "refunded_by_stripe".']
+  disputedAt DateTime
+  keptAt DateTime
+  refundedAt DateTime
+  depletionNoticeSentAt DateTime [note: 'When "Your credits ran out" went out for this, the newest purchase.']
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [not null]
+
+  Note: '''One prepaid credits purchase (ADR-250): a one-off Stripe Checkout payment, spent first on
+billable Strict PII checks for 12 months. Billing owns it. Amounts are whole US cents.'''
+}
+
+Table CreditPurchaseDispute {
+  id String [pk]
+  organizationId String [not null]
+  creditPurchaseId String [not null]
+  stripePaymentIntentId String [not null]
+  stripeDisputeId String [not null, note: 'Stripe\'s dispute id (dp_...).']
+  disputedAt DateTime [not null, note: 'When we recorded the chargeback, or the win when its opening was never seen.']
+  keptAt DateTime [note: 'When we recorded the win; null while the dispute stops the credit.']
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [not null]
+
+  indexes {
+    (creditPurchaseId, stripeDisputeId) [unique]
+  }
+
+  Note: '''One Stripe dispute on a credits purchase\'s payment (ADR-250 decision 18): each stamped once,
+at our clock. The purchase pays for nothing while any of its disputes is open.'''
+}
+
+Table CreditAutoTopUpAgreement {
+  id String [pk]
+  organizationId String [not null]
+  status String [default: 'on', not null, note: '"on", "paused" (a top-up waits for the cardholder) or "ended".']
+  amountUsdCents Int [not null, note: 'The credit each top-up adds, in US cents: the purchase\'s amount.']
+  chargedAmountMinor Int [not null, note: 'What each top-up charges before tax, in the minor unit of `chargedCurrency`.']
+  chargedCurrency String [not null]
+  thresholdUsdCents Int [not null]
+  monthlyLimitUsdCents Int [not null]
+  stripeCustomerId String [not null]
+  stripePaymentMethodId String [not null, note: 'The card saved at the checkout that turned it on.']
+  cardBrand String [not null]
+  cardLast4 String [not null]
+  termsVersion String [not null]
+  termsText String [not null, note: 'The exact wording shown beside the box and above Pay.']
+  agreedByUserId String
+  agreedAt DateTime [not null]
+  stripeCheckoutSessionId String [unique, not null, note: 'The paid checkout that turned it on: a replayed webhook finds this row.']
+  inFlightAttemptId String [note: 'The one top-up charging now, claimed by a conditional write.']
+  pausedAt DateTime
+  confirmMailPending Boolean [default: false, not null, note: 'The pause\'s "confirm this payment" email is still to be sent; the sweep sends it again.']
+  limitNoticeMonth String [note: 'The UTC month ("2026-12") the "monthly limit reached" email went out for.']
+  endedAt DateTime
+  endReason String [note: '"turned_off", "declined", "not_confirmed", "not_chargeable", "disputed", "refunded" or "replaced".']
+  endedByUserId String
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [not null]
+
+  Note: '''An organisation\'s agreement to auto top-up of prepaid credits (ADR-253), kept for good: a new
+agreement ends the one before as replaced, and no row is deleted (Visa stored credentials).'''
+}
+
+Table CreditAutoTopUpAttempt {
+  id String [pk]
+  agreementId String [not null]
+  organizationId String [not null]
+  amountUsdCents Int [not null]
+  chargedAmountMinor Int [not null]
+  chargedCurrency String [not null]
+  status String [default: 'charging', not null, note: '"claimed" (not yet sent), "charging", "paid", "needs_confirmation", "declined" or "voided".']
+  stripeInvoiceId String [unique]
+  confirmUrl String [note: 'The invoice\'s page, where the cardholder confirms a payment the bank asked about.']
+  failureCode String
+  startedAt DateTime [not null]
+  settledAt DateTime
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [not null]
+
+  Note: 'One auto top-up charge (ADR-253); its id is the Stripe idempotency key of every call it makes.'
+}
+
+Table CreditPaymentFailureNotice {
+  id String [pk]
+  organizationId String [not null]
+  stripeCheckoutSessionId String [unique, not null]
+  claimedAt DateTime [not null, note: 'When the email was claimed, just before it was sent.']
+  createdAt DateTime [default: `now()`, not null]
+
+  Note: '''One "your credits payment did not go through" email per failed credits checkout (ADR-250
+decision 14): claimed before sending, so a redelivered webhook sends nothing.'''
+}
+
 Table InstanceIdentity {
   id String [pk, default: 'self', note: '''Fixed, so this table holds one row. A second insert loses the race on the
 primary key and re-reads the winner\'s id.''']
@@ -5980,7 +6441,7 @@ Table DigestSettings {
   lastPlannedWeek String
   updatedAt DateTime [not null]
 
-  Note: 'The digest\'s one settings row. `armed` is the weekly send\'s master switch; it starts off.'
+  Note: 'The digest\'s one settings row. `armed` is unread, kept until a later drop (digest ADR-006).'
 }
 
 Table StaffAccessCopyLedger {
@@ -6080,6 +6541,38 @@ spend, mint a credential or send to a URL until accepted. Ids only, so it outliv
 sweep; deleted when the account is erased. Platform-wide. Owned by the organization module.'''
 }
 
+Table SignUpCard {
+  cardKey String [pk, note: '''A random id, the card\'s aggregate id in the event log: nothing links it to a person once
+this row is erased.''']
+  inbox String [unique, not null, note: 'The inbox the card is found by (`cardInboxOf`): every alias of one inbox shares it.']
+  email String [not null, note: 'The first address seen for this inbox.']
+  details Json [default: '{}', not null, note: 'Each event\'s personal details (address, company and organisation names), by event key.']
+  state Json [note: 'The card lane\'s fold: verdict, chips, thread lines, applied keys, announcement. Null until then.']
+  verdict String [note: 'The verdict word, beside the state, for the flood count and the digest.']
+  announcement String [note: 'null not shown yet, `held` for the flood digest, `digest`, or `card` shown.']
+  userIds String[] [not null, note: '''Live card: every account linked to its inbox. Tombstone or account marker: the accounts it
+refuses (ADR-228 v4 bot review).''']
+  postedLineKeys String[] [not null, note: 'Event keys whose thread line Slack has.']
+  scrubbedLineKeys String[] [not null, note: 'Line keys of an erased account scrubbed from a live card, for its lane to delete in Slack.']
+  scrubs Int [default: 0, not null, note: 'Counts scrubs of an erased account: a lane\'s save from before one fails and is retried.']
+  pendingLineKey String [note: 'The line being posted when a run stopped; looked up in the thread before it is posted again.']
+  slackChannel String
+  slackTs String
+  erasedAt DateTime [note: '''Set when the person was erased: the row is a tombstone (no address, no details) that stops a
+late event recreating the card, until the 90-day sweep.''']
+  announcedAt DateTime [note: 'When the card last turned shown or held; the flood counts refusals by it.']
+  unsent Json [note: 'Events whose send failed in their request, by event key: the digest run sends them again.']
+  erasedPost Json [note: '''On a tombstone: the message key and attempt time of a post whose id was never saved, so a
+retried lane can find that message and delete it.''']
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [not null]
+
+  Note: '''One person\'s card in #new-signups (ADR-228): the state it is drawn from, each event\'s personal
+details, and its Slack message. Found by its inbox; swept at 90 days. Erasure tombstones the
+row (no address, details or state left); what stays in Slack follows ADR-228\'s own cleanup
+rules, not this row\'s. Platform-wide. Owned by the organization module.'''
+}
+
 Table PlusAddressDomain {
   id String [pk]
   domain String [unique, not null, note: 'Lowercase ASCII, no leading `@` or dot, at least two labels.']
@@ -6105,6 +6598,49 @@ Table PiiRedactionDailyOutcome {
 
   Note: '''Strict batches routed to the PII redaction model, per UTC day, organization and outcome, owned
 by data-privacy: "ok" or "held" when the model answered, else the reason it fell back to Presidio.'''
+}
+
+Table PiiRedactionDailyUsage {
+  day DateTime [not null]
+  organizationId String [not null]
+  use String [not null]
+  outcome String [not null]
+  batches Int [default: 0, not null]
+  texts BigInt [default: 0, not null]
+  characters BigInt [default: 0, not null]
+  calls BigInt [default: 0, not null]
+  heldTexts BigInt [default: 0, not null]
+  heldCalls BigInt [default: 0, not null]
+  oversizedBatches Int [default: 0, not null]
+  freeCharacters BigInt [default: 0, not null]
+  freeCostNanoUsd BigInt [default: 0, not null]
+  updatedAt DateTime [not null]
+
+  indexes {
+    (day, organizationId, use, outcome) [pk]
+  }
+
+  Note: '''PII redaction model usage per UTC day, organization, use ("trace_masking", "evaluator") and
+outcome, owned by data-privacy: batches, texts, characters, model calls and held repeats.
+The free columns sum its unpriced calls: billable characters, and what they cost LangWatch.'''
+}
+
+Table PiiModelFinancing {
+  organizationId String [pk]
+  endedAt DateTime
+  endedByUserId String
+  keptFree Boolean [default: false, not null]
+  capNoticedMonth DateTime
+  checksFreeMonthlyNanoUsd BigInt [note: 'Staff keep PII checks free up to this much a month at list price; null when not.']
+  checksMaximumNanoUsd BigInt [note: 'The monthly maximum staff set on PII checks; null for the default.']
+  checksNoticedMonth DateTime [note: 'The last maximum notice sent for checks, kept as capNoticedMonth is.']
+  checksNoticedMaximumNanoUsd BigInt [note: 'The maximum that notice named, and whether the checks were paid for; another has its own.']
+  checksNoticedCharged Boolean
+  updatedAt DateTime [not null]
+
+  Note: '''An organization whose PII redaction model LangWatch pays for, owned by data-privacy: when one
+of its admins accepted paying instead, whether staff keep it free whatever its admins change,
+and the last month operators heard its cap was reached.'''
 }
 
 Ref Account_userId_fk: Account.userId > User.id [delete: cascade]

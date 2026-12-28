@@ -30,6 +30,7 @@ defmodule Postiz.User do
           send_success_emails: boolean(),
           send_failure_emails: boolean(),
           send_streak_emails: boolean(),
+          send_info_emails: boolean(),
           review_ask_count: integer(),
           review_asked_at: DateTime.t() | nil,
           review_clicked_at: DateTime.t() | nil,
@@ -75,6 +76,7 @@ defmodule Postiz.User do
     field(:send_success_emails, :boolean, default: true, source: :sendSuccessEmails)
     field(:send_failure_emails, :boolean, default: true, source: :sendFailureEmails)
     field(:send_streak_emails, :boolean, default: true, source: :sendStreakEmails)
+    field(:send_info_emails, :boolean, default: true, source: :sendInfoEmails)
     field(:review_ask_count, :integer, default: 0, source: :reviewAskCount)
     field(:review_asked_at, Postiz.PrismaDateTime, source: :reviewAskedAt)
     field(:review_clicked_at, Postiz.PrismaDateTime, source: :reviewClickedAt)

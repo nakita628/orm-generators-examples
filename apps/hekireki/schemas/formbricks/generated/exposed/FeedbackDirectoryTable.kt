@@ -31,6 +31,9 @@ object FeedbackDirectoryTable : IdTable<String>("\"FeedbackDirectory\"") {
             fkName = "\"FeedbackDirectory_organizationId_fkey\"",
         )
 
+    /** Retained when the dataset loses its last workspace; defaults only on creation. */
+    val knowledgeGraphId = text("knowledgeGraphId").databaseGenerated()
+
     /** How the Dashboard Viewer access conditions combine: every one ("all") or at least one ("any"). */
     val viewerAccessJoin =
         pgEnum("viewerAccessJoin", "\"DashboardViewerAccessJoin\"", DashboardViewerAccessJoin.entries, DashboardViewerAccessJoin::dbName)
@@ -38,6 +41,14 @@ object FeedbackDirectoryTable : IdTable<String>("\"FeedbackDirectory\"") {
     override val primaryKey = PrimaryKey(id, name = "\"FeedbackDirectory_pkey\"")
 
     init {
+        index("\"FeedbackDirectory_knowledgeGraphId_organizationId_idx\"", false, knowledgeGraphId, organizationId)
         uniqueIndex("\"FeedbackDirectory_organizationId_name_key\"", organizationId, name)
+        foreignKey(
+            knowledgeGraphId to KnowledgeGraphTable.id,
+            organizationId to KnowledgeGraphTable.organizationId,
+            onDelete = ReferenceOption.NO_ACTION,
+            onUpdate = ReferenceOption.CASCADE,
+            name = "\"FeedbackDirectory_knowledgeGraphId_organizationId_fkey\"",
+        )
     }
 }

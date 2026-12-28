@@ -20,6 +20,7 @@ class TracingReadinessSettingsEntity(
     var updatedBy by TracingReadinessSettingsTable.updatedBy
     var updatedByUser by UserEntity optionalReferencedOn TracingReadinessSettingsTable.updatedBy
     var traceIdleMs by TracingReadinessSettingsTable.traceIdleMs
+    var sessionIdleMs by TracingReadinessSettingsTable.sessionIdleMs
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

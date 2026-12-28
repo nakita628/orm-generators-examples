@@ -1,4 +1,6 @@
 # Rebuildable operational message fact. One source event produces one row.
+#
+# userId:: Who sent the message; null for an answer, an import, or a row from before it was kept.
 class LangyMessageProjection < ApplicationRecord
   self.table_name = "LangyMessageProjection"
 

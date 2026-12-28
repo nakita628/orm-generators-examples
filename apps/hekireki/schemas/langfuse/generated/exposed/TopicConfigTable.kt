@@ -3,6 +3,7 @@ package langfuse.models
 import io.github.thibaultmeyer.cuid.CUID
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.dao.id.IdTable
+import org.jetbrains.exposed.v1.json.jsonb
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -27,13 +28,22 @@ object TopicConfigTable : IdTable<String>("topic_configs") {
             fkName = "topic_configs_updated_by_fkey",
         )
     val projectId =
-        reference(
+        optReference(
             "project_id",
             ProjectTable,
             onDelete = ReferenceOption.CASCADE,
             onUpdate = ReferenceOption.CASCADE,
             fkName = "topic_configs_project_id_fkey",
         ).uniqueIndex("topic_configs_project_id_key")
+    val organizationId =
+        optReference(
+            "organization_id",
+            OrganizationTable,
+            onDelete = ReferenceOption.CASCADE,
+            onUpdate = ReferenceOption.CASCADE,
+            fkName = "topic_configs_organization_id_fkey",
+        ).uniqueIndex("topic_configs_organization_id_key")
+    val maxSamplingRate = double("max_sampling_rate").nullable()
     val enabled = bool("enabled").default(false)
     val blockedAt = pgTimestamp("blocked_at", 3).nullable()
     val blockReason =
@@ -48,6 +58,7 @@ object TopicConfigTable : IdTable<String>("topic_configs") {
             fkName = "topic_configs_summary_llm_api_key_id_fkey",
         )
     val summaryModel = text("summary_model").nullable()
+    val summaryModelParams = jsonb<String>("summary_model_params", { it }, { it }).nullable()
     val embeddingLlmApiKeyId =
         optReference(
             "embedding_llm_api_key_id",
@@ -67,6 +78,7 @@ object TopicConfigTable : IdTable<String>("topic_configs") {
             fkName = "topic_configs_clustering_llm_api_key_id_fkey",
         )
     val clusteringModel = text("clustering_model").nullable()
+    val clusteringModelParams = jsonb<String>("clustering_model_params", { it }, { it }).nullable()
     override val primaryKey = PrimaryKey(id, name = "topic_configs_pkey")
 
     init {

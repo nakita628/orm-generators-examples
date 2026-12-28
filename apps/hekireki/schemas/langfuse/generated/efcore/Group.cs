@@ -31,5 +31,5 @@ public partial class Group
 
     public virtual ICollection<GatewayGuardrailAssignment> GatewayGuardrailAssignments { get; set; } = new List<GatewayGuardrailAssignment>();
 
-    public virtual ICollection<GatewayModelAccessPolicyAssignment> GatewayModelAccessPolicyAssignments { get; set; } = new List<GatewayModelAccessPolicyAssignment>();
+    public virtual ICollection<GatewayPolicyAssignment> GatewayPolicyAssignments { get; set; } = new List<GatewayPolicyAssignment>();
 }

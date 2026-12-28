@@ -12,6 +12,7 @@ class LiteLLMOrganizationTableEntity(
 ) : Entity<String>(id) {
     companion object : EntityClass<String, LiteLLMOrganizationTableEntity>(LiteLLMOrganizationTableTable)
 
+    val thresholdEmails by LiteLLMOrganizationBudgetEmailEntity referrersOn LiteLLMOrganizationBudgetEmailTable.organizationId
     var organizationAlias by LiteLLMOrganizationTableTable.organizationAlias
     var budgetId by LiteLLMOrganizationTableTable.budgetId
     var metadata by LiteLLMOrganizationTableTable.metadata

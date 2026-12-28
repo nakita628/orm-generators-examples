@@ -193,6 +193,23 @@ CREATE TABLE "connect_requests" (
     CONSTRAINT "connect_requests_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE "invites" (
+    "id" TEXT NOT NULL,
+    "token_hash" TEXT NOT NULL,
+    "created_by" INTEGER NOT NULL,
+    "created_at" BIGINT NOT NULL,
+    "expires_at" BIGINT NOT NULL,
+
+    CONSTRAINT "invites_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "install_owner" (
+    "singleton" BOOLEAN NOT NULL DEFAULT true,
+    "user_id" INTEGER NOT NULL,
+
+    CONSTRAINT "install_owner_pkey" PRIMARY KEY ("singleton")
+);
+
 CREATE UNIQUE INDEX "users_email_key" ON "users"("email");
 
 CREATE INDEX "users_verification_token_idx" ON "users"("verification_token");
@@ -237,6 +254,12 @@ CREATE INDEX "connect_requests_user_id_idx" ON "connect_requests"("user_id");
 
 CREATE INDEX "connect_requests_expires_at_idx" ON "connect_requests"("expires_at");
 
+CREATE UNIQUE INDEX "invites_token_hash_key" ON "invites"("token_hash");
+
+CREATE INDEX "invites_created_by_idx" ON "invites"("created_by");
+
+CREATE UNIQUE INDEX "install_owner_user_id_key" ON "install_owner"("user_id");
+
 ALTER TABLE "passkeys" ADD CONSTRAINT "passkeys_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "pending_passkey_registrations" ADD CONSTRAINT "pending_passkey_registrations_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -258,26 +281,32 @@ ALTER TABLE "capture_connect_codes" ADD CONSTRAINT "capture_connect_codes_user_i
 ALTER TABLE "capture_auth" ADD CONSTRAINT "capture_auth_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "connect_requests" ADD CONSTRAINT "connect_requests_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "invites" ADD CONSTRAINT "invites_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "install_owner" ADD CONSTRAINT "install_owner_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ```
 
 </details>
 
 ## Contents
 
-| Model                                                           | Table                           | Description                                                                                                                                   |
-| --------------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| [User](#model-User)                                             | `users`                         |                                                                                                                                               |
-| [Passkey](#model-Passkey)                                       | `passkeys`                      |                                                                                                                                               |
-| [PendingPasskeyRegistration](#model-PendingPasskeyRegistration) | `pending_passkey_registrations` |                                                                                                                                               |
-| [Operation](#model-Operation)                                   | `operations`                    |                                                                                                                                               |
-| [UserSyncState](#model-UserSyncState)                           | `user_sync_state`               |                                                                                                                                               |
-| [SyncDevice](#model-SyncDevice)                                 | `sync_devices`                  |                                                                                                                                               |
-| [CaptureKey](#model-CaptureKey)                                 | `capture_keys`                  | Public half of the user's capture key. The row outlives switching the feature off: `disabledAt` stops a stale device re-registering that key. |
-| [CaptureGrant](#model-CaptureGrant)                             | `capture_grants`                | Capture tokens and OAuth grants store only hashes of bearer credentials.                                                                      |
-| [CaptureItem](#model-CaptureItem)                               | `capture_items`                 | One sealed capture waiting for a device. No relation to its grant: items outlive a grant that is revoked without discarding them.             |
-| [CaptureConnectCode](#model-CaptureConnectCode)                 | `capture_connect_codes`         |                                                                                                                                               |
-| [CaptureAuth](#model-CaptureAuth)                               | `capture_auth`                  |                                                                                                                                               |
-| [ConnectRequest](#model-ConnectRequest)                         | `connect_requests`              |                                                                                                                                               |
+| Model                                                           | Table                           | Description                                                                                                                                                                                    |
+| --------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [User](#model-User)                                             | `users`                         |                                                                                                                                                                                                |
+| [Passkey](#model-Passkey)                                       | `passkeys`                      |                                                                                                                                                                                                |
+| [PendingPasskeyRegistration](#model-PendingPasskeyRegistration) | `pending_passkey_registrations` |                                                                                                                                                                                                |
+| [Operation](#model-Operation)                                   | `operations`                    |                                                                                                                                                                                                |
+| [UserSyncState](#model-UserSyncState)                           | `user_sync_state`               |                                                                                                                                                                                                |
+| [SyncDevice](#model-SyncDevice)                                 | `sync_devices`                  |                                                                                                                                                                                                |
+| [CaptureKey](#model-CaptureKey)                                 | `capture_keys`                  | Public half of the user's capture key. The row outlives switching the feature off: `disabledAt` stops a stale device re-registering that key.                                                  |
+| [CaptureGrant](#model-CaptureGrant)                             | `capture_grants`                | Capture tokens and OAuth grants store only hashes of bearer credentials.                                                                                                                       |
+| [CaptureItem](#model-CaptureItem)                               | `capture_items`                 | One sealed capture waiting for a device. No relation to its grant: items outlive a grant that is revoked without discarding them.                                                              |
+| [CaptureConnectCode](#model-CaptureConnectCode)                 | `capture_connect_codes`         |                                                                                                                                                                                                |
+| [CaptureAuth](#model-CaptureAuth)                               | `capture_auth`                  |                                                                                                                                                                                                |
+| [ConnectRequest](#model-ConnectRequest)                         | `connect_requests`              |                                                                                                                                                                                                |
+| [Invite](#model-Invite)                                         | `invites`                       | Sign-up link the owner of a server without SMTP creates; see src/private-install/private-install.store.ts. Redeeming deletes the row.                                                          |
+| [InstallOwner](#model-InstallOwner)                             | `install_owner`                 | The owner of a server without SMTP: at most one row (the CHECK on `singleton` lives in the migration). Set at owner setup or by scripts/set-owner.ts; deleting the owner's account empties it. |
 
 ## Models
 
@@ -332,6 +361,8 @@ Table `users`.
 - `id` ← [CaptureConnectCode.userId](#model-CaptureConnectCode) (one-to-one, on delete Cascade)
 - `id` ← [CaptureAuth.userId](#model-CaptureAuth) (one-to-many, on delete Cascade)
 - `id` ← [ConnectRequest.userId](#model-ConnectRequest) (one-to-many, on delete Cascade)
+- `id` ← [Invite.createdBy](#model-Invite) (one-to-many, on delete Cascade)
+- `id` ← [InstallOwner.userId](#model-InstallOwner) (one-to-one, on delete Cascade)
 
 #### Definition
 
@@ -451,6 +482,8 @@ await prisma.user.findMany({
     captureConnectCode: true,
     captureAuthorizations: true,
     connectRequests: true,
+    invites: true,
+    installOwner: true,
   },
 });
 ```
@@ -685,6 +718,31 @@ FROM
   "public"."connect_requests"
 WHERE
   "public"."connect_requests"."user_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."invites"."id",
+  "public"."invites"."token_hash",
+  "public"."invites"."created_by",
+  "public"."invites"."created_at",
+  "public"."invites"."expires_at"
+FROM
+  "public"."invites"
+WHERE
+  "public"."invites"."created_by" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."install_owner"."singleton",
+  "public"."install_owner"."user_id"
+FROM
+  "public"."install_owner"
+WHERE
+  "public"."install_owner"."user_id" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -4050,6 +4108,442 @@ RETURNING
   "public"."connect_requests"."token_version",
   "public"."connect_requests"."expires_at"
 -- params: ["example"]
+```
+
+</details>
+
+<a id="model-Invite"></a>
+
+### Invite
+
+Table `invites`. Sign-up link the owner of a server without SMTP creates; see
+src/private-install/private-install.store.ts. Redeeming deletes the row.
+
+![Invite and the models it relates to](tables/Invite.svg)
+
+| Field                      | Type     | Constraints                       | Default | Description |
+| -------------------------- | -------- | --------------------------------- | ------- | ----------- |
+| `id`                       | `String` | PK NOT NULL                       |         |             |
+| `tokenHash` (`token_hash`) | `String` | UNIQUE NOT NULL                   |         |             |
+| `createdBy` (`created_by`) | `Int`    | NOT NULL → [User.id](#model-User) |         |             |
+| `createdAt` (`created_at`) | `BigInt` | NOT NULL                          |         |             |
+| `expiresAt` (`expires_at`) | `BigInt` | NOT NULL                          |         |             |
+
+#### Indexes
+
+- `@@index([createdBy])`
+
+#### References
+
+- `createdBy` → [User.id](#model-User) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "invites" (
+    "id" TEXT NOT NULL,
+    "token_hash" TEXT NOT NULL,
+    "created_by" INTEGER NOT NULL,
+    "created_at" BIGINT NOT NULL,
+    "expires_at" BIGINT NOT NULL,
+
+    CONSTRAINT "invites_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "invites_token_hash_key" ON "invites"("token_hash");
+
+CREATE INDEX "invites_created_by_idx" ON "invites"("created_by");
+
+ALTER TABLE "invites" ADD CONSTRAINT "invites_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.invite.findMany();
+```
+
+```sql
+SELECT
+  "public"."invites"."id",
+  "public"."invites"."token_hash",
+  "public"."invites"."created_by",
+  "public"."invites"."created_at",
+  "public"."invites"."expires_at"
+FROM
+  "public"."invites"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.invite.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."invites"."id"
+    FROM
+      "public"."invites"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.invite.findMany({ include: { user: true } });
+```
+
+```sql
+SELECT
+  "public"."invites"."id",
+  "public"."invites"."token_hash",
+  "public"."invites"."created_by",
+  "public"."invites"."created_at",
+  "public"."invites"."expires_at"
+FROM
+  "public"."invites"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."users"."id",
+  "public"."users"."email",
+  "public"."users"."password_hash",
+  "public"."users"."is_verified",
+  "public"."users"."verification_token",
+  "public"."users"."verification_token_expires_at",
+  "public"."users"."verification_resend_count",
+  "public"."users"."reset_password_token",
+  "public"."users"."reset_password_token_expires_at",
+  "public"."users"."passkey_recovery_token",
+  "public"."users"."passkey_recovery_token_expires_at",
+  "public"."users"."login_token",
+  "public"."users"."login_token_expires_at",
+  "public"."users"."failed_login_attempts",
+  "public"."users"."locked_until",
+  "public"."users"."token_version",
+  "public"."users"."terms_accepted_at",
+  "public"."users"."created_at",
+  "public"."users"."storage_quota_bytes",
+  "public"."users"."storage_used_bytes"
+FROM
+  "public"."users"
+WHERE
+  "public"."users"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<createdBy of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.invite.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."invites"."id",
+  "public"."invites"."token_hash",
+  "public"."invites"."created_by",
+  "public"."invites"."created_at",
+  "public"."invites"."expires_at"
+FROM
+  "public"."invites"
+WHERE
+  (
+    "public"."invites"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.invite.create({
+  data: { id: "example", tokenHash: "example", createdBy: 1, createdAt: 1n, expiresAt: 1n },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."invites" (
+    "id",
+    "token_hash",
+    "created_by",
+    "created_at",
+    "expires_at"
+  )
+VALUES
+  ($1, $2, $3, $4, $5)
+RETURNING
+  "public"."invites"."id",
+  "public"."invites"."token_hash",
+  "public"."invites"."created_by",
+  "public"."invites"."created_at",
+  "public"."invites"."expires_at"
+-- params: ["example","example","1","1","1"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.invite.update({ where: { id: "example" }, data: { tokenHash: "example" } });
+```
+
+```sql
+UPDATE "public"."invites"
+SET
+  "token_hash" = $1
+WHERE
+  (
+    "public"."invites"."id" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."invites"."id",
+  "public"."invites"."token_hash",
+  "public"."invites"."created_by",
+  "public"."invites"."created_at",
+  "public"."invites"."expires_at"
+-- params: ["example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.invite.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."invites"
+WHERE
+  (
+    "public"."invites"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."invites"."id",
+  "public"."invites"."token_hash",
+  "public"."invites"."created_by",
+  "public"."invites"."created_at",
+  "public"."invites"."expires_at"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-InstallOwner"></a>
+
+### InstallOwner
+
+Table `install_owner`. The owner of a server without SMTP: at most one row (the CHECK on
+`singleton` lives in the migration). Set at owner setup or by
+scripts/set-owner.ts; deleting the owner's account empties it.
+
+![InstallOwner and the models it relates to](tables/InstallOwner.svg)
+
+| Field                | Type      | Constraints                              | Default | Description |
+| -------------------- | --------- | ---------------------------------------- | ------- | ----------- |
+| `singleton`          | `Boolean` | PK NOT NULL                              | `true`  |             |
+| `userId` (`user_id`) | `Int`     | UNIQUE NOT NULL → [User.id](#model-User) |         |             |
+
+#### References
+
+- `userId` → [User.id](#model-User) (one-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "install_owner" (
+    "singleton" BOOLEAN NOT NULL DEFAULT true,
+    "user_id" INTEGER NOT NULL,
+
+    CONSTRAINT "install_owner_pkey" PRIMARY KEY ("singleton")
+);
+
+CREATE UNIQUE INDEX "install_owner_user_id_key" ON "install_owner"("user_id");
+
+ALTER TABLE "install_owner" ADD CONSTRAINT "install_owner_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.installOwner.findMany();
+```
+
+```sql
+SELECT
+  "public"."install_owner"."singleton",
+  "public"."install_owner"."user_id"
+FROM
+  "public"."install_owner"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.installOwner.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."install_owner"."singleton"
+    FROM
+      "public"."install_owner"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.installOwner.findMany({ include: { user: true } });
+```
+
+```sql
+SELECT
+  "public"."install_owner"."singleton",
+  "public"."install_owner"."user_id"
+FROM
+  "public"."install_owner"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."users"."id",
+  "public"."users"."email",
+  "public"."users"."password_hash",
+  "public"."users"."is_verified",
+  "public"."users"."verification_token",
+  "public"."users"."verification_token_expires_at",
+  "public"."users"."verification_resend_count",
+  "public"."users"."reset_password_token",
+  "public"."users"."reset_password_token_expires_at",
+  "public"."users"."passkey_recovery_token",
+  "public"."users"."passkey_recovery_token_expires_at",
+  "public"."users"."login_token",
+  "public"."users"."login_token_expires_at",
+  "public"."users"."failed_login_attempts",
+  "public"."users"."locked_until",
+  "public"."users"."token_version",
+  "public"."users"."terms_accepted_at",
+  "public"."users"."created_at",
+  "public"."users"."storage_quota_bytes",
+  "public"."users"."storage_used_bytes"
+FROM
+  "public"."users"
+WHERE
+  "public"."users"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<userId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.installOwner.findUnique({ where: { singleton: true } });
+```
+
+```sql
+SELECT
+  "public"."install_owner"."singleton",
+  "public"."install_owner"."user_id"
+FROM
+  "public"."install_owner"
+WHERE
+  (
+    "public"."install_owner"."singleton" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: [true,"1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.installOwner.create({ data: { userId: 1 } });
+```
+
+```sql
+INSERT INTO
+  "public"."install_owner" ("singleton", "user_id")
+VALUES
+  ($1, $2)
+RETURNING
+  "public"."install_owner"."singleton",
+  "public"."install_owner"."user_id"
+-- params: [true,"1"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.installOwner.delete({ where: { singleton: true } });
+```
+
+```sql
+DELETE FROM "public"."install_owner"
+WHERE
+  (
+    "public"."install_owner"."singleton" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."install_owner"."singleton",
+  "public"."install_owner"."user_id"
+-- params: [true]
 ```
 
 </details>

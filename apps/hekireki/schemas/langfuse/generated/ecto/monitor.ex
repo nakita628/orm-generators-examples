@@ -18,6 +18,7 @@ defmodule Langfuse.Monitor do
           severity_changed_at: DateTime.t() | nil,
           no_data: map() | list() | String.t() | number() | boolean(),
           renotify: map() | list() | String.t() | number() | boolean(),
+          notify_on_recovery: boolean(),
           status: atom(),
           scheduler_batch_id: integer(),
           next_run_at: DateTime.t() | nil,
@@ -49,6 +50,7 @@ defmodule Langfuse.Monitor do
     field(:severity_changed_at, Langfuse.PrismaDateTime)
     field(:no_data, Langfuse.PrismaJson)
     field(:renotify, Langfuse.PrismaJson)
+    field(:notify_on_recovery, :boolean, default: true)
     field(:status, Ecto.Enum, values: [:PAUSED, :ACTIVE, :ERROR_BAD_QUERY], default: :ACTIVE)
     field(:scheduler_batch_id, :integer)
     field(:next_run_at, Langfuse.PrismaDateTime)

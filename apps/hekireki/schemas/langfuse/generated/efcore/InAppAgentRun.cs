@@ -39,6 +39,8 @@ public partial class InAppAgentRun
 
     public DateTime? HeartbeatAt { get; set; }
 
+    public virtual HaloAutomationRun? HaloAutomationRun { get; set; }
+
     public DateTime? CancelRequestedAt { get; set; }
 
     public DateTime CreatedAt { get; set; }

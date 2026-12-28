@@ -72,7 +72,12 @@ export type INVITE_STATUS =
 
 export type EvaluationExecutionMode = 'ON_MESSAGE' | 'AS_GUARDRAIL' | 'MANUALLY'
 
-export type CostType = 'TRACE_CHECK' | 'GUARDRAIL' | 'CLUSTERING' | 'BATCH_EVALUATION'
+export type CostType =
+  | 'TRACE_CHECK'
+  | 'GUARDRAIL'
+  | 'CLUSTERING'
+  | 'BATCH_EVALUATION'
+  | 'EVALUATION_TEST'
 
 export type CostReferenceType = 'CHECK' | 'TRACE' | 'PROJECT' | 'BATCH'
 
@@ -85,6 +90,7 @@ export type TriggerAction =
   | 'ADD_TO_ANNOTATION_QUEUE'
   | 'SEND_SLACK_MESSAGE'
   | 'SEND_WEBHOOK'
+  | 'ADD_LABEL'
 
 export type TriggerKind = 'AUTOMATION' | 'ALERT' | 'REPORT'
 
@@ -1136,6 +1142,11 @@ export interface OrganizationUser {
    * is waiting for one. Cleared when the membership is enabled.
    */
   seatPendingSince: Timestamp | null
+  /**
+   * Set with seatPendingSince for a directory arrival the organization lands on a Lite Member
+   * seat: they wait for a Lite seat, so a freed full seat never admits them.
+   */
+  seatPendingLite: Generated<boolean>
 }
 
 /**
@@ -1199,6 +1210,19 @@ export interface SeatRequest {
 }
 
 /**
+ * An admin asked for overseer access to the organization's personal projects (modules/organization/
+ * specs/overseer-access-request.feature). One row per organization; it never turns access on.
+ */
+export interface OverseerAccessRequest {
+  organizationId: string
+  requestedByUserId: string
+  reason: string | null
+  requestedAt: Timestamp
+  /** When LangWatch staff were told; null while they were not. */
+  staffNotifiedAt: Timestamp | null
+}
+
+/**
  * Held by the one seat-taking write running on an organization (seat-requests.feature). A
  * row past expiresAt is free to take; a holder deletes its own row when its write is done.
  */
@@ -1211,13 +1235,59 @@ export interface OrganizationSeatLease {
 }
 
 /**
+ * An organization's move between ClickHouse servers, owned by process-stores: one row per
+ * organization that ever moved. Which server serves it is `Organization.privateClickHouseLabel`.
+ * Spec: specs/private-dataplane/clickhouse-live-switch.feature.
+ */
+export interface ClickHouseServerMove {
+  organizationId: string
+  /** The label of the staged route the organization moves to or back from. */
+  label: string
+  /** Grows with every change, so a process reports exactly the state it follows. */
+  number: number
+  /** open | held */
+  phase: string
+  /** When the hold began, and when any reader opens it again unless its driver renews it. */
+  heldSince: Timestamp | null
+  heldUntil: Timestamp | null
+  /** The database of aliases its writes go through; null while no move is prepared. */
+  writeDatabase: string | null
+  /** On a managed server, which has no alias tables: the role its writes name instead. */
+  writeRole: string | null
+  /** The role its writes name once a hold ran out, while the user's default role is closed. */
+  returnRole: string | null
+  /** out | back: the way `copiedSince` was copied, kept when a move is undone; null once switched. */
+  direction: string | null
+  /** Why the state last changed, for the operator who reads it. */
+  note: string | null
+  /** Every row written before this is on the other server; null until a full copy ended. */
+  copiedSince: Timestamp | null
+  createdAt: Generated<Timestamp>
+  updatedAt: Generated<Timestamp>
+}
+
+/**
+ * What each serving process follows of a move, stamped by the database's clock. A process that
+ * serves (the upgrade ledger's roster) with no report here does not follow moves.
+ */
+export interface ClickHouseServerMoveReport {
+  organizationId: string
+  /** The process id of the serving roster: `<host>:<pid>:<role>`. */
+  processId: string
+  number: number
+  /** Writes that started under an earlier number and still run. */
+  earlierWrites: number
+  reportedAt: Generated<Timestamp>
+}
+
+/**
  * The mail log for seat requests and refused sign-ins: at most one row per organization,
  * kind, address and UTC day, each mailed at once.
  */
 export interface OrganizationAccessNotice {
   id: string
   organizationId: string
-  /** seat_request | idp_refused */
+  /** seat_request | idp_refused | team_access */
   kind: string
   email: string
   name: string | null
@@ -1229,6 +1299,12 @@ export interface OrganizationAccessNotice {
   createdAt: Generated<Timestamp>
   /** Set once the notice was handed to the mailer; null if a send never started. */
   mailedAt: Timestamp | null
+  /** Set once the mail reached its recipients; a set mailedAt without it is a send in flight. */
+  deliveredAt: Timestamp | null
+  /** The project link a team access ask named, null when it named none. */
+  projectSlug: string | null
+  /** Recipients this notice's mail already reached, so a retry mails only the rest. */
+  mailedToUserIds: Generated<string[]>
 }
 
 export interface Team {
@@ -1378,6 +1454,13 @@ export interface Organization {
    */
   joinerRole: Generated<OrganizationUserRole>
   /**
+   * The seat a SCIM create or a first single sign-on lands on while one is
+   * free: `FULL` (default, a full member seat) or `LITE` (a Lite Member seat,
+   * an admin promotes later). A Developer joiner seat and a directory group
+   * asserting the admin role are unaffected.
+   */
+  directorySeat: Generated<string>
+  /**
    * The domains an administrator NAMED when turning automatic joining on.
    * Empty means automatic joining admits nobody whatever `domainJoin` says -
    * which is what keeps a setting left on from admitting a domain nobody
@@ -1453,6 +1536,18 @@ export interface Organization {
   piiRedactionModelAcceptedAt: Timestamp | null
   /** The admin who accepted it, so the record names a person. */
   piiRedactionModelAcceptedByUserId: string | null
+  /**
+   * When an organization admin accepted the PII price for checks alone, or
+   * LangWatch staff set it: PII evaluators, guardrails and /v1/pii (ADR-201
+   * decision 15). Traces keep waiting for the acceptance above. Billing
+   * counts from the earlier one.
+   */
+  piiChecksPriceAcceptedAt: Timestamp | null
+  /**
+   * The admin who accepted it. Null beside a date: LangWatch staff set the
+   * charge, and can take it away until an admin accepts.
+   */
+  piiChecksPriceAcceptedByUserId: string | null
   /** When the last license sync succeeded. */
   connectLastSyncAt: Timestamp | null
   /**
@@ -1801,6 +1896,12 @@ export interface ScimToken {
    */
   hashScheme: Generated<string>
   description: string | null
+  /**
+   * The API key that minted this token, null when a person minted it. A key never
+   * braids (ADR-201 §2), so a token it minted never adds anyone to a group that
+   * confers braids:manage. No relation: a revoked key leaves its token's ceiling as it was.
+   */
+  mintedByApiKeyId: string | null
   createdAt: Generated<Timestamp>
   lastUsedAt: Timestamp | null
 }
@@ -2190,9 +2291,170 @@ export interface Monitor {
   updatedAt: Generated<Timestamp>
   autoPausedAt: Timestamp | null
   autoPausedReason: string | null
+  autoPausedCause: string | null
   evaluatorLabel: string | null
   createdById: string | null
   updatedById: string | null
+  query: string | null
+  endRule: unknown
+  schedule: unknown
+  dailyCapUsd: number | null
+  cappedUntil: Timestamp | null
+  matchPlan: unknown
+  systemCreated: Generated<boolean>
+  batchStartsAt: Timestamp | null
+  evaluatorSince: Timestamp | null
+  piiEnabledAt: Timestamp | null
+  piiPriceConfirmedAt: Timestamp | null
+  preconditionsAfterQuery: Generated<boolean>
+}
+
+/**
+ * One window of a batch-level online evaluation: what it matched and sent, and how it ended
+ * (ADR-261). The window's end identifies it; a row is claimed before the window runs.
+ */
+export interface OnlineEvaluationBatchWindow {
+  id: string
+  projectId: string
+  monitorId: string
+  periodStart: Timestamp
+  periodEnd: Timestamp
+  /** running, judged, capped, limited, failed or crashed */
+  status: string
+  matched: Generated<number>
+  sent: Generated<number>
+  error: string | null
+  startedAt: Timestamp
+  finishedAt: Timestamp | null
+  /** When the batch clock recorded that the window's results settled (ADR-263) */
+  reportedAt: Timestamp | null
+  /** Its late traces are judged up to this time (ADR-261); null on an older release's window */
+  lateReadAt: Timestamp | null
+  /** The late traces, or their conversations, that matched and sent already count (ADR-261) */
+  lateItems: Generated<string[]>
+  /** The last trace a full read of its late traces reached, and when the read began (ADR-261) */
+  lateAfterTraceId: string | null
+  lateSinceAt: Timestamp | null
+  /** Whether its items are conversations; null on an older release's window: traces */
+  byConversation: boolean | null
+}
+
+/**
+ * One batch of an online evaluation's results that people reviewed, and what each of them said
+ * (ADR-283). It holds ids and the answers given, never trace text.
+ */
+export interface EvaluationReviewBatch {
+  id: string
+  projectId: string
+  monitorId: string
+  /** The evaluator version every result in the batch was judged with; null when it has none */
+  evaluatorVersion: number | null
+  /** [{ evaluationId, traceId, passed, score, label }] */
+  items: unknown
+  /** By evaluation id: { outcome, userId, annotationId, at } */
+  reviews: Generated<unknown>
+  createdById: string
+  createdAt: Timestamp
+  closedAt: Timestamp | null
+  /** The monitor's id while the batch is open and null after, so only one is open at a time */
+  openMonitorId: string | null
+}
+
+/** What one daily check of an online evaluation counted (ADR-283): never a trace id or text. */
+export interface EvaluationReviewCheck {
+  id: string
+  projectId: string
+  monitorId: string
+  /** thumbs | rejudge */
+  kind: string
+  /** The UTC day it ran, YYYY-MM-DD */
+  day: string
+  /** The evaluator version it checked; null when the evaluation has none */
+  evaluatorVersion: number | null
+  compared: number
+  agreed: number
+  /** Why judging again ended early: budget | errors | no_model | no_results */
+  note: string | null
+  createdAt: Timestamp
+}
+
+/**
+ * One result of an online evaluation judged again by a stronger model (ADR-283). It is never a row
+ * of evaluation_runs, so nothing a customer reads as a result changes. Erased with its trace.
+ */
+export interface EvaluationAuditResult {
+  id: string
+  projectId: string
+  monitorId: string
+  /** The stored result that was judged again */
+  evaluationId: string
+  traceId: string
+  evaluatorVersion: number | null
+  model: string
+  /** The UTC day it was judged again, YYYY-MM-DD */
+  day: string
+  /** agrees | differs | not_compared */
+  agreement: string
+  passed: boolean | null
+  label: string | null
+  error: string | null
+  costUsd: number | null
+  createdAt: Timestamp
+}
+
+/** The online evaluations a member lets a stronger model judge again; no row means off (ADR-283). */
+export interface EvaluationAuditSwitch {
+  monitorId: string
+  projectId: string
+  enabledById: string
+  enabledAt: Timestamp
+}
+
+/**
+ * One backfill of an online evaluation over the traces a project already stores: where it stands,
+ * what it counted and spent, and how it ended (ADR-277).
+ */
+export interface OnlineEvaluationBackfill {
+  id: string
+  projectId: string
+  monitorId: string
+  /** The evaluation while the backfill runs, null once it ended: one runs per evaluation at a time */
+  runningMonitorId: string | null
+  /** The evaluator version that judges, null for an evaluation with no saved evaluator */
+  evaluatorVersion: number | null
+  /** The evaluation's updatedAt when the backfill started; an edit since stops it */
+  monitorRevision: Timestamp
+  fromAt: Timestamp
+  toAt: Timestamp
+  /** running, done or stopped */
+  status: string
+  /** user, amount, budget, changed, errors, limit, not_enabled, off, removed or stalled */
+  stopReason: string | null
+  /** The budget that stopped it by name, or the last error after 50 in a row */
+  stopDetail: string | null
+  /** The last trace read, newest first; null before the first page */
+  cursorAt: Timestamp | null
+  cursorTraceId: string | null
+  /** Every page was read; it ends once the sent traces settled */
+  readAll: Generated<boolean>
+  /** How many traces the preview said it would judge */
+  expected: Generated<number>
+  checked: Generated<number>
+  matched: Generated<number>
+  alreadyJudged: Generated<number>
+  sent: Generated<number>
+  judged: Generated<number>
+  skipped: Generated<number>
+  failed: Generated<number>
+  errorStreak: Generated<number>
+  spentUsd: Generated<number>
+  /** The most it spends; null only for an evaluation that pays no judge */
+  limitUsd: number | null
+  createdById: string | null
+  createdAt: Timestamp
+  /** When a page was read or a trace settled last */
+  progressedAt: Timestamp
+  finishedAt: Timestamp | null
 }
 
 export interface Cost {
@@ -2233,6 +2495,44 @@ export interface Topic {
    * it writes.
    */
   lastEventId: string | null
+  createdAt: Generated<Timestamp>
+  updatedAt: Generated<Timestamp>
+}
+
+/**
+ * A topic an online evaluation's topic clustering found (ADR-262): its name, and the centroid and
+ * p95 distance later windows assign by. Kept apart from `Topic`, which the daily clustering owns.
+ */
+export interface EvaluationTopic {
+  id: string
+  projectId: string
+  monitorId: string
+  name: string
+  centroid: unknown
+  p95Distance: number
+  embeddingsModel: string
+  createdAt: Generated<Timestamp>
+}
+
+/**
+ * The online evaluation a project's topics are read from (at most one per project), and the move
+ * from the daily topic clustering that created it: where its backfill got to and when it finished.
+ */
+export interface TopicDefaultEvaluation {
+  projectId: string
+  evaluatorId: string
+  /** The move's derived online evaluation id, written with the row; null once the move finished without one. */
+  monitorId: string | null
+  /** Whether the move created its online evaluation; it creates it only while this is false. */
+  monitorCreated: Generated<boolean>
+  /**
+   * The backfill's window and last sent trace, `<since>..<before>|<ts>:<traceId>`; saved as
+   * `<since>..<before>|` when the evaluation is marked created, before the first page.
+   */
+  backfillAfter: string | null
+  movedAt: Timestamp | null
+  /** Bumped by every write; a write lands only on the version its pass last read (ADR-266). */
+  version: Generated<number>
   createdAt: Generated<Timestamp>
   updatedAt: Generated<Timestamp>
 }
@@ -2378,6 +2678,20 @@ export interface DashboardSidebarOrder {
   updatedAt: Generated<Timestamp>
 }
 
+/** One member's own placement of a board in a product sidebar, over its shared home (ADR-003). */
+export interface DashboardSidebarPlacement {
+  id: string
+  userId: string
+  organizationId: string
+  /** The sidebar the placement is in: llm-ops or me (Coding agents). */
+  homeProduct: string
+  dashboardId: string
+  /** "added" lists the board there for the member; "removed" leaves it out. The last write wins. */
+  placement: string
+  createdAt: Generated<Timestamp>
+  updatedAt: Generated<Timestamp>
+}
+
 /**
  * A Dashboards v2 board, apart from the Analytics Reports boards in Dashboard. Boards
  * made before the split were copied here with their ids, so stars and insight
@@ -2414,6 +2728,11 @@ export interface DashboardsV2 {
    * 2026-10-28); dropped in a later migration, once no serving release reads it.
    */
   excludedOrigins: unknown
+  /**
+   * Where every widget reads (ADR-003, decision 5): a project, a member's coding agents,
+   * Gateway or Governance, as JSON; null on a board whose Data from was never picked.
+   */
+  dataFrom: unknown
   createdAt: Generated<Timestamp>
   updatedAt: Generated<Timestamp>
 }
@@ -2494,11 +2813,30 @@ export interface InsightProjection {
    * the column existed.
    */
   findingKey: string | null
+  /**
+   * Up to three `{ id, label, prompt }` a run proposed, the primary first. NULL on a row
+   * folded before the column existed, which reads as none.
+   */
+  actions: unknown
+  /** `{ body, header }` the card previews; NULL when there is none. */
+  draft: unknown
+  /**
+   * person | team. A team insight is the project's, read by every reader, and its owner
+   * column is NULL; every row folded before the column existed is "person".
+   */
+  audience: Generated<string>
+  /** `{ kind, ref }` of the Langy turn that filed it; NULL when that turn had none. */
+  turnSource: unknown
+  /**
+   * `turnSource` as one exact-match text (kind, then ref sorted by key), so a lookup by
+   * source is an index probe and not a JSON comparison. NULL with `turnSource`.
+   */
+  turnSourceKey: string | null
 }
 
 /**
- * One reader's own state on one insight (seen, done, kept), folded from the same stream.
- * An insight has one reader today, its owner; a later forward may add more.
+ * One reader's own state on one insight (seen, done, kept, postponed, acted), folded from the
+ * same stream: a personal insight's owner, or each member reading a team insight.
  */
 export interface InsightReaderProjection {
   id: string
@@ -2508,6 +2846,17 @@ export interface InsightReaderProjection {
   seenAt: number | null
   archivedAt: number | null
   keptAt: number | null
+  /** Out of the reader's Inbox until then; NULL when not postponed. */
+  postponedUntil: number | null
+  /** When they postponed it; NULL when not postponed. */
+  postponedAt: number | null
+  /**
+   * Their last press or comment on the card: when, action | comment, and the action a
+   * press named (NULL for a comment). NULL until they made one.
+   */
+  actedAt: number | null
+  actionKind: string | null
+  actionId: string | null
   createdAt: number
   updatedAt: number
   occurredAt: number
@@ -2540,6 +2889,11 @@ export interface InsightDailyScheduleProjection {
   hour: number | null
   timezone: string | null
   maxInsights: number | null
+  /**
+   * The person's writing notes for the run: plain text, at most 500 characters. NULL when
+   * they wrote none.
+   */
+  instructions: string | null
   /** The last run that recorded an outcome. NULL until one did. */
   lastRunId: string | null
   lastRunAt: number | null
@@ -2550,6 +2904,11 @@ export interface InsightDailyScheduleProjection {
   /** How many insights the run found still true and renewed. */
   lastRunRenewed: number | null
   lastRunConversationId: string | null
+  /**
+   * The Langy conversation a card's actions and comments post into: the first one a settled
+   * run named, kept. NULL until a run named one.
+   */
+  conversationId: string | null
   /** The scheduled days in a row whose run ended skipped, and the slot of the newest counted. */
   consecutiveSkips: Generated<number>
   skipStreakSlot: number | null
@@ -2666,9 +3025,9 @@ export interface BatchEvaluation {
   projectId: string
   data: Generated<unknown>
   status: string
-  score: number
+  score: number | null
   label: string | null
-  passed: boolean
+  passed: boolean | null
   details: string
   cost: number
   datasetSlug: string
@@ -2687,12 +3046,18 @@ export interface Trigger {
   actionParams: unknown
   filters: unknown
   filterQuery: string | null
+  query: string | null
+  matchPlan: unknown
+  monitorId: string | null
+  queryMigration: unknown
   lastRunAt: Generated<number>
   createdAt: Generated<Timestamp>
   updatedAt: Generated<Timestamp>
   active: Generated<boolean>
   pausedReason: string | null
   pausedAt: Timestamp | null
+  queryRefusedAt: Timestamp | null
+  savedById: string | null
   message: string | null
   deleted: Generated<boolean>
   alertType: AlertType | null
@@ -2896,6 +3261,30 @@ export interface Experiment {
   workbenchVersion: Generated<number>
 }
 
+/** One person's verdict on one stored output of an experiment. Plain ids, no relations. */
+export interface ExperimentResultFeedback {
+  id: string
+  projectId: string
+  experimentId: string
+  /** "v1:" + sha256 of the output judged; see experiment-result-feedback-key.rules.ts */
+  resultKey: string
+  /** The run it was last given in; information only, not part of the identity. */
+  runId: string
+  /** The run's row, not the board's. */
+  rowIndex: number
+  targetId: string
+  traceId: string | null
+  /** Null once the author is erased. */
+  userId: string | null
+  /** "up" or "down", checked by Zod at the boundary. */
+  verdict: string
+  comment: string | null
+  /** A short free-text label the author put on the output; checked for length by Zod. */
+  category: string | null
+  createdAt: Generated<Timestamp>
+  updatedAt: Generated<Timestamp>
+}
+
 export interface ExperimentVersion {
   id: string
   experimentId: string
@@ -2951,6 +3340,7 @@ export interface Annotation {
   anchorKind: string | null
   anchorId: string | null
   anchorPath: string | null
+  correction: unknown
 }
 
 export interface ModelProvider {
@@ -3154,6 +3544,14 @@ export interface LangyConversationProjection {
    * existed reads as interactive.
    */
   origin: Generated<string>
+  /**
+   * The kind of project the conversation belongs to (ADR-232): llm_ops_project,
+   * gateway_project, governance_project or personal_project. Null when none was recorded,
+   * so the project decides it.
+   */
+  scopeType: string | null
+  /** team or private (ADR-232). Null on a row folded before the column, which reads as private. */
+  visibility: string | null
   status: string
   isShared: Generated<boolean>
   sharedAt: number | null
@@ -3283,6 +3681,8 @@ export interface LangyMessageProjection {
   messageId: string
   role: string
   parts: unknown
+  /** Who sent the message; null for an answer, an import, or a row from before it was kept. */
+  userId: string | null
   sourceEventId: string
   occurredAt: number
   acceptedAt: number
@@ -3309,6 +3709,8 @@ export interface TriggerSent {
   projectId: string
   resolvedAt: Timestamp | null
   openIncidentKey: string | null
+  groupKey: string | null
+  sendPendingAt: Timestamp | null
   createdAt: Generated<Timestamp>
   updatedAt: Generated<Timestamp>
 }
@@ -3549,6 +3951,36 @@ export interface CustomLLMModelCost {
   updatedAt: Generated<Timestamp>
 }
 
+/**
+ * A private endpoint staff registered for one organization (ADR-203): the exact addresses of a
+ * PrivateLink endpoint's interfaces and the one port it serves. Owned by model-provider.
+ */
+export interface PrivateModelEndpoint {
+  id: string
+  organizationId: string
+  name: string
+  region: string
+  addresses: string[]
+  port: number
+  createdById: string | null
+  createdAt: Generated<Timestamp>
+  updatedAt: Generated<Timestamp>
+}
+
+/**
+ * A hostname an organization bound to one of its own private endpoints (ADR-203). The endpoint
+ * is a plain column: the owning service removes the bindings with the endpoint.
+ */
+export interface PrivateModelEndpointBinding {
+  id: string
+  organizationId: string
+  endpointId: string
+  hostname: string
+  createdById: string | null
+  createdAt: Generated<Timestamp>
+  updatedAt: Generated<Timestamp>
+}
+
 export interface Workflow {
   id: string
   projectId: string
@@ -3751,8 +4183,15 @@ export interface Evaluator {
   slug: string | null
   type: string
   config: unknown
+  /** How the evaluator judges (evaluatorEngineSchema, ADR-234); null until a write records it. */
+  engine: unknown
   workflowId: string | null
+  /** The workflow version a workflow evaluator runs; null runs the published one. */
+  workflowVersionId: string | null
   copiedFromEvaluatorId: string | null
+  /** The shipped template this evaluator was made from and its version (ADR-265); never re-synced. */
+  templateId: string | null
+  templateVersion: number | null
   archivedAt: Timestamp | null
   createdAt: Generated<Timestamp>
   updatedAt: Generated<Timestamp>
@@ -3769,7 +4208,11 @@ export interface EvaluatorVersion {
   name: string
   type: string
   config: unknown
+  /** The engine this version snapshots (ADR-234); null for versions written before it. */
+  engine: unknown
   workflowId: string | null
+  /** The workflow version this version runs; null runs the published one. */
+  workflowVersionId: string | null
   commitMessage: string | null
   authorId: string | null
   /** "user", "api_key" or "system": who wrote the version when authorId is null. */
@@ -3855,6 +4298,7 @@ export interface SimulationSuite {
   judgeModel: string | null
   traceQuietPeriodMs: number | null
   traceWaitTimeoutMs: number | null
+  maxParallel: number | null
   kind: Generated<string>
   scope: unknown
   fields: unknown
@@ -4484,6 +4928,12 @@ export interface GatewayGuardrail {
   name: string
   description: string | null
   evaluatorId: string
+  /** The deploy label the evaluator runs at; null runs its latest version (ADR-285). */
+  evaluatorLabel: string | null
+  /** Which part of the call each evaluator variable reads: { name: "input" | "output" }. */
+  variables: unknown
+  /** Whether the evaluator's AS_GUARDRAIL monitor says what runs, as for every row before ADR-285. */
+  usesMonitor: Generated<boolean>
   direction: GatewayGuardrailDirection
   failureMode: Generated<GatewayGuardrailFailureMode>
   archivedAt: Timestamp | null
@@ -6004,6 +6454,134 @@ export interface BlockedSeatChange {
 }
 
 /**
+ * One prepaid credits purchase (ADR-250): a one-off Stripe Checkout payment, spent first on
+ * billable Strict PII checks for 12 months. Billing owns it. Amounts are whole US cents.
+ */
+export interface CreditPurchase {
+  id: string
+  organizationId: string
+  /** The credit bought, in US cents, whatever currency the card was charged in. */
+  amountUsdCents: number
+  /** What the card was charged before VAT, in the minor unit of `chargedCurrency` (the same number in EUR as in USD). */
+  chargedAmountMinor: number
+  /** "USD" or "EUR". */
+  chargedCurrency: string
+  /** One purchase per paid checkout: a replayed webhook finds this row. */
+  stripeCheckoutSessionId: string
+  stripePaymentIntentId: string | null
+  stripeInvoiceId: string | null
+  purchasedByUserId: string | null
+  /** When our webhook recorded the paid checkout, never Stripe's event time. */
+  purchasedAt: Timestamp
+  /** purchasedAt plus 12 calendar months. */
+  expiresAt: Timestamp
+  /** "paid", "disputed", "kept" (a dispute we won) or "refunded_by_stripe". */
+  state: Generated<string>
+  disputedAt: Timestamp | null
+  keptAt: Timestamp | null
+  refundedAt: Timestamp | null
+  /** When "Your credits ran out" went out for this, the newest purchase. */
+  depletionNoticeSentAt: Timestamp | null
+  createdAt: Generated<Timestamp>
+  updatedAt: Timestamp
+}
+
+/**
+ * One Stripe dispute on a credits purchase's payment (ADR-250 decision 18): each stamped once,
+ * at our clock. The purchase pays for nothing while any of its disputes is open.
+ */
+export interface CreditPurchaseDispute {
+  id: string
+  organizationId: string
+  creditPurchaseId: string
+  stripePaymentIntentId: string
+  /** Stripe's dispute id (dp_...). */
+  stripeDisputeId: string
+  /** When we recorded the chargeback, or the win when its opening was never seen. */
+  disputedAt: Timestamp
+  /** When we recorded the win; null while the dispute stops the credit. */
+  keptAt: Timestamp | null
+  createdAt: Generated<Timestamp>
+  updatedAt: Timestamp
+}
+
+/**
+ * An organisation's agreement to auto top-up of prepaid credits (ADR-253), kept for good: a new
+ * agreement ends the one before as replaced, and no row is deleted (Visa stored credentials).
+ */
+export interface CreditAutoTopUpAgreement {
+  id: string
+  organizationId: string
+  /** "on", "paused" (a top-up waits for the cardholder) or "ended". */
+  status: Generated<string>
+  /** The credit each top-up adds, in US cents: the purchase's amount. */
+  amountUsdCents: number
+  /** What each top-up charges before tax, in the minor unit of `chargedCurrency`. */
+  chargedAmountMinor: number
+  chargedCurrency: string
+  thresholdUsdCents: number
+  monthlyLimitUsdCents: number
+  stripeCustomerId: string
+  /** The card saved at the checkout that turned it on. */
+  stripePaymentMethodId: string
+  cardBrand: string
+  cardLast4: string
+  termsVersion: string
+  /** The exact wording shown beside the box and above Pay. */
+  termsText: string
+  agreedByUserId: string | null
+  agreedAt: Timestamp
+  /** The paid checkout that turned it on: a replayed webhook finds this row. */
+  stripeCheckoutSessionId: string
+  /** The one top-up charging now, claimed by a conditional write. */
+  inFlightAttemptId: string | null
+  pausedAt: Timestamp | null
+  /** The pause's "confirm this payment" email is still to be sent; the sweep sends it again. */
+  confirmMailPending: Generated<boolean>
+  /** The UTC month ("2026-12") the "monthly limit reached" email went out for. */
+  limitNoticeMonth: string | null
+  endedAt: Timestamp | null
+  /** "turned_off", "declined", "not_confirmed", "not_chargeable", "disputed", "refunded" or "replaced". */
+  endReason: string | null
+  endedByUserId: string | null
+  createdAt: Generated<Timestamp>
+  updatedAt: Timestamp
+}
+
+/** One auto top-up charge (ADR-253); its id is the Stripe idempotency key of every call it makes. */
+export interface CreditAutoTopUpAttempt {
+  id: string
+  agreementId: string
+  organizationId: string
+  amountUsdCents: number
+  chargedAmountMinor: number
+  chargedCurrency: string
+  /** "claimed" (not yet sent), "charging", "paid", "needs_confirmation", "declined" or "voided". */
+  status: Generated<string>
+  stripeInvoiceId: string | null
+  /** The invoice's page, where the cardholder confirms a payment the bank asked about. */
+  confirmUrl: string | null
+  failureCode: string | null
+  startedAt: Timestamp
+  settledAt: Timestamp | null
+  createdAt: Generated<Timestamp>
+  updatedAt: Timestamp
+}
+
+/**
+ * One "your credits payment did not go through" email per failed credits checkout (ADR-250
+ * decision 14): claimed before sending, so a redelivered webhook sends nothing.
+ */
+export interface CreditPaymentFailureNotice {
+  id: string
+  organizationId: string
+  stripeCheckoutSessionId: string
+  /** When the email was claimed, just before it was sent. */
+  claimedAt: Timestamp
+  createdAt: Generated<Timestamp>
+}
+
+/**
  * The identity this install presents to LangWatch (ADR-139, section 2).
  *
  * Exactly one row, minted on first use and never rewritten. It survives
@@ -6427,7 +7005,7 @@ export interface DigestSend {
   createdAt: Generated<Timestamp>
 }
 
-/** The digest's one settings row. `armed` is the weekly send's master switch; it starts off. */
+/** The digest's one settings row. `armed` is unread, kept until a later drop (digest ADR-006). */
 export interface DigestSettings {
   id: Generated<string>
   armed: Generated<boolean>
@@ -6566,6 +7144,63 @@ export interface SignUpReview {
   createdAt: Generated<Timestamp>
 }
 
+/**
+ * One person's card in #new-signups (ADR-228): the state it is drawn from, each event's personal
+ * details, and its Slack message. Found by its inbox; swept at 90 days. Erasure tombstones the
+ * row (no address, details or state left); what stays in Slack follows ADR-228's own cleanup
+ * rules, not this row's. Platform-wide. Owned by the organization module.
+ */
+export interface SignUpCard {
+  /**
+   * A random id, the card's aggregate id in the event log: nothing links it to a person once
+   * this row is erased.
+   */
+  cardKey: string
+  /** The inbox the card is found by (`cardInboxOf`): every alias of one inbox shares it. */
+  inbox: string
+  /** The first address seen for this inbox. */
+  email: string
+  /** Each event's personal details (address, company and organisation names), by event key. */
+  details: Generated<unknown>
+  /** The card lane's fold: verdict, chips, thread lines, applied keys, announcement. Null until then. */
+  state: unknown
+  /** The verdict word, beside the state, for the flood count and the digest. */
+  verdict: string | null
+  /** null not shown yet, `held` for the flood digest, `digest`, or `card` shown. */
+  announcement: string | null
+  /**
+   * Live card: every account linked to its inbox. Tombstone or account marker: the accounts it
+   * refuses (ADR-228 v4 bot review).
+   */
+  userIds: Generated<string[]>
+  /** Event keys whose thread line Slack has. */
+  postedLineKeys: string[]
+  /** Line keys of an erased account scrubbed from a live card, for its lane to delete in Slack. */
+  scrubbedLineKeys: Generated<string[]>
+  /** Counts scrubs of an erased account: a lane's save from before one fails and is retried. */
+  scrubs: Generated<number>
+  /** The line being posted when a run stopped; looked up in the thread before it is posted again. */
+  pendingLineKey: string | null
+  slackChannel: string | null
+  slackTs: string | null
+  /**
+   * Set when the person was erased: the row is a tombstone (no address, no details) that stops a
+   * late event recreating the card, until the 90-day sweep.
+   */
+  erasedAt: Timestamp | null
+  /** When the card last turned shown or held; the flood counts refusals by it. */
+  announcedAt: Timestamp | null
+  /** Events whose send failed in their request, by event key: the digest run sends them again. */
+  unsent: unknown
+  /**
+   * On a tombstone: the message key and attempt time of a post whose id was never saved, so a
+   * retried lane can find that message and delete it.
+   */
+  erasedPost: unknown
+  createdAt: Generated<Timestamp>
+  updatedAt: Timestamp
+}
+
 /** The email domains that allow plus-addressed sign-ups (ADR-221); organization owns it. */
 export interface PlusAddressDomain {
   id: string
@@ -6590,6 +7225,63 @@ export interface PiiRedactionDailyOutcome {
   organizationId: string
   outcome: string
   batches: Generated<number>
+  updatedAt: Timestamp
+}
+
+/**
+ * PII redaction model usage per UTC day, organization, use ("trace_masking", "evaluator") and
+ * outcome, owned by data-privacy: batches, texts, characters, model calls and held repeats.
+ * The free columns sum its unpriced calls: billable characters, and what they cost LangWatch.
+ */
+export interface PiiRedactionDailyUsage {
+  day: Timestamp
+  organizationId: string
+  use: string
+  outcome: string
+  batches: Generated<number>
+  texts: Generated<ColumnType<string, bigint | number | string, bigint | number | string>>
+  characters: Generated<ColumnType<string, bigint | number | string, bigint | number | string>>
+  calls: Generated<ColumnType<string, bigint | number | string, bigint | number | string>>
+  heldTexts: Generated<ColumnType<string, bigint | number | string, bigint | number | string>>
+  heldCalls: Generated<ColumnType<string, bigint | number | string, bigint | number | string>>
+  oversizedBatches: Generated<number>
+  freeCharacters: Generated<ColumnType<string, bigint | number | string, bigint | number | string>>
+  freeCostNanoUsd: Generated<ColumnType<string, bigint | number | string, bigint | number | string>>
+  updatedAt: Timestamp
+}
+
+/**
+ * An organization whose PII redaction model LangWatch pays for, owned by data-privacy: when one
+ * of its admins accepted paying instead, whether staff keep it free whatever its admins change,
+ * and the last month operators heard its cap was reached.
+ */
+export interface PiiModelFinancing {
+  organizationId: string
+  endedAt: Timestamp | null
+  endedByUserId: string | null
+  keptFree: Generated<boolean>
+  capNoticedMonth: Timestamp | null
+  /** Staff keep PII checks free up to this much a month at list price; null when not. */
+  checksFreeMonthlyNanoUsd: ColumnType<
+    string,
+    bigint | number | string,
+    bigint | number | string
+  > | null
+  /** The monthly maximum staff set on PII checks; null for the default. */
+  checksMaximumNanoUsd: ColumnType<
+    string,
+    bigint | number | string,
+    bigint | number | string
+  > | null
+  /** The last maximum notice sent for checks, kept as capNoticedMonth is. */
+  checksNoticedMonth: Timestamp | null
+  /** The maximum that notice named, and whether the checks were paid for; another has its own. */
+  checksNoticedMaximumNanoUsd: ColumnType<
+    string,
+    bigint | number | string,
+    bigint | number | string
+  > | null
+  checksNoticedCharged: boolean | null
   updatedAt: Timestamp
 }
 
@@ -6623,7 +7315,10 @@ export interface DB {
   OrganizationUser: OrganizationUser
   SeatHold: SeatHold
   SeatRequest: SeatRequest
+  OverseerAccessRequest: OverseerAccessRequest
   OrganizationSeatLease: OrganizationSeatLease
+  ClickHouseServerMove: ClickHouseServerMove
+  ClickHouseServerMoveReport: ClickHouseServerMoveReport
   OrganizationAccessNotice: OrganizationAccessNotice
   Team: Team
   Organization: Organization
@@ -6649,8 +7344,16 @@ export interface DB {
   PlatformToolPolicy: PlatformToolPolicy
   OrganizationInvite: OrganizationInvite
   Monitor: Monitor
+  OnlineEvaluationBatchWindow: OnlineEvaluationBatchWindow
+  EvaluationReviewBatch: EvaluationReviewBatch
+  EvaluationReviewCheck: EvaluationReviewCheck
+  EvaluationAuditResult: EvaluationAuditResult
+  EvaluationAuditSwitch: EvaluationAuditSwitch
+  OnlineEvaluationBackfill: OnlineEvaluationBackfill
   Cost: Cost
   Topic: Topic
+  EvaluationTopic: EvaluationTopic
+  TopicDefaultEvaluation: TopicDefaultEvaluation
   Dataset: Dataset
   DatasetRecord: DatasetRecord
   DatasetVersion: DatasetVersion
@@ -6658,6 +7361,7 @@ export interface DB {
   Dashboard: Dashboard
   DashboardFavourite: DashboardFavourite
   DashboardSidebarOrder: DashboardSidebarOrder
+  DashboardSidebarPlacement: DashboardSidebarPlacement
   DashboardsV2: DashboardsV2
   DashboardWidget: DashboardWidget
   InsightProjection: InsightProjection
@@ -6673,6 +7377,7 @@ export interface DB {
   WebhookEndpoint: WebhookEndpoint
   WebhookEndpointDelivery: WebhookEndpointDelivery
   Experiment: Experiment
+  ExperimentResultFeedback: ExperimentResultFeedback
   ExperimentVersion: ExperimentVersion
   Annotation: Annotation
   ModelProvider: ModelProvider
@@ -6710,6 +7415,8 @@ export interface DB {
   InstantEvalJudgeUsageBilling: InstantEvalJudgeUsageBilling
   InstantEvalJudgeSpend: InstantEvalJudgeSpend
   CustomLLMModelCost: CustomLLMModelCost
+  PrivateModelEndpoint: PrivateModelEndpoint
+  PrivateModelEndpointBinding: PrivateModelEndpointBinding
   Workflow: Workflow
   WorkflowVersion: WorkflowVersion
   AuditLog: AuditLog
@@ -6820,6 +7527,11 @@ export interface DB {
   ConnectedStatement: ConnectedStatement
   LicenseRenewalClaim: LicenseRenewalClaim
   BlockedSeatChange: BlockedSeatChange
+  CreditPurchase: CreditPurchase
+  CreditPurchaseDispute: CreditPurchaseDispute
+  CreditAutoTopUpAgreement: CreditAutoTopUpAgreement
+  CreditAutoTopUpAttempt: CreditAutoTopUpAttempt
+  CreditPaymentFailureNotice: CreditPaymentFailureNotice
   InstanceIdentity: InstanceIdentity
   SelfHostedInstance: SelfHostedInstance
   SelfHostedInstanceDiagnostic: SelfHostedInstanceDiagnostic
@@ -6843,6 +7555,9 @@ export interface DB {
   BannedEmailDomain: BannedEmailDomain
   SignUpAttempt: SignUpAttempt
   SignUpReview: SignUpReview
+  SignUpCard: SignUpCard
   PlusAddressDomain: PlusAddressDomain
   PiiRedactionDailyOutcome: PiiRedactionDailyOutcome
+  PiiRedactionDailyUsage: PiiRedactionDailyUsage
+  PiiModelFinancing: PiiModelFinancing
 }

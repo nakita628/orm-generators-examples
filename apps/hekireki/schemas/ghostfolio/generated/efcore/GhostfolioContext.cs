@@ -47,6 +47,8 @@ public partial class GhostfolioContext : DbContext
 
     public virtual DbSet<Property> Properties { get; set; }
 
+    public virtual DbSet<Scratchpad> Scratchpads { get; set; }
+
     public virtual DbSet<Settings> Settings { get; set; }
 
     public virtual DbSet<SymbolProfile> SymbolProfiles { get; set; }
@@ -614,6 +616,31 @@ public partial class GhostfolioContext : DbContext
             entity.Property(e => e.Value).HasColumnName("value");
         });
 
+        modelBuilder.Entity<Scratchpad>(entity =>
+        {
+            entity.HasKey(e => e.UserId).HasName("Scratchpad_pkey");
+
+            entity.ToTable("Scratchpad");
+
+            entity.Property(e => e.Content).HasColumnName("content");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
+            entity.Property(e => e.UserId).HasColumnName("userId");
+
+            entity.HasOne(d => d.User).WithOne(p => p.Scratchpad)
+                .HasForeignKey<Scratchpad>(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Scratchpad_userId_fkey");
+        });
+
         modelBuilder.Entity<Settings>(entity =>
         {
             entity.HasKey(e => e.UserId).HasName("Settings_pkey");
@@ -974,6 +1001,15 @@ public partial class GhostfolioContext : DbContext
         }
 
         foreach (var entry in ChangeTracker.Entries<Order>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Scratchpad>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))

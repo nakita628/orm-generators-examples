@@ -22,6 +22,7 @@ class EmbedChats extends Model
         'connection_information',
         'embed_id',
         'usersId',
+        'feedbackScore',
     ];
 
     protected $attributes = [
@@ -32,6 +33,7 @@ class EmbedChats extends Model
         'include' => 'boolean',
         'embed_id' => 'integer',
         'usersId' => 'integer',
+        'feedbackScore' => 'boolean',
     ];
 
     public function embed_config(): BelongsTo

@@ -13,6 +13,8 @@ pub use super::dashboard_folder::Entity as DashboardFolder;
 pub use super::invitation::Entity as Invitation;
 pub use super::log::Entity as Log;
 pub use super::member_in_workspace::Entity as MemberInWorkspace;
+pub use super::pending_file_deletion::Entity as PendingFileDeletion;
+pub use super::pending_workspace_cleanup::Entity as PendingWorkspaceCleanup;
 pub use super::public_typebot::Entity as PublicTypebot;
 pub use super::result::Entity as Result;
 pub use super::runtime_media_id_cache::Entity as RuntimeMediaIdCache;

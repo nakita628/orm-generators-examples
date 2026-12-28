@@ -40,6 +40,7 @@ defmodule OpenPanel.Project do
           cohorts: [OpenPanel.Cohort.t()],
           export_watermarks: [OpenPanel.ExportWatermark.t()],
           integrations: [OpenPanel.Integration.t()],
+          profile_deletions: [OpenPanel.ProfileDeletion.t()],
           conversations: [OpenPanel.Conversation.t()]
         }
 
@@ -79,6 +80,7 @@ defmodule OpenPanel.Project do
     has_many(:cohorts, OpenPanel.Cohort, foreign_key: :project_id, references: :id)
     has_many(:export_watermarks, OpenPanel.ExportWatermark, foreign_key: :project_id, references: :id)
     has_many(:integrations, OpenPanel.Integration, foreign_key: :project_id, references: :id)
+    has_many(:profile_deletions, OpenPanel.ProfileDeletion, foreign_key: :project_id, references: :id)
     has_many(:conversations, OpenPanel.Conversation, foreign_key: :project_id, references: :id)
     timestamps(inserted_at_source: :createdAt, updated_at_source: :updatedAt)
   end

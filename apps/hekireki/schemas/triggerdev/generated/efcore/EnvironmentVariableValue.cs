@@ -29,6 +29,13 @@ public partial class EnvironmentVariableValue
 
     public string? ProxyConfig { get; set; }
 
+    /// <summary>
+    /// Read through `effectiveAvailability`, which applies Agent Vault and Development.
+    /// </summary>
+    public bool AvailableInRuns { get; set; } = true;
+
+    public bool AvailableInBuilds { get; set; } = true;
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }

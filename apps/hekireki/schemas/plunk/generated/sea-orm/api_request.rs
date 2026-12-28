@@ -22,6 +22,13 @@ pub struct Model {
     pub user_id: Option<String>,
     #[sea_orm(column_name = "authType", column_type = "Text")]
     pub auth_type: Option<String>,
+    /// Secret key that made the request. No foreign key: key rows are never deleted. Its index
+    /// (apiKeyId, createdAt DESC) is built by the background index builder.
+    #[sea_orm(column_name = "apiKeyId", column_type = "Text")]
+    pub api_key_id: Option<String>,
+    /// AI app connection that made the request. No foreign key, like apiKeyId.
+    #[sea_orm(column_name = "mcpConnectionId", column_type = "Text")]
+    pub mcp_connection_id: Option<String>,
     #[sea_orm(column_type = "Text")]
     pub ip: Option<String>,
     #[sea_orm(column_name = "userAgent", column_type = "Text")]

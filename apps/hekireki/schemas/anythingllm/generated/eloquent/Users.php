@@ -131,4 +131,9 @@ class Users extends Model
     {
         return $this->hasMany(Memories::class, 'user_id');
     }
+
+    public function workspace_chat_summaries(): HasMany
+    {
+        return $this->hasMany(WorkspaceChatSummaries::class, 'user_id');
+    }
 }

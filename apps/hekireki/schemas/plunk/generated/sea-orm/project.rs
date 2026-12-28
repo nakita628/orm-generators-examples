@@ -17,9 +17,6 @@ pub struct Model {
     #[sea_orm(unique)]
     #[sea_orm(column_type = "Text")]
     pub public: String,
-    #[sea_orm(unique)]
-    #[sea_orm(column_type = "Text")]
-    pub secret: String,
     #[sea_orm(default_value = false)]
     pub disabled: bool,
     #[sea_orm(column_name = "disabledReason")]
@@ -91,6 +88,10 @@ pub enum Relation {
     Domains,
     #[sea_orm(has_many = "super::api_request::Entity")]
     ApiRequests,
+    #[sea_orm(has_many = "super::api_key::Entity")]
+    ApiKeys,
+    #[sea_orm(has_many = "super::mcp_connection_project::Entity")]
+    McpConnections,
     #[sea_orm(has_many = "super::idempotency_key::Entity")]
     IdempotencyKeys,
     #[sea_orm(has_many = "super::throttle_claim::Entity")]
@@ -154,6 +155,18 @@ impl Related<super::domain::Entity> for Entity {
 impl Related<super::api_request::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ApiRequests.def()
+    }
+}
+
+impl Related<super::api_key::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ApiKeys.def()
+    }
+}
+
+impl Related<super::mcp_connection_project::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::McpConnections.def()
     }
 }
 

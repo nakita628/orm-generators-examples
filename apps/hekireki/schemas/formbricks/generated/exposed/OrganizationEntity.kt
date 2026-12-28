@@ -32,6 +32,7 @@ class OrganizationEntity(
     val memberships by MembershipEntity referrersOn MembershipTable.organizationId
     val workspaces by WorkspaceEntity referrersOn WorkspaceTable.organizationId
     val billing by OrganizationBillingEntity optionalBackReferencedOn OrganizationBillingTable.id
+    val setupCheckouts by OrganizationSetupCheckoutEntity referrersOn OrganizationSetupCheckoutTable.organizationId
 
     /** [OrganizationWhitelabel] */
     var whitelabel by OrganizationTable.whitelabel
@@ -45,9 +46,13 @@ class OrganizationEntity(
      */
     var linkSurveyBranding by OrganizationTable.linkSurveyBranding
     var inAppSurveyBranding by OrganizationTable.inAppSurveyBranding
+
+    /** Respondent email branding; hiding it requires the remove-branding licence (ADR 0098). */
+    var emailBranding by OrganizationTable.emailBranding
     val teams by TeamEntity referrersOn TeamTable.organizationId
     val apiKeys by ApiKeyEntity referrersOn ApiKeyTable.organizationId
     val feedbackDirectories by FeedbackDirectoryEntity referrersOn FeedbackDirectoryTable.organizationId
+    val knowledgeGraphs by KnowledgeGraphEntity referrersOn KnowledgeGraphTable.organizationId
     val contactDirectories by ContactDirectoryEntity referrersOn ContactDirectoryTable.organizationId
     val retentionPolicies by RetentionPolicyEntity referrersOn RetentionPolicyTable.organizationId
     val retentionExemptions by RetentionExemptionEntity referrersOn RetentionExemptionTable.organizationId

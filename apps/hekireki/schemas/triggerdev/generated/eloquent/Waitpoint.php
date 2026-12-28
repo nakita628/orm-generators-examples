@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * A Waitpoint blocks a run from continuing until it's completed
  * If there's a waitpoint blocking a run, it shouldn't be in the queue
  *
+ * @property string|null $ownerRunId Only this run may wait on the token. Null for standalone and internal waitpoints.
  * @property string $idempotencyKey If it's an Event type waitpoint, this is the event. It can also be provided for the DATETIME type
  * @property bool $userProvidedIdempotencyKey If this is true then we can show it in the dashboard/return it from the SDK
  * @property \Carbon\CarbonInterface|null $idempotencyKeyExpiresAt If there's a user provided idempotency key, this is the time it expires at
@@ -41,6 +42,7 @@ class Waitpoint extends Model
     protected $fillable = [
         'id',
         'friendlyId',
+        'ownerRunId',
         'type',
         'status',
         'completedAt',

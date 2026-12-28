@@ -11,6 +11,8 @@ erDiagram
     users ||--o| capture_connect_codes : "(id) - (userId)"
     users |o--o{ capture_auth : "(id) - (userId)"
     users |o--o{ connect_requests : "(id) - (userId)"
+    users ||--o{ invites : "(id) - (createdBy)"
+    users ||--o| install_owner : "(id) - (userId)"
     users {
         int id PK
         string email UK
@@ -159,5 +161,16 @@ erDiagram
         int userId FK
         int tokenVersion
         bigint expiresAt
+    }
+    invites {
+        string id PK
+        string tokenHash UK
+        int createdBy FK
+        bigint createdAt
+        bigint expiresAt
+    }
+    install_owner {
+        boolean singleton PK
+        int userId FK, UK
     }
 ```

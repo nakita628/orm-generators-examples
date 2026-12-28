@@ -35,6 +35,8 @@ public partial class Rule
 
     public bool? OrganizationRuleMemberEnabled { get; set; }
 
+    public bool OrganizationRuleAdminStopped { get; set; } = false;
+
     public virtual ICollection<ExecutedRule> ExecutedRules { get; set; } = new List<ExecutedRule>();
 
     public virtual ICollection<ClassificationFeedback> ClassificationFeedback { get; set; } = new List<ClassificationFeedback>();

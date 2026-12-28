@@ -39,6 +39,8 @@ public partial class RalllyContext : DbContext
 
     public virtual DbSet<ScheduledEvent> ScheduledEvents { get; set; }
 
+    public virtual DbSet<CalendarEntry> CalendarEntries { get; set; }
+
     public virtual DbSet<RescheduledEventDate> RescheduledEventDates { get; set; }
 
     public virtual DbSet<ScheduledEventInvite> ScheduledEventInvites { get; set; }
@@ -111,6 +113,7 @@ public partial class RalllyContext : DbContext
         npgsql.MapEnum<QueuedEmailStatus>("queued_email_status");
         npgsql.MapEnum<ScheduledEventStatus>("scheduled_event_status");
         npgsql.MapEnum<ScheduledEventInviteStatus>("scheduled_event_invite_status");
+        npgsql.MapEnum<CalendarEntryStatus>("calendar_entry_status");
         npgsql.MapEnum<CredentialType>("CredentialType");
         npgsql.MapEnum<LicenseType>("LicenseType");
         npgsql.MapEnum<LicenseStatus>("LicenseStatus");
@@ -118,6 +121,7 @@ public partial class RalllyContext : DbContext
         npgsql.MapEnum<PollStatus>("poll_status");
         npgsql.MapEnum<PollKind>("poll_kind");
         npgsql.MapEnum<PollClosedReason>("poll_closed_reason");
+        npgsql.MapEnum<ResultsVisibility>("results_visibility");
         npgsql.MapEnum<VoteType>("vote_type");
         npgsql.MapEnum<SpaceUsageResource>("space_usage_resource");
         npgsql.MapEnum<SpaceMemberRole>("SpaceMemberRole");
@@ -136,6 +140,7 @@ public partial class RalllyContext : DbContext
         dataSource.MapEnum<QueuedEmailStatus>("queued_email_status");
         dataSource.MapEnum<ScheduledEventStatus>("scheduled_event_status");
         dataSource.MapEnum<ScheduledEventInviteStatus>("scheduled_event_invite_status");
+        dataSource.MapEnum<CalendarEntryStatus>("calendar_entry_status");
         dataSource.MapEnum<CredentialType>("CredentialType");
         dataSource.MapEnum<LicenseType>("LicenseType");
         dataSource.MapEnum<LicenseStatus>("LicenseStatus");
@@ -143,6 +148,7 @@ public partial class RalllyContext : DbContext
         dataSource.MapEnum<PollStatus>("poll_status");
         dataSource.MapEnum<PollKind>("poll_kind");
         dataSource.MapEnum<PollClosedReason>("poll_closed_reason");
+        dataSource.MapEnum<ResultsVisibility>("results_visibility");
         dataSource.MapEnum<VoteType>("vote_type");
         dataSource.MapEnum<SpaceUsageResource>("space_usage_resource");
         dataSource.MapEnum<SpaceMemberRole>("SpaceMemberRole");
@@ -169,6 +175,7 @@ public partial class RalllyContext : DbContext
         modelBuilder.HasPostgresEnum<QueuedEmailStatus>(name: "queued_email_status");
         modelBuilder.HasPostgresEnum<ScheduledEventStatus>(name: "scheduled_event_status");
         modelBuilder.HasPostgresEnum<ScheduledEventInviteStatus>(name: "scheduled_event_invite_status");
+        modelBuilder.HasPostgresEnum<CalendarEntryStatus>(name: "calendar_entry_status");
         modelBuilder.HasPostgresEnum<CredentialType>(name: "CredentialType");
         modelBuilder.HasPostgresEnum<LicenseType>(name: "LicenseType");
         modelBuilder.HasPostgresEnum<LicenseStatus>(name: "LicenseStatus");
@@ -176,6 +183,7 @@ public partial class RalllyContext : DbContext
         modelBuilder.HasPostgresEnum<PollStatus>(name: "poll_status");
         modelBuilder.HasPostgresEnum<PollKind>(name: "poll_kind");
         modelBuilder.HasPostgresEnum<PollClosedReason>(name: "poll_closed_reason");
+        modelBuilder.HasPostgresEnum<ResultsVisibility>(name: "results_visibility");
         modelBuilder.HasPostgresEnum<VoteType>(name: "vote_type");
         modelBuilder.HasPostgresEnum<SpaceUsageResource>(name: "space_usage_resource");
         modelBuilder.HasPostgresEnum<SpaceMemberRole>(name: "SpaceMemberRole");
@@ -238,6 +246,10 @@ public partial class RalllyContext : DbContext
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("api_poll_retained_until");
+            entity.Property(e => e.SyncedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("synced_at");
 
             entity.HasOne(d => d.User).WithMany(p => p.Subscriptions)
                 .HasForeignKey(d => d.UserId)
@@ -603,6 +615,10 @@ public partial class RalllyContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(false)
                 .HasColumnName("hide_attendees");
+            entity.Property(e => e.RegistrationOpen)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("registration_open");
 
             entity.HasOne(d => d.User).WithMany(p => p.ScheduledEvents)
                 .HasForeignKey(d => d.UserId)
@@ -623,6 +639,72 @@ public partial class RalllyContext : DbContext
                 .HasForeignKey<ScheduledEvent>(d => d.SheetSlotId)
                 .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("scheduled_events_sheet_slot_id_fkey");
+        });
+
+        modelBuilder.Entity<CalendarEntry>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("calendar_entries_pkey");
+
+            entity.ToTable("calendar_entries");
+
+            entity.HasIndex(e => e.ScheduledEventId, "calendar_entries_scheduled_event_id_key").IsUnique();
+
+            entity.HasIndex(e => e.UserId, "calendar_entries_user_id_idx");
+
+            entity.HasIndex(e => new { e.Status, e.NextAttemptAt }, "calendar_entries_status_next_attempt_at_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.ScheduledEventId).HasColumnName("scheduled_event_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.Provider).HasColumnName("provider");
+            entity.Property(e => e.ProviderAccountId).HasColumnName("provider_account_id");
+            entity.Property(e => e.ProviderCalendarId).HasColumnName("provider_calendar_id");
+            entity.Property(e => e.ProviderEventId).HasColumnName("provider_event_id");
+            entity.Property(e => e.TimeZone).HasColumnName("time_zone");
+            entity.Property(e => e.Url).HasColumnName("url");
+            entity.Property(e => e.Status)
+                .ValueGeneratedNever()
+                .HasDefaultValue(CalendarEntryStatus.Pending)
+                .HasColumnName("status");
+            entity.Property(e => e.FailureReason).HasColumnName("failure_reason");
+            entity.Property(e => e.NotifyGuests)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("notify_guests");
+            entity.Property(e => e.Attempts)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("attempts");
+            entity.Property(e => e.NextAttemptAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("next_attempt_at");
+            entity.Property(e => e.ClaimedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("claimed_at");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+
+            entity.HasOne(d => d.ScheduledEvent).WithOne(p => p.CalendarEntry)
+                .HasForeignKey<CalendarEntry>(d => d.ScheduledEventId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("calendar_entries_scheduled_event_id_fkey");
+
+            entity.HasOne(d => d.User).WithMany(p => p.CalendarEntries)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("calendar_entries_user_id_fkey");
         });
 
         modelBuilder.Entity<RescheduledEventDate>(entity =>
@@ -670,6 +752,8 @@ public partial class RalllyContext : DbContext
 
             entity.HasIndex(e => e.Uid, "scheduled_event_invites_uid_key").IsUnique();
 
+            entity.HasIndex(e => e.Token, "scheduled_event_invites_token_key").IsUnique();
+
             entity.HasIndex(e => e.InviteeId, "scheduled_event_invites_invitee_id_idx");
 
             entity.HasIndex(e => e.InviteeEmail, "scheduled_event_invites_invitee_email_idx");
@@ -680,6 +764,7 @@ public partial class RalllyContext : DbContext
                 .HasValueGenerator<CuidGenerator>()
                 .HasColumnName("id");
             entity.Property(e => e.Uid).HasColumnName("uid");
+            entity.Property(e => e.Token).HasColumnName("token");
             entity.Property(e => e.ScheduledEventId).HasColumnName("scheduled_event_id");
             entity.Property(e => e.InviteeName).HasColumnName("invitee_name");
             entity.Property(e => e.InviteeEmail)
@@ -688,6 +773,10 @@ public partial class RalllyContext : DbContext
             entity.Property(e => e.InviteeId).HasColumnName("invitee_id");
             entity.Property(e => e.InviteeTimeZone).HasColumnName("invitee_time_zone");
             entity.Property(e => e.InviteeLocale).HasColumnName("invitee_locale");
+            entity.Property(e => e.OnGuestList)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("on_guest_list");
             entity.Property(e => e.Status)
                 .ValueGeneratedNever()
                 .HasDefaultValue(ScheduledEventInviteStatus.Pending)
@@ -1115,6 +1204,7 @@ public partial class RalllyContext : DbContext
                 .HasColumnType("jsonb")
                 .HasColumnName("conferencing");
             entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.RecoveryEmail).HasColumnName("recovery_email");
             entity.Property(e => e.TimeZone).HasColumnName("time_zone");
             entity.Property(e => e.DisplayTimeZone).HasColumnName("display_time_zone");
             entity.Property(e => e.Floating)
@@ -1148,6 +1238,10 @@ public partial class RalllyContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(false)
                 .HasColumnName("hide_scores");
+            entity.Property(e => e.ResultsVisibility)
+                .ValueGeneratedNever()
+                .HasDefaultValue(ResultsVisibility.Always)
+                .HasColumnName("results_visibility");
             entity.Property(e => e.DisableComments)
                 .ValueGeneratedNever()
                 .HasDefaultValue(true)
@@ -2165,6 +2259,15 @@ public partial class RalllyContext : DbContext
         }
 
         foreach (var entry in ChangeTracker.Entries<ScheduledEvent>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<CalendarEntry>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))

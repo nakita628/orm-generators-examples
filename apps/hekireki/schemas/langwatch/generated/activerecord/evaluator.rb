@@ -1,3 +1,6 @@
+# engine:: How the evaluator judges (evaluatorEngineSchema, ADR-234); null until a write records it.
+# workflowVersionId:: The workflow version a workflow evaluator runs; null runs the published one.
+# templateId:: The shipped template this evaluator was made from and its version (ADR-265); never re-synced.
 class Evaluator < ApplicationRecord
   self.table_name = "Evaluator"
   self.inheritance_column = nil

@@ -33,6 +33,8 @@ pub struct Model {
     pub document_date_format: String,
     #[sea_orm(column_name = "delegateDocumentOwnership", default_value = false)]
     pub delegate_document_ownership: bool,
+    #[sea_orm(column_name = "allowDocumentRejection", default_value = true)]
+    pub allow_document_rejection: bool,
     #[sea_orm(column_name = "typedSignatureEnabled", default_value = true)]
     pub typed_signature_enabled: bool,
     #[sea_orm(column_name = "uploadSignatureEnabled", default_value = true)]

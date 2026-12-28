@@ -39,6 +39,7 @@ object TypebotTable : IdTable<String>("\"Typebot\"") {
             onUpdate = ReferenceOption.CASCADE,
             fkName = "\"Typebot_workspaceId_fkey\"",
         )
+    val resultsExportVersion = text("resultsExportVersion").nullable()
     val resultsTablePreferences = jsonb<String>("resultsTablePreferences", { it }, { it }).nullable()
     val isArchived = bool("isArchived").default(false)
     val isClosed = bool("isClosed").default(false)

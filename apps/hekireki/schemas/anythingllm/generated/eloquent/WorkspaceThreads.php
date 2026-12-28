@@ -54,4 +54,9 @@ class WorkspaceThreads extends Model
     {
         return $this->hasMany(WorkspaceParsedFiles::class, 'threadId');
     }
+
+    public function workspace_chat_summaries(): HasMany
+    {
+        return $this->hasMany(WorkspaceChatSummaries::class, 'thread_id');
+    }
 }

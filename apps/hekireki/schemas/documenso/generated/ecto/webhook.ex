@@ -7,7 +7,9 @@ defmodule Documenso.Webhook do
   @type t :: %__MODULE__{
           id: String.t(),
           webhook_url: String.t(),
+          version: integer(),
           event_triggers: atom(),
+          events: [String.t()],
           secret: String.t() | nil,
           enabled: boolean(),
           inserted_at: DateTime.t(),
@@ -20,7 +22,12 @@ defmodule Documenso.Webhook do
   schema "Webhook" do
     field(:id, :string, primary_key: true)
     field(:webhook_url, :string, source: :webhookUrl)
+    # 1 sends the legacy payload with the raw secret header. 2 sends signed Standard Webhooks requests.
+    field(:version, :integer, default: 1)
+    # Version 1 subscriptions.
     field(:event_triggers, {:array, Ecto.Enum}, values: [:DOCUMENT_CREATED, :DOCUMENT_SENT, :DOCUMENT_OPENED, :DOCUMENT_SIGNED, :DOCUMENT_COMPLETED, :DOCUMENT_REJECTED, :DOCUMENT_CANCELLED, :RECIPIENT_EXPIRED, :DOCUMENT_RECIPIENT_COMPLETED, :DOCUMENT_REMINDER_SENT, :TEMPLATE_CREATED, :TEMPLATE_UPDATED, :TEMPLATE_DELETED, :TEMPLATE_USED], source: :eventTriggers)
+    # Version 2 subscriptions, as dot-delimited event types such as `recipient.external_2fa_requested`.
+    field(:events, {:array, :string})
     field(:secret, :string)
     field(:enabled, :boolean, default: true)
     field(:user_id, :id, source: :userId)

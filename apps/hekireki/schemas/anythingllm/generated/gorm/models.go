@@ -13,6 +13,8 @@ type APIKeys struct {
 	ID            int      `gorm:"column:id;primaryKey;autoIncrement;size:32" json:"id"`
 	Name          *string  `gorm:"column:name" json:"name"`
 	Secret        *string  `gorm:"column:secret;uniqueIndex:api_keys_secret_key" json:"secret"`
+	Scope         *string  `gorm:"column:scope" json:"scope"`
+	ScopeConfig   *string  `gorm:"column:scopeConfig" json:"scopeConfig"`
 	CreatedBy     *int     `gorm:"column:createdBy;size:32" json:"createdBy"`
 	CreatedAt     DateTime `gorm:"column:createdAt;autoCreateTime:false;not null" json:"createdAt"`
 	LastUpdatedAt DateTime `gorm:"column:lastUpdatedAt;not null" json:"lastUpdatedAt"`
@@ -69,6 +71,7 @@ type Invites struct {
 	Status        *string  `gorm:"column:status;default:'pending';not null" json:"status"`
 	ClaimedBy     *int     `gorm:"column:claimedBy;size:32" json:"claimedBy"`
 	WorkspaceIds  *string  `gorm:"column:workspaceIds" json:"workspaceIds"`
+	Role          *string  `gorm:"column:role" json:"role"`
 	CreatedAt     DateTime `gorm:"column:createdAt;autoCreateTime:false;not null" json:"createdAt"`
 	CreatedBy     int      `gorm:"column:createdBy;size:32;not null" json:"createdBy"`
 	LastUpdatedAt DateTime `gorm:"column:lastUpdatedAt;not null" json:"lastUpdatedAt"`
@@ -79,6 +82,30 @@ func (Invites) TableName() string {
 }
 
 func (m *Invites) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.LastUpdatedAt.IsZero() {
+		m.LastUpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+type Roles struct {
+	ID            int      `gorm:"column:id;primaryKey;autoIncrement;size:32" json:"id"`
+	Name          string   `gorm:"column:name;uniqueIndex:roles_name_key;not null" json:"name"`
+	Label         string   `gorm:"column:label;not null" json:"label"`
+	Permissions   *string  `gorm:"column:permissions;default:'[]';not null" json:"permissions"`
+	CreatedAt     DateTime `gorm:"column:createdAt;autoCreateTime:false;not null" json:"createdAt"`
+	LastUpdatedAt DateTime `gorm:"column:lastUpdatedAt;not null" json:"lastUpdatedAt"`
+}
+
+func (Roles) TableName() string {
+	return "roles"
+}
+
+func (m *Roles) BeforeCreate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if m.CreatedAt.IsZero() {
 		m.CreatedAt = DateTime{Time: now}
@@ -141,6 +168,7 @@ type Users struct {
 	DesktopMobileDevices      []DesktopMobileDevices      `gorm:"foreignKey:UserID;constraint:desktop_mobile_devices_userId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	WorkspaceParsedFiles      []WorkspaceParsedFiles      `gorm:"foreignKey:UserID;constraint:workspace_parsed_files_userId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Memories                  []Memories                  `gorm:"foreignKey:UserID;constraint:memories_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	WorkspaceChatSummaries    []WorkspaceChatSummaries    `gorm:"foreignKey:UserID;constraint:workspace_chat_summaries_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (Users) TableName() string {
@@ -229,7 +257,7 @@ type Workspaces struct {
 	VectorTag                  *string                      `gorm:"column:vectorTag" json:"vectorTag"`
 	CreatedAt                  DateTime                     `gorm:"column:createdAt;autoCreateTime:false;not null" json:"createdAt"`
 	OpenAiTemp                 *float64                     `gorm:"column:openAiTemp" json:"openAiTemp"`
-	OpenAiHistory              *int                         `gorm:"column:openAiHistory;size:32;default:20;not null" json:"openAiHistory"`
+	MessageHistoryOverflow     *string                      `gorm:"column:messageHistoryOverflow" json:"messageHistoryOverflow"`
 	LastUpdatedAt              DateTime                     `gorm:"column:lastUpdatedAt;not null" json:"lastUpdatedAt"`
 	OpenAiPrompt               *string                      `gorm:"column:openAiPrompt" json:"openAiPrompt"`
 	SimilarityThreshold        *float64                     `gorm:"column:similarityThreshold;default:0.25" json:"similarityThreshold"`
@@ -252,6 +280,7 @@ type Workspaces struct {
 	PromptHistory              []PromptHistory              `gorm:"foreignKey:WorkspaceID;constraint:prompt_history_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	WorkspaceParsedFiles       []WorkspaceParsedFiles       `gorm:"foreignKey:WorkspaceID;constraint:workspace_parsed_files_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Memories                   []Memories                   `gorm:"foreignKey:WorkspaceID;constraint:memories_workspace_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	WorkspaceChatSummaries     []WorkspaceChatSummaries     `gorm:"foreignKey:WorkspaceID;constraint:workspace_chat_summaries_workspace_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (Workspaces) TableName() string {
@@ -270,16 +299,17 @@ func (m *Workspaces) BeforeCreate(tx *gorm.DB) error {
 }
 
 type WorkspaceThreads struct {
-	ID                   int                    `gorm:"column:id;primaryKey;autoIncrement;size:32" json:"id"`
-	Name                 string                 `gorm:"column:name;not null" json:"name"`
-	Slug                 string                 `gorm:"column:slug;uniqueIndex:workspace_threads_slug_key;not null" json:"slug"`
-	WorkspaceID          int                    `gorm:"column:workspace_id;index:workspace_threads_workspace_id_idx;size:32;not null" json:"workspace_id"`
-	UserID               *int                   `gorm:"column:user_id;index:workspace_threads_user_id_idx;size:32" json:"user_id"`
-	CreatedAt            DateTime               `gorm:"column:createdAt;autoCreateTime:false;not null" json:"createdAt"`
-	LastUpdatedAt        DateTime               `gorm:"column:lastUpdatedAt;not null" json:"lastUpdatedAt"`
-	Workspace            *Workspaces            `gorm:"foreignKey:WorkspaceID;belongsTo"`
-	User                 *Users                 `gorm:"foreignKey:UserID;belongsTo"`
-	WorkspaceParsedFiles []WorkspaceParsedFiles `gorm:"foreignKey:ThreadID;constraint:workspace_parsed_files_threadId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ID                     int                      `gorm:"column:id;primaryKey;autoIncrement;size:32" json:"id"`
+	Name                   string                   `gorm:"column:name;not null" json:"name"`
+	Slug                   string                   `gorm:"column:slug;uniqueIndex:workspace_threads_slug_key;not null" json:"slug"`
+	WorkspaceID            int                      `gorm:"column:workspace_id;index:workspace_threads_workspace_id_idx;size:32;not null" json:"workspace_id"`
+	UserID                 *int                     `gorm:"column:user_id;index:workspace_threads_user_id_idx;size:32" json:"user_id"`
+	CreatedAt              DateTime                 `gorm:"column:createdAt;autoCreateTime:false;not null" json:"createdAt"`
+	LastUpdatedAt          DateTime                 `gorm:"column:lastUpdatedAt;not null" json:"lastUpdatedAt"`
+	Workspace              *Workspaces              `gorm:"foreignKey:WorkspaceID;belongsTo"`
+	User                   *Users                   `gorm:"foreignKey:UserID;belongsTo"`
+	WorkspaceParsedFiles   []WorkspaceParsedFiles   `gorm:"foreignKey:ThreadID;constraint:workspace_parsed_files_threadId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	WorkspaceChatSummaries []WorkspaceChatSummaries `gorm:"foreignKey:ThreadID;constraint:workspace_chat_summaries_thread_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (WorkspaceThreads) TableName() string {
@@ -349,6 +379,35 @@ func (m *WorkspaceChats) BeforeCreate(tx *gorm.DB) error {
 	}
 	if m.LastUpdatedAt.IsZero() {
 		m.LastUpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+type WorkspaceChatSummaries struct {
+	ID             int               `gorm:"column:id;primaryKey;autoIncrement;size:32" json:"id"`
+	WorkspaceID    int               `gorm:"column:workspace_id;index:workspace_chat_summaries_workspace_id_thread_id_user_id_idx,priority:1;size:32;not null" json:"workspace_id"`
+	ThreadID       *int              `gorm:"column:thread_id;index:workspace_chat_summaries_workspace_id_thread_id_user_id_idx,priority:2;size:32" json:"thread_id"`
+	UserID         *int              `gorm:"column:user_id;index:workspace_chat_summaries_workspace_id_thread_id_user_id_idx,priority:3;size:32" json:"user_id"`
+	Summary        string            `gorm:"column:summary;not null" json:"summary"`
+	LastChatID     int               `gorm:"column:last_chat_id;size:32;not null" json:"last_chat_id"`
+	MarkerChatID   *int              `gorm:"column:marker_chat_id;size:32" json:"marker_chat_id"`
+	ChatCount      int               `gorm:"column:chat_count;size:32;default:0;not null" json:"chat_count"`
+	OriginalTokens int               `gorm:"column:original_tokens;size:32;default:0;not null" json:"original_tokens"`
+	SummaryTokens  int               `gorm:"column:summary_tokens;size:32;default:0;not null" json:"summary_tokens"`
+	CreatedAt      DateTime          `gorm:"column:created_at;autoCreateTime:false;not null" json:"created_at"`
+	Workspace      *Workspaces       `gorm:"foreignKey:WorkspaceID;belongsTo"`
+	Thread         *WorkspaceThreads `gorm:"foreignKey:ThreadID;belongsTo"`
+	User           *Users            `gorm:"foreignKey:UserID;belongsTo"`
+}
+
+func (WorkspaceChatSummaries) TableName() string {
+	return "workspace_chat_summaries"
+}
+
+func (m *WorkspaceChatSummaries) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
 	}
 	return nil
 }
@@ -475,6 +534,7 @@ type EmbedChats struct {
 	ConnectionInformation *string       `gorm:"column:connection_information" json:"connection_information"`
 	EmbedID               int           `gorm:"column:embed_id;index:embed_chats_embed_id_session_id_createdAt_idx,priority:1;index:embed_chats_embed_id_createdAt_idx,priority:1;size:32;not null" json:"embed_id"`
 	UsersID               *int          `gorm:"column:usersId;size:32" json:"usersId"`
+	FeedbackScore         *bool         `gorm:"column:feedbackScore" json:"feedbackScore"`
 	CreatedAt             DateTime      `gorm:"column:createdAt;index:embed_chats_embed_id_session_id_createdAt_idx,priority:3;index:embed_chats_embed_id_createdAt_idx,priority:2;autoCreateTime:false;not null" json:"createdAt"`
 	EmbedConfig           *EmbedConfigs `gorm:"foreignKey:EmbedID;belongsTo"`
 	Users                 *Users        `gorm:"belongsTo"`

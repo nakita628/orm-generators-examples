@@ -538,7 +538,7 @@ public partial class WorkoutCoolContext : DbContext
                 .HasColumnName("types");
             entity.Property(e => e.ValuesInt)
                 .ValueGeneratedNever()
-                .HasDefaultValue(new List<int>())
+                .HasDefaultValue(new List<double>())
                 .HasColumnName("valuesInt");
             entity.Property(e => e.ValuesSec)
                 .ValueGeneratedNever()
@@ -1048,7 +1048,7 @@ public partial class WorkoutCoolContext : DbContext
                 .HasColumnName("types");
             entity.Property(e => e.ValuesInt)
                 .ValueGeneratedNever()
-                .HasDefaultValue(new List<int>())
+                .HasDefaultValue(new List<double>())
                 .HasColumnName("valuesInt");
             entity.Property(e => e.ValuesSec)
                 .ValueGeneratedNever()

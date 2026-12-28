@@ -70,7 +70,7 @@ pub enum Relation {
         from = "Column::FeedbackDirectoryId",
         to = "super::feedback_directory::Column::Id",
         on_update = "Cascade",
-        on_delete = "Restrict",
+        on_delete = "NoAction",
         fk_name = "Chart_feedbackDirectoryId_fkey"
     )]
     FeedbackDirectory,

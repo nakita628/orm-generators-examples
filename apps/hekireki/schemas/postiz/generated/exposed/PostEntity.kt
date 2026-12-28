@@ -36,6 +36,7 @@ class PostEntity(
     var lastMessageId by PostTable.lastMessageId
     var intervalInDays by PostTable.intervalInDays
     var error by PostTable.error
+    var note by PostTable.note
     var createdAt by PostTable.createdAt
     var updatedAt by PostTable.updatedAt
     var deletedAt by PostTable.deletedAt

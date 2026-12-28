@@ -10,4 +10,5 @@ enum class CreativeType(
 ) {
     FEEDBACK_BUTTON("feedbackButton"),
     BANNER("banner"),
+    POPUP("popup"),
 }

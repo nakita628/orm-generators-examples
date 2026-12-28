@@ -4,6 +4,7 @@
 # indexSha256:: sha256 hex of the snapshot's uncompressed JSON
 # buildEnvVars:: Encrypted build-time env vars for pre-bundled (fromBundle) deploys, as an
 #   EncryptedSecretValue envelope. Kept for the redeploy window, then cleared by a sweep.
+# syncSkippedEnvVars:: Names a variable sync in this deploy did not write, because builds cannot read them
 # initiatedByCredential:: The kind of credential that started the deployment. Null when unknown.
 # supersededById:: The newer GitHub build that superseded this one while it was still queued
 class WorkerDeployment < ApplicationRecord
@@ -13,6 +14,7 @@ class WorkerDeployment < ApplicationRecord
 
   attribute :id, default: -> { Cuid.generate }
   attribute :imagePlatform, default: "linux/amd64"
+  attribute :syncSkippedEnvVars, default: -> { [] }
   alias_attribute :created_at, :createdAt
   alias_attribute :updated_at, :updatedAt
 

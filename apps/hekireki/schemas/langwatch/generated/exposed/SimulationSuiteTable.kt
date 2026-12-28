@@ -20,6 +20,7 @@ object SimulationSuiteTable : IdTable<String>("\"SimulationSuite\"") {
     val judgeModel = text("judgeModel").nullable()
     val traceQuietPeriodMs = integer("traceQuietPeriodMs").nullable()
     val traceWaitTimeoutMs = integer("traceWaitTimeoutMs").nullable()
+    val maxParallel = integer("maxParallel").nullable()
     val kind = text("kind").default("run_plan")
     val scope = jsonb<String>("scope", { it }, { it }).nullable()
     val fields1 = jsonb<String>("fields", { it }, { it }).nullable()

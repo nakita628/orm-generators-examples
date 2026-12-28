@@ -19,9 +19,22 @@ defmodule LangWatch.Monitor do
           thread_idle_timeout: integer() | nil,
           auto_paused_at: DateTime.t() | nil,
           auto_paused_reason: String.t() | nil,
+          auto_paused_cause: String.t() | nil,
           evaluator_label: String.t() | nil,
           created_by_id: String.t() | nil,
           updated_by_id: String.t() | nil,
+          query: String.t() | nil,
+          end_rule: map() | list() | String.t() | number() | boolean() | nil,
+          schedule: map() | list() | String.t() | number() | boolean() | nil,
+          daily_cap_usd: float() | nil,
+          capped_until: DateTime.t() | nil,
+          match_plan: map() | list() | String.t() | number() | boolean() | nil,
+          system_created: boolean(),
+          batch_starts_at: DateTime.t() | nil,
+          evaluator_since: DateTime.t() | nil,
+          pii_enabled_at: DateTime.t() | nil,
+          pii_price_confirmed_at: DateTime.t() | nil,
+          preconditions_after_query: boolean(),
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           project: LangWatch.Project.t() | nil,
@@ -44,9 +57,22 @@ defmodule LangWatch.Monitor do
     field(:thread_idle_timeout, :integer, source: :threadIdleTimeout)
     field(:auto_paused_at, LangWatch.PrismaDateTime, source: :autoPausedAt)
     field(:auto_paused_reason, :string, source: :autoPausedReason)
+    field(:auto_paused_cause, :string, source: :autoPausedCause)
     field(:evaluator_label, :string, source: :evaluatorLabel)
     field(:created_by_id, :string, source: :createdById)
     field(:updated_by_id, :string, source: :updatedById)
+    field(:query, :string)
+    field(:end_rule, LangWatch.PrismaJson, source: :endRule)
+    field(:schedule, LangWatch.PrismaJson)
+    field(:daily_cap_usd, :float, source: :dailyCapUsd)
+    field(:capped_until, LangWatch.PrismaDateTime, source: :cappedUntil)
+    field(:match_plan, LangWatch.PrismaJson, source: :matchPlan)
+    field(:system_created, :boolean, default: false, source: :systemCreated)
+    field(:batch_starts_at, LangWatch.PrismaDateTime, source: :batchStartsAt)
+    field(:evaluator_since, LangWatch.PrismaDateTime, source: :evaluatorSince)
+    field(:pii_enabled_at, LangWatch.PrismaDateTime, source: :piiEnabledAt)
+    field(:pii_price_confirmed_at, LangWatch.PrismaDateTime, source: :piiPriceConfirmedAt)
+    field(:preconditions_after_query, :boolean, default: false, source: :preconditionsAfterQuery)
     field(:project_id, :string, source: :projectId)
     field(:experiment_id, :string, source: :experimentId)
     field(:evaluator_id, :string, source: :evaluatorId)

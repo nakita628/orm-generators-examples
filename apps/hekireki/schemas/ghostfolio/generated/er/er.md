@@ -13,6 +13,7 @@ erDiagram
     Account |o--o{ Order : "(id) - (accountId)"
     User ||--o{ Order : "(id) - (userId)"
     SymbolProfile ||--o{ Order : "(id) - (symbolProfileId)"
+    User ||--o| Scratchpad : "(id) - (userId)"
     User ||--o| Settings : "(id) - (userId)"
     User |o--o{ SymbolProfile : "(id) - (userId)"
     User ||--o{ Subscription : "(id) - (userId)"
@@ -145,6 +146,12 @@ erDiagram
     Property {
         string key PK
         string value
+    }
+    Scratchpad {
+        string content
+        datetime createdAt
+        datetime updatedAt
+        string userId PK, FK
     }
     Settings {
         json settings

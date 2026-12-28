@@ -11,6 +11,7 @@ defmodule InboxZero.Rule do
           automate: boolean(),
           run_on_threads: boolean(),
           organization_rule_member_enabled: boolean() | nil,
+          organization_rule_admin_stopped: boolean(),
           conditional_operator: atom(),
           instructions: String.t() | nil,
           from: String.t() | nil,
@@ -39,6 +40,7 @@ defmodule InboxZero.Rule do
     field(:automate, :boolean, default: true)
     field(:run_on_threads, :boolean, default: false, source: :runOnThreads)
     field(:organization_rule_member_enabled, :boolean, source: :organizationRuleMemberEnabled)
+    field(:organization_rule_admin_stopped, :boolean, default: false, source: :organizationRuleAdminStopped)
     field(:conditional_operator, Ecto.Enum, values: [:AND, :OR], default: :AND, source: :conditionalOperator)
     field(:instructions, :string)
     field(:from, :string)

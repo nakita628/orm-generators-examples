@@ -33,6 +33,8 @@ pub struct Model {
     pub definition: Json,
     #[sea_orm(column_type = "JsonBinary", default_value = "[]")]
     pub filters: Json,
+    #[sea_orm(column_type = "Text")]
+    pub default_date_range: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

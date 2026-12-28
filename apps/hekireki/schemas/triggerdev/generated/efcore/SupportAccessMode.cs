@@ -11,4 +11,7 @@ public enum SupportAccessMode
 
     [PgName("REQUIRES_REQUEST")]
     RequiresRequest,
+
+    [PgName("DISALLOW")]
+    Disallow,
 }

@@ -16,6 +16,7 @@ defmodule Postiz.Organization do
           allow_trial: boolean(),
           is_trailing: boolean(),
           shortlink: atom(),
+          auto_link_preview: boolean(),
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           subscription: Postiz.Subscription.t() | nil,
@@ -56,6 +57,7 @@ defmodule Postiz.Organization do
     field(:allow_trial, :boolean, default: false, source: :allowTrial)
     field(:is_trailing, :boolean, default: false, source: :isTrailing)
     field(:shortlink, Ecto.Enum, values: [:ASK, :YES, :NO], default: :ASK)
+    field(:auto_link_preview, :boolean, default: false, source: :autoLinkPreview)
     has_one(:subscription, Postiz.Subscription, foreign_key: :organization_id)
     has_many(:auto_post, Postiz.AutoPost, foreign_key: :organization_id)
     has_many(:comments, Postiz.Comments, foreign_key: :organization_id)

@@ -88,6 +88,12 @@ public partial class Survey
 
     public string? VisibilityChangedById { get; set; }
 
+    public virtual ICollection<SurveyTeamCollaborator> TeamCollaborators { get; set; } = new List<SurveyTeamCollaborator>();
+
+    public virtual ICollection<SurveyUserCollaborator> UserCollaborators { get; set; } = new List<SurveyUserCollaborator>();
+
+    public int HighestQuestionNumber { get; set; } = 0;
+
     public SurveyStatus Status { get; set; } = SurveyStatus.Draft;
 
     /// <summary>
@@ -111,6 +117,10 @@ public partial class Survey
     public List<string>? Endings { get; set; } = new List<string>();
 
     public virtual ICollection<Response> Responses { get; set; } = new List<Response>();
+
+    public virtual ICollection<SurveyInvite> SurveyInvites { get; set; } = new List<SurveyInvite>();
+
+    public virtual SurveyPreviewLink? PreviewLink { get; set; }
 
     public virtual ICollection<SurveyQuota> Quotas { get; set; } = new List<SurveyQuota>();
 
@@ -144,6 +154,8 @@ public partial class Survey
     public DateTime? CloseOn { get; set; }
 
     public DateTime? ArchivedAt { get; set; }
+
+    public DateTime? PurgingAt { get; set; }
 
     /// <summary>
     /// [SurveyClosedMessage]
@@ -220,6 +232,8 @@ public partial class Survey
 
     public virtual ICollection<FeedbackSourceFormbricksMapping> FeedbackSourceMappings { get; set; } = new List<FeedbackSourceFormbricksMapping>();
 
+    public virtual ICollection<FeedbackSourceSurveyScope> FeedbackSourceScopes { get; set; } = new List<FeedbackSourceSurveyScope>();
+
     public virtual ICollection<RetentionExemption> RetentionExemptions { get; set; } = new List<RetentionExemption>();
 
     public virtual ICollection<RetentionNotice> RetentionNotices { get; set; } = new List<RetentionNotice>();
@@ -242,6 +256,11 @@ public partial class Survey
     /// Creatives whose Destination is this survey (ENG-3993).
     /// </summary>
     public virtual ICollection<Creative> Creatives { get; set; } = new List<Creative>();
+
+    /// <summary>
+    /// The ways this link survey is shared, its Survey link among them.
+    /// </summary>
+    public virtual ICollection<Distribution> Distributions { get; set; } = new List<Distribution>();
 
     /// <summary>
     /// Background attachment ZIP exports of this survey (ENG-6862).

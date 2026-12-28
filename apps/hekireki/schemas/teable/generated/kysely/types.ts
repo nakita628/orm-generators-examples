@@ -219,6 +219,7 @@ export interface TableQueryObservationShard {
 export interface SchemaOperation {
   id: string
   type: string
+  worker_lane: Generated<string>
   status: string
   phase: string
   resource_type: string
@@ -238,6 +239,22 @@ export interface SchemaOperation {
   created_by: string
   last_modified_time: ColumnType<Date | null, Date | string, Date | string | null>
   last_modified_by: string | null
+}
+
+/**
+ * Durable ownership evidence for one in-flight v1 provisioning attempt.
+ * A stale row is the only proof the reconciler accepts that the writer which
+ * left a resource `pending` is gone; a `pending` resource without one has an
+ * unknown owner and is never converged automatically.
+ */
+export interface ProvisionAttempt {
+  resource_type: string
+  resource_id: string
+  base_id: string | null
+  attempt_id: string
+  owner: string
+  started_time: Generated<Timestamp>
+  heartbeat_time: Generated<Timestamp>
 }
 
 export interface Field {
@@ -810,6 +827,36 @@ export interface TableTrash {
   created_by: string
 }
 
+export interface RecordTrashMember {
+  operation_id: string
+  record_id: string
+  table_id: string
+  created_time: Generated<Timestamp>
+}
+
+export interface RecordTrashAction {
+  table_id: string
+  id: string
+  sequence: Generated<ColumnType<string, bigint | number | string, bigint | number | string>>
+  kind: string
+  actor_id: string
+  window_id: string | null
+  state: string
+  fence: string | null
+  lease_until: Timestamp | null
+  finished_at: Timestamp | null
+  result: unknown
+}
+
+export interface RecordTrashReceipt {
+  table_id: string
+  action_id: string
+  deletion_id: string
+  record_id: string
+  outcome: string
+  created_time: Generated<Timestamp>
+}
+
 export interface RecordTrash {
   id: string
   table_id: string
@@ -1093,6 +1140,7 @@ export interface DB {
   table_meta: TableMeta
   table_query_observation_shard: TableQueryObservationShard
   schema_operation: SchemaOperation
+  provision_attempt: ProvisionAttempt
   field: Field
   domain_event_outbox: DomainEventOutbox
   domain_event_delivery: DomainEventDelivery
@@ -1129,6 +1177,9 @@ export interface DB {
   record_history: RecordHistory
   trash: Trash
   table_trash: TableTrash
+  record_trash_member: RecordTrashMember
+  record_trash_action: RecordTrashAction
+  record_trash_receipt: RecordTrashReceipt
   record_trash: RecordTrash
   record_removal_tombstone: RecordRemovalTombstone
   plugin: Plugin

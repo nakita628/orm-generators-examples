@@ -6,4 +6,6 @@ use serde::{Deserialize, Serialize};
 pub enum MfaFactorType {
     #[sea_orm(string_value = "TOTP")]
     Totp,
+    #[sea_orm(string_value = "PASSKEY")]
+    Passkey,
 }

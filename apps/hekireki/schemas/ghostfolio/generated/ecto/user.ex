@@ -15,6 +15,7 @@ defmodule Ghostfolio.User do
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           analytics: Ghostfolio.Analytics.t() | nil,
+          scratchpad: Ghostfolio.Scratchpad.t() | nil,
           settings: Ghostfolio.Settings.t() | nil,
           accesses_get: [Ghostfolio.Access.t()],
           accesses_give: [Ghostfolio.Access.t()],
@@ -35,6 +36,7 @@ defmodule Ghostfolio.User do
     field(:role, Ecto.Enum, values: [:ADMIN, :DEMO, :INACTIVE, :USER], default: :USER)
     field(:third_party_id, :string, source: :thirdPartyId)
     has_one(:analytics, Ghostfolio.Analytics, foreign_key: :user_id)
+    has_one(:scratchpad, Ghostfolio.Scratchpad, foreign_key: :user_id)
     has_one(:settings, Ghostfolio.Settings, foreign_key: :user_id)
     has_many(:accesses_get, Ghostfolio.Access, foreign_key: :grantee_user_id)
     has_many(:accesses_give, Ghostfolio.Access, foreign_key: :user_id)

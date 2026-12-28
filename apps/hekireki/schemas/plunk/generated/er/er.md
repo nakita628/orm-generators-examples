@@ -35,6 +35,15 @@ erDiagram
     projects ||--o{ throttle_claims : "(id) - (projectId)"
     contacts |o--o{ throttle_claims : "(id) - (contactId)"
     workflows |o--o{ throttle_claims : "(id) - (workflowId)"
+    projects ||--o{ api_keys : "(id) - (projectId)"
+    users |o--o{ api_keys : "(id) - (createdById)"
+    users |o--o{ api_keys : "(id) - (revokedById)"
+    api_keys |o--o| api_keys : "(id) - (replacedById)"
+    api_keys ||--o{ api_key_domains : "(id) - (apiKeyId)"
+    domains ||--o{ api_key_domains : "(id) - (domainId)"
+    users ||--o{ mcp_connections : "(id) - (userId)"
+    mcp_connections ||--o{ mcp_connection_projects : "(id) - (connectionId)"
+    projects ||--o{ mcp_connection_projects : "(id) - (projectId)"
     projects |o--o{ api_requests : "(id) - (projectId)"
     users {
         string id PK
@@ -53,6 +62,11 @@ erDiagram
         mfafactortype type
         string secret
         int lastUsedStep
+        string credentialId UK
+        bytes publicKey
+        bigint counter
+        string[] transports
+        string name
         datetime verifiedAt
         datetime lastUsedAt
         datetime createdAt
@@ -68,7 +82,6 @@ erDiagram
         string id PK
         string name
         string public UK
-        string secret UK
         boolean disabled
         projectdisabledreason disabledReason
         string customer UK
@@ -125,6 +138,7 @@ erDiagram
         string fromName
         string replyTo
         templatetype type
+        boolean tracking
         string projectId FK
         datetime createdAt
         datetime updatedAt
@@ -160,10 +174,12 @@ erDiagram
         string fromName
         string replyTo
         templatetype type
+        boolean tracking
         campaignaudiencetype audienceType
         json audienceCondition
         string segmentId FK
         datetime scheduledFor
+        string sentByApiKeyId "The API key that sent or scheduled the campaign; null when sent from the dashboard. No foreign key: key rows are never deleted. Campaign emails carry no key of their own."
         int totalRecipients
         int sentCount
         int deliveredCount
@@ -172,6 +188,7 @@ erDiagram
         int bouncedCount
         int complainedCount
         int unsubscribedCount
+        int untrackedCount
         boolean archived
         string projectId FK
         datetime sentAt
@@ -256,6 +273,8 @@ erDiagram
         string campaignId FK
         string workflowExecutionId FK
         string workflowStepExecutionId FK
+        boolean trackingOverride "The `tracking` field of the `POST /v1/send` call that created this email. Null leaves the decision to the template (or campaign), then the project's TrackingMode."
+        boolean tracked "Whether this email went out with open and click tracking, stamped when SES accepts it, so later setting changes do not rewrite history. Null until it is sent, and for emails sent before this was recorded; reports count those as tracked."
         emailstatus status
         datetime scheduledFor "When a transactional email sent with `delivery.at` is due. Only meaningful while the status is SCHEDULED; the delayed queue job is the timer and the scheduled-email sweep re-queues any row still SCHEDULED past this time. The partial index on SCHEDULED rows is built by the background index builder, not a migration (see background-index-builder.ts)."
         datetime sentAt
@@ -269,6 +288,7 @@ erDiagram
         int clicks
         boolean simulated "The address handed to SES belonged to the mailbox simulator (`@simulator.amazonses.com`), stamped at send time from the address actually used -- which is the recipient override when one is set, not necessarily `contact.email`.  AWS itself excludes simulator mail from bounce rates, complaint rates, sending quotas and reputation metrics, so Plunk's security rates exclude it from both the numerator and the denominator. The events themselves are untouched: the webhook fires, the activity feed shows the bounce, the contact is still suppressed."
         string error
+        string apiKeyId "The API key behind a transactional send (`/v1/send` or SMTP). No foreign key: key rows are never deleted. Not indexed yet."
         string projectId FK
         datetime createdAt
         datetime updatedAt
@@ -305,6 +325,59 @@ erDiagram
         datetime createdAt
         datetime updatedAt
     }
+    api_keys {
+        string id PK
+        string projectId FK
+        string name
+        string hash UK
+        string lastFour
+        apikeyformat format
+        boolean fullAccess "fullAccess ignores `permissions` and includes future resources. Otherwise `permissions` maps resource -> #quot;read#quot; | #quot;write#quot;; a missing resource means no access."
+        json permissions
+        boolean domainRestricted "A separate flag so deleting the last allowed domain blocks the key instead of opening it up"
+        datetime expiresAt
+        datetime expiryWarnedAt
+        datetime createdAt
+        string createdById FK
+        string createdByEmail
+        datetime lastUsedAt
+        datetime revokedAt
+        string revokedById FK
+        string revokedByEmail
+        string revokeReason
+        string replacedById FK, UK "Set on the old key when it is rolled"
+        datetime updatedAt
+    }
+    api_key_domains {
+        string apiKeyId PK, FK
+        string domainId PK, FK
+    }
+    oauth_records {
+        string id PK
+        string model
+        json payload
+        string grantId
+        datetime expiresAt
+        datetime consumedAt
+        datetime createdAt
+    }
+    mcp_connections {
+        string id PK
+        string grantId UK
+        string userId FK
+        string clientId
+        string clientName
+        boolean allProjects "allProjects includes projects the user joins or creates later. Otherwise only `projects`."
+        boolean readOnly
+        boolean canCreateProjects
+        datetime createdAt
+        datetime lastUsedAt
+        datetime revokedAt
+    }
+    mcp_connection_projects {
+        string connectionId PK, FK
+        string projectId PK, FK
+    }
     api_requests {
         string id PK
         string method
@@ -314,6 +387,8 @@ erDiagram
         string projectId FK
         string userId
         string authType
+        string apiKeyId "Secret key that made the request. No foreign key: key rows are never deleted. Its index (apiKeyId, createdAt DESC) is built by the background index builder."
+        string mcpConnectionId "AI app connection that made the request. No foreign key, like apiKeyId."
         string ip
         string userAgent
         string errorCode

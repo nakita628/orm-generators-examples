@@ -17,4 +17,7 @@ public enum CostType
 
     [PgName("BATCH_EVALUATION")]
     BatchEvaluation,
+
+    [PgName("EVALUATION_TEST")]
+    EvaluationTest,
 }

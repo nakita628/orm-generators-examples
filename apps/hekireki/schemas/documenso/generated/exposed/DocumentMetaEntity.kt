@@ -33,5 +33,6 @@ class DocumentMetaEntity(
 
     /** [EnvelopeReminderSettings] @zod.custom.use(ZEnvelopeReminderSettingsSchema) */
     var reminderSettings by DocumentMetaTable.reminderSettings
+    var allowDocumentRejection by DocumentMetaTable.allowDocumentRejection
     val envelope by EnvelopeEntity optionalBackReferencedOn EnvelopeTable.documentMetaId
 }

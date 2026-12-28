@@ -15,6 +15,7 @@ defmodule Plunk.Template do
           from_name: String.t() | nil,
           reply_to: String.t() | nil,
           type: atom(),
+          tracking: boolean() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           project: Plunk.Project.t() | nil,
@@ -31,6 +32,7 @@ defmodule Plunk.Template do
     field(:from_name, :string, source: :fromName)
     field(:reply_to, :string, source: :replyTo)
     field(:type, Ecto.Enum, values: [:TRANSACTIONAL, :MARKETING, :HEADLESS], default: :MARKETING)
+    field(:tracking, :boolean)
     field(:project_id, :string, source: :projectId)
     belongs_to(:project, Plunk.Project, foreign_key: :project_id, define_field: false)
     has_many(:emails, Plunk.Email, foreign_key: :template_id)

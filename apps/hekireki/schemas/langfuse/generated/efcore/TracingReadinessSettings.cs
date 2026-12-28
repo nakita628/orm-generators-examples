@@ -23,4 +23,6 @@ public partial class TracingReadinessSettings
     public virtual User? UpdatedByUser { get; set; }
 
     public int? TraceIdleMs { get; set; }
+
+    public int? SessionIdleMs { get; set; }
 }

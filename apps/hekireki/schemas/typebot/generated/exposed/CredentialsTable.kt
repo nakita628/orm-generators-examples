@@ -8,6 +8,7 @@ import java.time.temporal.ChronoUnit
 
 object CredentialsTable : IdTable<String>("\"Credentials\"") {
     override val id = text("id").clientDefault { CUID.randomCUID1().toString() }.entityId()
+    val refreshReservationId = text("refreshReservationId").nullable()
     val createdAt = pgTimestamp("createdAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val workspaceId =
         reference(

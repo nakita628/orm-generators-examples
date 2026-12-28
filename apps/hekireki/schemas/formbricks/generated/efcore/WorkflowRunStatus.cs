@@ -20,4 +20,7 @@ public enum WorkflowRunStatus
 
     [PgName("canceled")]
     Canceled,
+
+    [PgName("skipped")]
+    Skipped,
 }

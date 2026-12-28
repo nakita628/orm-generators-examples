@@ -2,6 +2,7 @@ pub mod audit_log;
 pub mod configuration_object;
 pub mod configuration_object_link;
 pub mod connector_package;
+pub mod domain_claim;
 pub mod email_log;
 pub mod functions_server;
 pub mod global_props;

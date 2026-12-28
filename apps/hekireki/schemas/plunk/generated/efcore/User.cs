@@ -27,6 +27,12 @@ public partial class User
 
     public virtual ICollection<MfaRecoveryCode> MfaRecoveryCodes { get; set; } = new List<MfaRecoveryCode>();
 
+    public virtual ICollection<ApiKey> ApiKeysCreated { get; set; } = new List<ApiKey>();
+
+    public virtual ICollection<ApiKey> ApiKeysRevoked { get; set; } = new List<ApiKey>();
+
+    public virtual ICollection<McpConnection> McpConnections { get; set; } = new List<McpConnection>();
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }

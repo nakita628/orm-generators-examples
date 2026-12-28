@@ -26,4 +26,10 @@ class LiteLLMUserTable < ApplicationRecord
                                  inverse_of: :lite_llm_user_table_updated, dependent: :restrict_with_error
   has_many :invitations_user, class_name: "LiteLLMInvitationLink", foreign_key: "user_id",
                               inverse_of: :lite_llm_user_table_user, dependent: :restrict_with_error
+  has_many :artifacts, class_name: "LiteLLMArtifactTable", foreign_key: "user_id", inverse_of: :owner,
+                       dependent: :destroy
+  has_many :artifact_shares, class_name: "LiteLLMArtifactShareTable", foreign_key: "user_id", inverse_of: :user,
+                             dependent: :destroy
+  has_many :artifact_comments, class_name: "LiteLLMArtifactCommentTable", foreign_key: "user_id", inverse_of: :author,
+                               dependent: :nullify
 end

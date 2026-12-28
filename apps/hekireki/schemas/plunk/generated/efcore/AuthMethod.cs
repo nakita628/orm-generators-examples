@@ -14,4 +14,7 @@ public enum AuthMethod
 
     [PgName("GITHUB_OAUTH")]
     GithubOauth,
+
+    [PgName("AUTHENTIK_OAUTH")]
+    AuthentikOauth,
 }

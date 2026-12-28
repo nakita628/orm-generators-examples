@@ -388,7 +388,7 @@ class Organization(Base):
     Set once at provisioning time; retention is reconfigured in-place
     when the org's plan changes.
     """
-    support_access_mode: Mapped[str] = mapped_column("supportAccessMode", Enum("ALLOW", "REQUIRES_REQUEST", name="SupportAccessMode"), default="ALLOW", server_default=text("'ALLOW'"))
+    support_access_mode: Mapped[str] = mapped_column("supportAccessMode", Enum("ALLOW", "REQUIRES_REQUEST", "DISALLOW", name="SupportAccessMode"), default="ALLOW", server_default=text("'ALLOW'"))
     support_access_mode_updated_at: Mapped[Optional[datetime]] = mapped_column("supportAccessModeUpdatedAt")
     support_access_mode_updated_by_id: Mapped[Optional[str]] = mapped_column("supportAccessModeUpdatedById")
     mfa_required: Mapped[bool] = mapped_column("mfaRequired", default=False, server_default=text("false"))
@@ -550,11 +550,17 @@ class RuntimeEnvironment(Base):
 
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
     slug: Mapped[str]
-    api_key: Mapped[str] = mapped_column("apiKey")
+    api_key: Mapped[Optional[str]] = mapped_column("apiKey")
     root_api_key_hidden_at: Mapped[Optional[datetime]] = mapped_column("rootApiKeyHiddenAt")
     """Non-null prevents the root API key from being returned to users."""
     root_key_injection_disabled_at: Mapped[Optional[datetime]] = mapped_column("rootKeyInjectionDisabledAt")
     """Non-null disables automatic root key injection into new deployed attempts."""
+    public_jwt_verification_key: Mapped[Optional[dict[str, Any]]] = mapped_column("publicJwtVerificationKey", JSONB(none_as_null=True))
+    """Public ES256 JWK that verifies the environment's server-signed public JWTs."""
+    server_signing_secrets: Mapped[Optional[dict[str, Any]]] = mapped_column("serverSigningSecrets", JSONB(none_as_null=True))
+    """The matching private key and the waitpoint callback secret, encrypted with the environment
+    key. Created on first use together with `publicJwtVerificationKey`.
+    """
     pk_api_key: Mapped[str] = mapped_column("pkApiKey")
     """@deprecated was for v2"""
     type: Mapped[str] = mapped_column(Enum("PRODUCTION", "STAGING", "DEVELOPMENT", "PREVIEW", name="RuntimeEnvironmentType"), default="DEVELOPMENT", server_default=text("'DEVELOPMENT'"))
@@ -1665,6 +1671,8 @@ class Waitpoint(Base):
 
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
     friendly_id: Mapped[str] = mapped_column("friendlyId")
+    owner_run_id: Mapped[Optional[str]] = mapped_column("ownerRunId")
+    """Only this run may wait on the token. Null for standalone and internal waitpoints."""
     type: Mapped[str] = mapped_column(Enum("RUN", "DATETIME", "MANUAL", "BATCH", name="WaitpointType"))
     status: Mapped[str] = mapped_column(Enum("PENDING", "COMPLETED", name="WaitpointStatus"), default="PENDING", server_default=text("'PENDING'"))
     completed_at: Mapped[Optional[datetime]] = mapped_column("completedAt")
@@ -2265,6 +2273,9 @@ class EnvironmentVariableValue(Base):
     """If true, the value is secret and cannot be revealed"""
     is_proxy_only: Mapped[bool] = mapped_column("isProxyOnly", default=False, server_default=text("false"))
     proxy_config: Mapped[Optional[dict[str, Any]]] = mapped_column("proxyConfig", JSONB(none_as_null=True))
+    available_in_runs: Mapped[bool] = mapped_column("availableInRuns", default=True, server_default=text("true"))
+    """Read through `effectiveAvailability`, which applies Agent Vault and Development."""
+    available_in_builds: Mapped[bool] = mapped_column("availableInBuilds", default=True, server_default=text("true"))
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
     version: Mapped[int] = mapped_column(default=1, server_default=text("1"))
@@ -2394,6 +2405,8 @@ class WorkerDeployment(Base):
     """Encrypted build-time env vars for pre-bundled (fromBundle) deploys, as an
     EncryptedSecretValue envelope. Kept for the redeploy window, then cleared by a sweep.
     """
+    sync_skipped_env_vars: Mapped[list[str]] = mapped_column("syncSkippedEnvVars", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    """Names a variable sync in this deploy did not write, because builds cannot read them"""
     status: Mapped[str] = mapped_column(Enum("PENDING", "INSTALLING", "BUILDING", "DEPLOYING", "DEPLOYED", "FAILED", "CANCELED", "TIMED_OUT", name="WorkerDeploymentStatus"), default="PENDING", server_default=text("'PENDING'"))
     type: Mapped[str] = mapped_column(Enum("MANAGED", "UNMANAGED", "V1", name="WorkerDeploymentType"), default="V1", server_default=text("'V1'"))
     project_id: Mapped[str] = mapped_column("projectId", ForeignKey("Project.id", ondelete="CASCADE", onupdate="CASCADE", name="WorkerDeployment_projectId_fkey"))
@@ -3389,4 +3402,30 @@ class OrganizationDataStore(Base):
     __table_args__ = (
         Index("OrganizationDataStore_key_key", "key", unique=True),
         Index("OrganizationDataStore_kind_idx", "kind"),
+    )
+
+class RunQueuePlacement(Base):
+    """Run-queue partition of each environment placed away from today's node (partition 0).
+    No row means partition 0, and so does a RETIRED row: routing ignores its `partition`.
+    A row is created by a unique insert and changed only by
+    compare-and-set on `epoch`.
+    No foreign keys: the row is written before its RuntimeEnvironment row exists, so the
+    environment is placed before its API key can reach any process. A row turns STABLE
+    only after its RuntimeEnvironment row exists. The re-apply job completes or rolls back
+    rows left in PLACING, including ones whose environment was never created.
+    """
+
+    __tablename__ = "RunQueuePlacement"
+
+    environment_id: Mapped[str] = mapped_column("environmentId", primary_key=True)
+    organization_id: Mapped[str] = mapped_column("organizationId")
+    partition: Mapped[int]
+    epoch: Mapped[int] = mapped_column(default=1, server_default=text("1"))
+    state: Mapped[str] = mapped_column(Enum("PLACING", "STABLE", "MOVING", "RETIRED", name="RunQueuePlacementState"))
+    reason: Mapped[str] = mapped_column(Enum("ENV_PIN", "ORG_PIN", "REBALANCE", "DEFAULT_RULE", name="RunQueuePlacementReason"))
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
+
+    __table_args__ = (
+        Index("RunQueuePlacement_updatedAt_idx", "updatedAt"),
     )

@@ -7,13 +7,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Account extends Model
 {
+    use PrismaDates;
+
+    const CREATED_AT = 'createdAt';
+    const UPDATED_AT = 'updatedAt';
+
     protected $table = 'Account';
 
     protected $keyType = 'string';
 
     public $incrementing = false;
-
-    public $timestamps = false;
 
     protected $fillable = [
         'id',
@@ -23,16 +26,21 @@ class Account extends Model
         'providerAccountId',
         'refresh_token',
         'access_token',
-        'expires_at',
-        'token_type',
         'scope',
         'id_token',
-        'session_state',
+        'accessTokenExpiresAt',
+        'refreshTokenExpiresAt',
+        'password',
+    ];
+
+    protected $attributes = [
+        'type' => 'oauth',
     ];
 
     protected $casts = [
         'userId' => 'integer',
-        'expires_at' => 'integer',
+        'accessTokenExpiresAt' => 'datetime',
+        'refreshTokenExpiresAt' => 'datetime',
     ];
 
     public function user(): BelongsTo

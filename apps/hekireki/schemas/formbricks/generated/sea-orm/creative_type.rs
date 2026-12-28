@@ -11,4 +11,6 @@ pub enum CreativeType {
     Feedbackbutton,
     #[sea_orm(string_value = "banner")]
     Banner,
+    #[sea_orm(string_value = "popup")]
+    Popup,
 }

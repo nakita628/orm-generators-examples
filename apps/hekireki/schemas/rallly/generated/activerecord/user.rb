@@ -32,6 +32,7 @@ class User < ApplicationRecord
   has_many :hosted_event_types, class_name: "EventType", foreign_key: "host_id", inverse_of: :host, dependent: :destroy
   has_many :hosted_sheets, class_name: "Sheet", foreign_key: "host_id", inverse_of: :host, dependent: :destroy
   has_many :calendar_connections, dependent: :destroy
+  has_many :calendar_entries, dependent: :destroy
   has_many :conferencing_connections, dependent: :destroy
   has_many :credentials, dependent: :destroy
   has_many :sessions, dependent: :destroy

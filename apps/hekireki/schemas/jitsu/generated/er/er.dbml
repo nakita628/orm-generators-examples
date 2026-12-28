@@ -487,6 +487,24 @@ Table reprocessing_workers {
   }
 }
 
+Table DomainClaim {
+  id String [pk]
+  workspaceId String [not null]
+  domain String [not null]
+  status String [default: 'pending', not null]
+  verifiedAt DateTime
+  verifiedVia String
+  verifiedValue String
+  lastCheckedAt DateTime
+  lastError String
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [default: `now()`, not null]
+
+  indexes {
+    (workspaceId, domain) [unique]
+  }
+}
+
 Table FunctionsServer {
   workspaceId String [not null]
   class String [not null]

@@ -17,28 +17,118 @@ import (
 var NamingStrategy = schema.NamingStrategy{SingularTable: true, NoLowerCase: true}
 
 type Account struct {
-	ID                string  `gorm:"column:id;primaryKey" json:"id"`
-	UserID            int     `gorm:"column:userId;size:32;not null" json:"userId"`
-	Type              string  `gorm:"column:type;not null" json:"type"`
-	Provider          string  `gorm:"column:provider;uniqueIndex:Account_provider_providerAccountId_key,priority:1;not null" json:"provider"`
-	ProviderAccountID string  `gorm:"column:providerAccountId;uniqueIndex:Account_provider_providerAccountId_key,priority:2;not null" json:"providerAccountId"`
-	RefreshToken      *string `gorm:"column:refresh_token" json:"refresh_token"`
-	AccessToken       *string `gorm:"column:access_token" json:"access_token"`
-	ExpiresAt         *int    `gorm:"column:expires_at;size:32" json:"expires_at"`
-	TokenType         *string `gorm:"column:token_type" json:"token_type"`
-	Scope             *string `gorm:"column:scope" json:"scope"`
-	IDToken           *string `gorm:"column:id_token" json:"id_token"`
-	SessionState      *string `gorm:"column:session_state" json:"session_state"`
-	User              *User   `gorm:"belongsTo"`
+	ID                    string    `gorm:"column:id;primaryKey" json:"id"`
+	UserID                int       `gorm:"column:userId;size:32;not null" json:"userId"`
+	Type                  *string   `gorm:"column:type;default:'oauth';not null" json:"type"`
+	Provider              string    `gorm:"column:provider;uniqueIndex:Account_provider_providerAccountId_key,priority:1;not null" json:"provider"`
+	ProviderAccountID     string    `gorm:"column:providerAccountId;uniqueIndex:Account_provider_providerAccountId_key,priority:2;not null" json:"providerAccountId"`
+	RefreshToken          *string   `gorm:"column:refresh_token" json:"refresh_token"`
+	AccessToken           *string   `gorm:"column:access_token" json:"access_token"`
+	Scope                 *string   `gorm:"column:scope" json:"scope"`
+	IDToken               *string   `gorm:"column:id_token" json:"id_token"`
+	AccessTokenExpiresAt  *DateTime `gorm:"column:accessTokenExpiresAt;type:timestamp(3)" json:"accessTokenExpiresAt"`
+	RefreshTokenExpiresAt *DateTime `gorm:"column:refreshTokenExpiresAt;type:timestamp(3)" json:"refreshTokenExpiresAt"`
+	Password              *string   `gorm:"column:password" json:"password"`
+	CreatedAt             DateTime  `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt             DateTime  `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
+	User                  *User     `gorm:"belongsTo"`
 }
 
 func (Account) TableName() string {
 	return "Account"
 }
 
-func (m *Account) BeforeCreate(_ *gorm.DB) error {
+func (m *Account) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if m.ID == "" {
 		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*Account) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+type Session struct {
+	ID        string   `gorm:"column:id;primaryKey" json:"id"`
+	Token     string   `gorm:"column:token;uniqueIndex:Session_token_key;not null" json:"token"`
+	UserID    int      `gorm:"column:userId;index:Session_userId_idx;size:32;not null" json:"userId"`
+	ExpiresAt DateTime `gorm:"column:expiresAt;type:timestamp(3);not null" json:"expiresAt"`
+	IPAddress *string  `gorm:"column:ipAddress" json:"ipAddress"`
+	UserAgent *string  `gorm:"column:userAgent" json:"userAgent"`
+	CreatedAt DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt DateTime `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
+	User      *User    `gorm:"belongsTo"`
+}
+
+func (Session) TableName() string {
+	return "Session"
+}
+
+func (m *Session) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*Session) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+type Verification struct {
+	ID         string   `gorm:"column:id;primaryKey" json:"id"`
+	Identifier string   `gorm:"column:identifier;index:Verification_identifier_idx;not null" json:"identifier"`
+	Value      string   `gorm:"column:value;not null" json:"value"`
+	ExpiresAt  DateTime `gorm:"column:expiresAt;type:timestamp(3);not null" json:"expiresAt"`
+	CreatedAt  DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt  DateTime `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
+}
+
+func (Verification) TableName() string {
+	return "Verification"
+}
+
+func (m *Verification) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*Verification) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
 	}
 	return nil
 }
@@ -72,18 +162,18 @@ type User struct {
 	ArchiveAsPDF            *bool                 `gorm:"column:archiveAsPDF;default:true;not null" json:"archiveAsPDF"`
 	ArchiveAsReadable       *bool                 `gorm:"column:archiveAsReadable;default:true;not null" json:"archiveAsReadable"`
 	ArchiveAsWaybackMachine bool                  `gorm:"column:archiveAsWaybackMachine;default:false;not null" json:"archiveAsWaybackMachine"`
+	HideCookieBannersAndAds *bool                 `gorm:"column:hideCookieBannersAndAds;default:true;not null" json:"hideCookieBannersAndAds"`
 	ReferredBy              *string               `gorm:"column:referredBy" json:"referredBy"`
 	LastPickedAt            *DateTime             `gorm:"column:lastPickedAt;type:timestamp(3)" json:"lastPickedAt"`
 	AcceptPromotionalEmails bool                  `gorm:"column:acceptPromotionalEmails;default:false;not null" json:"acceptPromotionalEmails"`
 	ShareUsageAnalytics     *bool                 `gorm:"column:shareUsageAnalytics;default:true;not null" json:"shareUsageAnalytics"`
 	TrialEndEmailSent       bool                  `gorm:"column:trialEndEmailSent;default:false;not null" json:"trialEndEmailSent"`
 	SessionVersion          int                   `gorm:"column:sessionVersion;size:32;default:0;not null" json:"sessionVersion"`
-	PasswordRetries         int                   `gorm:"column:passwordRetries;size:32;default:0;not null" json:"passwordRetries"`
-	PasswordRetryAt         *DateTime             `gorm:"column:passwordRetryAt;type:timestamp(3)" json:"passwordRetryAt"`
 	CreatedAt               DateTime              `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
 	UpdatedAt               DateTime              `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
 	ParentSubscription      *Subscription         `gorm:"foreignKey:ParentSubscriptionID;belongsTo"`
 	Accounts                []Account             `gorm:"foreignKey:UserID;constraint:Account_userId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Sessions                []Session             `gorm:"foreignKey:UserID;constraint:Session_userId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Collections             []Collection          `gorm:"foreignKey:OwnerID;constraint:Collection_ownerId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Tags                    []Tag                 `gorm:"foreignKey:OwnerID;constraint:Tag_ownerId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	CreatedLinks            []Link                `gorm:"foreignKey:CreatedByID;constraint:Link_createdById_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
@@ -302,7 +392,7 @@ type Link struct {
 	Name            string      `gorm:"column:name;default:'';not null" json:"name"`
 	Type            *string     `gorm:"column:type;default:'url';not null" json:"type"`
 	Description     string      `gorm:"column:description;default:'';not null" json:"description"`
-	CreatedByID     *int        `gorm:"column:createdById;size:32" json:"createdById"`
+	CreatedByID     *int        `gorm:"column:createdById;index:Link_createdById_idx;size:32" json:"createdById"`
 	CollectionID    int         `gorm:"column:collectionId;index:Link_collectionId_idx;index:Link_collectionId_collectionOrder_id_idx,priority:1;size:32;not null" json:"collectionId"`
 	CollectionOrder float64     `gorm:"column:collectionOrder;index:Link_collectionId_collectionOrder_id_idx,priority:2;type:double precision;not null" json:"collectionOrder"`
 	Icon            *string     `gorm:"column:icon" json:"icon"`

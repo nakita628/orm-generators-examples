@@ -53,6 +53,12 @@ class DashboardsV2Entity(
      * 2026-10-28); dropped in a later migration, once no serving release reads it.
      */
     var excludedOrigins by DashboardsV2Table.excludedOrigins
+
+    /**
+     * Where every widget reads (ADR-003, decision 5): a project, a member's coding agents,
+     * Gateway or Governance, as JSON; null on a board whose Data from was never picked.
+     */
+    var dataFrom by DashboardsV2Table.dataFrom
     var createdAt by DashboardsV2Table.createdAt
     var updatedAt by DashboardsV2Table.updatedAt
 

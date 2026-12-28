@@ -1,6 +1,6 @@
 // Jitsu: Jitsu event collection: workspaces, connections, sources, destinations and syncs.
 //
-// Imported from https://github.com/jitsucom/jitsu/blob/6c0d189a55c9e6c7b47d024d046e091ff1636565/webapps/console/prisma/schema.prisma
+// Imported from https://github.com/jitsucom/jitsu/blob/0748c603362fac7853b97733817fbda0d4e36b6b/webapps/console/prisma/schema.prisma
 // (MIT license) by tools/import/import-schema.mjs, which dropped the original
 // generator blocks and the datasource's connection URLs and added the hekireki generators below.
 // The models, enums and `///` comments are the project's own, as they are at that commit.
@@ -714,6 +714,26 @@ model reprocessing_workers {
   @@id([job_id, worker_index])
   @@index([job_id])
   @@index([job_id, status], map: "reprocessing_workers_status_idx")
+}
+
+// JITSU-304: proof that a workspace controls the DNS of a hostname it claims. One row per (workspace, name).
+// The state must not be writable through the config-object API, so it lives here and not in the stream or domain config.
+// A partial unique index (one verified owner per name) is not expressible in prisma: see prisma/domain-claim.sql.
+model DomainClaim {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  domain        String // lower case, no trailing dot
+  status        String    @default("pending") // pending | verified | grandfathered
+  verifiedAt    DateTime? @db.Timestamptz(3)
+  verifiedVia   String? // the name whose _jitsu-challenge record matched (the domain itself or an ancestor)
+  verifiedValue String? // the exact TXT string that matched, re-checked later so a key rotation cannot make a holder look lapsed
+  lastCheckedAt DateTime? @db.Timestamptz(3)
+  lastError     String?
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@unique([workspaceId, domain])
+  @@index([domain])
 }
 
 model FunctionsServer {

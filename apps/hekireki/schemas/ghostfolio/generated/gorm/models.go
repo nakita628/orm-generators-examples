@@ -468,6 +468,37 @@ func (Property) TableName() string {
 	return "Property"
 }
 
+type Scratchpad struct {
+	Content   string   `gorm:"column:content;not null" json:"content"`
+	CreatedAt DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt DateTime `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+	UserID    string   `gorm:"column:userId;primaryKey" json:"userId"`
+	User      *User    `gorm:"belongsTo"`
+}
+
+func (Scratchpad) TableName() string {
+	return "Scratchpad"
+}
+
+func (m *Scratchpad) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*Scratchpad) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
 type Settings struct {
 	Settings  datatypes.JSON `gorm:"column:settings" json:"settings"`
 	UpdatedAt DateTime       `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
@@ -662,6 +693,7 @@ type User struct {
 	Tags          []Tag           `gorm:"foreignKey:UserID;constraint:Tag_userId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	SymbolProfile []SymbolProfile `gorm:"foreignKey:UserID;constraint:SymbolProfile_userId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Analytics     *Analytics      `gorm:"foreignKey:UserID;constraint:Analytics_userId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Scratchpad    *Scratchpad     `gorm:"foreignKey:UserID;constraint:Scratchpad_userId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Settings      *Settings       `gorm:"foreignKey:UserID;constraint:Settings_userId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Watchlist     []SymbolProfile `gorm:"many2many:_UserWatchlist;joinForeignKey:B;joinReferences:A"`
 }

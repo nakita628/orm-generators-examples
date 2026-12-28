@@ -156,6 +156,14 @@ class OrganizationEntity(
     var joinerRole by OrganizationTable.joinerRole
 
     /**
+     * The seat a SCIM create or a first single sign-on lands on while one is
+     * free: `FULL` (default, a full member seat) or `LITE` (a Lite Member seat,
+     * an admin promotes later). A Developer joiner seat and a directory group
+     * asserting the admin role are unaffected.
+     */
+    var directorySeat by OrganizationTable.directorySeat
+
+    /**
      * The domains an administrator NAMED when turning automatic joining on.
      * Empty means automatic joining admits nobody whatever `domainJoin` says -
      * which is what keeps a setting left on from admitting a domain nobody
@@ -240,6 +248,20 @@ class OrganizationEntity(
 
     /** The admin who accepted it, so the record names a person. */
     var piiRedactionModelAcceptedByUserId by OrganizationTable.piiRedactionModelAcceptedByUserId
+
+    /**
+     * When an organization admin accepted the PII price for checks alone, or
+     * LangWatch staff set it: PII evaluators, guardrails and /v1/pii (ADR-201
+     * decision 15). Traces keep waiting for the acceptance above. Billing
+     * counts from the earlier one.
+     */
+    var piiChecksPriceAcceptedAt by OrganizationTable.piiChecksPriceAcceptedAt
+
+    /**
+     * The admin who accepted it. Null beside a date: LangWatch staff set the
+     * charge, and can take it away until an admin accepts.
+     */
+    var piiChecksPriceAcceptedByUserId by OrganizationTable.piiChecksPriceAcceptedByUserId
 
     /** When the last license sync succeeded. */
     var connectLastSyncAt by OrganizationTable.connectLastSyncAt

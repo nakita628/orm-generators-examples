@@ -5,8 +5,8 @@ use sea_orm::Set;
 use serde::{Deserialize, Serialize};
 
 /// A second factor a user signs in with. Kept off the User row because UserService caches whole
-/// users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be
-/// added later as another type with their own columns.
+/// users in Redis, and secrets must not be copied there. One row per factor: at most one
+/// authenticator app, and any number of passkeys.
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "mfa_factors")]
 pub struct Model {
@@ -20,6 +20,16 @@ pub struct Model {
     pub secret: Option<String>,
     #[sea_orm(column_name = "lastUsedStep")]
     pub last_used_step: Option<i32>,
+    #[sea_orm(unique)]
+    #[sea_orm(column_name = "credentialId", column_type = "Text")]
+    pub credential_id: Option<String>,
+    #[sea_orm(column_name = "publicKey")]
+    pub public_key: Option<Vec<u8>>,
+    pub counter: Option<i64>,
+    #[sea_orm(column_type = "Array(RcOrArc::new(ColumnType::Text))")]
+    pub transports: Vec<String>,
+    #[sea_orm(column_type = "Text")]
+    pub name: Option<String>,
     #[sea_orm(column_name = "verifiedAt", column_type = "custom(\"timestamp(3)\")")]
     pub verified_at: Option<DateTime>,
     #[sea_orm(column_name = "lastUsedAt", column_type = "custom(\"timestamp(3)\")")]

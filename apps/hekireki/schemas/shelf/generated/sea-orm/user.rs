@@ -95,7 +95,11 @@ pub enum Relation {
         fk_name = "User_tierId_fkey"
     )]
     Tier,
-    #[sea_orm(has_many = "super::asset::Entity")]
+    #[sea_orm(
+        has_many = "super::asset::Entity",
+        from = "Column::Id",
+        to = "super::asset::Column::UserId"
+    )]
     Assets,
     #[sea_orm(has_many = "super::category::Entity")]
     Categories,
@@ -159,6 +163,12 @@ pub enum Relation {
         to = "super::booking::Column::ApprovedById"
     )]
     ApprovedBookings,
+    #[sea_orm(
+        has_many = "super::asset::Entity",
+        from = "Column::Id",
+        to = "super::asset::Column::OutOfServiceById"
+    )]
+    OutOfServiceAssets,
     #[sea_orm(has_many = "super::kit::Entity")]
     CreatedKits,
     #[sea_orm(has_many = "super::asset_reminder::Entity")]

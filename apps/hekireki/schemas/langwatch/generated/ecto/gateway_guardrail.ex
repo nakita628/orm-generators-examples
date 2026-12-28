@@ -8,6 +8,9 @@ defmodule LangWatch.GatewayGuardrail do
           id: String.t(),
           name: String.t(),
           description: String.t() | nil,
+          evaluator_label: String.t() | nil,
+          variables: map() | list() | String.t() | number() | boolean() | nil,
+          uses_monitor: boolean(),
           direction: atom(),
           failure_mode: atom(),
           archived_at: DateTime.t() | nil,
@@ -23,6 +26,12 @@ defmodule LangWatch.GatewayGuardrail do
     field(:id, :string, primary_key: true)
     field(:name, :string)
     field(:description, :string)
+    # The deploy label the evaluator runs at; null runs its latest version (ADR-285).
+    field(:evaluator_label, :string, source: :evaluatorLabel)
+    # Which part of the call each evaluator variable reads: { name: "input" | "output" }.
+    field(:variables, LangWatch.PrismaJson)
+    # Whether the evaluator's AS_GUARDRAIL monitor says what runs, as for every row before ADR-285.
+    field(:uses_monitor, :boolean, default: true, source: :usesMonitor)
     field(:direction, Ecto.Enum, values: [:PRE, :POST, :STREAM_CHUNK])
     field(:failure_mode, Ecto.Enum, values: [:FAIL_OPEN, :FAIL_CLOSED], default: :FAIL_CLOSED, source: :failureMode)
     field(:archived_at, LangWatch.PrismaDateTime, source: :archivedAt)

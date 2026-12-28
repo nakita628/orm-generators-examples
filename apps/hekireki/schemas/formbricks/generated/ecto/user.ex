@@ -51,7 +51,9 @@ defmodule Formbricks.User do
           invites_accepted: [Formbricks.Invite.t()],
           surveys: [Formbricks.Survey.t()],
           owned_surveys: [Formbricks.Survey.t()],
+          survey_collaborations: [Formbricks.SurveyUserCollaborator.t()],
           charts: [Formbricks.Chart.t()],
+          api_keys_created: [Formbricks.ApiKey.t()],
           dashboards: [Formbricks.Dashboard.t()],
           creatives: [Formbricks.Creative.t()],
           feedback_sources: [Formbricks.FeedbackSource.t()],
@@ -107,7 +109,9 @@ defmodule Formbricks.User do
     has_many(:invites_accepted, Formbricks.Invite, foreign_key: :acceptor_id, references: :id)
     has_many(:surveys, Formbricks.Survey, foreign_key: :created_by, references: :id)
     has_many(:owned_surveys, Formbricks.Survey, foreign_key: :owner_id, references: :id)
+    has_many(:survey_collaborations, Formbricks.SurveyUserCollaborator, foreign_key: :user_id, references: :id)
     has_many(:charts, Formbricks.Chart, foreign_key: :created_by, references: :id)
+    has_many(:api_keys_created, Formbricks.ApiKey, foreign_key: :created_by, references: :id)
     has_many(:dashboards, Formbricks.Dashboard, foreign_key: :created_by, references: :id)
     has_many(:creatives, Formbricks.Creative, foreign_key: :created_by, references: :id)
     has_many(:feedback_sources, Formbricks.FeedbackSource, foreign_key: :created_by, references: :id)

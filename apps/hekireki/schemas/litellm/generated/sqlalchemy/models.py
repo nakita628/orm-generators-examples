@@ -1,4 +1,4 @@
-from sqlalchemy import ARRAY, BigInteger, Dialect, Enum, ForeignKey, Index, MetaData, String, Text, TypeDecorator, literal_column, text
+from sqlalchemy import ARRAY, BigInteger, Dialect, Double, Enum, ForeignKey, ForeignKeyConstraint, Index, MetaData, String, Text, TypeDecorator, Uuid, literal_column, text
 from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from typing import Any, Optional
@@ -72,7 +72,6 @@ class LiteLLMBudgetTable(Base):
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
     updated_by: Mapped[str]
 
-    scopes: Mapped[list["LiteLLMBudgetScope"]] = relationship(passive_deletes="all", back_populates="budget")
     apps: Mapped[list["LiteLLMAppTable"]] = relationship(foreign_keys="LiteLLMAppTable.budget_id", back_populates="budget")
     app_groups: Mapped[list["LiteLLMAppGroupTable"]] = relationship(passive_deletes="all", back_populates="budget")
     app_group_org_budgets: Mapped[list["LiteLLMAppGroupCustomerOrgTable"]] = relationship(passive_deletes="all", back_populates="budget")
@@ -377,6 +376,35 @@ class LiteLLMAgentsTable(Base):
     retired_identities: Mapped[list["LiteLLMRetiredAgentIdentity"]] = relationship(back_populates="agent")
     identity: Mapped[Optional["LiteLLMAgentIdentity"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="agent")
 
+class LiteLLMAgentRevision(Base):
+    __tablename__ = "LiteLLM_AgentRevision"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
+    resource_type: Mapped[str] = mapped_column(default="agent", server_default=text("'agent'"))
+    resource_id: Mapped[str]
+    team_id: Mapped[Optional[str]]
+    team_created_at: Mapped[Optional[datetime]] = mapped_column(UtcDateTimeTz(precision=3))
+    kind: Mapped[str]
+    made_from: Mapped[Optional[int]]
+    version: Mapped[Optional[int]]
+    restored_from: Mapped[Optional[int]]
+    status: Mapped[str]
+    created_by: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(UtcDateTimeTz(precision=3), default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    decided_by: Mapped[Optional[str]]
+    decided_at: Mapped[Optional[datetime]] = mapped_column(UtcDateTimeTz(precision=3))
+    note: Mapped[Optional[str]] = mapped_column(String(2000))
+    config: Mapped[Optional[str]]
+
+    __table_args__ = (
+        Index("LiteLLM_AgentRevision_kind_created_at_id_idx", "kind", "created_at", "id"),
+        Index("LiteLLM_AgentRevision_kind_status_created_at_id_idx", "kind", "status", "created_at", "id"),
+        Index("LiteLLM_AgentRevision_kind_created_by_created_at_id_idx", "kind", "created_by", "created_at", "id"),
+        Index("LiteLLM_AgentRevision_kind_created_by_status_created_at_id_idx", "kind", "created_by", "status", "created_at", "id"),
+        Index("LiteLLM_AgentRevision_kind_resource_id_created_at_id_idx", "kind", "resource_id", "created_at", "id"),
+        Index("LiteLLM_AgentRevision_resource_type_resource_id_version_key", "resource_type", "resource_id", "version", unique=True),
+    )
+
 class LiteLLMAgentIdentity(Base):
     __tablename__ = "LiteLLM_AgentIdentity"
 
@@ -460,6 +488,7 @@ class LiteLLMOrganizationTable(Base):
 
     litellm_budget_table: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(back_populates="organization")
     object_permission: Mapped[Optional["LiteLLMObjectPermissionTable"]] = relationship(back_populates="organizations")
+    threshold_emails: Mapped[list["LiteLLMOrganizationBudgetEmail"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     teams: Mapped[list["LiteLLMTeamTable"]] = relationship(back_populates="litellm_organization_table")
     users: Mapped[list["LiteLLMUserTable"]] = relationship(back_populates="litellm_organization_table")
     keys: Mapped[list["LiteLLMVerificationToken"]] = relationship(back_populates="litellm_organization_table")
@@ -523,6 +552,7 @@ class LiteLLMTeamTable(Base):
     litellm_model_table: Mapped[Optional["LiteLLMModelTable"]] = relationship(back_populates="team")
     object_permission: Mapped[Optional["LiteLLMObjectPermissionTable"]] = relationship(back_populates="teams")
     projects: Mapped[list["LiteLLMProjectTable"]] = relationship(back_populates="litellm_team_table")
+    artifacts: Mapped[list["LiteLLMArtifactTable"]] = relationship(back_populates="team")
 
 class LiteLLMProjectTable(Base):
     __tablename__ = "LiteLLM_ProjectTable"
@@ -641,6 +671,40 @@ class LiteLLMUserTable(Base):
     invitations_created: Mapped[list["LiteLLMInvitationLink"]] = relationship(foreign_keys="LiteLLMInvitationLink.created_by", passive_deletes="all", back_populates="lite_llm_user_table_created")
     invitations_updated: Mapped[list["LiteLLMInvitationLink"]] = relationship(foreign_keys="LiteLLMInvitationLink.updated_by", passive_deletes="all", back_populates="lite_llm_user_table_updated")
     invitations_user: Mapped[list["LiteLLMInvitationLink"]] = relationship(foreign_keys="LiteLLMInvitationLink.user_id", passive_deletes="all", back_populates="lite_llm_user_table_user")
+    artifacts: Mapped[list["LiteLLMArtifactTable"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="owner")
+    artifact_shares: Mapped[list["LiteLLMArtifactShareTable"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
+    artifact_comments: Mapped[list["LiteLLMArtifactCommentTable"]] = relationship(back_populates="author")
+
+class LiteLLMRole(Base):
+    __tablename__ = "LiteLLM_Role"
+
+    role_id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
+    name: Mapped[str]
+    description: Mapped[str] = mapped_column(default="", server_default=text("''"))
+    permissions: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    version: Mapped[int] = mapped_column(default=1, server_default=text("1"))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    created_by: Mapped[str]
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_by: Mapped[str]
+
+    __table_args__ = (
+        Index("LiteLLM_Role_name_key", "name", unique=True),
+    )
+
+class LiteLLMRoleAssignment(Base):
+    __tablename__ = "LiteLLM_RoleAssignment"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("LiteLLM_UserTable.user_id", ondelete="CASCADE", onupdate="CASCADE", name="LiteLLM_RoleAssignment_user_id_fkey"), primary_key=True)
+    role_id: Mapped[str] = mapped_column(primary_key=True)
+    assigned_by: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("LiteLLM_RoleAssignment_role_id_idx", "role_id"),
+    )
+
+    user: Mapped["LiteLLMUserTable"] = relationship(back_populates="lite_llm_role_assignment")
 
 class LiteLLMObjectPermissionTable(Base):
     __tablename__ = "LiteLLM_ObjectPermissionTable"
@@ -846,6 +910,7 @@ class LiteLLMVerificationToken(Base):
     budget_reset_at: Mapped[Optional[datetime]]
     allowed_cache_controls: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
     allowed_routes: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    allowed_ips: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
     key_type: Mapped[Optional[str]]
     policies: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
     access_group_ids: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
@@ -873,6 +938,8 @@ class LiteLLMVerificationToken(Base):
         Index("LiteLLM_VerificationToken_user_id_team_id_idx", "user_id", "team_id"),
         Index("LiteLLM_VerificationToken_team_id_idx", "team_id"),
         Index("LiteLLM_VerificationToken_budget_reset_at_expires_idx", "budget_reset_at", "expires"),
+        Index("LiteLLM_VerificationToken_key_alias_idx", "key_alias"),
+        Index("LiteLLM_VerificationToken_project_id_idx", "project_id"),
     )
 
     litellm_budget_table: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(back_populates="keys")
@@ -949,6 +1016,7 @@ class LiteLLMDeletedVerificationToken(Base):
     budget_reset_at: Mapped[Optional[datetime]]
     allowed_cache_controls: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
     allowed_routes: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    allowed_ips: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
     key_type: Mapped[Optional[str]]
     policies: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
     access_group_ids: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
@@ -983,6 +1051,7 @@ class LiteLLMDeletedVerificationToken(Base):
         Index("LiteLLM_DeletedVerificationToken_organization_id_idx", "organization_id"),
         Index("LiteLLM_DeletedVerificationToken_key_alias_idx", "key_alias"),
         Index("LiteLLM_DeletedVerificationToken_created_at_idx", "created_at"),
+        Index("LiteLLM_DeletedVerificationToken_project_id_idx", "project_id"),
     )
 
 class LiteLLMEndUserTable(Base):
@@ -1038,32 +1107,10 @@ class LiteLLMConfig(Base):
     last_run_at: Mapped[Optional[datetime]]
     reload_revision: Mapped[int] = mapped_column(BigInteger, default=0, server_default=text("0"))
 
-class LiteLLMBudgetScope(Base):
-    __tablename__ = "LiteLLM_BudgetScope"
-
-    scope_id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
-    budget_id: Mapped[str] = mapped_column(ForeignKey("LiteLLM_BudgetTable.budget_id", ondelete="RESTRICT", onupdate="CASCADE", name="LiteLLM_BudgetScope_budget_id_fkey"))
-    anchor_type: Mapped[str]
-    anchor_id: Mapped[str]
-    match: Mapped[dict[str, Any]] = mapped_column(JSONB)
-    group_by: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
-    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
-    created_by: Mapped[str]
-    updated_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
-    updated_by: Mapped[str]
-
-    __table_args__ = (
-        Index("LiteLLM_BudgetScope_anchor_type_anchor_id_idx", "anchor_type", "anchor_id"),
-        Index("LiteLLM_BudgetScope_budget_id_idx", "budget_id"),
-    )
-
-    budget: Mapped["LiteLLMBudgetTable"] = relationship(back_populates="scopes")
-
 class LiteLLMSpendLogs(Base):
     __tablename__ = "LiteLLM_SpendLogs"
 
     request_id: Mapped[str] = mapped_column(primary_key=True)
-    ai_tool: Mapped[Optional[str]]
     call_type: Mapped[str]
     api_key: Mapped[str] = mapped_column(default="", server_default=text("''"))
     spend: Mapped[float] = mapped_column(default=0, server_default=text("0"))
@@ -1471,8 +1518,6 @@ class LiteLLMDailyTeamSpend(Base):
 
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
     team_id: Mapped[Optional[str]]
-    user_id: Mapped[str] = mapped_column(default="", server_default=text("''"))
-    ai_tool: Mapped[str] = mapped_column(default="", server_default=text("''"))
     date_: Mapped[str] = mapped_column("date")
     api_key: Mapped[str]
     model: Mapped[Optional[str]]
@@ -1508,7 +1553,7 @@ class LiteLLMDailyTeamSpend(Base):
         Index("LiteLLM_DailyTeamSpend_model_idx", "model"),
         Index("LiteLLM_DailyTeamSpend_mcp_namespaced_tool_name_idx", "mcp_namespaced_tool_name"),
         Index("LiteLLM_DailyTeamSpend_endpoint_idx", "endpoint"),
-        Index("LiteLLM_DailyTeamSpend_dimensions_key", "team_id", "date", "api_key", "model", "custom_llm_provider", "mcp_namespaced_tool_name", "endpoint", "user_id", "ai_tool", unique=True),
+        Index("LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key", "team_id", "date", "api_key", "model", "custom_llm_provider", "mcp_namespaced_tool_name", "endpoint", unique=True),
     )
 
 class LiteLLMDailyTagSpend(Base):
@@ -1561,6 +1606,14 @@ class LiteLLMProxyWorkerHeartbeat(Base):
     hostname: Mapped[str]
     started_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     last_heartbeat_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    newest_migration: Mapped[Optional[str]]
+    newest_migration_stable_since: Mapped[Optional[datetime]]
+
+class LiteLLMDestructiveMigration(Base):
+    __tablename__ = "LiteLLM_DestructiveMigration"
+
+    migration_name: Mapped[str] = mapped_column(primary_key=True)
+    applied_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
 
 class LiteLLMCronJob(Base):
     __tablename__ = "LiteLLM_CronJob"
@@ -1698,6 +1751,7 @@ class LiteLLMGuardrailsTable(Base):
 
     guardrail_id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
     guardrail_name: Mapped[str]
+    activated_mounted_class: Mapped[Optional[str]]
     litellm_params: Mapped[dict[str, Any]] = mapped_column(JSONB)
     guardrail_info: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
     team_id: Mapped[Optional[str]]
@@ -1723,6 +1777,8 @@ class LiteLLMDailyGuardrailMetrics(Base):
     flagged_count: Mapped[int] = mapped_column(BigInteger, default=0, server_default=text("0"))
     avg_score: Mapped[Optional[float]]
     avg_latency_ms: Mapped[Optional[float]]
+    total_latency_ms: Mapped[float] = mapped_column(default=0, server_default=text("0"))
+    latency_count: Mapped[int] = mapped_column(BigInteger, default=0, server_default=text("0"))
     created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 
@@ -2192,6 +2248,11 @@ class LiteLLMClaudeCodePluginUpload(Base):
 class LiteLLMMemoryTable(Base):
     __tablename__ = "LiteLLM_MemoryTable"
 
+    vector_key: Mapped[Optional[str]]
+    embedding_model: Mapped[Optional[str]]
+    embedding: Mapped[list[float]] = mapped_column(ARRAY(Double), nullable=True, default=lambda: [], server_default=text("ARRAY[]::double precision[]"))
+    scope: Mapped[Optional[str]]
+    scope_id: Mapped[Optional[str]]
     memory_id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
     key: Mapped[str]
     value: Mapped[str]
@@ -2205,9 +2266,81 @@ class LiteLLMMemoryTable(Base):
 
     __table_args__ = (
         Index("LiteLLM_MemoryTable_key_key", "key", unique=True),
+        Index("LiteLLM_MemoryTable_scope_scope_id_updated_at_idx", "scope", "scope_id", "updated_at"),
         Index("LiteLLM_MemoryTable_user_id_idx", "user_id"),
         Index("LiteLLM_MemoryTable_team_id_idx", "team_id"),
     )
+
+class LiteLLMArtifactTable(Base):
+    __tablename__ = "LiteLLM_ArtifactTable"
+
+    artifact_id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
+    user_id: Mapped[str] = mapped_column(ForeignKey("LiteLLM_UserTable.user_id", ondelete="CASCADE", onupdate="CASCADE", name="LiteLLM_ArtifactTable_user_id_fkey"))
+    team_id: Mapped[Optional[str]] = mapped_column(ForeignKey("LiteLLM_TeamTable.team_id", ondelete="SET NULL", onupdate="CASCADE", name="LiteLLM_ArtifactTable_team_id_fkey"))
+    title: Mapped[str]
+    visibility: Mapped[str] = mapped_column(default="private", server_default=text("'private'"))
+    format: Mapped[str] = mapped_column(default="html", server_default=text("'html'"))
+    storage_url: Mapped[Optional[str]]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
+
+    __table_args__ = (
+        Index("LiteLLM_ArtifactTable_user_id_idx", "user_id"),
+        Index("LiteLLM_ArtifactTable_team_id_idx", "team_id"),
+    )
+
+    owner: Mapped["LiteLLMUserTable"] = relationship(back_populates="artifacts")
+    team: Mapped[Optional["LiteLLMTeamTable"]] = relationship(back_populates="artifacts")
+    shares: Mapped[list["LiteLLMArtifactShareTable"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="artifact")
+    pages: Mapped[list["LiteLLMArtifactPageTable"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="artifact")
+    comments: Mapped[list["LiteLLMArtifactCommentTable"]] = relationship(cascade="all, delete", passive_deletes=True, overlaps="parent,replies", back_populates="artifact")
+
+class LiteLLMArtifactPageTable(Base):
+    __tablename__ = "LiteLLM_ArtifactPageTable"
+
+    artifact_id: Mapped[str] = mapped_column(ForeignKey("LiteLLM_ArtifactTable.artifact_id", ondelete="CASCADE", onupdate="CASCADE", name="LiteLLM_ArtifactPageTable_artifact_id_fkey"), primary_key=True)
+    content: Mapped[str] = mapped_column("html")
+
+    artifact: Mapped["LiteLLMArtifactTable"] = relationship(back_populates="pages")
+
+class LiteLLMArtifactShareTable(Base):
+    __tablename__ = "LiteLLM_ArtifactShareTable"
+
+    artifact_id: Mapped[str] = mapped_column(ForeignKey("LiteLLM_ArtifactTable.artifact_id", ondelete="CASCADE", onupdate="CASCADE", name="LiteLLM_ArtifactShareTable_artifact_id_fkey"), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("LiteLLM_UserTable.user_id", ondelete="CASCADE", onupdate="CASCADE", name="LiteLLM_ArtifactShareTable_user_id_fkey"), primary_key=True)
+
+    __table_args__ = (
+        Index("LiteLLM_ArtifactShareTable_user_id_idx", "user_id"),
+    )
+
+    artifact: Mapped["LiteLLMArtifactTable"] = relationship(back_populates="shares")
+    user: Mapped["LiteLLMUserTable"] = relationship(back_populates="artifact_shares")
+
+class LiteLLMArtifactCommentTable(Base):
+    __tablename__ = "LiteLLM_ArtifactCommentTable"
+
+    artifact_id: Mapped[str] = mapped_column(ForeignKey("LiteLLM_ArtifactTable.artifact_id", ondelete="CASCADE", onupdate="CASCADE", name="LiteLLM_ArtifactCommentTable_artifact_id_fkey"), primary_key=True)
+    comment_id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
+    user_id: Mapped[Optional[str]] = mapped_column(ForeignKey("LiteLLM_UserTable.user_id", ondelete="SET NULL", onupdate="CASCADE", name="LiteLLM_ArtifactCommentTable_user_id_fkey"))
+    parent_id: Mapped[Optional[str]]
+    body: Mapped[Optional[str]]
+    content_hash: Mapped[Optional[str]]
+    quote_start: Mapped[Optional[int]]
+    quote_end: Mapped[Optional[int]]
+    quote: Mapped[Optional[str]]
+    resolved: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("artifact_comment_thread_idx", "artifact_id", "parent_id", "created_at"),
+        Index("LiteLLM_ArtifactCommentTable_user_id_idx", "user_id"),
+        ForeignKeyConstraint(["artifact_id", "parent_id"], ["LiteLLM_ArtifactCommentTable.artifact_id", "LiteLLM_ArtifactCommentTable.comment_id"], ondelete="NO ACTION", onupdate="NO ACTION", name="LiteLLM_ArtifactCommentTable_artifact_id_parent_id_fkey"),
+    )
+
+    artifact: Mapped["LiteLLMArtifactTable"] = relationship(overlaps="parent,replies", back_populates="comments")
+    author: Mapped[Optional["LiteLLMUserTable"]] = relationship(back_populates="artifact_comments")
+    parent: Mapped[Optional["LiteLLMArtifactCommentTable"]] = relationship(remote_side=[artifact_id, comment_id], overlaps="artifact,comments", back_populates="replies")
+    replies: Mapped[list["LiteLLMArtifactCommentTable"]] = relationship(passive_deletes="all", overlaps="artifact,comments", back_populates="parent")
 
 class LiteLLMAdaptiveRouterState(Base):
     __tablename__ = "LiteLLM_AdaptiveRouterState"
@@ -2664,6 +2797,25 @@ class LiteLLMSpendLogDelivery(Base):
         Index("LiteLLM_SpendLogDelivery_request_id_idx", "request_id"),
     )
 
+class LiteLLMOrganizationBudgetEmail(Base):
+    __tablename__ = "LiteLLM_OrganizationBudgetEmail"
+
+    organization_id: Mapped[str] = mapped_column(ForeignKey("LiteLLM_OrganizationTable.organization_id", ondelete="CASCADE", onupdate="CASCADE", name="LiteLLM_OrganizationBudgetEmail_organization_id_fkey"), primary_key=True)
+    period: Mapped[str] = mapped_column(primary_key=True)
+    percentage: Mapped[str] = mapped_column(primary_key=True)
+    budget_reset_at: Mapped[Optional[datetime]]
+    spend: Mapped[float]
+    max_budget: Mapped[float]
+    pending: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True)
+    next_attempt_at: Mapped[Optional[datetime]] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    attempt: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+
+    __table_args__ = (
+        Index("organization_budget_email_due_idx", "next_attempt_at", "budget_reset_at"),
+    )
+
+    organization: Mapped["LiteLLMOrganizationTable"] = relationship(back_populates="threshold_emails")
+
 class LiteLLMSubscriptionAccountTable(Base):
     __tablename__ = "LiteLLM_SubscriptionAccountTable"
 
@@ -2722,3 +2874,89 @@ class LiteLLMPerformanceAlertState(Base):
     start_after: Mapped[str] = mapped_column(String(1024), default="", server_default=text("''"))
     completed_at: Mapped[Optional[datetime]]
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
+
+class LiteLLMChatUIConversation(Base):
+    __tablename__ = "LiteLLM_ChatUIConversation"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    owner: Mapped[str]
+    title: Mapped[str]
+    default_model: Mapped[Optional[str]]
+    a2a_agent_id: Mapped[Optional[str]]
+    pinned: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    archived: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    revision: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    a2a_context_id: Mapped[Optional[str]]
+    a2a_task_id: Mapped[Optional[str]]
+    active: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
+
+    __table_args__ = (
+        Index("LiteLLM_ChatUIConversation_owner_id_idx", "owner", "id"),
+    )
+
+    messages: Mapped[list["LiteLLMChatUIMessage"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="conversation")
+
+class LiteLLMChatUIMessage(Base):
+    __tablename__ = "LiteLLM_ChatUIMessage"
+
+    conversation_id: Mapped[str] = mapped_column(ForeignKey("LiteLLM_ChatUIConversation.id", ondelete="CASCADE", onupdate="CASCADE", name="LiteLLM_ChatUIMessage_conversation_id_fkey"), primary_key=True)
+    seq: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[str]
+    role: Mapped[str]
+    parts: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    model: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
+    a2a_agent_id: Mapped[Optional[str]]
+    status: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    conversation: Mapped["LiteLLMChatUIConversation"] = relationship(back_populates="messages")
+
+class LiteLLMResourceDiscoverySource(Base):
+    __tablename__ = "LiteLLM_ResourceDiscoverySource"
+
+    source_id: Mapped[uuid_mod.UUID] = mapped_column(Uuid, primary_key=True)
+    name: Mapped[str]
+    credential_name: Mapped[str]
+    scope: Mapped[str]
+    provider: Mapped[str]
+    resource_type: Mapped[str]
+    account: Mapped[Optional[str]]
+    project: Mapped[Optional[str]]
+    region: Mapped[Optional[str]]
+    project_number: Mapped[Optional[str]]
+    revision: Mapped[int] = mapped_column(BigInteger, default=1, server_default=text("1"))
+    inventory_revision: Mapped[int] = mapped_column(BigInteger, default=0, server_default=text("0"))
+    interval_seconds: Mapped[int]
+    crashes: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    failures: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    state: Mapped[str] = mapped_column(default="active", server_default=text("'active'"))
+    due: Mapped[datetime] = mapped_column(UtcDateTimeTz(precision=6))
+    retry_after: Mapped[Optional[datetime]] = mapped_column(UtcDateTimeTz(precision=6))
+    scan_id: Mapped[Optional[uuid_mod.UUID]] = mapped_column(Uuid)
+    expires: Mapped[Optional[datetime]] = mapped_column(UtcDateTimeTz(precision=6))
+    attempted: Mapped[Optional[datetime]] = mapped_column(UtcDateTimeTz(precision=6))
+    successful_finish: Mapped[Optional[datetime]] = mapped_column(UtcDateTimeTz(precision=6))
+    result: Mapped[Optional[str]]
+    error: Mapped[Optional[str]]
+
+    inventory: Mapped[list["LiteLLMResourceDiscoveryInventory"]] = relationship(passive_deletes="all", back_populates="source")
+
+class LiteLLMResourceDiscoveryInventory(Base):
+    __tablename__ = "LiteLLM_ResourceDiscoveryInventory"
+
+    source_id: Mapped[uuid_mod.UUID] = mapped_column(Uuid, ForeignKey("LiteLLM_ResourceDiscoverySource.source_id", ondelete="RESTRICT", onupdate="CASCADE", name="LiteLLM_ResourceDiscoveryInventory_source_id_fkey"), primary_key=True)
+    resource_type: Mapped[str] = mapped_column(primary_key=True)
+    external_id: Mapped[str] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    version: Mapped[Optional[str]]
+    first_seen: Mapped[datetime] = mapped_column(UtcDateTimeTz(precision=6))
+    last_seen: Mapped[datetime] = mapped_column(UtcDateTimeTz(precision=6))
+    missing_since: Mapped[Optional[datetime]] = mapped_column(UtcDateTimeTz(precision=6))
+
+    __table_args__ = (
+        Index("discovery_missing", "source_id", "resource_type", "missing_since"),
+    )
+
+    source: Mapped["LiteLLMResourceDiscoverySource"] = relationship(back_populates="inventory")

@@ -17,6 +17,7 @@ defmodule Langfuse.Evaluator do
           updated_at: DateTime.t(),
           project: Langfuse.Project.t() | nil,
           created_by_user: Langfuse.User.t() | nil,
+          facet_output_config: Langfuse.FacetEvaluatorOutputConfig.t() | nil,
           versions: [Langfuse.EvaluatorVersion.t()],
           assignments: [Langfuse.EvaluationRuleEvaluatorAssignment.t()]
         }
@@ -32,6 +33,7 @@ defmodule Langfuse.Evaluator do
     field(:block_message, :string)
     belongs_to(:project, Langfuse.Project, foreign_key: :project_id, type: :string)
     belongs_to(:created_by_user, Langfuse.User, foreign_key: :created_by_user_id, type: :string)
+    has_one(:facet_output_config, Langfuse.FacetEvaluatorOutputConfig, foreign_key: :evaluator_id, references: :id)
     has_many(:versions, Langfuse.EvaluatorVersion, foreign_key: :evaluator_id, references: :id)
     has_many(:assignments, Langfuse.EvaluationRuleEvaluatorAssignment, foreign_key: :evaluator_id, references: :id)
     timestamps(inserted_at_source: :created_at)

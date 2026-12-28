@@ -39,5 +39,6 @@ object DocumentMetaTable : IdTable<String>("\"DocumentMeta\"") {
 
     /** [EnvelopeReminderSettings] @zod.custom.use(ZEnvelopeReminderSettingsSchema) */
     val reminderSettings = jsonb<String>("reminderSettings", { it }, { it }).nullable()
+    val allowDocumentRejection = bool("allowDocumentRejection").default(true)
     override val primaryKey = PrimaryKey(id, name = "\"DocumentMeta_pkey\"")
 }

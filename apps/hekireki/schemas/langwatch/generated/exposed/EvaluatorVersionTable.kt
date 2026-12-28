@@ -14,7 +14,13 @@ object EvaluatorVersionTable : IdTable<String>("\"EvaluatorVersion\"") {
     val name = text("name")
     val type = text("type")
     val config = jsonb<String>("config", { it }, { it })
+
+    /** The engine this version snapshots (ADR-234); null for versions written before it. */
+    val engine = jsonb<String>("engine", { it }, { it }).nullable()
     val workflowId = text("workflowId").nullable()
+
+    /** The workflow version this version runs; null runs the published one. */
+    val workflowVersionId = text("workflowVersionId").nullable()
     val commitMessage = text("commitMessage").nullable()
     val authorId = text("authorId").nullable()
 

@@ -8,4 +8,6 @@ pub enum SupportAccessMode {
     Allow,
     #[sea_orm(string_value = "REQUIRES_REQUEST")]
     RequiresRequest,
+    #[sea_orm(string_value = "DISALLOW")]
+    Disallow,
 }

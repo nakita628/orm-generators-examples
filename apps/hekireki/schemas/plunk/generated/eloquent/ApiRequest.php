@@ -5,6 +5,11 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property string|null $apiKeyId Secret key that made the request. No foreign key: key rows are never deleted. Its index
+ * (apiKeyId, createdAt DESC) is built by the background index builder.
+ * @property string|null $mcpConnectionId AI app connection that made the request. No foreign key, like apiKeyId.
+ */
 class ApiRequest extends Model
 {
     use PrismaDates;
@@ -27,6 +32,8 @@ class ApiRequest extends Model
         'projectId',
         'userId',
         'authType',
+        'apiKeyId',
+        'mcpConnectionId',
         'ip',
         'userAgent',
         'errorCode',

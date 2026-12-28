@@ -16,6 +16,7 @@ class TeamGlobalSettingsEntity(
     var documentTimezone by TeamGlobalSettingsTable.documentTimezone
     var documentDateFormat by TeamGlobalSettingsTable.documentDateFormat
     var delegateDocumentOwnership by TeamGlobalSettingsTable.delegateDocumentOwnership
+    var allowDocumentRejection by TeamGlobalSettingsTable.allowDocumentRejection
     var includeSenderDetails by TeamGlobalSettingsTable.includeSenderDetails
     var includeSigningCertificate by TeamGlobalSettingsTable.includeSigningCertificate
     var includeAuditLog by TeamGlobalSettingsTable.includeAuditLog

@@ -62,6 +62,9 @@ object ScheduledEventTable : IdTable<String>("scheduled_events") {
     val sequence = integer("sequence").default(0)
     val uid = text("uid").uniqueIndex("scheduled_events_uid_key")
     val hideAttendees = bool("hide_attendees").default(false)
+
+    /** Whether anyone with the link can register. Closed unless a host opens it, so an event made by finalizing a poll never opens to strangers */
+    val registrationOpen = bool("registration_open").default(false)
     override val primaryKey = PrimaryKey(id, name = "scheduled_events_pkey")
 
     init {

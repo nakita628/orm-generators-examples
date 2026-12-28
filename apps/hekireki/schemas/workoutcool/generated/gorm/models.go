@@ -370,7 +370,7 @@ type WorkoutSet struct {
 	SetIndex                 int                     `gorm:"column:setIndex;size:32;not null" json:"setIndex"`
 	Type                     string                  `gorm:"column:type;not null" json:"type"`
 	Types                    ScalarList[string]      `gorm:"column:types;type:text[]" json:"types"`
-	ValuesInt                ScalarList[int]         `gorm:"column:valuesInt;type:integer[]" json:"valuesInt"`
+	ValuesInt                ScalarList[float64]     `gorm:"column:valuesInt;type:double precision[]" json:"valuesInt"`
 	ValuesSec                ScalarList[int]         `gorm:"column:valuesSec;type:integer[]" json:"valuesSec"`
 	Units                    ScalarList[string]      `gorm:"column:units;type:text[]" json:"units"`
 	Completed                bool                    `gorm:"column:completed;default:false;not null" json:"completed"`
@@ -774,7 +774,7 @@ type ProgramSuggestedSet struct {
 	ProgramSessionExerciseID string                  `gorm:"column:programSessionExerciseId;uniqueIndex:program_suggested_sets_programSessionExerciseId_setIndex_key,priority:1;not null" json:"programSessionExerciseId"`
 	SetIndex                 int                     `gorm:"column:setIndex;uniqueIndex:program_suggested_sets_programSessionExerciseId_setIndex_key,priority:2;size:32;not null" json:"setIndex"`
 	Types                    ScalarList[string]      `gorm:"column:types;type:text[]" json:"types"`
-	ValuesInt                ScalarList[int]         `gorm:"column:valuesInt;type:integer[]" json:"valuesInt"`
+	ValuesInt                ScalarList[float64]     `gorm:"column:valuesInt;type:double precision[]" json:"valuesInt"`
 	ValuesSec                ScalarList[int]         `gorm:"column:valuesSec;type:integer[]" json:"valuesSec"`
 	Units                    ScalarList[string]      `gorm:"column:units;type:text[]" json:"units"`
 	ProgramSessionExercise   *ProgramSessionExercise `gorm:"belongsTo"`

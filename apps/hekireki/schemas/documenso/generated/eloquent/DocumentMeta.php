@@ -41,6 +41,7 @@ class DocumentMeta extends Model
         'emailId',
         'envelopeExpirationPeriod',
         'reminderSettings',
+        'allowDocumentRejection',
     ];
 
     protected $attributes = [
@@ -53,6 +54,7 @@ class DocumentMeta extends Model
         'drawSignatureEnabled' => true,
         'language' => 'en',
         'distributionMethod' => 'EMAIL',
+        'allowDocumentRejection' => true,
     ];
 
     protected $casts = [
@@ -65,6 +67,7 @@ class DocumentMeta extends Model
         'emailSettings' => 'array',
         'envelopeExpirationPeriod' => 'array',
         'reminderSettings' => 'array',
+        'allowDocumentRejection' => 'boolean',
     ];
 
     public function envelope(): HasOne

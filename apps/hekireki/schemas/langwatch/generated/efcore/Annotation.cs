@@ -37,4 +37,6 @@ public partial class Annotation
     public string? AnchorId { get; set; }
 
     public string? AnchorPath { get; set; }
+
+    public string? Correction { get; set; }
 }

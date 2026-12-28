@@ -19,17 +19,21 @@ class TopicConfig extends \Illuminate\Database\Eloquent\Model
         'created_by',
         'updated_by',
         'project_id',
+        'organization_id',
+        'max_sampling_rate',
         'enabled',
         'blocked_at',
         'block_reason',
         'block_message',
         'summary_llm_api_key_id',
         'summary_model',
+        'summary_model_params',
         'embedding_llm_api_key_id',
         'embedding_model',
         'embedding_dimensions',
         'clustering_llm_api_key_id',
         'clustering_model',
+        'clustering_model_params',
     ];
 
     protected $attributes = [
@@ -38,10 +42,13 @@ class TopicConfig extends \Illuminate\Database\Eloquent\Model
     ];
 
     protected $casts = [
+        'max_sampling_rate' => 'float',
         'enabled' => 'boolean',
         'blocked_at' => 'datetime',
         'block_reason' => EvaluatorBlockReason::class,
+        'summary_model_params' => 'array',
         'embedding_dimensions' => 'integer',
+        'clustering_model_params' => 'array',
     ];
 
     public function createdByUser(): BelongsTo
@@ -57,6 +64,11 @@ class TopicConfig extends \Illuminate\Database\Eloquent\Model
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class, 'project_id');
+    }
+
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class, 'organization_id');
     }
 
     public function summaryLlmApiKey(): BelongsTo

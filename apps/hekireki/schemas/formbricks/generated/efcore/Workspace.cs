@@ -35,6 +35,13 @@ public partial class Workspace
     public string OrganizationId { get; set; } = null!;
 
     /// <summary>
+    /// The insert trigger supplies the organization's default for old and new writers.
+    /// </summary>
+    public string KnowledgeGraphId { get; set; } = null!;
+
+    public virtual KnowledgeGraph KnowledgeGraph { get; set; } = null!;
+
+    /// <summary>
     /// [WorkspaceConfig]
     /// </summary>
     public string Config { get; set; } = "{}";
@@ -73,6 +80,8 @@ public partial class Workspace
     public virtual ICollection<EmbeddedFieldLabel> EmbeddedFieldLabels { get; set; } = new List<EmbeddedFieldLabel>();
 
     public virtual ICollection<Creative> Creatives { get; set; } = new List<Creative>();
+
+    public virtual ICollection<Distribution> Distributions { get; set; } = new List<Distribution>();
 
     public virtual ICollection<AttachmentExport> AttachmentExports { get; set; } = new List<AttachmentExport>();
 
@@ -113,7 +122,11 @@ public partial class Workspace
 
     public virtual ICollection<Workflow> Workflows { get; set; } = new List<Workflow>();
 
+    public virtual ICollection<SurveyInvite> SurveyInvites { get; set; } = new List<SurveyInvite>();
+
     public virtual ICollection<WorkflowRun> WorkflowRuns { get; set; } = new List<WorkflowRun>();
+
+    public virtual ICollection<WorkflowSchedule> WorkflowSchedules { get; set; } = new List<WorkflowSchedule>();
 
     public virtual ICollection<McpGrantWorkspace> McpGrants { get; set; } = new List<McpGrantWorkspace>();
 }

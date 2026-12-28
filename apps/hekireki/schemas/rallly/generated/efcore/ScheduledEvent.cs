@@ -52,6 +52,11 @@ public partial class ScheduledEvent
 
     public bool HideAttendees { get; set; } = false;
 
+    /// <summary>
+    /// Whether anyone with the link can register. Closed unless a host opens it, so an event made by finalizing a poll never opens to strangers
+    /// </summary>
+    public bool RegistrationOpen { get; set; } = false;
+
     public virtual User User { get; set; } = null!;
 
     public virtual Space Space { get; set; } = null!;
@@ -65,4 +70,6 @@ public partial class ScheduledEvent
     public virtual ICollection<ScheduledEventInvite> Invites { get; set; } = new List<ScheduledEventInvite>();
 
     public virtual ICollection<Poll> Polls { get; set; } = new List<Poll>();
+
+    public virtual CalendarEntry? CalendarEntry { get; set; }
 }

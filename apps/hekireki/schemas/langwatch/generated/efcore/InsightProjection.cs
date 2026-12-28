@@ -99,4 +99,32 @@ public partial class InsightProjection
     /// the column existed.
     /// </summary>
     public string? FindingKey { get; set; }
+
+    /// <summary>
+    /// Up to three `{ id, label, prompt }` a run proposed, the primary first. NULL on a row
+    /// folded before the column existed, which reads as none.
+    /// </summary>
+    public string? Actions { get; set; }
+
+    /// <summary>
+    /// `{ body, header }` the card previews; NULL when there is none.
+    /// </summary>
+    public string? Draft { get; set; }
+
+    /// <summary>
+    /// person | team. A team insight is the project's, read by every reader, and its owner
+    /// column is NULL; every row folded before the column existed is "person".
+    /// </summary>
+    public string Audience { get; set; } = "person";
+
+    /// <summary>
+    /// `{ kind, ref }` of the Langy turn that filed it; NULL when that turn had none.
+    /// </summary>
+    public string? TurnSource { get; set; }
+
+    /// <summary>
+    /// `turnSource` as one exact-match text (kind, then ref sorted by key), so a lookup by
+    /// source is an index probe and not a JSON comparison. NULL with `turnSource`.
+    /// </summary>
+    public string? TurnSourceKey { get; set; }
 }

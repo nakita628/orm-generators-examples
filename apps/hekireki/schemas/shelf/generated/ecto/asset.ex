@@ -16,6 +16,9 @@ defmodule Shelf.Asset do
           available_to_book: boolean(),
           sequential_id: String.t() | nil,
           archived_at: DateTime.t() | nil,
+          out_of_service_at: DateTime.t() | nil,
+          out_of_service_reason: String.t() | nil,
+          out_of_service_until: Date.t() | nil,
           type: atom(),
           quantity: integer() | nil,
           min_quantity: integer() | nil,
@@ -25,6 +28,7 @@ defmodule Shelf.Asset do
           stock_ledger_started_at: DateTime.t() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
+          out_of_service_by: Shelf.User.t() | nil,
           asset_model: Shelf.AssetModel.t() | nil,
           user: Shelf.User.t() | nil,
           organization: Shelf.Organization.t() | nil,
@@ -60,6 +64,9 @@ defmodule Shelf.Asset do
     field(:available_to_book, :boolean, default: true, source: :availableToBook)
     field(:sequential_id, :string, source: :sequentialId)
     field(:archived_at, Shelf.PrismaDateTime, source: :archivedAt)
+    field(:out_of_service_at, Shelf.PrismaDateTime, source: :outOfServiceAt)
+    field(:out_of_service_reason, :string, source: :outOfServiceReason)
+    field(:out_of_service_until, Shelf.PrismaDate, source: :outOfServiceUntil)
     field(:type, Ecto.Enum, values: [:INDIVIDUAL, :QUANTITY_TRACKED], default: :INDIVIDUAL)
     field(:quantity, :integer)
     field(:min_quantity, :integer, source: :minQuantity)
@@ -67,11 +74,13 @@ defmodule Shelf.Asset do
     field(:unit_of_measure, :string, source: :unitOfMeasure)
     field(:low_stock_notified_at, Shelf.PrismaDateTime, source: :lowStockNotifiedAt)
     field(:stock_ledger_started_at, Shelf.PrismaDateTime, source: :stockLedgerStartedAt)
+    field(:out_of_service_by_id, :string, source: :outOfServiceById)
     field(:asset_model_id, :string, source: :assetModelId)
     field(:user_id, :string, source: :userId)
     field(:organization_id, :string, source: :organizationId)
     field(:category_id, :string, source: :categoryId)
     field(:preferred_barcode_id, :string, source: :preferredBarcodeId)
+    belongs_to(:out_of_service_by, Shelf.User, foreign_key: :out_of_service_by_id, define_field: false, type: :string)
     belongs_to(:asset_model, Shelf.AssetModel, foreign_key: :asset_model_id, define_field: false, type: :string)
     belongs_to(:user, Shelf.User, foreign_key: :user_id, define_field: false, type: :string)
     belongs_to(:organization, Shelf.Organization, foreign_key: :organization_id, define_field: false, type: :string)

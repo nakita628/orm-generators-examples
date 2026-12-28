@@ -30,5 +30,6 @@ class Project < ApplicationRecord
   has_many :cohorts, foreign_key: "projectId", inverse_of: :project, dependent: :destroy
   has_many :export_watermarks, foreign_key: "projectId", inverse_of: :project, dependent: :destroy
   has_many :integrations, foreign_key: "projectId", inverse_of: :project, dependent: :destroy
+  has_many :profile_deletions, foreign_key: "projectId", inverse_of: :project, dependent: :destroy
   has_many :conversations, foreign_key: "projectId", inverse_of: :project, dependent: :destroy
 end

@@ -26,4 +26,6 @@ public partial class WorkspaceThreads
     public virtual Users? User { get; set; }
 
     public virtual ICollection<WorkspaceParsedFiles> WorkspaceParsedFiles { get; set; } = new List<WorkspaceParsedFiles>();
+
+    public virtual ICollection<WorkspaceChatSummaries> WorkspaceChatSummaries { get; set; } = new List<WorkspaceChatSummaries>();
 }

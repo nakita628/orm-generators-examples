@@ -28,9 +28,22 @@ object MonitorTable : IdTable<String>("\"Monitor\"") {
     val updatedAt = pgTimestamp("updatedAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val autoPausedAt = pgTimestamp("autoPausedAt", 3).nullable()
     val autoPausedReason = text("autoPausedReason").nullable()
+    val autoPausedCause = text("autoPausedCause").nullable()
     val evaluatorLabel = text("evaluatorLabel").nullable()
     val createdById = text("createdById").nullable()
     val updatedById = text("updatedById").nullable()
+    val query = text("query").nullable()
+    val endRule = jsonb<String>("endRule", { it }, { it }).nullable()
+    val schedule = jsonb<String>("schedule", { it }, { it }).nullable()
+    val dailyCapUsd = double("dailyCapUsd").nullable()
+    val cappedUntil = pgTimestamp("cappedUntil", 3).nullable()
+    val matchPlan = jsonb<String>("matchPlan", { it }, { it }).nullable()
+    val systemCreated = bool("systemCreated").default(false)
+    val batchStartsAt = pgTimestamp("batchStartsAt", 3).nullable()
+    val evaluatorSince = pgTimestamp("evaluatorSince", 3).nullable()
+    val piiEnabledAt = pgTimestamp("piiEnabledAt", 3).nullable()
+    val piiPriceConfirmedAt = pgTimestamp("piiPriceConfirmedAt", 3).nullable()
+    val preconditionsAfterQuery = bool("preconditionsAfterQuery").default(false)
     override val primaryKey = PrimaryKey(id, name = "\"Monitor_pkey\"")
 
     init {

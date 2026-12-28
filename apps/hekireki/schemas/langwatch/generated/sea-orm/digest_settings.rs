@@ -3,7 +3,7 @@ use sea_orm::entity::prelude::*;
 use sea_orm::Set;
 use serde::{Deserialize, Serialize};
 
-/// The digest's one settings row. `armed` is the weekly send's master switch; it starts off.
+/// The digest's one settings row. `armed` is unread, kept until a later drop (digest ADR-006).
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "DigestSettings")]
 pub struct Model {

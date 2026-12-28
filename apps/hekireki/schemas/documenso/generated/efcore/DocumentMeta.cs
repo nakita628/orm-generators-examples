@@ -52,5 +52,7 @@ public partial class DocumentMeta
     /// </summary>
     public string? ReminderSettings { get; set; }
 
+    public bool AllowDocumentRejection { get; set; } = true;
+
     public virtual Envelope? Envelope { get; set; }
 }

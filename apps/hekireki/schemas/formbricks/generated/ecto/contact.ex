@@ -24,7 +24,8 @@ defmodule Formbricks.Contact do
           directory: Formbricks.ContactDirectory.t() | nil,
           responses: [Formbricks.Response.t()],
           attributes: [Formbricks.ContactAttribute.t()],
-          displays: [Formbricks.Display.t()]
+          displays: [Formbricks.Display.t()],
+          survey_invites: [Formbricks.SurveyInvite.t()]
         }
 
   schema "Contact" do
@@ -36,6 +37,7 @@ defmodule Formbricks.Contact do
     has_many(:responses, Formbricks.Response, foreign_key: :contact_id, references: :id)
     has_many(:attributes, Formbricks.ContactAttribute, foreign_key: :contact_id, references: :id)
     has_many(:displays, Formbricks.Display, foreign_key: :contact_id, references: :id)
+    has_many(:survey_invites, Formbricks.SurveyInvite, foreign_key: :contact_id, references: :id)
     timestamps(inserted_at_source: :created_at)
   end
 end

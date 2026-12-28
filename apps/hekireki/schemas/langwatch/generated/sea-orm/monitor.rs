@@ -55,12 +55,47 @@ pub struct Model {
     pub auto_paused_at: Option<DateTime>,
     #[sea_orm(column_name = "autoPausedReason", column_type = "Text")]
     pub auto_paused_reason: Option<String>,
+    #[sea_orm(column_name = "autoPausedCause", column_type = "Text")]
+    pub auto_paused_cause: Option<String>,
     #[sea_orm(column_name = "evaluatorLabel", column_type = "Text")]
     pub evaluator_label: Option<String>,
     #[sea_orm(column_name = "createdById", column_type = "Text")]
     pub created_by_id: Option<String>,
     #[sea_orm(column_name = "updatedById", column_type = "Text")]
     pub updated_by_id: Option<String>,
+    #[sea_orm(column_type = "Text")]
+    pub query: Option<String>,
+    #[sea_orm(column_name = "endRule", column_type = "JsonBinary")]
+    pub end_rule: Option<Json>,
+    #[sea_orm(column_type = "JsonBinary")]
+    pub schedule: Option<Json>,
+    #[sea_orm(column_name = "dailyCapUsd")]
+    pub daily_cap_usd: Option<f64>,
+    #[sea_orm(column_name = "cappedUntil", column_type = "custom(\"timestamp(3)\")")]
+    pub capped_until: Option<DateTime>,
+    #[sea_orm(column_name = "matchPlan", column_type = "JsonBinary")]
+    pub match_plan: Option<Json>,
+    #[sea_orm(column_name = "systemCreated", default_value = false)]
+    pub system_created: bool,
+    #[sea_orm(
+        column_name = "batchStartsAt",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub batch_starts_at: Option<DateTime>,
+    #[sea_orm(
+        column_name = "evaluatorSince",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub evaluator_since: Option<DateTime>,
+    #[sea_orm(column_name = "piiEnabledAt", column_type = "custom(\"timestamp(3)\")")]
+    pub pii_enabled_at: Option<DateTime>,
+    #[sea_orm(
+        column_name = "piiPriceConfirmedAt",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub pii_price_confirmed_at: Option<DateTime>,
+    #[sea_orm(column_name = "preconditionsAfterQuery", default_value = false)]
+    pub preconditions_after_query: bool,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

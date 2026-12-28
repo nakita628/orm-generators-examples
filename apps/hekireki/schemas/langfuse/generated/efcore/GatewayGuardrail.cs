@@ -21,6 +21,8 @@ public partial class GatewayGuardrail
 
     public GatewayGuardrailScope Scope { get; set; } = GatewayGuardrailScope.LastTurn;
 
+    public List<GatewayGuardrailTarget>? Targets { get; set; } = new List<GatewayGuardrailTarget>();
+
     public string Config { get; set; } = "{}";
 
     public string? EncryptedCredential { get; set; }

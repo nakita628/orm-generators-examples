@@ -78,6 +78,15 @@ export const scheduledEventInviteStatusEnum = pgEnum('scheduled_event_invite_sta
   'tentative',
 ])
 
+export const calendarEntryStatusEnum = pgEnum('calendar_entry_status', [
+  'pending',
+  'created',
+  'failed',
+  'removing',
+  'removed',
+  'remove_failed',
+])
+
 export const credentialTypeEnum = pgEnum('CredentialType', ['OAUTH'])
 
 export const licenseTypeEnum = pgEnum('LicenseType', ['PLUS', 'ORGANIZATION', 'ENTERPRISE'])
@@ -89,6 +98,13 @@ export const pollStatusEnum = pgEnum('poll_status', ['open', 'closed', 'schedule
 export const pollKindEnum = pgEnum('poll_kind', ['date', 'time'])
 
 export const pollClosedReasonEnum = pgEnum('poll_closed_reason', ['auto', 'manual'])
+
+/** When participants can see how many votes each option has. */
+export const resultsVisibilityEnum = pgEnum('results_visibility', [
+  'always',
+  'afterResponse',
+  'never',
+])
 
 export const voteTypeEnum = pgEnum('vote_type', ['yes', 'no', 'ifNeedBe'])
 
@@ -141,6 +157,7 @@ export const subscriptions = pgTable(
     apiAddonTier: text('api_addon_tier'),
     apiPollRetainedTier: text('api_poll_retained_tier'),
     apiPollRetainedUntil: timestamp('api_poll_retained_until', { precision: 3 }),
+    syncedAt: timestamp('synced_at', { precision: 3 }),
   },
   (table) => [
     index('subscriptions_user_id_idx').on(table.userId),
@@ -238,7 +255,7 @@ export const contacts = pgTable(
     spaceId: text('space_id').notNull(),
     email: text('email').notNull(),
     name: text('name').notNull(),
-    /** How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations */
+    /** How the contact came to exist (`manual`, `import`, `response`); typed by the feature, not a DB enum, so the vocabulary grows without migrations */
     source: text('source').notNull(),
     /** The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them */
     createdById: text('created_by_id'),
@@ -454,6 +471,8 @@ export const scheduledEvents = pgTable(
     sequence: integer('sequence').notNull().default(0),
     uid: text('uid').notNull(),
     hideAttendees: boolean('hide_attendees').notNull().default(false),
+    /** Whether anyone with the link can register. Closed unless a host opens it, so an event made by finalizing a poll never opens to strangers */
+    registrationOpen: boolean('registration_open').notNull().default(false),
   },
   (table) => [
     uniqueIndex('scheduled_events_sheet_slot_id_key').on(table.sheetSlotId),
@@ -497,6 +516,65 @@ export const scheduledEvents = pgTable(
   ],
 )
 
+/**
+ * The copy of an event in its host's own calendar. The calendar provider
+ * invites the guests from it.
+ */
+export const calendarEntries = pgTable(
+  'calendar_entries',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    scheduledEventId: text('scheduled_event_id').notNull(),
+    /** Whose calendar it is in: the poll owner at booking, not whoever booked */
+    userId: text('user_id').notNull(),
+    provider: text('provider').notNull(),
+    /** The account rather than the connection, so an account that is disconnected and connected again can still remove the event */
+    providerAccountId: text('provider_account_id').notNull(),
+    providerCalendarId: text('provider_calendar_id').notNull(),
+    /** Chosen by Rallly before the request, so a repeated create cannot make a second event */
+    providerEventId: text('provider_event_id').notNull(),
+    /** Anchors a floating time, fixed at booking so the event matches the meeting */
+    timeZone: text('time_zone'),
+    /** Where the host opens it. Set once the provider confirmed the event */
+    url: text('url'),
+    status: calendarEntryStatusEnum('status').notNull().default('pending'),
+    /** Why it could not be created. Set means the guests got Rallly's invites */
+    failureReason: text('failure_reason'),
+    /** Whether the provider tells the guests when the event is removed */
+    notifyGuests: boolean('notify_guests').notNull().default(true),
+    /** Tries at removing it */
+    attempts: integer('attempts').notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at', { precision: 3 }),
+    claimedAt: timestamp('claimed_at', { precision: 3 }),
+    createdAt: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updated_at', { precision: 3 }).notNull().$onUpdate(utcNow),
+  },
+  (table) => [
+    uniqueIndex('calendar_entries_scheduled_event_id_key').on(table.scheduledEventId),
+    index('calendar_entries_user_id_idx').on(table.userId),
+    index('calendar_entries_status_next_attempt_at_idx').on(table.status, table.nextAttemptAt),
+    foreignKey({
+      name: 'calendar_entries_scheduled_event_id_fkey',
+      columns: [table.scheduledEventId],
+      foreignColumns: [scheduledEvents.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'calendar_entries_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
 export const rescheduledEventDates = pgTable(
   'rescheduled_event_dates',
   {
@@ -531,12 +609,16 @@ export const scheduledEventInvites = pgTable(
       .primaryKey()
       .$defaultFn(() => cuid()),
     uid: text('uid').notNull(),
+    /** Per registration link: grants access to this registration without a session. App minted at creation, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet), never a DB default so a code path that forgets to mint is caught. Rows that predate minting were backfilled with gen_random_uuid() hex */
+    token: text('token').notNull(),
     scheduledEventId: text('scheduled_event_id').notNull(),
     inviteeName: text('invitee_name').notNull(),
     inviteeEmail: text('invitee_email').notNull(),
     inviteeId: text('invitee_id'),
     inviteeTimeZone: text('invitee_time_zone'),
     inviteeLocale: text('invitee_locale'),
+    /** The host chose to invite this person when booking. An event has an invite for every participant with an email, including those the host left out, so only these may be named to other guests or added to a calendar event */
+    onGuestList: boolean('on_guest_list').notNull().default(false),
     status: scheduledEventInviteStatusEnum('status').notNull().default('pending'),
     createdAt: timestamp('created_at', { precision: 3 })
       .notNull()
@@ -546,6 +628,7 @@ export const scheduledEventInvites = pgTable(
   },
   (table) => [
     uniqueIndex('scheduled_event_invites_uid_key').on(table.uid),
+    uniqueIndex('scheduled_event_invites_token_key').on(table.token),
     index('scheduled_event_invites_invitee_id_idx').on(table.inviteeId),
     index('scheduled_event_invites_invitee_email_idx').on(table.inviteeEmail),
     uniqueIndex('scheduled_event_invites_scheduled_event_id_invitee_email_key').on(
@@ -883,6 +966,11 @@ export const polls = pgTable(
      */
     conferencing: jsonb('conferencing'),
     userId: text('user_id'),
+    /**
+     * Unverified address a guest gave when creating the poll. Whoever logs in
+     * with it can add the poll to their account; never shown or emailed.
+     */
+    recoveryEmail: text('recovery_email'),
     /** Zone the times were entered in. Null for date polls and legacy floating polls. */
     timeZone: text('time_zone'),
     /** set: every viewer starts in this zone; null: each viewer's own zone. */
@@ -900,7 +988,13 @@ export const polls = pgTable(
     eventId: text('event_id'),
     scheduledEventId: text('scheduled_event_id'),
     hideParticipants: boolean('hide_participants').notNull().default(false),
+    /**
+     * Superseded by resultsVisibility and written alongside it until the code
+     * that reads only this column is gone. Always true unless results are
+     * always visible, so read the pair through getResultsVisibility.
+     */
     hideScores: boolean('hide_scores').notNull().default(false),
+    resultsVisibility: resultsVisibilityEnum('results_visibility').notNull().default('always'),
     disableComments: boolean('disable_comments').notNull().default(true),
     requireParticipantEmail: boolean('require_participant_email').notNull().default(false),
     /**
@@ -1678,6 +1772,7 @@ export const relations = defineRelations(
     queuedEmails,
     eventTypes,
     scheduledEvents,
+    calendarEntries,
     rescheduledEventDates,
     scheduledEventInvites,
     instanceSettings,
@@ -1765,6 +1860,18 @@ export const relations = defineRelations(
       rescheduledDates: r.many.rescheduledEventDates(),
       invites: r.many.scheduledEventInvites(),
       polls: r.many.polls(),
+      calendarEntry: r.one.calendarEntries({
+        from: r.scheduledEvents.id,
+        to: r.calendarEntries.scheduledEventId,
+      }),
+    },
+    calendarEntries: {
+      scheduledEvent: r.one.scheduledEvents({
+        from: r.calendarEntries.scheduledEventId,
+        to: r.scheduledEvents.id,
+        optional: false,
+      }),
+      user: r.one.users({ from: r.calendarEntries.userId, to: r.users.id, optional: false }),
     },
     rescheduledEventDates: {
       scheduledEvent: r.one.scheduledEvents({
@@ -1959,6 +2066,7 @@ export const relations = defineRelations(
       hostedEventTypes: r.many.eventTypes(),
       hostedSheets: r.many.sheets(),
       calendarConnections: r.many.calendarConnections(),
+      calendarEntries: r.many.calendarEntries(),
       conferencingConnections: r.many.conferencingConnections(),
       credentials: r.many.credentials(),
       defaultDestinationCalendar: r.one.providerCalendars({

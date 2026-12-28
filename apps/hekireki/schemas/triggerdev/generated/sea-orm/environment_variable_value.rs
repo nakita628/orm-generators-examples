@@ -22,6 +22,11 @@ pub struct Model {
     pub is_proxy_only: bool,
     #[sea_orm(column_name = "proxyConfig", column_type = "JsonBinary")]
     pub proxy_config: Option<Json>,
+    /// Read through `effectiveAvailability`, which applies Agent Vault and Development.
+    #[sea_orm(column_name = "availableInRuns", default_value = true)]
+    pub available_in_runs: bool,
+    #[sea_orm(column_name = "availableInBuilds", default_value = true)]
+    pub available_in_builds: bool,
     #[sea_orm(
         column_name = "createdAt",
         column_type = "custom(\"timestamp(3)\")",

@@ -12,7 +12,8 @@ import org.jetbrains.exposed.v1.dao.EntityClass
  * @property label - Optional descriptive name for the key
  * @property hashedKey - Securely stored API key
  * @property organization - The organization this key belongs to
- * @property createdBy - User ID who created this key
+ * @property creator - User who created this key; null for keys migrated from the legacy table and
+ * once the creator's account is deleted (the key itself stays: it belongs to the organization)
  * @property lastUsedAt - Timestamp of last usage
  * @property apiKeyWorkspaces - Workspaces this key has access to
  */
@@ -22,6 +23,7 @@ class ApiKeyEntity(
     companion object : EntityClass<String, ApiKeyEntity>(ApiKeyTable)
 
     var createdAt by ApiKeyTable.createdAt
+    var creator by UserEntity optionalReferencedOn ApiKeyTable.createdBy
     var createdBy by ApiKeyTable.createdBy
     var lastUsedAt by ApiKeyTable.lastUsedAt
     var label by ApiKeyTable.label

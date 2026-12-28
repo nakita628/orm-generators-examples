@@ -19,6 +19,11 @@ class LiteLLMMemoryTable extends Model
     public $incrementing = false;
 
     protected $fillable = [
+        'vector_key',
+        'embedding_model',
+        'embedding',
+        'scope',
+        'scope_id',
         'key',
         'value',
         'metadata',
@@ -29,6 +34,7 @@ class LiteLLMMemoryTable extends Model
     ];
 
     protected $casts = [
+        'embedding' => AsPrismaList::class . ':float',
         'metadata' => 'array',
     ];
 }

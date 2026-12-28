@@ -37,4 +37,6 @@ public partial class Contact
     public virtual ICollection<ContactAttribute> Attributes { get; set; } = new List<ContactAttribute>();
 
     public virtual ICollection<Display> Displays { get; set; } = new List<Display>();
+
+    public virtual ICollection<SurveyInvite> SurveyInvites { get; set; } = new List<SurveyInvite>();
 }

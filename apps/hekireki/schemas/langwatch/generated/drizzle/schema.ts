@@ -154,6 +154,7 @@ export const costTypeEnum = pgEnum('CostType', [
   'GUARDRAIL',
   'CLUSTERING',
   'BATCH_EVALUATION',
+  'EVALUATION_TEST',
 ])
 
 export const costReferenceTypeEnum = pgEnum('CostReferenceType', [
@@ -172,6 +173,7 @@ export const triggerActionEnum = pgEnum('TriggerAction', [
   'ADD_TO_ANNOTATION_QUEUE',
   'SEND_SLACK_MESSAGE',
   'SEND_WEBHOOK',
+  'ADD_LABEL',
 ])
 
 export const triggerKindEnum = pgEnum('TriggerKind', ['AUTOMATION', 'ALERT', 'REPORT'])
@@ -1714,6 +1716,11 @@ export const organizationUser = pgTable(
      * is waiting for one. Cleared when the membership is enabled.
      */
     seatPendingSince: timestamp('seatPendingSince', { precision: 3 }),
+    /**
+     * Set with seatPendingSince for a directory arrival the organization lands on a Lite Member
+     * seat: they wait for a Lite seat, so a freed full seat never admits them.
+     */
+    seatPendingLite: boolean('seatPendingLite').notNull().default(false),
   },
   (table) => [
     primaryKey({ name: 'OrganizationUser_pkey', columns: [table.userId, table.organizationId] }),
@@ -1823,6 +1830,19 @@ export const seatRequest = pgTable(
 )
 
 /**
+ * An admin asked for overseer access to the organization's personal projects (modules/organization/
+ * specs/overseer-access-request.feature). One row per organization; it never turns access on.
+ */
+export const overseerAccessRequest = pgTable('OverseerAccessRequest', {
+  organizationId: text('organizationId').primaryKey(),
+  requestedByUserId: text('requestedByUserId').notNull(),
+  reason: text('reason'),
+  requestedAt: timestamp('requestedAt', { precision: 3 }).notNull(),
+  /** When LangWatch staff were told; null while they were not. */
+  staffNotifiedAt: timestamp('staffNotifiedAt', { precision: 3 }),
+})
+
+/**
  * Held by the one seat-taking write running on an organization (seat-requests.feature). A
  * row past expiresAt is free to take; a holder deletes its own row when its write is done.
  */
@@ -1838,6 +1858,70 @@ export const organizationSeatLease = pgTable('OrganizationSeatLease', {
 })
 
 /**
+ * An organization's move between ClickHouse servers, owned by process-stores: one row per
+ * organization that ever moved. Which server serves it is `Organization.privateClickHouseLabel`.
+ * Spec: specs/private-dataplane/clickhouse-live-switch.feature.
+ */
+export const clickHouseServerMove = pgTable('ClickHouseServerMove', {
+  organizationId: text('organizationId').primaryKey(),
+  /** The label of the staged route the organization moves to or back from. */
+  label: text('label').notNull(),
+  /** Grows with every change, so a process reports exactly the state it follows. */
+  number: integer('number').notNull(),
+  /** open | held */
+  phase: text('phase').notNull(),
+  /** When the hold began, and when any reader opens it again unless its driver renews it. */
+  heldSince: timestamp('heldSince', { precision: 3 }),
+  heldUntil: timestamp('heldUntil', { precision: 3 }),
+  /** The database of aliases its writes go through; null while no move is prepared. */
+  writeDatabase: text('writeDatabase'),
+  /** On a managed server, which has no alias tables: the role its writes name instead. */
+  writeRole: text('writeRole'),
+  /** The role its writes name once a hold ran out, while the user's default role is closed. */
+  returnRole: text('returnRole'),
+  /** out | back: the way `copiedSince` was copied, kept when a move is undone; null once switched. */
+  direction: text('direction'),
+  /** Why the state last changed, for the operator who reads it. */
+  note: text('note'),
+  /** Every row written before this is on the other server; null until a full copy ended. */
+  copiedSince: timestamp('copiedSince', { precision: 3 }),
+  createdAt: timestamp('createdAt', { precision: 3 })
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`)
+    .$defaultFn(utcNow),
+  updatedAt: timestamp('updatedAt', { precision: 3 })
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`)
+    .$defaultFn(utcNow),
+})
+
+/**
+ * What each serving process follows of a move, stamped by the database's clock. A process that
+ * serves (the upgrade ledger's roster) with no report here does not follow moves.
+ */
+export const clickHouseServerMoveReport = pgTable(
+  'ClickHouseServerMoveReport',
+  {
+    organizationId: text('organizationId').notNull(),
+    /** The process id of the serving roster: `<host>:<pid>:<role>`. */
+    processId: text('processId').notNull(),
+    number: integer('number').notNull(),
+    /** Writes that started under an earlier number and still run. */
+    earlierWrites: integer('earlierWrites').notNull(),
+    reportedAt: timestamp('reportedAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    primaryKey({
+      name: 'ClickHouseServerMoveReport_pkey',
+      columns: [table.organizationId, table.processId],
+    }),
+  ],
+)
+
+/**
  * The mail log for seat requests and refused sign-ins: at most one row per organization,
  * kind, address and UTC day, each mailed at once.
  */
@@ -1846,7 +1930,7 @@ export const organizationAccessNotice = pgTable(
   {
     id: text('id').primaryKey(),
     organizationId: text('organizationId').notNull(),
-    /** seat_request | idp_refused */
+    /** seat_request | idp_refused | team_access */
     kind: text('kind').notNull(),
     email: text('email').notNull(),
     name: text('name'),
@@ -1861,6 +1945,12 @@ export const organizationAccessNotice = pgTable(
       .$defaultFn(utcNow),
     /** Set once the notice was handed to the mailer; null if a send never started. */
     mailedAt: timestamp('mailedAt', { precision: 3 }),
+    /** Set once the mail reached its recipients; a set mailedAt without it is a send in flight. */
+    deliveredAt: timestamp('deliveredAt', { precision: 3 }),
+    /** The project link a team access ask named, null when it named none. */
+    projectSlug: text('projectSlug'),
+    /** Recipients this notice's mail already reached, so a retry mails only the rest. */
+    mailedToUserIds: text('mailedToUserIds').array().default([]),
   },
   (table) => [
     uniqueIndex('OrganizationAccessNotice_organizationId_kind_email_dayKey_key').on(
@@ -2064,6 +2154,13 @@ export const organization = pgTable(
      */
     joinerRole: organizationUserRoleEnum('joinerRole').notNull().default('MEMBER'),
     /**
+     * The seat a SCIM create or a first single sign-on lands on while one is
+     * free: `FULL` (default, a full member seat) or `LITE` (a Lite Member seat,
+     * an admin promotes later). A Developer joiner seat and a directory group
+     * asserting the admin role are unaffected.
+     */
+    directorySeat: text('directorySeat').notNull().default('FULL'),
+    /**
      * The domains an administrator NAMED when turning automatic joining on.
      * Empty means automatic joining admits nobody whatever `domainJoin` says -
      * which is what keeps a setting left on from admitting a domain nobody
@@ -2139,6 +2236,18 @@ export const organization = pgTable(
     piiRedactionModelAcceptedAt: timestamp('piiRedactionModelAcceptedAt', { precision: 3 }),
     /** The admin who accepted it, so the record names a person. */
     piiRedactionModelAcceptedByUserId: text('piiRedactionModelAcceptedByUserId'),
+    /**
+     * When an organization admin accepted the PII price for checks alone, or
+     * LangWatch staff set it: PII evaluators, guardrails and /v1/pii (ADR-201
+     * decision 15). Traces keep waiting for the acceptance above. Billing
+     * counts from the earlier one.
+     */
+    piiChecksPriceAcceptedAt: timestamp('piiChecksPriceAcceptedAt', { precision: 3 }),
+    /**
+     * The admin who accepted it. Null beside a date: LangWatch staff set the
+     * charge, and can take it away until an admin accepts.
+     */
+    piiChecksPriceAcceptedByUserId: text('piiChecksPriceAcceptedByUserId'),
     /** When the last license sync succeeded. */
     connectLastSyncAt: timestamp('connectLastSyncAt', { precision: 3 }),
     /**
@@ -2613,6 +2722,12 @@ export const scimToken = pgTable(
      */
     hashScheme: text('hashScheme').notNull().default('sha256'),
     description: text('description'),
+    /**
+     * The API key that minted this token, null when a person minted it. A key never
+     * braids (ADR-201 §2), so a token it minted never adds anyone to a group that
+     * confers braids:manage. No relation: a revoked key leaves its token's ceiling as it was.
+     */
+    mintedByApiKeyId: text('mintedByApiKeyId'),
     createdAt: timestamp('createdAt', { precision: 3 })
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`)
@@ -3244,9 +3359,22 @@ export const monitor = pgTable(
       .$onUpdate(utcNow),
     autoPausedAt: timestamp('autoPausedAt', { precision: 3 }),
     autoPausedReason: text('autoPausedReason'),
+    autoPausedCause: text('autoPausedCause'),
     evaluatorLabel: text('evaluatorLabel'),
     createdById: text('createdById'),
     updatedById: text('updatedById'),
+    query: text('query'),
+    endRule: jsonb('endRule'),
+    schedule: jsonb('schedule'),
+    dailyCapUsd: doublePrecision('dailyCapUsd'),
+    cappedUntil: timestamp('cappedUntil', { precision: 3 }),
+    matchPlan: jsonb('matchPlan'),
+    systemCreated: boolean('systemCreated').notNull().default(false),
+    batchStartsAt: timestamp('batchStartsAt', { precision: 3 }),
+    evaluatorSince: timestamp('evaluatorSince', { precision: 3 }),
+    piiEnabledAt: timestamp('piiEnabledAt', { precision: 3 }),
+    piiPriceConfirmedAt: timestamp('piiPriceConfirmedAt', { precision: 3 }),
+    preconditionsAfterQuery: boolean('preconditionsAfterQuery').notNull().default(false),
   },
   (table) => [
     uniqueIndex('Monitor_experimentId_key').on(table.experimentId),
@@ -3274,6 +3402,217 @@ export const monitor = pgTable(
     })
       .onDelete('set null')
       .onUpdate('cascade'),
+  ],
+)
+
+/**
+ * One window of a batch-level online evaluation: what it matched and sent, and how it ended
+ * (ADR-261). The window's end identifies it; a row is claimed before the window runs.
+ */
+export const onlineEvaluationBatchWindow = pgTable(
+  'OnlineEvaluationBatchWindow',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('projectId').notNull(),
+    monitorId: text('monitorId').notNull(),
+    periodStart: timestamp('periodStart', { precision: 3 }).notNull(),
+    periodEnd: timestamp('periodEnd', { precision: 3 }).notNull(),
+    /** running, judged, capped, limited, failed or crashed */
+    status: text('status').notNull(),
+    matched: integer('matched').notNull().default(0),
+    sent: integer('sent').notNull().default(0),
+    error: text('error'),
+    startedAt: timestamp('startedAt', { precision: 3 }).notNull(),
+    finishedAt: timestamp('finishedAt', { precision: 3 }),
+    /** When the batch clock recorded that the window's results settled (ADR-263) */
+    reportedAt: timestamp('reportedAt', { precision: 3 }),
+    /** Its late traces are judged up to this time (ADR-261); null on an older release's window */
+    lateReadAt: timestamp('lateReadAt', { precision: 3 }),
+    /** The late traces, or their conversations, that matched and sent already count (ADR-261) */
+    lateItems: text('lateItems').array().default([]),
+    /** The last trace a full read of its late traces reached, and when the read began (ADR-261) */
+    lateAfterTraceId: text('lateAfterTraceId'),
+    lateSinceAt: timestamp('lateSinceAt', { precision: 3 }),
+    /** Whether its items are conversations; null on an older release's window: traces */
+    byConversation: boolean('byConversation'),
+  },
+  (table) => [
+    index('OnlineEvaluationBatchWindow_monitorId_periodEnd_idx').on(
+      table.monitorId,
+      table.periodEnd,
+    ),
+    uniqueIndex('OnlineEvaluationBatchWindow_projectId_monitorId_periodEnd_key').on(
+      table.projectId,
+      table.monitorId,
+      table.periodEnd,
+    ),
+  ],
+)
+
+/**
+ * One batch of an online evaluation's results that people reviewed, and what each of them said
+ * (ADR-283). It holds ids and the answers given, never trace text.
+ */
+export const evaluationReviewBatch = pgTable(
+  'EvaluationReviewBatch',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('projectId').notNull(),
+    monitorId: text('monitorId').notNull(),
+    /** The evaluator version every result in the batch was judged with; null when it has none */
+    evaluatorVersion: integer('evaluatorVersion'),
+    /** [{ evaluationId, traceId, passed, score, label }] */
+    items: jsonb('items').notNull(),
+    /** By evaluation id: { outcome, userId, annotationId, at } */
+    reviews: jsonb('reviews').notNull().default({}),
+    createdById: text('createdById').notNull(),
+    createdAt: timestamp('createdAt', { precision: 3 }).notNull(),
+    closedAt: timestamp('closedAt', { precision: 3 }),
+    /** The monitor's id while the batch is open and null after, so only one is open at a time */
+    openMonitorId: text('openMonitorId'),
+  },
+  (table) => [
+    uniqueIndex('EvaluationReviewBatch_openMonitorId_key').on(table.openMonitorId),
+    index('EvaluationReviewBatch_projectId_monitorId_closedAt_idx').on(
+      table.projectId,
+      table.monitorId,
+      table.closedAt,
+    ),
+  ],
+)
+
+/** What one daily check of an online evaluation counted (ADR-283): never a trace id or text. */
+export const evaluationReviewCheck = pgTable(
+  'EvaluationReviewCheck',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('projectId').notNull(),
+    monitorId: text('monitorId').notNull(),
+    /** thumbs | rejudge */
+    kind: text('kind').notNull(),
+    /** The UTC day it ran, YYYY-MM-DD */
+    day: text('day').notNull(),
+    /** The evaluator version it checked; null when the evaluation has none */
+    evaluatorVersion: integer('evaluatorVersion'),
+    compared: integer('compared').notNull(),
+    agreed: integer('agreed').notNull(),
+    /** Why judging again ended early: budget | errors | no_model | no_results */
+    note: text('note'),
+    createdAt: timestamp('createdAt', { precision: 3 }).notNull(),
+  },
+  (table) => [
+    index('EvaluationReviewCheck_createdAt_idx').on(table.createdAt),
+    uniqueIndex('EvaluationReviewCheck_monitorId_kind_day_key').on(
+      table.monitorId,
+      table.kind,
+      table.day,
+    ),
+  ],
+)
+
+/**
+ * One result of an online evaluation judged again by a stronger model (ADR-283). It is never a row
+ * of evaluation_runs, so nothing a customer reads as a result changes. Erased with its trace.
+ */
+export const evaluationAuditResult = pgTable(
+  'EvaluationAuditResult',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('projectId').notNull(),
+    monitorId: text('monitorId').notNull(),
+    /** The stored result that was judged again */
+    evaluationId: text('evaluationId').notNull(),
+    traceId: text('traceId').notNull(),
+    evaluatorVersion: integer('evaluatorVersion'),
+    model: text('model').notNull(),
+    /** The UTC day it was judged again, YYYY-MM-DD */
+    day: text('day').notNull(),
+    /** agrees | differs | not_compared */
+    agreement: text('agreement').notNull(),
+    passed: boolean('passed'),
+    label: text('label'),
+    error: text('error'),
+    costUsd: doublePrecision('costUsd'),
+    createdAt: timestamp('createdAt', { precision: 3 }).notNull(),
+  },
+  (table) => [
+    index('EvaluationAuditResult_projectId_traceId_idx').on(table.projectId, table.traceId),
+    index('EvaluationAuditResult_projectId_monitorId_createdAt_idx').on(
+      table.projectId,
+      table.monitorId,
+      table.createdAt,
+    ),
+    index('EvaluationAuditResult_createdAt_idx').on(table.createdAt),
+    uniqueIndex('EvaluationAuditResult_projectId_evaluationId_key').on(
+      table.projectId,
+      table.evaluationId,
+    ),
+  ],
+)
+
+/** The online evaluations a member lets a stronger model judge again; no row means off (ADR-283). */
+export const evaluationAuditSwitch = pgTable('EvaluationAuditSwitch', {
+  monitorId: text('monitorId').primaryKey(),
+  projectId: text('projectId').notNull(),
+  enabledById: text('enabledById').notNull(),
+  enabledAt: timestamp('enabledAt', { precision: 3 }).notNull(),
+})
+
+/**
+ * One backfill of an online evaluation over the traces a project already stores: where it stands,
+ * what it counted and spent, and how it ended (ADR-277).
+ */
+export const onlineEvaluationBackfill = pgTable(
+  'OnlineEvaluationBackfill',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('projectId').notNull(),
+    monitorId: text('monitorId').notNull(),
+    /** The evaluation while the backfill runs, null once it ended: one runs per evaluation at a time */
+    runningMonitorId: text('runningMonitorId'),
+    /** The evaluator version that judges, null for an evaluation with no saved evaluator */
+    evaluatorVersion: integer('evaluatorVersion'),
+    /** The evaluation's updatedAt when the backfill started; an edit since stops it */
+    monitorRevision: timestamp('monitorRevision', { precision: 3 }).notNull(),
+    fromAt: timestamp('fromAt', { precision: 3 }).notNull(),
+    toAt: timestamp('toAt', { precision: 3 }).notNull(),
+    /** running, done or stopped */
+    status: text('status').notNull(),
+    /** user, amount, budget, changed, errors, limit, not_enabled, off, removed or stalled */
+    stopReason: text('stopReason'),
+    /** The budget that stopped it by name, or the last error after 50 in a row */
+    stopDetail: text('stopDetail'),
+    /** The last trace read, newest first; null before the first page */
+    cursorAt: timestamp('cursorAt', { precision: 3 }),
+    cursorTraceId: text('cursorTraceId'),
+    /** Every page was read; it ends once the sent traces settled */
+    readAll: boolean('readAll').notNull().default(false),
+    /** How many traces the preview said it would judge */
+    expected: integer('expected').notNull().default(0),
+    checked: integer('checked').notNull().default(0),
+    matched: integer('matched').notNull().default(0),
+    alreadyJudged: integer('alreadyJudged').notNull().default(0),
+    sent: integer('sent').notNull().default(0),
+    judged: integer('judged').notNull().default(0),
+    skipped: integer('skipped').notNull().default(0),
+    failed: integer('failed').notNull().default(0),
+    errorStreak: integer('errorStreak').notNull().default(0),
+    spentUsd: doublePrecision('spentUsd').notNull().default(0),
+    /** The most it spends; null only for an evaluation that pays no judge */
+    limitUsd: doublePrecision('limitUsd'),
+    createdById: text('createdById'),
+    createdAt: timestamp('createdAt', { precision: 3 }).notNull(),
+    /** When a page was read or a trace settled last */
+    progressedAt: timestamp('progressedAt', { precision: 3 }).notNull(),
+    finishedAt: timestamp('finishedAt', { precision: 3 }),
+  },
+  (table) => [
+    uniqueIndex('OnlineEvaluationBackfill_runningMonitorId_key').on(table.runningMonitorId),
+    index('OnlineEvaluationBackfill_projectId_monitorId_createdAt_idx').on(
+      table.projectId,
+      table.monitorId,
+      table.createdAt,
+    ),
   ],
 )
 
@@ -3373,6 +3712,60 @@ export const topic = pgTable(
       .onUpdate('restrict'),
   ],
 )
+
+/**
+ * A topic an online evaluation's topic clustering found (ADR-262): its name, and the centroid and
+ * p95 distance later windows assign by. Kept apart from `Topic`, which the daily clustering owns.
+ */
+export const evaluationTopic = pgTable(
+  'EvaluationTopic',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('projectId').notNull(),
+    monitorId: text('monitorId').notNull(),
+    name: text('name').notNull(),
+    centroid: jsonb('centroid').notNull(),
+    p95Distance: doublePrecision('p95Distance').notNull(),
+    embeddingsModel: text('embeddingsModel').notNull(),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    index('EvaluationTopic_projectId_monitorId_idx').on(table.projectId, table.monitorId),
+  ],
+)
+
+/**
+ * The online evaluation a project's topics are read from (at most one per project), and the move
+ * from the daily topic clustering that created it: where its backfill got to and when it finished.
+ */
+export const topicDefaultEvaluation = pgTable('TopicDefaultEvaluation', {
+  projectId: text('projectId').primaryKey(),
+  evaluatorId: text('evaluatorId').notNull(),
+  /** The move's derived online evaluation id, written with the row; null once the move finished without one. */
+  monitorId: text('monitorId'),
+  /** Whether the move created its online evaluation; it creates it only while this is false. */
+  monitorCreated: boolean('monitorCreated').notNull().default(false),
+  /**
+   * The backfill's window and last sent trace, `<since>..<before>|<ts>:<traceId>`; saved as
+   * `<since>..<before>|` when the evaluation is marked created, before the first page.
+   */
+  backfillAfter: text('backfillAfter'),
+  movedAt: timestamp('movedAt', { precision: 3 }),
+  /** Bumped by every write; a write lands only on the version its pass last read (ADR-266). */
+  version: integer('version').notNull().default(0),
+  createdAt: timestamp('createdAt', { precision: 3 })
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`)
+    .$defaultFn(utcNow),
+  updatedAt: timestamp('updatedAt', { precision: 3 })
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`)
+    .$defaultFn(utcNow)
+    .$onUpdate(utcNow),
+})
 
 export const dataset = pgTable(
   'Dataset',
@@ -3658,6 +4051,40 @@ export const dashboardSidebarOrder = pgTable(
   ],
 )
 
+/** One member's own placement of a board in a product sidebar, over its shared home (ADR-003). */
+export const dashboardSidebarPlacement = pgTable(
+  'DashboardSidebarPlacement',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => nanoid()),
+    userId: text('userId').notNull(),
+    organizationId: text('organizationId').notNull(),
+    /** The sidebar the placement is in: llm-ops or me (Coding agents). */
+    homeProduct: text('homeProduct').notNull(),
+    dashboardId: text('dashboardId').notNull(),
+    /** "added" lists the board there for the member; "removed" leaves it out. The last write wins. */
+    placement: text('placement').notNull(),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow)
+      .$onUpdate(utcNow),
+  },
+  (table) => [
+    uniqueIndex('DashboardSidebarPlacement_member_board_key').on(
+      table.userId,
+      table.organizationId,
+      table.homeProduct,
+      table.dashboardId,
+    ),
+  ],
+)
+
 /**
  * A Dashboards v2 board, apart from the Analytics Reports boards in Dashboard. Boards
  * made before the split were copied here with their ids, so stars and insight
@@ -3698,6 +4125,11 @@ export const dashboardsV2 = pgTable(
      * 2026-10-28); dropped in a later migration, once no serving release reads it.
      */
     excludedOrigins: jsonb('excludedOrigins'),
+    /**
+     * Where every widget reads (ADR-003, decision 5): a project, a member's coding agents,
+     * Gateway or Governance, as JSON; null on a board whose Data from was never picked.
+     */
+    dataFrom: jsonb('dataFrom'),
     createdAt: timestamp('createdAt', { precision: 3 })
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`)
@@ -3807,6 +4239,25 @@ export const insightProjection = pgTable(
      * the column existed.
      */
     findingKey: text('findingKey'),
+    /**
+     * Up to three `{ id, label, prompt }` a run proposed, the primary first. NULL on a row
+     * folded before the column existed, which reads as none.
+     */
+    actions: jsonb('actions'),
+    /** `{ body, header }` the card previews; NULL when there is none. */
+    draft: jsonb('draft'),
+    /**
+     * person | team. A team insight is the project's, read by every reader, and its owner
+     * column is NULL; every row folded before the column existed is "person".
+     */
+    audience: text('audience').notNull().default('person'),
+    /** `{ kind, ref }` of the Langy turn that filed it; NULL when that turn had none. */
+    turnSource: jsonb('turnSource'),
+    /**
+     * `turnSource` as one exact-match text (kind, then ref sorted by key), so a lookup by
+     * source is an index probe and not a JSON comparison. NULL with `turnSource`.
+     */
+    turnSourceKey: text('turnSourceKey'),
   },
   (table) => [
     index('InsightProjection_projectId_filedAt_idx').on(table.projectId, table.filedAt),
@@ -3815,12 +4266,18 @@ export const insightProjection = pgTable(
       table.ownerUserId,
       table.filedAt,
     ),
+    index('InsightProjection_projectId_audience_filedAt_idx').on(
+      table.projectId,
+      table.audience,
+      table.filedAt,
+    ),
+    index('InsightProjection_projectId_turnSourceKey_idx').on(table.projectId, table.turnSourceKey),
   ],
 )
 
 /**
- * One reader's own state on one insight (seen, done, kept), folded from the same stream.
- * An insight has one reader today, its owner; a later forward may add more.
+ * One reader's own state on one insight (seen, done, kept, postponed, acted), folded from the
+ * same stream: a personal insight's owner, or each member reading a team insight.
  */
 export const insightReaderProjection = pgTable(
   'InsightReaderProjection',
@@ -3832,6 +4289,17 @@ export const insightReaderProjection = pgTable(
     seenAt: doublePrecision('seenAt'),
     archivedAt: doublePrecision('archivedAt'),
     keptAt: doublePrecision('keptAt'),
+    /** Out of the reader's Inbox until then; NULL when not postponed. */
+    postponedUntil: doublePrecision('postponedUntil'),
+    /** When they postponed it; NULL when not postponed. */
+    postponedAt: doublePrecision('postponedAt'),
+    /**
+     * Their last press or comment on the card: when, action | comment, and the action a
+     * press named (NULL for a comment). NULL until they made one.
+     */
+    actedAt: doublePrecision('actedAt'),
+    actionKind: text('actionKind'),
+    actionId: text('actionId'),
     createdAt: doublePrecision('createdAt').notNull(),
     updatedAt: doublePrecision('updatedAt').notNull(),
     occurredAt: doublePrecision('occurredAt').notNull(),
@@ -3875,6 +4343,11 @@ export const insightDailyScheduleProjection = pgTable(
     hour: integer('hour'),
     timezone: text('timezone'),
     maxInsights: integer('maxInsights'),
+    /**
+     * The person's writing notes for the run: plain text, at most 500 characters. NULL when
+     * they wrote none.
+     */
+    instructions: text('instructions'),
     /** The last run that recorded an outcome. NULL until one did. */
     lastRunId: text('lastRunId'),
     lastRunAt: doublePrecision('lastRunAt'),
@@ -3885,6 +4358,11 @@ export const insightDailyScheduleProjection = pgTable(
     /** How many insights the run found still true and renewed. */
     lastRunRenewed: integer('lastRunRenewed'),
     lastRunConversationId: text('lastRunConversationId'),
+    /**
+     * The Langy conversation a card's actions and comments post into: the first one a settled
+     * run named, kept. NULL until a run named one.
+     */
+    conversationId: text('conversationId'),
     /** The scheduled days in a row whose run ended skipped, and the slot of the newest counted. */
     consecutiveSkips: integer('consecutiveSkips').notNull().default(0),
     skipStreakSlot: doublePrecision('skipStreakSlot'),
@@ -4077,9 +4555,9 @@ export const batchEvaluation = pgTable(
     projectId: text('projectId').notNull(),
     data: jsonb('data').notNull().default({}),
     status: text('status').notNull(),
-    score: doublePrecision('score').notNull(),
+    score: doublePrecision('score'),
     label: text('label'),
-    passed: boolean('passed').notNull(),
+    passed: boolean('passed'),
     details: text('details').notNull(),
     cost: doublePrecision('cost').notNull(),
     datasetSlug: text('datasetSlug').notNull(),
@@ -4137,6 +4615,10 @@ export const trigger = pgTable(
     actionParams: jsonb('actionParams').notNull(),
     filters: jsonb('filters').notNull(),
     filterQuery: text('filterQuery'),
+    query: text('query'),
+    matchPlan: jsonb('matchPlan'),
+    monitorId: text('monitorId'),
+    queryMigration: jsonb('queryMigration'),
     lastRunAt: doublePrecision('lastRunAt').notNull().default(0),
     createdAt: timestamp('createdAt', { precision: 3 })
       .notNull()
@@ -4150,6 +4632,8 @@ export const trigger = pgTable(
     active: boolean('active').notNull().default(true),
     pausedReason: text('pausedReason'),
     pausedAt: timestamp('pausedAt', { withTimezone: true, precision: 3 }),
+    queryRefusedAt: timestamp('queryRefusedAt', { withTimezone: true, precision: 3 }),
+    savedById: text('savedById'),
     message: text('message'),
     deleted: boolean('deleted').notNull().default(false),
     alertType: alertTypeEnum('alertType'),
@@ -4164,6 +4648,7 @@ export const trigger = pgTable(
   (table) => [
     uniqueIndex('Trigger_customGraphId_key').on(table.customGraphId),
     index('Trigger_projectId_idx').on(table.projectId),
+    index('Trigger_projectId_monitorId_idx').on(table.projectId, table.monitorId),
     foreignKey({
       name: 'Trigger_projectId_fkey',
       columns: [table.projectId],
@@ -4520,6 +5005,50 @@ export const experiment = pgTable(
   ],
 )
 
+/** One person's verdict on one stored output of an experiment. Plain ids, no relations. */
+export const experimentResultFeedback = pgTable(
+  'ExperimentResultFeedback',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('projectId').notNull(),
+    experimentId: text('experimentId').notNull(),
+    /** "v1:" + sha256 of the output judged; see experiment-result-feedback-key.rules.ts */
+    resultKey: text('resultKey').notNull(),
+    /** The run it was last given in; information only, not part of the identity. */
+    runId: text('runId').notNull(),
+    /** The run's row, not the board's. */
+    rowIndex: integer('rowIndex').notNull(),
+    targetId: text('targetId').notNull(),
+    traceId: text('traceId'),
+    /** Null once the author is erased. */
+    userId: text('userId'),
+    /** "up" or "down", checked by Zod at the boundary. */
+    verdict: text('verdict').notNull(),
+    comment: text('comment'),
+    /** A short free-text label the author put on the output; checked for length by Zod. */
+    category: text('category'),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow)
+      .$onUpdate(utcNow),
+  },
+  (table) => [
+    index('ExperimentResultFeedback_projectId_traceId_idx').on(table.projectId, table.traceId),
+    index('ExperimentResultFeedback_userId_idx').on(table.userId),
+    uniqueIndex('ExperimentResultFeedback_result_author_key').on(
+      table.projectId,
+      table.experimentId,
+      table.resultKey,
+      table.userId,
+    ),
+  ],
+)
+
 export const experimentVersion = pgTable(
   'ExperimentVersion',
   {
@@ -4617,6 +5146,7 @@ export const annotation = pgTable(
     anchorKind: text('anchorKind'),
     anchorId: text('anchorId'),
     anchorPath: text('anchorPath'),
+    correction: jsonb('correction'),
   },
   (table) => [
     index('Annotation_projectId_idx').on(table.projectId),
@@ -5022,6 +5552,14 @@ export const langyConversationProjection = pgTable(
      * existed reads as interactive.
      */
     Origin: text('origin').notNull().default('interactive'),
+    /**
+     * The kind of project the conversation belongs to (ADR-232): llm_ops_project,
+     * gateway_project, governance_project or personal_project. Null when none was recorded,
+     * so the project decides it.
+     */
+    ScopeType: text('scopeType'),
+    /** team or private (ADR-232). Null on a row folded before the column, which reads as private. */
+    Visibility: text('visibility'),
     Status: text('status').notNull(),
     IsShared: boolean('isShared').notNull().default(false),
     SharedAt: doublePrecision('sharedAt'),
@@ -5243,6 +5781,8 @@ export const langyMessageProjection = pgTable(
     MessageId: text('messageId').notNull(),
     Role: text('role').notNull(),
     Parts: jsonb('parts').notNull(),
+    /** Who sent the message; null for an answer, an import, or a row from before it was kept. */
+    UserId: text('userId'),
     SourceEventId: text('sourceEventId').notNull(),
     OccurredAt: doublePrecision('occurredAt').notNull(),
     AcceptedAt: doublePrecision('acceptedAt').notNull(),
@@ -5327,6 +5867,8 @@ export const triggerSent = pgTable(
     projectId: text('projectId').notNull(),
     resolvedAt: timestamp('resolvedAt', { precision: 3 }),
     openIncidentKey: text('openIncidentKey'),
+    groupKey: text('groupKey'),
+    sendPendingAt: timestamp('sendPendingAt', { precision: 3 }),
     createdAt: timestamp('createdAt', { precision: 3 })
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`)
@@ -6010,6 +6552,64 @@ export const customLLMModelCost = pgTable(
   ],
 )
 
+/**
+ * A private endpoint staff registered for one organization (ADR-203): the exact addresses of a
+ * PrivateLink endpoint's interfaces and the one port it serves. Owned by model-provider.
+ */
+export const privateModelEndpoint = pgTable(
+  'PrivateModelEndpoint',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organizationId').notNull(),
+    name: text('name').notNull(),
+    region: text('region').notNull(),
+    addresses: text('addresses').array(),
+    port: integer('port').notNull(),
+    createdById: text('createdById'),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow)
+      .$onUpdate(utcNow),
+  },
+  (table) => [index('PrivateModelEndpoint_organizationId_idx').on(table.organizationId)],
+)
+
+/**
+ * A hostname an organization bound to one of its own private endpoints (ADR-203). The endpoint
+ * is a plain column: the owning service removes the bindings with the endpoint.
+ */
+export const privateModelEndpointBinding = pgTable(
+  'PrivateModelEndpointBinding',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organizationId').notNull(),
+    endpointId: text('endpointId').notNull(),
+    hostname: text('hostname').notNull(),
+    createdById: text('createdById'),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow)
+      .$onUpdate(utcNow),
+  },
+  (table) => [
+    index('PrivateModelEndpointBinding_endpointId_idx').on(table.endpointId),
+    uniqueIndex('PrivateModelEndpointBinding_organizationId_hostname_key').on(
+      table.organizationId,
+      table.hostname,
+    ),
+  ],
+)
+
 export const workflow = pgTable(
   'Workflow',
   {
@@ -6632,8 +7232,15 @@ export const evaluator = pgTable(
     slug: text('slug'),
     type: text('type').notNull(),
     config: jsonb('config').notNull(),
+    /** How the evaluator judges (evaluatorEngineSchema, ADR-234); null until a write records it. */
+    engine: jsonb('engine'),
     workflowId: text('workflowId'),
+    /** The workflow version a workflow evaluator runs; null runs the published one. */
+    workflowVersionId: text('workflowVersionId'),
     copiedFromEvaluatorId: text('copiedFromEvaluatorId'),
+    /** The shipped template this evaluator was made from and its version (ADR-265); never re-synced. */
+    templateId: text('templateId'),
+    templateVersion: integer('templateVersion'),
     archivedAt: timestamp('archivedAt', { precision: 3 }),
     createdAt: timestamp('createdAt', { precision: 3 })
       .notNull()
@@ -6687,7 +7294,11 @@ export const evaluatorVersion = pgTable(
     name: text('name').notNull(),
     type: text('type').notNull(),
     config: jsonb('config').notNull(),
+    /** The engine this version snapshots (ADR-234); null for versions written before it. */
+    engine: jsonb('engine'),
     workflowId: text('workflowId'),
+    /** The workflow version this version runs; null runs the published one. */
+    workflowVersionId: text('workflowVersionId'),
     commitMessage: text('commitMessage'),
     authorId: text('authorId'),
     /** "user", "api_key" or "system": who wrote the version when authorId is null. */
@@ -6861,6 +7472,7 @@ export const simulationSuite = pgTable(
     judgeModel: text('judgeModel'),
     traceQuietPeriodMs: integer('traceQuietPeriodMs'),
     traceWaitTimeoutMs: integer('traceWaitTimeoutMs'),
+    maxParallel: integer('maxParallel'),
     kind: text('kind').notNull().default('run_plan'),
     scope: jsonb('scope'),
     fields: jsonb('fields'),
@@ -8003,6 +8615,12 @@ export const gatewayGuardrail = pgTable(
     name: text('name').notNull(),
     description: text('description'),
     evaluatorId: text('evaluatorId').notNull(),
+    /** The deploy label the evaluator runs at; null runs its latest version (ADR-285). */
+    evaluatorLabel: text('evaluatorLabel'),
+    /** Which part of the call each evaluator variable reads: { name: "input" | "output" }. */
+    variables: jsonb('variables'),
+    /** Whether the evaluator's AS_GUARDRAIL monitor says what runs, as for every row before ADR-285. */
+    usesMonitor: boolean('usesMonitor').notNull().default(true),
     direction: gatewayGuardrailDirectionEnum('direction').notNull(),
     failureMode: gatewayGuardrailFailureModeEnum('failureMode').notNull().default('FAIL_CLOSED'),
     archivedAt: timestamp('archivedAt', { precision: 3 }),
@@ -10473,6 +11091,204 @@ export const blockedSeatChange = pgTable(
 )
 
 /**
+ * One prepaid credits purchase (ADR-250): a one-off Stripe Checkout payment, spent first on
+ * billable Strict PII checks for 12 months. Billing owns it. Amounts are whole US cents.
+ */
+export const creditPurchase = pgTable(
+  'CreditPurchase',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => nanoid()),
+    organizationId: text('organizationId').notNull(),
+    /** The credit bought, in US cents, whatever currency the card was charged in. */
+    amountUsdCents: integer('amountUsdCents').notNull(),
+    /** What the card was charged before VAT, in the minor unit of `chargedCurrency` (the same number in EUR as in USD). */
+    chargedAmountMinor: integer('chargedAmountMinor').notNull(),
+    /** "USD" or "EUR". */
+    chargedCurrency: text('chargedCurrency').notNull(),
+    /** One purchase per paid checkout: a replayed webhook finds this row. */
+    stripeCheckoutSessionId: text('stripeCheckoutSessionId').notNull(),
+    stripePaymentIntentId: text('stripePaymentIntentId'),
+    stripeInvoiceId: text('stripeInvoiceId'),
+    purchasedByUserId: text('purchasedByUserId'),
+    /** When our webhook recorded the paid checkout, never Stripe's event time. */
+    purchasedAt: timestamp('purchasedAt', { precision: 3 }).notNull(),
+    /** purchasedAt plus 12 calendar months. */
+    expiresAt: timestamp('expiresAt', { precision: 3 }).notNull(),
+    /** "paid", "disputed", "kept" (a dispute we won) or "refunded_by_stripe". */
+    state: text('state').notNull().default('paid'),
+    disputedAt: timestamp('disputedAt', { precision: 3 }),
+    keptAt: timestamp('keptAt', { precision: 3 }),
+    refundedAt: timestamp('refundedAt', { precision: 3 }),
+    /** When "Your credits ran out" went out for this, the newest purchase. */
+    depletionNoticeSentAt: timestamp('depletionNoticeSentAt', { precision: 3 }),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
+  },
+  (table) => [
+    uniqueIndex('CreditPurchase_stripeCheckoutSessionId_key').on(table.stripeCheckoutSessionId),
+    index('CreditPurchase_organizationId_idx').on(table.organizationId),
+    index('CreditPurchase_stripePaymentIntentId_idx').on(table.stripePaymentIntentId),
+  ],
+)
+
+/**
+ * One Stripe dispute on a credits purchase's payment (ADR-250 decision 18): each stamped once,
+ * at our clock. The purchase pays for nothing while any of its disputes is open.
+ */
+export const creditPurchaseDispute = pgTable(
+  'CreditPurchaseDispute',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => nanoid()),
+    organizationId: text('organizationId').notNull(),
+    creditPurchaseId: text('creditPurchaseId').notNull(),
+    stripePaymentIntentId: text('stripePaymentIntentId').notNull(),
+    /** Stripe's dispute id (dp_...). */
+    stripeDisputeId: text('stripeDisputeId').notNull(),
+    /** When we recorded the chargeback, or the win when its opening was never seen. */
+    disputedAt: timestamp('disputedAt', { precision: 3 }).notNull(),
+    /** When we recorded the win; null while the dispute stops the credit. */
+    keptAt: timestamp('keptAt', { precision: 3 }),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
+  },
+  (table) => [
+    index('CreditPurchaseDispute_organizationId_idx').on(table.organizationId),
+    index('CreditPurchaseDispute_stripePaymentIntentId_idx').on(table.stripePaymentIntentId),
+    uniqueIndex('CreditPurchaseDispute_creditPurchaseId_stripeDisputeId_key').on(
+      table.creditPurchaseId,
+      table.stripeDisputeId,
+    ),
+  ],
+)
+
+/**
+ * An organisation's agreement to auto top-up of prepaid credits (ADR-253), kept for good: a new
+ * agreement ends the one before as replaced, and no row is deleted (Visa stored credentials).
+ */
+export const creditAutoTopUpAgreement = pgTable(
+  'CreditAutoTopUpAgreement',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => nanoid()),
+    organizationId: text('organizationId').notNull(),
+    /** "on", "paused" (a top-up waits for the cardholder) or "ended". */
+    status: text('status').notNull().default('on'),
+    /** The credit each top-up adds, in US cents: the purchase's amount. */
+    amountUsdCents: integer('amountUsdCents').notNull(),
+    /** What each top-up charges before tax, in the minor unit of `chargedCurrency`. */
+    chargedAmountMinor: integer('chargedAmountMinor').notNull(),
+    chargedCurrency: text('chargedCurrency').notNull(),
+    thresholdUsdCents: integer('thresholdUsdCents').notNull(),
+    monthlyLimitUsdCents: integer('monthlyLimitUsdCents').notNull(),
+    stripeCustomerId: text('stripeCustomerId').notNull(),
+    /** The card saved at the checkout that turned it on. */
+    stripePaymentMethodId: text('stripePaymentMethodId').notNull(),
+    cardBrand: text('cardBrand').notNull(),
+    cardLast4: text('cardLast4').notNull(),
+    termsVersion: text('termsVersion').notNull(),
+    /** The exact wording shown beside the box and above Pay. */
+    termsText: text('termsText').notNull(),
+    agreedByUserId: text('agreedByUserId'),
+    agreedAt: timestamp('agreedAt', { precision: 3 }).notNull(),
+    /** The paid checkout that turned it on: a replayed webhook finds this row. */
+    stripeCheckoutSessionId: text('stripeCheckoutSessionId').notNull(),
+    /** The one top-up charging now, claimed by a conditional write. */
+    inFlightAttemptId: text('inFlightAttemptId'),
+    pausedAt: timestamp('pausedAt', { precision: 3 }),
+    /** The pause's "confirm this payment" email is still to be sent; the sweep sends it again. */
+    confirmMailPending: boolean('confirmMailPending').notNull().default(false),
+    /** The UTC month ("2026-12") the "monthly limit reached" email went out for. */
+    limitNoticeMonth: text('limitNoticeMonth'),
+    endedAt: timestamp('endedAt', { precision: 3 }),
+    /** "turned_off", "declined", "not_confirmed", "not_chargeable", "disputed", "refunded" or "replaced". */
+    endReason: text('endReason'),
+    endedByUserId: text('endedByUserId'),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
+  },
+  (table) => [
+    uniqueIndex('CreditAutoTopUpAgreement_stripeCheckoutSessionId_key').on(
+      table.stripeCheckoutSessionId,
+    ),
+    index('CreditAutoTopUpAgreement_organizationId_idx').on(table.organizationId),
+  ],
+)
+
+/** One auto top-up charge (ADR-253); its id is the Stripe idempotency key of every call it makes. */
+export const creditAutoTopUpAttempt = pgTable(
+  'CreditAutoTopUpAttempt',
+  {
+    id: text('id').primaryKey(),
+    agreementId: text('agreementId').notNull(),
+    organizationId: text('organizationId').notNull(),
+    amountUsdCents: integer('amountUsdCents').notNull(),
+    chargedAmountMinor: integer('chargedAmountMinor').notNull(),
+    chargedCurrency: text('chargedCurrency').notNull(),
+    /** "claimed" (not yet sent), "charging", "paid", "needs_confirmation", "declined" or "voided". */
+    status: text('status').notNull().default('charging'),
+    stripeInvoiceId: text('stripeInvoiceId'),
+    /** The invoice's page, where the cardholder confirms a payment the bank asked about. */
+    confirmUrl: text('confirmUrl'),
+    failureCode: text('failureCode'),
+    startedAt: timestamp('startedAt', { precision: 3 }).notNull(),
+    settledAt: timestamp('settledAt', { precision: 3 }),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
+  },
+  (table) => [
+    uniqueIndex('CreditAutoTopUpAttempt_stripeInvoiceId_key').on(table.stripeInvoiceId),
+    index('CreditAutoTopUpAttempt_organizationId_startedAt_idx').on(
+      table.organizationId,
+      table.startedAt,
+    ),
+  ],
+)
+
+/**
+ * One "your credits payment did not go through" email per failed credits checkout (ADR-250
+ * decision 14): claimed before sending, so a redelivered webhook sends nothing.
+ */
+export const creditPaymentFailureNotice = pgTable(
+  'CreditPaymentFailureNotice',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => nanoid()),
+    organizationId: text('organizationId').notNull(),
+    stripeCheckoutSessionId: text('stripeCheckoutSessionId').notNull(),
+    /** When the email was claimed, just before it was sent. */
+    claimedAt: timestamp('claimedAt', { precision: 3 }).notNull(),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    uniqueIndex('CreditPaymentFailureNotice_stripeCheckoutSessionId_key').on(
+      table.stripeCheckoutSessionId,
+    ),
+    index('CreditPaymentFailureNotice_organizationId_idx').on(table.organizationId),
+  ],
+)
+
+/**
  * The identity this install presents to LangWatch (ADR-139, section 2).
  *
  * Exactly one row, minted on first use and never rewritten. It survives
@@ -11031,7 +11847,7 @@ export const digestSend = pgTable(
   (table) => [index('DigestSend_userId_idx').on(table.userId)],
 )
 
-/** The digest's one settings row. `armed` is the weekly send's master switch; it starts off. */
+/** The digest's one settings row. `armed` is unread, kept until a later drop (digest ADR-006). */
 export const digestSettings = pgTable('DigestSettings', {
   id: text('id').primaryKey().default('singleton'),
   armed: boolean('armed').notNull().default(false),
@@ -11227,6 +12043,76 @@ export const signUpReview = pgTable('SignUpReview', {
     .$defaultFn(utcNow),
 })
 
+/**
+ * One person's card in #new-signups (ADR-228): the state it is drawn from, each event's personal
+ * details, and its Slack message. Found by its inbox; swept at 90 days. Erasure tombstones the
+ * row (no address, details or state left); what stays in Slack follows ADR-228's own cleanup
+ * rules, not this row's. Platform-wide. Owned by the organization module.
+ */
+export const signUpCard = pgTable(
+  'SignUpCard',
+  {
+    /**
+     * A random id, the card's aggregate id in the event log: nothing links it to a person once
+     * this row is erased.
+     */
+    cardKey: text('cardKey').primaryKey(),
+    /** The inbox the card is found by (`cardInboxOf`): every alias of one inbox shares it. */
+    inbox: text('inbox').notNull(),
+    /** The first address seen for this inbox. */
+    email: text('email').notNull(),
+    /** Each event's personal details (address, company and organisation names), by event key. */
+    details: jsonb('details').notNull().default({}),
+    /** The card lane's fold: verdict, chips, thread lines, applied keys, announcement. Null until then. */
+    state: jsonb('state'),
+    /** The verdict word, beside the state, for the flood count and the digest. */
+    verdict: text('verdict'),
+    /** null not shown yet, `held` for the flood digest, `digest`, or `card` shown. */
+    announcement: text('announcement'),
+    /**
+     * Live card: every account linked to its inbox. Tombstone or account marker: the accounts it
+     * refuses (ADR-228 v4 bot review).
+     */
+    userIds: text('userIds').array().default([]),
+    /** Event keys whose thread line Slack has. */
+    postedLineKeys: text('postedLineKeys').array(),
+    /** Line keys of an erased account scrubbed from a live card, for its lane to delete in Slack. */
+    scrubbedLineKeys: text('scrubbedLineKeys').array().default([]),
+    /** Counts scrubs of an erased account: a lane's save from before one fails and is retried. */
+    scrubs: integer('scrubs').notNull().default(0),
+    /** The line being posted when a run stopped; looked up in the thread before it is posted again. */
+    pendingLineKey: text('pendingLineKey'),
+    slackChannel: text('slackChannel'),
+    slackTs: text('slackTs'),
+    /**
+     * Set when the person was erased: the row is a tombstone (no address, no details) that stops a
+     * late event recreating the card, until the 90-day sweep.
+     */
+    erasedAt: timestamp('erasedAt', { precision: 3 }),
+    /** When the card last turned shown or held; the flood counts refusals by it. */
+    announcedAt: timestamp('announcedAt', { precision: 3 }),
+    /** Events whose send failed in their request, by event key: the digest run sends them again. */
+    unsent: jsonb('unsent'),
+    /**
+     * On a tombstone: the message key and attempt time of a post whose id was never saved, so a
+     * retried lane can find that message and delete it.
+     */
+    erasedPost: jsonb('erasedPost'),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
+  },
+  (table) => [
+    uniqueIndex('SignUpCard_inbox_key').on(table.inbox),
+    index('SignUpCard_userIds_idx').using('gin', table.userIds),
+    index('SignUpCard_announcement_createdAt_idx').on(table.announcement, table.createdAt),
+    index('SignUpCard_announcedAt_idx').on(table.announcedAt),
+    index('SignUpCard_createdAt_idx').on(table.createdAt),
+  ],
+)
+
 /** The email domains that allow plus-addressed sign-ups (ADR-221); organization owns it. */
 export const plusAddressDomain = pgTable(
   'PlusAddressDomain',
@@ -11273,6 +12159,74 @@ export const piiRedactionDailyOutcome = pgTable(
   ],
 )
 
+/**
+ * PII redaction model usage per UTC day, organization, use ("trace_masking", "evaluator") and
+ * outcome, owned by data-privacy: batches, texts, characters, model calls and held repeats.
+ * The free columns sum its unpriced calls: billable characters, and what they cost LangWatch.
+ */
+export const piiRedactionDailyUsage = pgTable(
+  'PiiRedactionDailyUsage',
+  {
+    day: utcDate('day').notNull(),
+    organizationId: text('organizationId').notNull(),
+    use: text('use').notNull(),
+    outcome: text('outcome').notNull(),
+    batches: integer('batches').notNull().default(0),
+    texts: bigint('texts', { mode: 'bigint' })
+      .notNull()
+      .default(sql`0`),
+    characters: bigint('characters', { mode: 'bigint' })
+      .notNull()
+      .default(sql`0`),
+    calls: bigint('calls', { mode: 'bigint' })
+      .notNull()
+      .default(sql`0`),
+    heldTexts: bigint('heldTexts', { mode: 'bigint' })
+      .notNull()
+      .default(sql`0`),
+    heldCalls: bigint('heldCalls', { mode: 'bigint' })
+      .notNull()
+      .default(sql`0`),
+    oversizedBatches: integer('oversizedBatches').notNull().default(0),
+    freeCharacters: bigint('freeCharacters', { mode: 'bigint' })
+      .notNull()
+      .default(sql`0`),
+    freeCostNanoUsd: bigint('freeCostNanoUsd', { mode: 'bigint' })
+      .notNull()
+      .default(sql`0`),
+    updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
+  },
+  (table) => [
+    primaryKey({
+      name: 'PiiRedactionDailyUsage_pkey',
+      columns: [table.day, table.organizationId, table.use, table.outcome],
+    }),
+  ],
+)
+
+/**
+ * An organization whose PII redaction model LangWatch pays for, owned by data-privacy: when one
+ * of its admins accepted paying instead, whether staff keep it free whatever its admins change,
+ * and the last month operators heard its cap was reached.
+ */
+export const piiModelFinancing = pgTable('PiiModelFinancing', {
+  organizationId: text('organizationId').primaryKey(),
+  endedAt: timestamp('endedAt', { precision: 3 }),
+  endedByUserId: text('endedByUserId'),
+  keptFree: boolean('keptFree').notNull().default(false),
+  capNoticedMonth: utcDate('capNoticedMonth'),
+  /** Staff keep PII checks free up to this much a month at list price; null when not. */
+  checksFreeMonthlyNanoUsd: bigint('checksFreeMonthlyNanoUsd', { mode: 'bigint' }),
+  /** The monthly maximum staff set on PII checks; null for the default. */
+  checksMaximumNanoUsd: bigint('checksMaximumNanoUsd', { mode: 'bigint' }),
+  /** The last maximum notice sent for checks, kept as capNoticedMonth is. */
+  checksNoticedMonth: utcDate('checksNoticedMonth'),
+  /** The maximum that notice named, and whether the checks were paid for; another has its own. */
+  checksNoticedMaximumNanoUsd: bigint('checksNoticedMaximumNanoUsd', { mode: 'bigint' }),
+  checksNoticedCharged: boolean('checksNoticedCharged'),
+  updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
+})
+
 export const relations = defineRelations(
   {
     account,
@@ -11304,7 +12258,10 @@ export const relations = defineRelations(
     organizationUser,
     seatHold,
     seatRequest,
+    overseerAccessRequest,
     organizationSeatLease,
+    clickHouseServerMove,
+    clickHouseServerMoveReport,
     organizationAccessNotice,
     team,
     organization,
@@ -11330,8 +12287,16 @@ export const relations = defineRelations(
     platformToolPolicy,
     organizationInvite,
     monitor,
+    onlineEvaluationBatchWindow,
+    evaluationReviewBatch,
+    evaluationReviewCheck,
+    evaluationAuditResult,
+    evaluationAuditSwitch,
+    onlineEvaluationBackfill,
     cost,
     topic,
+    evaluationTopic,
+    topicDefaultEvaluation,
     dataset,
     datasetRecord,
     datasetVersion,
@@ -11339,6 +12304,7 @@ export const relations = defineRelations(
     dashboard,
     dashboardFavourite,
     dashboardSidebarOrder,
+    dashboardSidebarPlacement,
     dashboardsV2,
     dashboardWidget,
     insightProjection,
@@ -11354,6 +12320,7 @@ export const relations = defineRelations(
     webhookEndpoint,
     webhookEndpointDelivery,
     experiment,
+    experimentResultFeedback,
     experimentVersion,
     annotation,
     modelProvider,
@@ -11391,6 +12358,8 @@ export const relations = defineRelations(
     instantEvalJudgeUsageBilling,
     instantEvalJudgeSpend,
     customLLMModelCost,
+    privateModelEndpoint,
+    privateModelEndpointBinding,
     workflow,
     workflowVersion,
     auditLog,
@@ -11501,6 +12470,11 @@ export const relations = defineRelations(
     connectedStatement,
     licenseRenewalClaim,
     blockedSeatChange,
+    creditPurchase,
+    creditPurchaseDispute,
+    creditAutoTopUpAgreement,
+    creditAutoTopUpAttempt,
+    creditPaymentFailureNotice,
     instanceIdentity,
     selfHostedInstance,
     selfHostedInstanceDiagnostic,
@@ -11524,8 +12498,11 @@ export const relations = defineRelations(
     bannedEmailDomain,
     signUpAttempt,
     signUpReview,
+    signUpCard,
     plusAddressDomain,
     piiRedactionDailyOutcome,
+    piiRedactionDailyUsage,
+    piiModelFinancing,
   },
   (r) => ({
     account: { user: r.one.user({ from: r.account.userId, to: r.user.id, optional: false }) },

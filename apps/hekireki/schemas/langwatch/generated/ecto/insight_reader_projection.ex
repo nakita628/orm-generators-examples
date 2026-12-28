@@ -1,7 +1,7 @@
 defmodule LangWatch.InsightReaderProjection do
   @moduledoc """
-  One reader's own state on one insight (seen, done, kept), folded from the same stream.
-  An insight has one reader today, its owner; a later forward may add more.
+  One reader's own state on one insight (seen, done, kept, postponed, acted), folded from the
+  same stream: a personal insight's owner, or each member reading a team insight.
   """
 
   use Ecto.Schema
@@ -16,6 +16,11 @@ defmodule LangWatch.InsightReaderProjection do
           seen_at: float() | nil,
           archived_at: float() | nil,
           kept_at: float() | nil,
+          postponed_until: float() | nil,
+          postponed_at: float() | nil,
+          acted_at: float() | nil,
+          action_kind: String.t() | nil,
+          action_id: String.t() | nil,
           created_at: float(),
           updated_at: float(),
           occurred_at: float(),
@@ -32,6 +37,15 @@ defmodule LangWatch.InsightReaderProjection do
     field(:seen_at, :float, source: :seenAt)
     field(:archived_at, :float, source: :archivedAt)
     field(:kept_at, :float, source: :keptAt)
+    # Out of the reader's Inbox until then; NULL when not postponed.
+    field(:postponed_until, :float, source: :postponedUntil)
+    # When they postponed it; NULL when not postponed.
+    field(:postponed_at, :float, source: :postponedAt)
+    # Their last press or comment on the card: when, action | comment, and the action a
+    # press named (NULL for a comment). NULL until they made one.
+    field(:acted_at, :float, source: :actedAt)
+    field(:action_kind, :string, source: :actionKind)
+    field(:action_id, :string, source: :actionId)
     field(:created_at, :float, source: :createdAt)
     field(:updated_at, :float, source: :updatedAt)
     field(:occurred_at, :float, source: :occurredAt)

@@ -24,6 +24,7 @@ class UserEntity(
     var parentSubscription by SubscriptionEntity optionalReferencedOn UserTable.parentSubscriptionId
     var parentSubscriptionId by UserTable.parentSubscriptionId
     val accounts by AccountEntity referrersOn AccountTable.userId
+    val sessions by SessionEntity referrersOn SessionTable.userId
     val collections by CollectionEntity referrersOn CollectionTable.ownerId
     val tags by TagEntity referrersOn TagTable.ownerId
     var pinnedLinks by LinkEntity via PinnedLinksTable
@@ -50,6 +51,7 @@ class UserEntity(
     var archiveAsPDF by UserTable.archiveAsPDF
     var archiveAsReadable by UserTable.archiveAsReadable
     var archiveAsWaybackMachine by UserTable.archiveAsWaybackMachine
+    var hideCookieBannersAndAds by UserTable.hideCookieBannersAndAds
     var referredBy by UserTable.referredBy
     val dashboardSections by DashboardSectionEntity referrersOn DashboardSectionTable.userId
     var lastPickedAt by UserTable.lastPickedAt
@@ -57,8 +59,6 @@ class UserEntity(
     var shareUsageAnalytics by UserTable.shareUsageAnalytics
     var trialEndEmailSent by UserTable.trialEndEmailSent
     var sessionVersion by UserTable.sessionVersion
-    var passwordRetries by UserTable.passwordRetries
-    var passwordRetryAt by UserTable.passwordRetryAt
     var createdAt by UserTable.createdAt
     var updatedAt by UserTable.updatedAt
 

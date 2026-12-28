@@ -21,6 +21,7 @@ class SchemaOperation extends Model
     protected $fillable = [
         'id',
         'type',
+        'worker_lane',
         'status',
         'phase',
         'resource_type',
@@ -42,6 +43,7 @@ class SchemaOperation extends Model
     ];
 
     protected $attributes = [
+        'worker_lane' => 'production',
         'attempts' => 0,
         'max_attempts' => 8,
     ];

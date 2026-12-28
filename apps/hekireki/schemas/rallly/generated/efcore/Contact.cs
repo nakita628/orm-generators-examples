@@ -21,7 +21,7 @@ public partial class Contact
     public string Name { get; set; } = null!;
 
     /// <summary>
-    /// How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations
+    /// How the contact came to exist (`manual`, `import`, `response`); typed by the feature, not a DB enum, so the vocabulary grows without migrations
     /// </summary>
     public string Source { get; set; } = null!;
 

@@ -29,6 +29,16 @@ class LangyConversationProjectionEntity(
      * existed reads as interactive.
      */
     var origin by LangyConversationProjectionTable.origin
+
+    /**
+     * The kind of project the conversation belongs to (ADR-232): llm_ops_project,
+     * gateway_project, governance_project or personal_project. Null when none was recorded,
+     * so the project decides it.
+     */
+    var scopeType by LangyConversationProjectionTable.scopeType
+
+    /** team or private (ADR-232). Null on a row folded before the column, which reads as private. */
+    var visibility by LangyConversationProjectionTable.visibility
     var status by LangyConversationProjectionTable.status
     var isShared by LangyConversationProjectionTable.isShared
     var sharedAt by LangyConversationProjectionTable.sharedAt

@@ -17,6 +17,7 @@ defmodule LangWatch.OrganizationUser do
           membership_stamp: String.t(),
           full_seat_since: DateTime.t() | nil,
           seat_pending_since: DateTime.t() | nil,
+          seat_pending_lite: boolean(),
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           user: LangWatch.User.t() | nil,
@@ -61,6 +62,9 @@ defmodule LangWatch.OrganizationUser do
     # Set when admission wrote this membership disabled because no seat was free: the person
     # is waiting for one. Cleared when the membership is enabled.
     field(:seat_pending_since, LangWatch.PrismaDateTime, source: :seatPendingSince)
+    # Set with seatPendingSince for a directory arrival the organization lands on a Lite Member
+    # seat: they wait for a Lite seat, so a freed full seat never admits them.
+    field(:seat_pending_lite, :boolean, default: false, source: :seatPendingLite)
     field(:user_id, :string, primary_key: true, source: :userId)
     field(:organization_id, :string, primary_key: true, source: :organizationId)
     belongs_to(:user, LangWatch.User, foreign_key: :user_id, define_field: false, type: :string)

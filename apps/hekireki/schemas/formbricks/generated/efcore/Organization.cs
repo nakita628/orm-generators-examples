@@ -35,6 +35,8 @@ public partial class Organization
 
     public virtual OrganizationBilling? Billing { get; set; }
 
+    public virtual ICollection<OrganizationSetupCheckout> SetupCheckouts { get; set; } = new List<OrganizationSetupCheckout>();
+
     /// <summary>
     /// [OrganizationWhitelabel]
     /// </summary>
@@ -54,11 +56,18 @@ public partial class Organization
 
     public bool InAppSurveyBranding { get; set; } = true;
 
+    /// <summary>
+    /// Respondent email branding; hiding it requires the remove-branding licence (ADR 0098).
+    /// </summary>
+    public bool EmailBranding { get; set; } = true;
+
     public virtual ICollection<Team> Teams { get; set; } = new List<Team>();
 
     public virtual ICollection<ApiKey> ApiKeys { get; set; } = new List<ApiKey>();
 
     public virtual ICollection<FeedbackDirectory> FeedbackDirectories { get; set; } = new List<FeedbackDirectory>();
+
+    public virtual ICollection<KnowledgeGraph> KnowledgeGraphs { get; set; } = new List<KnowledgeGraph>();
 
     public virtual ICollection<ContactDirectory> ContactDirectories { get; set; } = new List<ContactDirectory>();
 

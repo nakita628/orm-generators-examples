@@ -27,16 +27,19 @@ defmodule Formbricks.Organization do
           display_time_zone: String.t() | nil,
           link_survey_branding: boolean(),
           in_app_survey_branding: boolean(),
+          email_branding: boolean(),
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           default_brand_kit: Formbricks.BrandKit.t() | nil,
           billing: Formbricks.OrganizationBilling.t() | nil,
           memberships: [Formbricks.Membership.t()],
           workspaces: [Formbricks.Workspace.t()],
+          setup_checkouts: [Formbricks.OrganizationSetupCheckout.t()],
           invites: [Formbricks.Invite.t()],
           teams: [Formbricks.Team.t()],
           api_keys: [Formbricks.ApiKey.t()],
           feedback_directories: [Formbricks.FeedbackDirectory.t()],
+          knowledge_graphs: [Formbricks.KnowledgeGraph.t()],
           contact_directories: [Formbricks.ContactDirectory.t()],
           retention_policies: [Formbricks.RetentionPolicy.t()],
           retention_exemptions: [Formbricks.RetentionExemption.t()],
@@ -58,6 +61,8 @@ defmodule Formbricks.Organization do
     # remove-branding licence. Replaces the workspace columns of the same name, kept for one release.
     field(:link_survey_branding, :boolean, default: true, source: :linkSurveyBranding)
     field(:in_app_survey_branding, :boolean, default: true, source: :inAppSurveyBranding)
+    # Respondent email branding; hiding it requires the remove-branding licence (ADR 0098).
+    field(:email_branding, :boolean, default: true, source: :emailBranding)
     field(:default_brand_kit_id, :string, source: :defaultBrandKitId)
     # The Organization default kit (GLOSSARY): new workspaces start with it. null = none, and a new
     # workspace then gets a fresh kit.
@@ -65,10 +70,12 @@ defmodule Formbricks.Organization do
     has_one(:billing, Formbricks.OrganizationBilling, foreign_key: :organization_id, references: :id)
     has_many(:memberships, Formbricks.Membership, foreign_key: :organization_id, references: :id)
     has_many(:workspaces, Formbricks.Workspace, foreign_key: :organization_id, references: :id)
+    has_many(:setup_checkouts, Formbricks.OrganizationSetupCheckout, foreign_key: :organization_id, references: :id)
     has_many(:invites, Formbricks.Invite, foreign_key: :organization_id, references: :id)
     has_many(:teams, Formbricks.Team, foreign_key: :organization_id, references: :id)
     has_many(:api_keys, Formbricks.ApiKey, foreign_key: :organization_id, references: :id)
     has_many(:feedback_directories, Formbricks.FeedbackDirectory, foreign_key: :organization_id, references: :id)
+    has_many(:knowledge_graphs, Formbricks.KnowledgeGraph, foreign_key: :organization_id, references: :id)
     has_many(:contact_directories, Formbricks.ContactDirectory, foreign_key: :organization_id, references: :id)
     has_many(:retention_policies, Formbricks.RetentionPolicy, foreign_key: :organization_id, references: :id)
     has_many(:retention_exemptions, Formbricks.RetentionExemption, foreign_key: :organization_id, references: :id)

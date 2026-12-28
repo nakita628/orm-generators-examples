@@ -30,6 +30,13 @@ pub struct Model {
     pub contact_id: Option<String>,
     #[sea_orm(column_name = "creativeId", column_type = "Text")]
     pub creative_id: Option<String>,
+    #[sea_orm(column_name = "distributionId", column_type = "Text")]
+    pub distribution_id: Option<String>,
+    /// The `source` link parameter of the link that showed the survey, kept only with a distribution: a
+    /// Social post's network, so its opens split by network like its responses (`meta.source`). Null on
+    /// opens from before it was kept. Omitted from reads without a `select` (PRISMA_GLOBAL_OMIT).
+    #[sea_orm(column_type = "Text")]
+    pub source: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -52,6 +59,15 @@ pub enum Relation {
         fk_name = "Display_contactId_fkey"
     )]
     Contact,
+    #[sea_orm(
+        belongs_to = "super::distribution::Entity",
+        from = "Column::DistributionId",
+        to = "super::distribution::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
+        fk_name = "Display_distributionId_fkey"
+    )]
+    Distribution,
     #[sea_orm(has_one = "super::response::Entity")]
     Response,
 }
@@ -65,6 +81,12 @@ impl Related<super::survey::Entity> for Entity {
 impl Related<super::contact::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Contact.def()
+    }
+}
+
+impl Related<super::distribution::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Distribution.def()
     }
 }
 

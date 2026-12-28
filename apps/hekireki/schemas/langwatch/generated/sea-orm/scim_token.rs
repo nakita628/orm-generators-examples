@@ -51,6 +51,11 @@ pub struct Model {
     pub hash_scheme: String,
     #[sea_orm(column_type = "Text")]
     pub description: Option<String>,
+    /// The API key that minted this token, null when a person minted it. A key never
+    /// braids (ADR-201 §2), so a token it minted never adds anyone to a group that
+    /// confers braids:manage. No relation: a revoked key leaves its token's ceiling as it was.
+    #[sea_orm(column_name = "mintedByApiKeyId", column_type = "Text")]
+    pub minted_by_api_key_id: Option<String>,
     #[sea_orm(
         column_name = "createdAt",
         column_type = "custom(\"timestamp(3)\")",

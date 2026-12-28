@@ -7,6 +7,11 @@ defmodule LiteLLM.LiteLLMMemoryTable do
 
   @type t :: %__MODULE__{
           id: String.t(),
+          vector_key: String.t() | nil,
+          embedding_model: String.t() | nil,
+          embedding: [float()],
+          scope: String.t() | nil,
+          scope_id: String.t() | nil,
           key: String.t(),
           value: String.t(),
           metadata: map() | list() | String.t() | number() | boolean() | nil,
@@ -19,6 +24,11 @@ defmodule LiteLLM.LiteLLMMemoryTable do
         }
 
   schema "LiteLLM_MemoryTable" do
+    field(:vector_key, :string)
+    field(:embedding_model, :string)
+    field(:embedding, {:array, :float})
+    field(:scope, :string)
+    field(:scope_id, :string)
     field(:key, :string)
     field(:value, :string)
     field(:metadata, LiteLLM.PrismaJson)

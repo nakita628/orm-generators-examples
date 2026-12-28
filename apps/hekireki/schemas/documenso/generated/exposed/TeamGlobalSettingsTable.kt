@@ -13,6 +13,7 @@ object TeamGlobalSettingsTable : IdTable<String>("\"TeamGlobalSettings\"") {
     val documentTimezone = text("documentTimezone").nullable()
     val documentDateFormat = text("documentDateFormat").nullable()
     val delegateDocumentOwnership = bool("delegateDocumentOwnership").nullable()
+    val allowDocumentRejection = bool("allowDocumentRejection").nullable()
     val includeSenderDetails = bool("includeSenderDetails").nullable()
     val includeSigningCertificate = bool("includeSigningCertificate").nullable()
     val includeAuditLog = bool("includeAuditLog").nullable()

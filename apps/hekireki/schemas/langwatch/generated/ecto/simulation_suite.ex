@@ -17,6 +17,7 @@ defmodule LangWatch.SimulationSuite do
           judge_model: String.t() | nil,
           trace_quiet_period_ms: integer() | nil,
           trace_wait_timeout_ms: integer() | nil,
+          max_parallel: integer() | nil,
           kind: String.t(),
           scope: map() | list() | String.t() | number() | boolean() | nil,
           fields: map() | list() | String.t() | number() | boolean() | nil,
@@ -43,6 +44,7 @@ defmodule LangWatch.SimulationSuite do
     field(:judge_model, :string, source: :judgeModel)
     field(:trace_quiet_period_ms, :integer, source: :traceQuietPeriodMs)
     field(:trace_wait_timeout_ms, :integer, source: :traceWaitTimeoutMs)
+    field(:max_parallel, :integer, source: :maxParallel)
     field(:kind, :string, default: "run_plan")
     field(:scope, LangWatch.PrismaJson)
     field(:fields, LangWatch.PrismaJson)

@@ -13,6 +13,7 @@ defmodule Postiz.OAuthAuthorization do
           code_challenge: String.t() | nil,
           code_challenge_method: String.t() | nil,
           redirect_uri: String.t() | nil,
+          platform: String.t() | nil,
           revoked_at: DateTime.t() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
@@ -28,6 +29,7 @@ defmodule Postiz.OAuthAuthorization do
     field(:code_challenge, :string, source: :codeChallenge)
     field(:code_challenge_method, :string, source: :codeChallengeMethod)
     field(:redirect_uri, :string, source: :redirectUri)
+    field(:platform, :string)
     field(:revoked_at, Postiz.PrismaDateTime, source: :revokedAt)
     field(:oauth_app_id, :string, source: :oauthAppId)
     field(:user_id, :string, source: :userId)

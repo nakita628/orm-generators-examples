@@ -19,7 +19,7 @@ public partial class Workspaces
 
     public double? OpenAiTemp { get; set; }
 
-    public int OpenAiHistory { get; set; } = 20;
+    public string? MessageHistoryOverflow { get; set; }
 
     public DateTime LastUpdatedAt { get; set; }
 
@@ -64,4 +64,6 @@ public partial class Workspaces
     public virtual ICollection<WorkspaceParsedFiles> WorkspaceParsedFiles { get; set; } = new List<WorkspaceParsedFiles>();
 
     public virtual ICollection<Memories> Memories { get; set; } = new List<Memories>();
+
+    public virtual ICollection<WorkspaceChatSummaries> WorkspaceChatSummaries { get; set; } = new List<WorkspaceChatSummaries>();
 }

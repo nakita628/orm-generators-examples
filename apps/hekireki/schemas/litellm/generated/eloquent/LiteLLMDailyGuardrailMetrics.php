@@ -25,6 +25,8 @@ class LiteLLMDailyGuardrailMetrics extends Model
         'flagged_count',
         'avg_score',
         'avg_latency_ms',
+        'total_latency_ms',
+        'latency_count',
     ];
 
     protected $attributes = [
@@ -32,6 +34,8 @@ class LiteLLMDailyGuardrailMetrics extends Model
         'passed_count' => 0,
         'blocked_count' => 0,
         'flagged_count' => 0,
+        'total_latency_ms' => 0.0,
+        'latency_count' => 0,
     ];
 
     protected $casts = [
@@ -41,6 +45,8 @@ class LiteLLMDailyGuardrailMetrics extends Model
         'flagged_count' => 'integer',
         'avg_score' => 'float',
         'avg_latency_ms' => 'float',
+        'total_latency_ms' => 'float',
+        'latency_count' => 'integer',
     ];
 
     public function getKey()

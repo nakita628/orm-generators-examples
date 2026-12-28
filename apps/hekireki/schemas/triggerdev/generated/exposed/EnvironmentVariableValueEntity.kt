@@ -23,6 +23,10 @@ class EnvironmentVariableValueEntity(
     var isSecret by EnvironmentVariableValueTable.isSecret
     var isProxyOnly by EnvironmentVariableValueTable.isProxyOnly
     var proxyConfig by EnvironmentVariableValueTable.proxyConfig
+
+    /** Read through `effectiveAvailability`, which applies Agent Vault and Development. */
+    var availableInRuns by EnvironmentVariableValueTable.availableInRuns
+    var availableInBuilds by EnvironmentVariableValueTable.availableInBuilds
     var createdAt by EnvironmentVariableValueTable.createdAt
     var updatedAt by EnvironmentVariableValueTable.updatedAt
     var version by EnvironmentVariableValueTable.version

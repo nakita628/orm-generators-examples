@@ -1,10 +1,15 @@
 # conferencing:: What the organizer asked for: a provider to mint a link with at
 #   finalize ("zoom" | "meet" | "teams" | "webex"), or a link they pasted
 #   themselves.
+# recovery_email:: Unverified address a guest gave when creating the poll. Whoever logs in
+#   with it can add the poll to their account; never shown or emailed.
 # time_zone:: Zone the times were entered in. Null for date polls and legacy floating polls.
 # display_time_zone:: set: every viewer starts in this zone; null: each viewer's own zone.
 # floating:: Legacy time polls whose options are wall times stored as UTC; temporary,
 #   dropped once none remain.
+# hide_scores:: Superseded by resultsVisibility and written alongside it until the code
+#   that reads only this column is gone. Always true unless results are
+#   always visible, so read the pair through getResultsVisibility.
 # allow_tentative_votes:: Whether participants may cast the tentative "if need be" vote. Positive
 #   flag so a future vote-type expansion adds columns rather than inverting a
 #   negative. Turning it off only blocks new tentative votes; existing ones
@@ -24,6 +29,8 @@ class Poll < ApplicationRecord
                                                                                                   validate: true
   enum :closed_reason, { auto: "auto", manual: "manual" }, validate: { allow_nil: true }
   enum :kind, { date: "date", time: "time" }, default: :date, validate: true
+  enum :results_visibility, { always: "always", after_response: "afterResponse", never: "never" }, default: :always,
+                                                                                                   validate: true
 
   validates :title, presence: true
   validates :event_id, uniqueness: { allow_nil: true }

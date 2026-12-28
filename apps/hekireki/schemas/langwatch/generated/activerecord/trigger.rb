@@ -11,7 +11,7 @@ class Trigger < ApplicationRecord
   alias_attribute :created_at, :createdAt
   alias_attribute :updated_at, :updatedAt
 
-  enum :action, { send_email: "SEND_EMAIL", add_to_dataset: "ADD_TO_DATASET", add_to_annotation_queue: "ADD_TO_ANNOTATION_QUEUE", send_slack_message: "SEND_SLACK_MESSAGE", send_webhook: "SEND_WEBHOOK" },
+  enum :action, { send_email: "SEND_EMAIL", add_to_dataset: "ADD_TO_DATASET", add_to_annotation_queue: "ADD_TO_ANNOTATION_QUEUE", send_slack_message: "SEND_SLACK_MESSAGE", send_webhook: "SEND_WEBHOOK", add_label: "ADD_LABEL" },
        validate: true
   enum :triggerKind, { automation: "AUTOMATION", alert: "ALERT", report: "REPORT" }, default: :automation,
                                                                                      validate: true

@@ -17,6 +17,15 @@ class ApiRequestEntity(
     var project by ProjectEntity optionalReferencedOn ApiRequestTable.projectId
     var userId by ApiRequestTable.userId
     var authType by ApiRequestTable.authType
+
+    /**
+     * Secret key that made the request. No foreign key: key rows are never deleted. Its index
+     * (apiKeyId, createdAt DESC) is built by the background index builder.
+     */
+    var apiKeyId by ApiRequestTable.apiKeyId
+
+    /** AI app connection that made the request. No foreign key, like apiKeyId. */
+    var mcpConnectionId by ApiRequestTable.mcpConnectionId
     var ip by ApiRequestTable.ip
     var userAgent by ApiRequestTable.userAgent
     var errorCode by ApiRequestTable.errorCode

@@ -14,6 +14,7 @@
 # whitelabel:: [OrganizationWhitelabel]
 # linkSurveyBranding:: Whether link and in-app surveys show the "Powered by Formbricks" badge. Hiding it needs the
 #   remove-branding licence. Replaces the workspace columns of the same name, kept for one release.
+# emailBranding:: Respondent email branding; hiding it requires the remove-branding licence (ADR 0098).
 # default_brand_kit:: The Organization default kit (GLOSSARY): new workspaces start with it. null = none, and a new
 #   workspace then gets a fresh kit.
 class Organization < ApplicationRecord
@@ -25,6 +26,7 @@ class Organization < ApplicationRecord
   attribute :isAISmartToolsEnabled, default: false
   attribute :linkSurveyBranding, default: true
   attribute :inAppSurveyBranding, default: true
+  attribute :emailBranding, default: true
 
   validates :name, presence: true
   validates :defaultBrandKitId, uniqueness: { allow_nil: true }
@@ -34,10 +36,12 @@ class Organization < ApplicationRecord
   has_one :billing, class_name: "OrganizationBilling", inverse_of: :organization, dependent: :destroy
   has_many :memberships, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
   has_many :workspaces, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
+  has_many :setup_checkouts, class_name: "OrganizationSetupCheckout", inverse_of: :organization, dependent: :destroy
   has_many :invites, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
   has_many :teams, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
   has_many :api_keys, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
   has_many :feedback_directories, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
+  has_many :knowledge_graphs, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
   has_many :contact_directories, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
   has_many :retention_policies, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
   has_many :retention_exemptions, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy

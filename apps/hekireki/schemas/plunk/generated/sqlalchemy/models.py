@@ -1,4 +1,4 @@
-from sqlalchemy import Dialect, Enum, ForeignKey, Index, MetaData, Text, TypeDecorator, literal_column, text
+from sqlalchemy import ARRAY, BigInteger, Dialect, Enum, ForeignKey, Index, MetaData, Text, TypeDecorator, literal_column, text
 from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from typing import Any, Optional
@@ -35,7 +35,7 @@ class User(Base):
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
     email: Mapped[str]
     password: Mapped[Optional[str]]
-    type: Mapped[str] = mapped_column(Enum("PASSWORD", "GOOGLE_OAUTH", "GITHUB_OAUTH", name="AuthMethod"))
+    type: Mapped[str] = mapped_column(Enum("PASSWORD", "GOOGLE_OAUTH", "GITHUB_OAUTH", "AUTHENTIK_OAUTH", name="AuthMethod"))
     email_verified: Mapped[bool] = mapped_column("emailVerified", default=False, server_default=text("false"))
     terms_accepted_at: Mapped[Optional[datetime]] = mapped_column("termsAcceptedAt")
     terms_version: Mapped[Optional[str]] = mapped_column("termsVersion")
@@ -49,25 +49,34 @@ class User(Base):
     memberships: Mapped[list["Membership"]] = relationship(passive_deletes="all", back_populates="user")
     mfa_factors: Mapped[list["MfaFactor"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     mfa_recovery_codes: Mapped[list["MfaRecoveryCode"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
+    api_keys_created: Mapped[list["ApiKey"]] = relationship(foreign_keys="ApiKey.created_by_id", back_populates="created_by")
+    api_keys_revoked: Mapped[list["ApiKey"]] = relationship(foreign_keys="ApiKey.revoked_by_id", back_populates="revoked_by")
+    mcp_connections: Mapped[list["McpConnection"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
 
 class MfaFactor(Base):
     """A second factor a user signs in with. Kept off the User row because UserService caches whole
-    users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be
-    added later as another type with their own columns.
+    users in Redis, and secrets must not be copied there. One row per factor: at most one
+    authenticator app, and any number of passkeys.
     """
 
     __tablename__ = "mfa_factors"
 
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
     user_id: Mapped[str] = mapped_column("userId", ForeignKey("users.id", ondelete="CASCADE", onupdate="CASCADE", name="mfa_factors_userId_fkey"))
-    type: Mapped[str] = mapped_column(Enum("TOTP", name="MfaFactorType"))
+    type: Mapped[str] = mapped_column(Enum("TOTP", "PASSKEY", name="MfaFactorType"))
     secret: Mapped[Optional[str]]
     last_used_step: Mapped[Optional[int]] = mapped_column("lastUsedStep")
+    credential_id: Mapped[Optional[str]] = mapped_column("credentialId")
+    public_key: Mapped[Optional[bytes]] = mapped_column("publicKey")
+    counter: Mapped[Optional[int]] = mapped_column(BigInteger)
+    transports: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True)
+    name: Mapped[Optional[str]]
     verified_at: Mapped[Optional[datetime]] = mapped_column("verifiedAt")
     last_used_at: Mapped[Optional[datetime]] = mapped_column("lastUsedAt")
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
 
     __table_args__ = (
+        Index("mfa_factors_credentialId_key", "credentialId", unique=True),
         Index("mfa_factors_userId_idx", "userId"),
     )
 
@@ -100,9 +109,8 @@ class Project(Base):
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
     name: Mapped[str]
     public: Mapped[str]
-    secret: Mapped[str]
     disabled: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
-    disabled_reason: Mapped[Optional[str]] = mapped_column("disabledReason", Enum("PAYMENT_FAILED", "EMAIL_REPUTATION", "PHISHING_DETECTED", "CARD_VERIFICATION_FAILED", "CARD_VERIFICATION_REQUIRED", "MANUAL", name="ProjectDisabledReason"))
+    disabled_reason: Mapped[Optional[str]] = mapped_column("disabledReason", Enum("PAYMENT_FAILED", "EMAIL_REPUTATION", "PHISHING_DETECTED", "COLD_OUTREACH", "CARD_VERIFICATION_FAILED", "CARD_VERIFICATION_REQUIRED", "MANUAL", name="ProjectDisabledReason"))
     customer: Mapped[Optional[str]]
     subscription: Mapped[Optional[str]]
     card_verification: Mapped[Optional[str]] = mapped_column("cardVerification", Enum("PENDING", "VERIFIED", "REQUIRES_ACTION", "FAILED", name="CardVerificationStatus"))
@@ -123,7 +131,6 @@ class Project(Base):
 
     __table_args__ = (
         Index("projects_public_key", "public", unique=True),
-        Index("projects_secret_key", "secret", unique=True),
         Index("projects_customer_key", "customer", unique=True),
         Index("projects_subscription_key", "subscription", unique=True),
         Index("projects_cardVerification_cardVerificationAt_idx", "cardVerification", "cardVerificationAt"),
@@ -139,6 +146,8 @@ class Project(Base):
     events: Mapped[list["Event"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="project")
     domains: Mapped[list["Domain"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="project")
     api_requests: Mapped[list["ApiRequest"]] = relationship(back_populates="project")
+    api_keys: Mapped[list["ApiKey"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="project")
+    mcp_connections: Mapped[list["McpConnectionProject"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="project")
     idempotency_keys: Mapped[list["IdempotencyKey"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="project")
     throttle_claims: Mapped[list["ThrottleClaim"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="project")
 
@@ -172,6 +181,7 @@ class Domain(Base):
     )
 
     project: Mapped["Project"] = relationship(back_populates="domains")
+    api_keys: Mapped[list["ApiKeyDomain"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="domain")
 
 class Contact(Base):
     __tablename__ = "contacts"
@@ -220,6 +230,7 @@ class Template(Base):
     from_name: Mapped[Optional[str]] = mapped_column("fromName")
     reply_to: Mapped[Optional[str]] = mapped_column("replyTo")
     type: Mapped[str] = mapped_column(Enum("TRANSACTIONAL", "MARKETING", "HEADLESS", name="TemplateType"), default="MARKETING", server_default=text("'MARKETING'"))
+    tracking: Mapped[Optional[bool]]
     project_id: Mapped[str] = mapped_column("projectId", ForeignKey("projects.id", ondelete="CASCADE", onupdate="CASCADE", name="templates_projectId_fkey"))
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
@@ -288,10 +299,15 @@ class Campaign(Base):
     from_name: Mapped[Optional[str]] = mapped_column("fromName")
     reply_to: Mapped[Optional[str]] = mapped_column("replyTo")
     type: Mapped[str] = mapped_column(Enum("TRANSACTIONAL", "MARKETING", "HEADLESS", name="TemplateType"), default="MARKETING", server_default=text("'MARKETING'"))
+    tracking: Mapped[Optional[bool]]
     audience_type: Mapped[str] = mapped_column("audienceType", Enum("ALL", "FILTERED", "SEGMENT", name="CampaignAudienceType"), default="ALL", server_default=text("'ALL'"))
     audience_condition: Mapped[Optional[dict[str, Any]]] = mapped_column("audienceCondition", JSONB(none_as_null=True))
     segment_id: Mapped[Optional[str]] = mapped_column("segmentId", ForeignKey("segments.id", ondelete="SET NULL", onupdate="CASCADE", name="campaigns_segmentId_fkey"))
     scheduled_for: Mapped[Optional[datetime]] = mapped_column("scheduledFor")
+    sent_by_api_key_id: Mapped[Optional[str]] = mapped_column("sentByApiKeyId")
+    """The API key that sent or scheduled the campaign; null when sent from the dashboard. No foreign
+    key: key rows are never deleted. Campaign emails carry no key of their own.
+    """
     total_recipients: Mapped[int] = mapped_column("totalRecipients", default=0, server_default=text("0"))
     sent_count: Mapped[int] = mapped_column("sentCount", default=0, server_default=text("0"))
     delivered_count: Mapped[int] = mapped_column("deliveredCount", default=0, server_default=text("0"))
@@ -300,6 +316,7 @@ class Campaign(Base):
     bounced_count: Mapped[int] = mapped_column("bouncedCount", default=0, server_default=text("0"))
     complained_count: Mapped[int] = mapped_column("complainedCount", default=0, server_default=text("0"))
     unsubscribed_count: Mapped[int] = mapped_column("unsubscribedCount", default=0, server_default=text("0"))
+    untracked_count: Mapped[int] = mapped_column("untrackedCount", default=0, server_default=text("0"))
     archived: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     project_id: Mapped[str] = mapped_column("projectId", ForeignKey("projects.id", ondelete="CASCADE", onupdate="CASCADE", name="campaigns_projectId_fkey"))
     sent_at: Mapped[Optional[datetime]] = mapped_column("sentAt")
@@ -462,6 +479,15 @@ class Email(Base):
     campaign_id: Mapped[Optional[str]] = mapped_column("campaignId", ForeignKey("campaigns.id", ondelete="CASCADE", onupdate="CASCADE", name="emails_campaignId_fkey"))
     workflow_execution_id: Mapped[Optional[str]] = mapped_column("workflowExecutionId", ForeignKey("workflow_executions.id", ondelete="CASCADE", onupdate="CASCADE", name="emails_workflowExecutionId_fkey"))
     workflow_step_execution_id: Mapped[Optional[str]] = mapped_column("workflowStepExecutionId", ForeignKey("workflow_step_executions.id", ondelete="CASCADE", onupdate="CASCADE", name="emails_workflowStepExecutionId_fkey"))
+    tracking_override: Mapped[Optional[bool]] = mapped_column("trackingOverride")
+    """The `tracking` field of the `POST /v1/send` call that created this email. Null leaves the
+    decision to the template (or campaign), then the project's TrackingMode.
+    """
+    tracked: Mapped[Optional[bool]]
+    """Whether this email went out with open and click tracking, stamped when SES accepts it, so
+    later setting changes do not rewrite history. Null until it is sent, and for emails sent
+    before this was recorded; reports count those as tracked.
+    """
     status: Mapped[str] = mapped_column(Enum("SCHEDULED", "CANCELLED", "PENDING", "SENDING", "SENT", "DELIVERED", "RECEIVED", "OPENED", "CLICKED", "BOUNCED", "COMPLAINED", "FAILED", name="EmailStatus"), default="PENDING", server_default=text("'PENDING'"))
     scheduled_for: Mapped[Optional[datetime]] = mapped_column("scheduledFor")
     """When a transactional email sent with `delivery.at` is due. Only meaningful while the
@@ -494,6 +520,10 @@ class Email(Base):
     activity feed shows the bounce, the contact is still suppressed.
     """
     error: Mapped[Optional[str]]
+    api_key_id: Mapped[Optional[str]] = mapped_column("apiKeyId")
+    """The API key behind a transactional send (`/v1/send` or SMTP). No foreign key: key rows are
+    never deleted. Not indexed yet.
+    """
     project_id: Mapped[str] = mapped_column("projectId", ForeignKey("projects.id", ondelete="CASCADE", onupdate="CASCADE", name="emails_projectId_fkey"))
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
@@ -605,6 +635,129 @@ class ThrottleClaim(Base):
     contact: Mapped[Optional["Contact"]] = relationship(back_populates="throttle_claims")
     workflow: Mapped[Optional["Workflow"]] = relationship(back_populates="throttle_claims")
 
+class ApiKey(Base):
+    """A secret API key. Only the sha256 of the key is stored; the key itself is shown once. Rows are
+    never deleted: revoked keys keep who revoked them and why, and requests and emails point here.
+    """
+
+    __tablename__ = "api_keys"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
+    project_id: Mapped[str] = mapped_column("projectId", ForeignKey("projects.id", ondelete="CASCADE", onupdate="CASCADE", name="api_keys_projectId_fkey"))
+    name: Mapped[str]
+    hash: Mapped[str]
+    last_four: Mapped[str] = mapped_column("lastFour")
+    format: Mapped[str] = mapped_column(Enum("LEGACY", "V1", name="ApiKeyFormat"))
+    full_access: Mapped[bool] = mapped_column("fullAccess", default=True, server_default=text("true"))
+    """fullAccess ignores `permissions` and includes future resources. Otherwise `permissions` maps
+    resource -> "read" | "write"; a missing resource means no access.
+    """
+    permissions: Mapped[dict[str, Any]] = mapped_column(JSONB, default=lambda: {}, server_default=text("'{}'"))
+    domain_restricted: Mapped[bool] = mapped_column("domainRestricted", default=False, server_default=text("false"))
+    """A separate flag so deleting the last allowed domain blocks the key instead of opening it up"""
+    expires_at: Mapped[Optional[datetime]] = mapped_column("expiresAt")
+    expiry_warned_at: Mapped[Optional[datetime]] = mapped_column("expiryWarnedAt")
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    created_by_id: Mapped[Optional[str]] = mapped_column("createdById", ForeignKey("users.id", ondelete="SET NULL", onupdate="CASCADE", name="api_keys_createdById_fkey"))
+    created_by_email: Mapped[Optional[str]] = mapped_column("createdByEmail")
+    last_used_at: Mapped[Optional[datetime]] = mapped_column("lastUsedAt")
+    revoked_at: Mapped[Optional[datetime]] = mapped_column("revokedAt")
+    revoked_by_id: Mapped[Optional[str]] = mapped_column("revokedById", ForeignKey("users.id", ondelete="SET NULL", onupdate="CASCADE", name="api_keys_revokedById_fkey"))
+    revoked_by_email: Mapped[Optional[str]] = mapped_column("revokedByEmail")
+    revoke_reason: Mapped[Optional[str]] = mapped_column("revokeReason")
+    replaced_by_id: Mapped[Optional[str]] = mapped_column("replacedById", ForeignKey("api_keys.id", ondelete="SET NULL", onupdate="CASCADE", name="api_keys_replacedById_fkey"))
+    """Set on the old key when it is rolled"""
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
+
+    __table_args__ = (
+        Index("api_keys_hash_key", "hash", unique=True),
+        Index("api_keys_replacedById_key", "replacedById", unique=True),
+        Index("api_keys_projectId_revokedAt_idx", "projectId", "revokedAt"),
+        Index("api_keys_expiresAt_idx", "expiresAt"),
+    )
+
+    project: Mapped["Project"] = relationship(back_populates="api_keys")
+    created_by: Mapped[Optional["User"]] = relationship(foreign_keys="ApiKey.created_by_id", back_populates="api_keys_created")
+    revoked_by: Mapped[Optional["User"]] = relationship(foreign_keys="ApiKey.revoked_by_id", back_populates="api_keys_revoked")
+    replaced_by: Mapped[Optional["ApiKey"]] = relationship(remote_side=[id], back_populates="replaces")
+    domains: Mapped[list["ApiKeyDomain"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="api_key")
+    replaces: Mapped[Optional["ApiKey"]] = relationship(back_populates="replaced_by")
+
+class ApiKeyDomain(Base):
+    __tablename__ = "api_key_domains"
+
+    api_key_id: Mapped[str] = mapped_column("apiKeyId", ForeignKey("api_keys.id", ondelete="CASCADE", onupdate="CASCADE", name="api_key_domains_apiKeyId_fkey"), primary_key=True)
+    domain_id: Mapped[str] = mapped_column("domainId", ForeignKey("domains.id", ondelete="CASCADE", onupdate="CASCADE", name="api_key_domains_domainId_fkey"), primary_key=True)
+
+    __table_args__ = (
+        Index("api_key_domains_domainId_idx", "domainId"),
+    )
+
+    api_key: Mapped["ApiKey"] = relationship(back_populates="domains")
+    domain: Mapped["Domain"] = relationship(back_populates="api_keys")
+
+class OauthRecord(Base):
+    """What the OAuth server behind the hosted MCP endpoint stores: clients, grants, codes and tokens.
+    `id` is "<model>:<sha256 of the token or id>", so a copy of this table contains no usable token.
+    """
+
+    __tablename__ = "oauth_records"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    model: Mapped[str]
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    grant_id: Mapped[Optional[str]] = mapped_column("grantId")
+    expires_at: Mapped[Optional[datetime]] = mapped_column("expiresAt")
+    consumed_at: Mapped[Optional[datetime]] = mapped_column("consumedAt")
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("oauth_records_grantId_idx", "grantId"),
+        Index("oauth_records_expiresAt_idx", "expiresAt"),
+    )
+
+class McpConnection(Base):
+    """An AI app a user signed in to Plunk from, and what they allowed it to do. Their own role in each
+    project still applies on top, and is checked on every request.
+    """
+
+    __tablename__ = "mcp_connections"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
+    grant_id: Mapped[str] = mapped_column("grantId")
+    user_id: Mapped[str] = mapped_column("userId", ForeignKey("users.id", ondelete="CASCADE", onupdate="CASCADE", name="mcp_connections_userId_fkey"))
+    client_id: Mapped[str] = mapped_column("clientId")
+    client_name: Mapped[str] = mapped_column("clientName")
+    all_projects: Mapped[bool] = mapped_column("allProjects", default=False, server_default=text("false"))
+    """allProjects includes projects the user joins or creates later. Otherwise only `projects`."""
+    read_only: Mapped[bool] = mapped_column("readOnly", default=False, server_default=text("false"))
+    can_create_projects: Mapped[bool] = mapped_column("canCreateProjects", default=False, server_default=text("false"))
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    last_used_at: Mapped[Optional[datetime]] = mapped_column("lastUsedAt")
+    revoked_at: Mapped[Optional[datetime]] = mapped_column("revokedAt")
+
+    __table_args__ = (
+        Index("mcp_connections_grantId_key", "grantId", unique=True),
+        Index("mcp_connections_userId_revokedAt_idx", "userId", "revokedAt"),
+        Index("mcp_connections_clientId_idx", "clientId"),
+    )
+
+    user: Mapped["User"] = relationship(back_populates="mcp_connections")
+    projects: Mapped[list["McpConnectionProject"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="connection")
+
+class McpConnectionProject(Base):
+    __tablename__ = "mcp_connection_projects"
+
+    connection_id: Mapped[str] = mapped_column("connectionId", ForeignKey("mcp_connections.id", ondelete="CASCADE", onupdate="CASCADE", name="mcp_connection_projects_connectionId_fkey"), primary_key=True)
+    project_id: Mapped[str] = mapped_column("projectId", ForeignKey("projects.id", ondelete="CASCADE", onupdate="CASCADE", name="mcp_connection_projects_projectId_fkey"), primary_key=True)
+
+    __table_args__ = (
+        Index("mcp_connection_projects_projectId_idx", "projectId"),
+    )
+
+    connection: Mapped["McpConnection"] = relationship(back_populates="projects")
+    project: Mapped["Project"] = relationship(back_populates="mcp_connections")
+
 class ApiRequest(Base):
     __tablename__ = "api_requests"
 
@@ -616,6 +769,12 @@ class ApiRequest(Base):
     project_id: Mapped[Optional[str]] = mapped_column("projectId", ForeignKey("projects.id", ondelete="SET NULL", onupdate="CASCADE", name="api_requests_projectId_fkey"))
     user_id: Mapped[Optional[str]] = mapped_column("userId")
     auth_type: Mapped[Optional[str]] = mapped_column("authType")
+    api_key_id: Mapped[Optional[str]] = mapped_column("apiKeyId")
+    """Secret key that made the request. No foreign key: key rows are never deleted. Its index
+    (apiKeyId, createdAt DESC) is built by the background index builder.
+    """
+    mcp_connection_id: Mapped[Optional[str]] = mapped_column("mcpConnectionId")
+    """AI app connection that made the request. No foreign key, like apiKeyId."""
     ip: Mapped[Optional[str]]
     user_agent: Mapped[Optional[str]] = mapped_column("userAgent")
     error_code: Mapped[Optional[str]] = mapped_column("errorCode")

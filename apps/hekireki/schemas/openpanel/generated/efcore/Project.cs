@@ -76,6 +76,8 @@ public partial class Project
 
     public virtual ICollection<Integration> Integrations { get; set; } = new List<Integration>();
 
+    public virtual ICollection<ProfileDeletion> ProfileDeletions { get; set; } = new List<ProfileDeletion>();
+
     public DateTime? DeleteAt { get; set; }
 
     public DateTime CreatedAt { get; set; }

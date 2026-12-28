@@ -53,6 +53,13 @@ public partial class ScimToken
 
     public string? Description { get; set; }
 
+    /// <summary>
+    /// The API key that minted this token, null when a person minted it. A key never
+    /// braids (ADR-201 §2), so a token it minted never adds anyone to a group that
+    /// confers braids:manage. No relation: a revoked key leaves its token's ceiling as it was.
+    /// </summary>
+    public string? MintedByApiKeyId { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime? LastUsedAt { get; set; }

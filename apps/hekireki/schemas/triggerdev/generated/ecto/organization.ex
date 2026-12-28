@@ -102,7 +102,7 @@ defmodule Trigger.Organization do
     # Set once at provisioning time; retention is reconfigured in-place
     # when the org's plan changes.
     field(:stream_basin_name, :string, source: :streamBasinName)
-    field(:support_access_mode, Ecto.Enum, values: [:ALLOW, :REQUIRES_REQUEST], default: :ALLOW, source: :supportAccessMode)
+    field(:support_access_mode, Ecto.Enum, values: [:ALLOW, :REQUIRES_REQUEST, :DISALLOW], default: :ALLOW, source: :supportAccessMode)
     field(:support_access_mode_updated_at, Trigger.PrismaDateTime, source: :supportAccessModeUpdatedAt)
     field(:support_access_mode_updated_by_id, :string, source: :supportAccessModeUpdatedById)
     # When true, members without MFA are locked out of the dashboard and CLI until they set it up.

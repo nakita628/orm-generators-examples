@@ -20,6 +20,7 @@ class TemplateEntity(
     var fromName by TemplateTable.fromName
     var replyTo by TemplateTable.replyTo
     var type by TemplateTable.type
+    var tracking by TemplateTable.tracking
     var project by ProjectEntity referencedOn TemplateTable.projectId
     var projectId by TemplateTable.projectId
     val emails by EmailEntity optionalReferrersOn EmailTable.templateId

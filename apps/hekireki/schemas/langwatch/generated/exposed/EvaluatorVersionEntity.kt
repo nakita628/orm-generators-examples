@@ -16,7 +16,13 @@ class EvaluatorVersionEntity(
     var name by EvaluatorVersionTable.name
     var type by EvaluatorVersionTable.type
     var config by EvaluatorVersionTable.config
+
+    /** The engine this version snapshots (ADR-234); null for versions written before it. */
+    var engine by EvaluatorVersionTable.engine
     var workflowId by EvaluatorVersionTable.workflowId
+
+    /** The workflow version this version runs; null runs the published one. */
+    var workflowVersionId by EvaluatorVersionTable.workflowVersionId
     var commitMessage by EvaluatorVersionTable.commitMessage
     var authorId by EvaluatorVersionTable.authorId
 

@@ -206,6 +206,13 @@ export interface Property {
   value: string
 }
 
+export interface Scratchpad {
+  content: string
+  createdAt: Generated<Timestamp>
+  updatedAt: Timestamp
+  userId: string
+}
+
 export interface Settings {
   settings: unknown
   updatedAt: Timestamp
@@ -298,6 +305,7 @@ export interface DB {
   Order: Order
   Platform: Platform
   Property: Property
+  Scratchpad: Scratchpad
   Settings: Settings
   SymbolProfile: SymbolProfile
   Subscription: Subscription

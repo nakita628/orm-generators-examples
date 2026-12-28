@@ -34,6 +34,10 @@ pub struct Model {
     pub timezone: Option<String>,
     #[sea_orm(column_name = "maxInsights")]
     pub max_insights: Option<i32>,
+    /// The person's writing notes for the run: plain text, at most 500 characters. NULL when
+    /// they wrote none.
+    #[sea_orm(column_type = "Text")]
+    pub instructions: Option<String>,
     /// The last run that recorded an outcome. NULL until one did.
     #[sea_orm(column_name = "lastRunId", column_type = "Text")]
     pub last_run_id: Option<String>,
@@ -51,6 +55,10 @@ pub struct Model {
     pub last_run_renewed: Option<i32>,
     #[sea_orm(column_name = "lastRunConversationId", column_type = "Text")]
     pub last_run_conversation_id: Option<String>,
+    /// The Langy conversation a card's actions and comments post into: the first one a settled
+    /// run named, kept. NULL until a run named one.
+    #[sea_orm(column_name = "conversationId", column_type = "Text")]
+    pub conversation_id: Option<String>,
     /// The scheduled days in a row whose run ended skipped, and the slot of the newest counted.
     #[sea_orm(column_name = "consecutiveSkips", default_value = 0)]
     pub consecutive_skips: i32,

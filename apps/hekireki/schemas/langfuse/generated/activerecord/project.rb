@@ -12,6 +12,7 @@ class Project < ApplicationRecord
   has_one :external_media_storage_integration, dependent: :destroy
   has_one :topic_config, dependent: :destroy
   has_one :slack_integration, dependent: :destroy
+  has_many :reports, dependent: :destroy
   has_many :project_members, class_name: "ProjectMembership", inverse_of: :project, dependent: :destroy
   has_many :api_keys, dependent: :destroy
   has_many :role_assignments, dependent: :destroy
@@ -29,6 +30,7 @@ class Project < ApplicationRecord
   has_many :evaluator, dependent: :destroy
   has_many :evaluation_rule, dependent: :destroy
   has_many :evaluation_rule_evaluator_assignment, dependent: :destroy
+  has_many :facet_evaluator_output_configs, dependent: :destroy
   has_many :llm_api_keys, class_name: "LlmApiKeys", inverse_of: :project, dependent: :destroy
   has_many :posthog_integration, dependent: :destroy
   has_many :mixpanel_integration, dependent: :destroy
@@ -65,6 +67,7 @@ class Project < ApplicationRecord
   has_many :in_app_agent_conversation, dependent: :destroy
   has_many :in_app_agent_event, dependent: :destroy
   has_many :in_app_agent_run, dependent: :destroy
+  has_many :halo_automations, dependent: :destroy
   has_many :in_app_agent_pending_tool_approval, dependent: :destroy
   has_many :topic_clustering_runs, dependent: :destroy
   has_many :gateway_configs, foreign_key: "default_ingestion_project_id", inverse_of: :default_ingestion_project,

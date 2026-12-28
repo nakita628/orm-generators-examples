@@ -59,6 +59,12 @@ public partial class DashboardsV2
     /// </summary>
     public string? ExcludedOrigins { get; set; }
 
+    /// <summary>
+    /// Where every widget reads (ADR-003, decision 5): a project, a member's coding agents,
+    /// Gateway or Governance, as JSON; null on a board whose Data from was never picked.
+    /// </summary>
+    public string? DataFrom { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }

@@ -46,6 +46,7 @@ class LiteLLMTeamTableEntity(
     var litellmModelTable by LiteLLMModelTableEntity optionalReferencedOn LiteLLMTeamTableTable.modelId
     var objectPermission by LiteLLMObjectPermissionTableEntity optionalReferencedOn LiteLLMTeamTableTable.objectPermissionId
     val projects by LiteLLMProjectTableEntity optionalReferrersOn LiteLLMProjectTableTable.teamId
+    val artifacts by LiteLLMArtifactTableEntity optionalReferrersOn LiteLLMArtifactTableTable.teamId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

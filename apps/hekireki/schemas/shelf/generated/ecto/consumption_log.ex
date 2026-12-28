@@ -18,6 +18,7 @@ defmodule Shelf.ConsumptionLog do
           quantity: integer(),
           note: String.t() | nil,
           booking_asset_id: String.t() | nil,
+          removed_from_booking_at: DateTime.t() | nil,
           stock_change: integer() | nil,
           inserted_at: DateTime.t(),
           asset: Shelf.Asset.t() | nil,
@@ -33,6 +34,7 @@ defmodule Shelf.ConsumptionLog do
     field(:quantity, :integer)
     field(:note, :string)
     field(:booking_asset_id, :string, source: :bookingAssetId)
+    field(:removed_from_booking_at, Shelf.PrismaDateTime, source: :removedFromBookingAt)
     field(:stock_change, :integer, source: :stockChange)
     field(:asset_id, :string, source: :assetId)
     field(:user_id, :string, source: :userId)

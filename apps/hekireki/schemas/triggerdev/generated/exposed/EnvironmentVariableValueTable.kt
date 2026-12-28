@@ -38,6 +38,10 @@ object EnvironmentVariableValueTable : IdTable<String>("\"EnvironmentVariableVal
     val isSecret = bool("isSecret").default(false)
     val isProxyOnly = bool("isProxyOnly").default(false)
     val proxyConfig = jsonb<String>("proxyConfig", { it }, { it }).nullable()
+
+    /** Read through `effectiveAvailability`, which applies Agent Vault and Development. */
+    val availableInRuns = bool("availableInRuns").default(true)
+    val availableInBuilds = bool("availableInBuilds").default(true)
     val createdAt = pgTimestamp("createdAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val updatedAt = pgTimestamp("updatedAt", 3).clientDefault { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val version = integer("version").default(1)

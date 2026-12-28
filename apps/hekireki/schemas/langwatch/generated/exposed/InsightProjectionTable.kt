@@ -66,10 +66,36 @@ object InsightProjectionTable : IdTable<String>("\"InsightProjection\"") {
      * the column existed.
      */
     val findingKey = text("findingKey").nullable()
+
+    /**
+     * Up to three `{ id, label, prompt }` a run proposed, the primary first. NULL on a row
+     * folded before the column existed, which reads as none.
+     */
+    val actions = jsonb<String>("actions", { it }, { it }).nullable()
+
+    /** `{ body, header }` the card previews; NULL when there is none. */
+    val draft = jsonb<String>("draft", { it }, { it }).nullable()
+
+    /**
+     * person | team. A team insight is the project's, read by every reader, and its owner
+     * column is NULL; every row folded before the column existed is "person".
+     */
+    val audience = text("audience").default("person")
+
+    /** `{ kind, ref }` of the Langy turn that filed it; NULL when that turn had none. */
+    val turnSource = jsonb<String>("turnSource", { it }, { it }).nullable()
+
+    /**
+     * `turnSource` as one exact-match text (kind, then ref sorted by key), so a lookup by
+     * source is an index probe and not a JSON comparison. NULL with `turnSource`.
+     */
+    val turnSourceKey = text("turnSourceKey").nullable()
     override val primaryKey = PrimaryKey(id, name = "\"InsightProjection_pkey\"")
 
     init {
         index("\"InsightProjection_projectId_filedAt_idx\"", false, projectId, filedAt)
         index("\"InsightProjection_projectId_ownerUserId_filedAt_idx\"", false, projectId, ownerUserId, filedAt)
+        index("\"InsightProjection_projectId_audience_filedAt_idx\"", false, projectId, audience, filedAt)
+        index("\"InsightProjection_projectId_turnSourceKey_idx\"", false, projectId, turnSourceKey)
     }
 }

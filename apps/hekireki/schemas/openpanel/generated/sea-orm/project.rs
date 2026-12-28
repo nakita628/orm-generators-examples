@@ -104,6 +104,8 @@ pub enum Relation {
     ExportWatermarks,
     #[sea_orm(has_many = "super::integration::Entity")]
     Integrations,
+    #[sea_orm(has_many = "super::profile_deletion::Entity")]
+    ProfileDeletions,
     #[sea_orm(has_many = "super::conversation::Entity")]
     Conversations,
     #[sea_orm(has_one = "super::share_overview::Entity")]
@@ -211,6 +213,12 @@ impl Related<super::export_watermark::Entity> for Entity {
 impl Related<super::integration::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Integrations.def()
+    }
+}
+
+impl Related<super::profile_deletion::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ProfileDeletions.def()
     }
 }
 

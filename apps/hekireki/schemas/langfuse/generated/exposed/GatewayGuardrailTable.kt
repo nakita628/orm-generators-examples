@@ -27,6 +27,10 @@ object GatewayGuardrailTable : IdTable<String>("gateway_guardrails") {
         pgEnum("scope", "\"GatewayGuardrailScope\"", GatewayGuardrailScope.entries, GatewayGuardrailScope::dbName).default(
             GatewayGuardrailScope.LAST_TURN,
         )
+    val targets =
+        array("targets", PgEnumColumnType("\"GatewayGuardrailTarget\"", GatewayGuardrailTarget.entries, GatewayGuardrailTarget::dbName))
+            .nullable()
+            .databaseDefault("'{}'") { emptyList() }
     val config = jsonb<String>("config", { it }, { it }).default("{}")
     val encryptedCredential = text("encrypted_credentials").nullable()
     val externalId = text("external_id").nullable()

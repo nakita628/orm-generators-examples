@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 
 namespace Formbricks.Models;
 
@@ -27,4 +28,6 @@ public partial class WorkspaceTeam
     public virtual Team Team { get; set; } = null!;
 
     public WorkspaceTeamPermission Permission { get; set; } = WorkspaceTeamPermission.Read;
+
+    public virtual ICollection<SurveyTeamCollaborator> SurveyCollaborators { get; set; } = new List<SurveyTeamCollaborator>();
 }

@@ -1,6 +1,6 @@
 // Postiz: Postiz social media scheduling: organizations, integrations, posts, comments and media.
 //
-// Imported from https://github.com/gitroomhq/postiz-app/blob/615718205ed973e28e1465fa5e866725db024cee/libraries/nestjs-libraries/src/database/prisma/schema.prisma
+// Imported from https://github.com/gitroomhq/postiz-app/blob/ef6c9e637d75bcaf849a48862ac29045dd2e5b66/libraries/nestjs-libraries/src/database/prisma/schema.prisma
 // (AGPL-3.0 license) by tools/import/import-schema.mjs, which dropped the original
 // generator blocks and the datasource's connection URLs and added the hekireki generators below.
 // The models, enums and `///` comments are the project's own, as they are at that commit.
@@ -97,6 +97,7 @@ model Organization {
   allowTrial          Boolean              @default(false)
   isTrailing          Boolean              @default(false)
   shortlink           ShortLinkPreference  @default(ASK)
+  autoLinkPreview     Boolean              @default(false)
   autoPost            AutoPost[]
   Comments            Comments[]
   credits             Credits[]
@@ -195,6 +196,7 @@ model User {
   sendSuccessEmails     Boolean              @default(true)
   sendFailureEmails     Boolean              @default(true)
   sendStreakEmails      Boolean              @default(true)
+  sendInfoEmails        Boolean              @default(true)
   reviewAskCount        Int                  @default(0)
   reviewAskedAt         DateTime?
   reviewClickedAt       DateTime?
@@ -576,6 +578,7 @@ model Post {
   lastMessageId              String?
   intervalInDays             Int?
   error                      String?
+  note                       String?
   createdAt                  DateTime                  @default(now())
   updatedAt                  DateTime                  @updatedAt
   deletedAt                  DateTime?
@@ -1896,6 +1899,7 @@ model OAuthAuthorization {
   codeChallenge       String?
   codeChallengeMethod String?
   redirectUri         String?
+  platform            String?
   revokedAt           DateTime?
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt

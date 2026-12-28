@@ -46,7 +46,10 @@ class UserEntity(
     val tracingReadinessCreated by TracingReadinessSettingsEntity optionalReferrersOn TracingReadinessSettingsTable.createdBy
     val tracingReadinessUpdated by TracingReadinessSettingsEntity optionalReferrersOn TracingReadinessSettingsTable.updatedBy
     val gatewayGuardrailsCreated by GatewayGuardrailEntity optionalReferrersOn GatewayGuardrailTable.createdBy
-    val gatewayModelAccessPoliciesCreated by GatewayModelAccessPolicyEntity optionalReferrersOn GatewayModelAccessPolicyTable.createdBy
+    val gatewayPoliciesCreated by GatewayPolicyEntity optionalReferrersOn GatewayPolicyTable.createdBy
+    val gatewayVirtualModelsCreated by GatewayVirtualModelEntity optionalReferrersOn GatewayVirtualModelTable.createdBy
+    val gatewayMcpServersCreated by GatewayMcpServerEntity optionalReferrersOn GatewayMcpServerTable.createdBy
+    val gatewayMcpUserCredentials by GatewayMcpUserCredentialEntity referrersOn GatewayMcpUserCredentialTable.userId
     val annotationQueueAssignment by AnnotationQueueAssignmentEntity referrersOn AnnotationQueueAssignmentTable.userId
     val surveys by SurveyEntity optionalReferrersOn SurveyTable.userId
     val commentReactions by CommentReactionEntity referrersOn CommentReactionTable.userId
@@ -62,9 +65,11 @@ class UserEntity(
     val evaluationRulesCreated by EvaluationRuleEntity optionalReferrersOn EvaluationRuleTable.createdByUserId
     val gatewaySpendLimitsOwned by GatewaySpendLimitEntity optionalReferrersOn GatewaySpendLimitTable.ownerUserId
     val gatewaySpendLimits by GatewaySpendLimitEntity optionalReferrersOn GatewaySpendLimitTable.userId
+    val haloAutomations by HaloAutomationEntity optionalReferrersOn HaloAutomationTable.createdByUserId
+    val manuallyTriggeredHaloAutomationRuns by HaloAutomationRunEntity optionalReferrersOn HaloAutomationRunTable.manuallyTriggeredByUserId
     val gatewayGuardrailAssignments by GatewayGuardrailAssignmentEntity optionalReferrersOn GatewayGuardrailAssignmentTable.userId
-    val gatewayModelAccessPolicyAssignments by GatewayModelAccessPolicyAssignmentEntity optionalReferrersOn
-        GatewayModelAccessPolicyAssignmentTable.userId
+    val gatewayPolicyAssignments by GatewayPolicyAssignmentEntity optionalReferrersOn GatewayPolicyAssignmentTable.userId
+    val reports by ReportEntity optionalReferrersOn ReportTable.ownerId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

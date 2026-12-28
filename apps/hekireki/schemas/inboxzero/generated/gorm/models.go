@@ -1110,6 +1110,7 @@ type Rule struct {
 	EmailAccountID                string                   `gorm:"column:emailAccountId;uniqueIndex:Rule_id_emailAccountId_key,priority:2;uniqueIndex:Rule_name_emailAccountId_key,priority:2;uniqueIndex:Rule_emailAccountId_systemType_key,priority:1;uniqueIndex:Rule_emailAccountId_organizationRuleId_key,priority:1;index:Rule_emailAccountId_enabled_idx,priority:1;not null" json:"emailAccountId"`
 	OrganizationRuleID            *string                  `gorm:"column:organizationRuleId;uniqueIndex:Rule_emailAccountId_organizationRuleId_key,priority:2;index:Rule_organizationRuleId_idx" json:"organizationRuleId"`
 	OrganizationRuleMemberEnabled *bool                    `gorm:"column:organizationRuleMemberEnabled" json:"organizationRuleMemberEnabled"`
+	OrganizationRuleAdminStopped  bool                     `gorm:"column:organizationRuleAdminStopped;default:false;not null" json:"organizationRuleAdminStopped"`
 	ConditionalOperator           string                   `gorm:"column:conditionalOperator;default:'AND';not null" json:"conditionalOperator"`
 	Instructions                  *string                  `gorm:"column:instructions" json:"instructions"`
 	GroupID                       *string                  `gorm:"column:groupId;uniqueIndex:Rule_groupId_key" json:"groupId"`
@@ -2399,6 +2400,7 @@ type Chat struct {
 	UpdatedAt             DateTime             `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
 	DeletedAt             *DateTime            `gorm:"column:deletedAt;index:Chat_deletedAt_idx;type:timestamp(3)" json:"deletedAt"`
 	Name                  *string              `gorm:"column:name" json:"name"`
+	TeamsThreadID         *string              `gorm:"column:teamsThreadId;uniqueIndex:Chat_teamsThreadId_key" json:"teamsThreadId"`
 	CompactionCount       int                  `gorm:"column:compactionCount;size:32;default:0;not null" json:"compactionCount"`
 	LastSeenRulesRevision *int                 `gorm:"column:lastSeenRulesRevision;size:32" json:"lastSeenRulesRevision"`
 	ActiveStreamID        *string              `gorm:"column:activeStreamId" json:"activeStreamId"`

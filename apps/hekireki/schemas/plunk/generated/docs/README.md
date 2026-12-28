@@ -8,13 +8,15 @@
 ```sql
 CREATE SCHEMA IF NOT EXISTS "public";
 
-CREATE TYPE "ProjectDisabledReason" AS ENUM ('PAYMENT_FAILED', 'EMAIL_REPUTATION', 'PHISHING_DETECTED', 'CARD_VERIFICATION_FAILED', 'CARD_VERIFICATION_REQUIRED', 'MANUAL');
+CREATE TYPE "ProjectDisabledReason" AS ENUM ('PAYMENT_FAILED', 'EMAIL_REPUTATION', 'PHISHING_DETECTED', 'COLD_OUTREACH', 'CARD_VERIFICATION_FAILED', 'CARD_VERIFICATION_REQUIRED', 'MANUAL');
 
 CREATE TYPE "CardVerificationStatus" AS ENUM ('PENDING', 'VERIFIED', 'REQUIRES_ACTION', 'FAILED');
 
-CREATE TYPE "MfaFactorType" AS ENUM ('TOTP');
+CREATE TYPE "ApiKeyFormat" AS ENUM ('LEGACY', 'V1');
 
-CREATE TYPE "AuthMethod" AS ENUM ('PASSWORD', 'GOOGLE_OAUTH', 'GITHUB_OAUTH');
+CREATE TYPE "MfaFactorType" AS ENUM ('TOTP', 'PASSKEY');
+
+CREATE TYPE "AuthMethod" AS ENUM ('PASSWORD', 'GOOGLE_OAUTH', 'GITHUB_OAUTH', 'AUTHENTIK_OAUTH');
 
 CREATE TYPE "Role" AS ENUM ('OWNER', 'ADMIN', 'MEMBER');
 
@@ -60,6 +62,11 @@ CREATE TABLE "mfa_factors" (
     "type" "MfaFactorType" NOT NULL,
     "secret" TEXT,
     "lastUsedStep" INTEGER,
+    "credentialId" TEXT,
+    "publicKey" BYTEA,
+    "counter" BIGINT,
+    "transports" TEXT[],
+    "name" TEXT,
     "verifiedAt" TIMESTAMP(3),
     "lastUsedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -81,7 +88,6 @@ CREATE TABLE "projects" (
     "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "public" TEXT NOT NULL,
-    "secret" TEXT NOT NULL,
     "disabled" BOOLEAN NOT NULL DEFAULT false,
     "disabledReason" "ProjectDisabledReason",
     "customer" TEXT,
@@ -150,6 +156,7 @@ CREATE TABLE "templates" (
     "fromName" TEXT,
     "replyTo" TEXT,
     "type" "TemplateType" NOT NULL DEFAULT 'MARKETING',
+    "tracking" BOOLEAN,
     "projectId" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
@@ -194,10 +201,12 @@ CREATE TABLE "campaigns" (
     "fromName" TEXT,
     "replyTo" TEXT,
     "type" "TemplateType" NOT NULL DEFAULT 'MARKETING',
+    "tracking" BOOLEAN,
     "audienceType" "CampaignAudienceType" NOT NULL DEFAULT 'ALL',
     "audienceCondition" JSONB,
     "segmentId" TEXT,
     "scheduledFor" TIMESTAMP(3),
+    "sentByApiKeyId" TEXT,
     "totalRecipients" INTEGER NOT NULL DEFAULT 0,
     "sentCount" INTEGER NOT NULL DEFAULT 0,
     "deliveredCount" INTEGER NOT NULL DEFAULT 0,
@@ -206,6 +215,7 @@ CREATE TABLE "campaigns" (
     "bouncedCount" INTEGER NOT NULL DEFAULT 0,
     "complainedCount" INTEGER NOT NULL DEFAULT 0,
     "unsubscribedCount" INTEGER NOT NULL DEFAULT 0,
+    "untrackedCount" INTEGER NOT NULL DEFAULT 0,
     "archived" BOOLEAN NOT NULL DEFAULT false,
     "projectId" TEXT NOT NULL,
     "sentAt" TIMESTAMP(3),
@@ -308,6 +318,8 @@ CREATE TABLE "emails" (
     "campaignId" TEXT,
     "workflowExecutionId" TEXT,
     "workflowStepExecutionId" TEXT,
+    "trackingOverride" BOOLEAN,
+    "tracked" BOOLEAN,
     "status" "EmailStatus" NOT NULL DEFAULT 'PENDING',
     "scheduledFor" TIMESTAMP(3),
     "sentAt" TIMESTAMP(3),
@@ -321,6 +333,7 @@ CREATE TABLE "emails" (
     "clicks" INTEGER NOT NULL DEFAULT 0,
     "simulated" BOOLEAN NOT NULL DEFAULT false,
     "error" TEXT,
+    "apiKeyId" TEXT,
     "projectId" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
@@ -369,6 +382,74 @@ CREATE TABLE "throttle_claims" (
     CONSTRAINT "throttle_claims_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE "api_keys" (
+    "id" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "hash" TEXT NOT NULL,
+    "lastFour" TEXT NOT NULL,
+    "format" "ApiKeyFormat" NOT NULL,
+    "fullAccess" BOOLEAN NOT NULL DEFAULT true,
+    "permissions" JSONB NOT NULL DEFAULT '{}',
+    "domainRestricted" BOOLEAN NOT NULL DEFAULT false,
+    "expiresAt" TIMESTAMP(3),
+    "expiryWarnedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" TEXT,
+    "createdByEmail" TEXT,
+    "lastUsedAt" TIMESTAMP(3),
+    "revokedAt" TIMESTAMP(3),
+    "revokedById" TEXT,
+    "revokedByEmail" TEXT,
+    "revokeReason" TEXT,
+    "replacedById" TEXT,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "api_keys_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "api_key_domains" (
+    "apiKeyId" TEXT NOT NULL,
+    "domainId" TEXT NOT NULL,
+
+    CONSTRAINT "api_key_domains_pkey" PRIMARY KEY ("apiKeyId","domainId")
+);
+
+CREATE TABLE "oauth_records" (
+    "id" TEXT NOT NULL,
+    "model" TEXT NOT NULL,
+    "payload" JSONB NOT NULL,
+    "grantId" TEXT,
+    "expiresAt" TIMESTAMP(3),
+    "consumedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "oauth_records_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "mcp_connections" (
+    "id" TEXT NOT NULL,
+    "grantId" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "clientId" TEXT NOT NULL,
+    "clientName" TEXT NOT NULL,
+    "allProjects" BOOLEAN NOT NULL DEFAULT false,
+    "readOnly" BOOLEAN NOT NULL DEFAULT false,
+    "canCreateProjects" BOOLEAN NOT NULL DEFAULT false,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "lastUsedAt" TIMESTAMP(3),
+    "revokedAt" TIMESTAMP(3),
+
+    CONSTRAINT "mcp_connections_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "mcp_connection_projects" (
+    "connectionId" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+
+    CONSTRAINT "mcp_connection_projects_pkey" PRIMARY KEY ("connectionId","projectId")
+);
+
 CREATE TABLE "api_requests" (
     "id" TEXT NOT NULL,
     "method" TEXT NOT NULL,
@@ -378,6 +459,8 @@ CREATE TABLE "api_requests" (
     "projectId" TEXT,
     "userId" TEXT,
     "authType" TEXT,
+    "apiKeyId" TEXT,
+    "mcpConnectionId" TEXT,
     "ip" TEXT,
     "userAgent" TEXT,
     "errorCode" TEXT,
@@ -391,6 +474,8 @@ CREATE TABLE "api_requests" (
 
 CREATE UNIQUE INDEX "users_email_key" ON "users"("email");
 
+CREATE UNIQUE INDEX "mfa_factors_credentialId_key" ON "mfa_factors"("credentialId");
+
 CREATE INDEX "mfa_factors_userId_idx" ON "mfa_factors"("userId");
 
 CREATE UNIQUE INDEX "mfa_recovery_codes_codeHash_key" ON "mfa_recovery_codes"("codeHash");
@@ -398,8 +483,6 @@ CREATE UNIQUE INDEX "mfa_recovery_codes_codeHash_key" ON "mfa_recovery_codes"("c
 CREATE INDEX "mfa_recovery_codes_userId_idx" ON "mfa_recovery_codes"("userId");
 
 CREATE UNIQUE INDEX "projects_public_key" ON "projects"("public");
-
-CREATE UNIQUE INDEX "projects_secret_key" ON "projects"("secret");
 
 CREATE UNIQUE INDEX "projects_customer_key" ON "projects"("customer");
 
@@ -535,6 +618,28 @@ CREATE INDEX "throttle_claims_expiresAt_idx" ON "throttle_claims"("expiresAt");
 
 CREATE UNIQUE INDEX "throttle_claims_projectId_key_recipientKey_key" ON "throttle_claims"("projectId", "key", "recipientKey");
 
+CREATE UNIQUE INDEX "api_keys_hash_key" ON "api_keys"("hash");
+
+CREATE UNIQUE INDEX "api_keys_replacedById_key" ON "api_keys"("replacedById");
+
+CREATE INDEX "api_keys_projectId_revokedAt_idx" ON "api_keys"("projectId", "revokedAt");
+
+CREATE INDEX "api_keys_expiresAt_idx" ON "api_keys"("expiresAt");
+
+CREATE INDEX "api_key_domains_domainId_idx" ON "api_key_domains"("domainId");
+
+CREATE INDEX "oauth_records_grantId_idx" ON "oauth_records"("grantId");
+
+CREATE INDEX "oauth_records_expiresAt_idx" ON "oauth_records"("expiresAt");
+
+CREATE UNIQUE INDEX "mcp_connections_grantId_key" ON "mcp_connections"("grantId");
+
+CREATE INDEX "mcp_connections_userId_revokedAt_idx" ON "mcp_connections"("userId", "revokedAt");
+
+CREATE INDEX "mcp_connections_clientId_idx" ON "mcp_connections"("clientId");
+
+CREATE INDEX "mcp_connection_projects_projectId_idx" ON "mcp_connection_projects"("projectId");
+
 CREATE INDEX "api_requests_projectId_createdAt_idx" ON "api_requests"("projectId", "createdAt" DESC);
 
 CREATE INDEX "api_requests_userId_createdAt_idx" ON "api_requests"("userId", "createdAt" DESC);
@@ -617,6 +722,24 @@ ALTER TABLE "throttle_claims" ADD CONSTRAINT "throttle_claims_contactId_fkey" FO
 
 ALTER TABLE "throttle_claims" ADD CONSTRAINT "throttle_claims_workflowId_fkey" FOREIGN KEY ("workflowId") REFERENCES "workflows"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
+ALTER TABLE "api_keys" ADD CONSTRAINT "api_keys_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "projects"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "api_keys" ADD CONSTRAINT "api_keys_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "api_keys" ADD CONSTRAINT "api_keys_revokedById_fkey" FOREIGN KEY ("revokedById") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "api_keys" ADD CONSTRAINT "api_keys_replacedById_fkey" FOREIGN KEY ("replacedById") REFERENCES "api_keys"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "api_key_domains" ADD CONSTRAINT "api_key_domains_apiKeyId_fkey" FOREIGN KEY ("apiKeyId") REFERENCES "api_keys"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "api_key_domains" ADD CONSTRAINT "api_key_domains_domainId_fkey" FOREIGN KEY ("domainId") REFERENCES "domains"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "mcp_connections" ADD CONSTRAINT "mcp_connections_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "mcp_connection_projects" ADD CONSTRAINT "mcp_connection_projects_connectionId_fkey" FOREIGN KEY ("connectionId") REFERENCES "mcp_connections"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "mcp_connection_projects" ADD CONSTRAINT "mcp_connection_projects_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "projects"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
 ALTER TABLE "api_requests" ADD CONSTRAINT "api_requests_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "projects"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 ```
 
@@ -627,7 +750,7 @@ ALTER TABLE "api_requests" ADD CONSTRAINT "api_requests_projectId_fkey" FOREIGN 
 | Model                                                 | Table                      | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ----------------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [User](#model-User)                                   | `users`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| [MfaFactor](#model-MfaFactor)                         | `mfa_factors`              | A second factor a user signs in with. Kept off the User row because UserService caches whole users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be added later as another type with their own columns.                                                                                                                                                                                                                                                                                                |
+| [MfaFactor](#model-MfaFactor)                         | `mfa_factors`              | A second factor a user signs in with. Kept off the User row because UserService caches whole users in Redis, and secrets must not be copied there. One row per factor: at most one authenticator app, and any number of passkeys.                                                                                                                                                                                                                                                                                                            |
 | [MfaRecoveryCode](#model-MfaRecoveryCode)             | `mfa_recovery_codes`       | Single-use codes for signing in without the second factor. Stored as an HMAC keyed with TWO_FACTOR_ENCRYPTION_KEY: the codes are random and high-entropy, so a fast keyed hash is safe and lets a submitted code be found with one indexed lookup.                                                                                                                                                                                                                                                                                           |
 | [Project](#model-Project)                             | `projects`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | [Membership](#model-Membership)                       | `memberships`              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -646,12 +769,18 @@ ALTER TABLE "api_requests" ADD CONSTRAINT "api_requests_projectId_fkey" FOREIGN 
 | [Event](#model-Event)                                 | `events`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | [IdempotencyKey](#model-IdempotencyKey)               | `idempotency_keys`         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | [ThrottleClaim](#model-ThrottleClaim)                 | `throttle_claims`          | One transactional notification held for one recipient (or for the whole project) by a send with `delivery.throttle`. While it is held, the same notification is not sent again. The claim is taken by inserting (or taking over an expired) row, so the unique constraint decides the race between concurrent sends, like `IdempotencyKey`. It is held from the moment the send is accepted, re-anchored to the real send time once SES has the message, and released when the email never gets there (cancelled, or failed before sending). |
+| [ApiKey](#model-ApiKey)                               | `api_keys`                 | A secret API key. Only the sha256 of the key is stored; the key itself is shown once. Rows are never deleted: revoked keys keep who revoked them and why, and requests and emails point here.                                                                                                                                                                                                                                                                                                                                                |
+| [ApiKeyDomain](#model-ApiKeyDomain)                   | `api_key_domains`          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| [OauthRecord](#model-OauthRecord)                     | `oauth_records`            | What the OAuth server behind the hosted MCP endpoint stores: clients, grants, codes and tokens. `id` is "<model>:<sha256 of the token or id>", so a copy of this table contains no usable token.                                                                                                                                                                                                                                                                                                                                             |
+| [McpConnection](#model-McpConnection)                 | `mcp_connections`          | An AI app a user signed in to Plunk from, and what they allowed it to do. Their own role in each project still applies on top, and is checked on every request.                                                                                                                                                                                                                                                                                                                                                                              |
+| [McpConnectionProject](#model-McpConnectionProject)   | `mcp_connection_projects`  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | [ApiRequest](#model-ApiRequest)                       | `api_requests`             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 | Enum                                                     | Name in the database      | Description |
 | -------------------------------------------------------- | ------------------------- | ----------- |
 | [ProjectDisabledReason](#enum-ProjectDisabledReason)     | `ProjectDisabledReason`   |             |
 | [CardVerificationStatus](#enum-CardVerificationStatus)   | `CardVerificationStatus`  |             |
+| [ApiKeyFormat](#enum-ApiKeyFormat)                       | `ApiKeyFormat`            |             |
 | [MfaFactorType](#enum-MfaFactorType)                     | `MfaFactorType`           |             |
 | [AuthMethod](#enum-AuthMethod)                           | `AuthMethod`              |             |
 | [Role](#enum-Role)                                       | `Role`                    |             |
@@ -694,6 +823,9 @@ Table `users`.
 - `id` ← [MfaFactor.userId](#model-MfaFactor) (one-to-many, on delete Cascade)
 - `id` ← [MfaRecoveryCode.userId](#model-MfaRecoveryCode) (one-to-many, on delete Cascade)
 - `id` ← [Membership.userId](#model-Membership) (one-to-many)
+- `id` ← [ApiKey.createdById](#model-ApiKey) (one-to-many, on delete SetNull)
+- `id` ← [ApiKey.revokedById](#model-ApiKey) (one-to-many, on delete SetNull)
+- `id` ← [McpConnection.userId](#model-McpConnection) (one-to-many, on delete Cascade)
 
 #### Definition
 
@@ -771,7 +903,14 @@ FROM
 
 ```ts
 await prisma.user.findMany({
-  include: { memberships: true, mfaFactors: true, mfaRecoveryCodes: true },
+  include: {
+    memberships: true,
+    mfaFactors: true,
+    mfaRecoveryCodes: true,
+    apiKeysCreated: true,
+    apiKeysRevoked: true,
+    mcpConnections: true,
+  },
 });
 ```
 
@@ -814,6 +953,11 @@ SELECT
   "public"."mfa_factors"."type"::text,
   "public"."mfa_factors"."secret",
   "public"."mfa_factors"."lastUsedStep",
+  "public"."mfa_factors"."credentialId",
+  "public"."mfa_factors"."publicKey",
+  "public"."mfa_factors"."counter",
+  "public"."mfa_factors"."transports",
+  "public"."mfa_factors"."name",
   "public"."mfa_factors"."verifiedAt",
   "public"."mfa_factors"."lastUsedAt",
   "public"."mfa_factors"."createdAt"
@@ -835,6 +979,86 @@ FROM
   "public"."mfa_recovery_codes"
 WHERE
   "public"."mfa_recovery_codes"."userId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."api_keys"."id",
+  "public"."api_keys"."projectId",
+  "public"."api_keys"."name",
+  "public"."api_keys"."hash",
+  "public"."api_keys"."lastFour",
+  "public"."api_keys"."format"::text,
+  "public"."api_keys"."fullAccess",
+  "public"."api_keys"."permissions",
+  "public"."api_keys"."domainRestricted",
+  "public"."api_keys"."expiresAt",
+  "public"."api_keys"."expiryWarnedAt",
+  "public"."api_keys"."createdAt",
+  "public"."api_keys"."createdById",
+  "public"."api_keys"."createdByEmail",
+  "public"."api_keys"."lastUsedAt",
+  "public"."api_keys"."revokedAt",
+  "public"."api_keys"."revokedById",
+  "public"."api_keys"."revokedByEmail",
+  "public"."api_keys"."revokeReason",
+  "public"."api_keys"."replacedById",
+  "public"."api_keys"."updatedAt"
+FROM
+  "public"."api_keys"
+WHERE
+  "public"."api_keys"."createdById" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."api_keys"."id",
+  "public"."api_keys"."projectId",
+  "public"."api_keys"."name",
+  "public"."api_keys"."hash",
+  "public"."api_keys"."lastFour",
+  "public"."api_keys"."format"::text,
+  "public"."api_keys"."fullAccess",
+  "public"."api_keys"."permissions",
+  "public"."api_keys"."domainRestricted",
+  "public"."api_keys"."expiresAt",
+  "public"."api_keys"."expiryWarnedAt",
+  "public"."api_keys"."createdAt",
+  "public"."api_keys"."createdById",
+  "public"."api_keys"."createdByEmail",
+  "public"."api_keys"."lastUsedAt",
+  "public"."api_keys"."revokedAt",
+  "public"."api_keys"."revokedById",
+  "public"."api_keys"."revokedByEmail",
+  "public"."api_keys"."revokeReason",
+  "public"."api_keys"."replacedById",
+  "public"."api_keys"."updatedAt"
+FROM
+  "public"."api_keys"
+WHERE
+  "public"."api_keys"."revokedById" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."mcp_connections"."id",
+  "public"."mcp_connections"."grantId",
+  "public"."mcp_connections"."userId",
+  "public"."mcp_connections"."clientId",
+  "public"."mcp_connections"."clientName",
+  "public"."mcp_connections"."allProjects",
+  "public"."mcp_connections"."readOnly",
+  "public"."mcp_connections"."canCreateProjects",
+  "public"."mcp_connections"."createdAt",
+  "public"."mcp_connections"."lastUsedAt",
+  "public"."mcp_connections"."revokedAt"
+FROM
+  "public"."mcp_connections"
+WHERE
+  "public"."mcp_connections"."userId" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -971,8 +1195,8 @@ RETURNING
 ### MfaFactor
 
 Table `mfa_factors`. A second factor a user signs in with. Kept off the User row because UserService caches whole
-users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be
-added later as another type with their own columns.
+users in Redis, and secrets must not be copied there. One row per factor: at most one
+authenticator app, and any number of passkeys.
 
 ![MfaFactor and the models it relates to](tables/MfaFactor.svg)
 
@@ -983,6 +1207,11 @@ added later as another type with their own columns.
 | `type`         | [`MfaFactorType`](#enum-MfaFactorType) | NOT NULL                          |           |             |
 | `secret`       | `String`                               | NULL                              |           |             |
 | `lastUsedStep` | `Int`                                  | NULL                              |           |             |
+| `credentialId` | `String`                               | UNIQUE NULL                       |           |             |
+| `publicKey`    | `Bytes`                                | NULL                              |           |             |
+| `counter`      | `BigInt`                               | NULL                              |           |             |
+| `transports`   | `String[]`                             | NOT NULL                          |           |             |
+| `name`         | `String`                               | NULL                              |           |             |
 | `verifiedAt`   | `DateTime`                             | NULL                              |           |             |
 | `lastUsedAt`   | `DateTime`                             | NULL                              |           |             |
 | `createdAt`    | `DateTime`                             | NOT NULL                          | `now()`   |             |
@@ -1004,12 +1233,19 @@ CREATE TABLE "mfa_factors" (
     "type" "MfaFactorType" NOT NULL,
     "secret" TEXT,
     "lastUsedStep" INTEGER,
+    "credentialId" TEXT,
+    "publicKey" BYTEA,
+    "counter" BIGINT,
+    "transports" TEXT[],
+    "name" TEXT,
     "verifiedAt" TIMESTAMP(3),
     "lastUsedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "mfa_factors_pkey" PRIMARY KEY ("id")
 );
+
+CREATE UNIQUE INDEX "mfa_factors_credentialId_key" ON "mfa_factors"("credentialId");
 
 CREATE INDEX "mfa_factors_userId_idx" ON "mfa_factors"("userId");
 
@@ -1032,6 +1268,11 @@ SELECT
   "public"."mfa_factors"."type"::text,
   "public"."mfa_factors"."secret",
   "public"."mfa_factors"."lastUsedStep",
+  "public"."mfa_factors"."credentialId",
+  "public"."mfa_factors"."publicKey",
+  "public"."mfa_factors"."counter",
+  "public"."mfa_factors"."transports",
+  "public"."mfa_factors"."name",
   "public"."mfa_factors"."verifiedAt",
   "public"."mfa_factors"."lastUsedAt",
   "public"."mfa_factors"."createdAt"
@@ -1080,6 +1321,11 @@ SELECT
   "public"."mfa_factors"."type"::text,
   "public"."mfa_factors"."secret",
   "public"."mfa_factors"."lastUsedStep",
+  "public"."mfa_factors"."credentialId",
+  "public"."mfa_factors"."publicKey",
+  "public"."mfa_factors"."counter",
+  "public"."mfa_factors"."transports",
+  "public"."mfa_factors"."name",
   "public"."mfa_factors"."verifiedAt",
   "public"."mfa_factors"."lastUsedAt",
   "public"."mfa_factors"."createdAt"
@@ -1123,6 +1369,11 @@ SELECT
   "public"."mfa_factors"."type"::text,
   "public"."mfa_factors"."secret",
   "public"."mfa_factors"."lastUsedStep",
+  "public"."mfa_factors"."credentialId",
+  "public"."mfa_factors"."publicKey",
+  "public"."mfa_factors"."counter",
+  "public"."mfa_factors"."transports",
+  "public"."mfa_factors"."name",
   "public"."mfa_factors"."verifiedAt",
   "public"."mfa_factors"."lastUsedAt",
   "public"."mfa_factors"."createdAt"
@@ -1143,18 +1394,21 @@ OFFSET
 **create**: Create a row
 
 ```ts
-await prisma.mfaFactor.create({ data: { userId: "example", type: "TOTP" } });
+await prisma.mfaFactor.create({
+  data: { userId: "example", type: "TOTP", transports: ["example"] },
+});
 ```
 
 ```sql
 INSERT INTO
-  "public"."mfa_factors" ("id", "userId", "type", "createdAt")
+  "public"."mfa_factors" ("id", "userId", "type", "transports", "createdAt")
 VALUES
   (
     $1,
     $2,
     CAST($3::text AS "public"."MfaFactorType"),
-    $4
+    $4,
+    $5
   )
 RETURNING
   "public"."mfa_factors"."id",
@@ -1162,10 +1416,15 @@ RETURNING
   "public"."mfa_factors"."type"::text,
   "public"."mfa_factors"."secret",
   "public"."mfa_factors"."lastUsedStep",
+  "public"."mfa_factors"."credentialId",
+  "public"."mfa_factors"."publicKey",
+  "public"."mfa_factors"."counter",
+  "public"."mfa_factors"."transports",
+  "public"."mfa_factors"."name",
   "public"."mfa_factors"."verifiedAt",
   "public"."mfa_factors"."lastUsedAt",
   "public"."mfa_factors"."createdAt"
--- params: ["<uuid(4)>","example","TOTP","<now()>"]
+-- params: ["<uuid(4)>","example","TOTP",["example"],"<now()>"]
 ```
 
 **update**: Update a row
@@ -1189,6 +1448,11 @@ RETURNING
   "public"."mfa_factors"."type"::text,
   "public"."mfa_factors"."secret",
   "public"."mfa_factors"."lastUsedStep",
+  "public"."mfa_factors"."credentialId",
+  "public"."mfa_factors"."publicKey",
+  "public"."mfa_factors"."counter",
+  "public"."mfa_factors"."transports",
+  "public"."mfa_factors"."name",
   "public"."mfa_factors"."verifiedAt",
   "public"."mfa_factors"."lastUsedAt",
   "public"."mfa_factors"."createdAt"
@@ -1214,6 +1478,11 @@ RETURNING
   "public"."mfa_factors"."type"::text,
   "public"."mfa_factors"."secret",
   "public"."mfa_factors"."lastUsedStep",
+  "public"."mfa_factors"."credentialId",
+  "public"."mfa_factors"."publicKey",
+  "public"."mfa_factors"."counter",
+  "public"."mfa_factors"."transports",
+  "public"."mfa_factors"."name",
   "public"."mfa_factors"."verifiedAt",
   "public"."mfa_factors"."lastUsedAt",
   "public"."mfa_factors"."createdAt"
@@ -1464,7 +1733,6 @@ Table `projects`.
 | `id`                            | `String`                                                 | PK NOT NULL     | `uuid(4)`    |             |
 | `name`                          | `String`                                                 | NOT NULL        |              |             |
 | `public`                        | `String`                                                 | UNIQUE NOT NULL |              |             |
-| `secret`                        | `String`                                                 | UNIQUE NOT NULL |              |             |
 | `disabled`                      | `Boolean`                                                | NOT NULL        | `false`      |             |
 | `disabledReason`                | [`ProjectDisabledReason`](#enum-ProjectDisabledReason)   | NULL            |              |             |
 | `customer`                      | `String`                                                 | UNIQUE NULL     |              |             |
@@ -1502,6 +1770,8 @@ Table `projects`.
 - `id` ← [Event.projectId](#model-Event) (one-to-many, on delete Cascade)
 - `id` ← [IdempotencyKey.projectId](#model-IdempotencyKey) (one-to-many, on delete Cascade)
 - `id` ← [ThrottleClaim.projectId](#model-ThrottleClaim) (one-to-many, on delete Cascade)
+- `id` ← [ApiKey.projectId](#model-ApiKey) (one-to-many, on delete Cascade)
+- `id` ← [McpConnectionProject.projectId](#model-McpConnectionProject) (one-to-many, on delete Cascade)
 - `id` ← [ApiRequest.projectId](#model-ApiRequest) (one-to-many, on delete SetNull)
 
 #### Definition
@@ -1511,7 +1781,6 @@ CREATE TABLE "projects" (
     "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "public" TEXT NOT NULL,
-    "secret" TEXT NOT NULL,
     "disabled" BOOLEAN NOT NULL DEFAULT false,
     "disabledReason" "ProjectDisabledReason",
     "customer" TEXT,
@@ -1537,8 +1806,6 @@ CREATE TABLE "projects" (
 
 CREATE UNIQUE INDEX "projects_public_key" ON "projects"("public");
 
-CREATE UNIQUE INDEX "projects_secret_key" ON "projects"("secret");
-
 CREATE UNIQUE INDEX "projects_customer_key" ON "projects"("customer");
 
 CREATE UNIQUE INDEX "projects_subscription_key" ON "projects"("subscription");
@@ -1560,7 +1827,6 @@ SELECT
   "public"."projects"."id",
   "public"."projects"."name",
   "public"."projects"."public",
-  "public"."projects"."secret",
   "public"."projects"."disabled",
   "public"."projects"."disabledReason"::text,
   "public"."projects"."customer",
@@ -1627,6 +1893,8 @@ await prisma.project.findMany({
     events: true,
     domains: true,
     apiRequests: true,
+    apiKeys: true,
+    mcpConnections: true,
     idempotencyKeys: true,
     throttleClaims: true,
   },
@@ -1638,7 +1906,6 @@ SELECT
   "public"."projects"."id",
   "public"."projects"."name",
   "public"."projects"."public",
-  "public"."projects"."secret",
   "public"."projects"."disabled",
   "public"."projects"."disabledReason"::text,
   "public"."projects"."customer",
@@ -1707,6 +1974,7 @@ SELECT
   "public"."templates"."fromName",
   "public"."templates"."replyTo",
   "public"."templates"."type"::text,
+  "public"."templates"."tracking",
   "public"."templates"."projectId",
   "public"."templates"."createdAt",
   "public"."templates"."updatedAt"
@@ -1769,10 +2037,12 @@ SELECT
   "public"."campaigns"."fromName",
   "public"."campaigns"."replyTo",
   "public"."campaigns"."type"::text,
+  "public"."campaigns"."tracking",
   "public"."campaigns"."audienceType"::text,
   "public"."campaigns"."audienceCondition",
   "public"."campaigns"."segmentId",
   "public"."campaigns"."scheduledFor",
+  "public"."campaigns"."sentByApiKeyId",
   "public"."campaigns"."totalRecipients",
   "public"."campaigns"."sentCount",
   "public"."campaigns"."deliveredCount",
@@ -1781,6 +2051,7 @@ SELECT
   "public"."campaigns"."bouncedCount",
   "public"."campaigns"."complainedCount",
   "public"."campaigns"."unsubscribedCount",
+  "public"."campaigns"."untrackedCount",
   "public"."campaigns"."archived",
   "public"."campaigns"."projectId",
   "public"."campaigns"."sentAt",
@@ -1811,6 +2082,8 @@ SELECT
   "public"."emails"."campaignId",
   "public"."emails"."workflowExecutionId",
   "public"."emails"."workflowStepExecutionId",
+  "public"."emails"."trackingOverride",
+  "public"."emails"."tracked",
   "public"."emails"."status"::text,
   "public"."emails"."scheduledFor",
   "public"."emails"."sentAt",
@@ -1824,6 +2097,7 @@ SELECT
   "public"."emails"."clicks",
   "public"."emails"."simulated",
   "public"."emails"."error",
+  "public"."emails"."apiKeyId",
   "public"."emails"."projectId",
   "public"."emails"."createdAt",
   "public"."emails"."updatedAt"
@@ -1876,6 +2150,8 @@ SELECT
   "public"."api_requests"."projectId",
   "public"."api_requests"."userId",
   "public"."api_requests"."authType",
+  "public"."api_requests"."apiKeyId",
+  "public"."api_requests"."mcpConnectionId",
   "public"."api_requests"."ip",
   "public"."api_requests"."userAgent",
   "public"."api_requests"."errorCode",
@@ -1887,6 +2163,47 @@ FROM
   "public"."api_requests"
 WHERE
   "public"."api_requests"."projectId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."api_keys"."id",
+  "public"."api_keys"."projectId",
+  "public"."api_keys"."name",
+  "public"."api_keys"."hash",
+  "public"."api_keys"."lastFour",
+  "public"."api_keys"."format"::text,
+  "public"."api_keys"."fullAccess",
+  "public"."api_keys"."permissions",
+  "public"."api_keys"."domainRestricted",
+  "public"."api_keys"."expiresAt",
+  "public"."api_keys"."expiryWarnedAt",
+  "public"."api_keys"."createdAt",
+  "public"."api_keys"."createdById",
+  "public"."api_keys"."createdByEmail",
+  "public"."api_keys"."lastUsedAt",
+  "public"."api_keys"."revokedAt",
+  "public"."api_keys"."revokedById",
+  "public"."api_keys"."revokedByEmail",
+  "public"."api_keys"."revokeReason",
+  "public"."api_keys"."replacedById",
+  "public"."api_keys"."updatedAt"
+FROM
+  "public"."api_keys"
+WHERE
+  "public"."api_keys"."projectId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."mcp_connection_projects"."connectionId",
+  "public"."mcp_connection_projects"."projectId"
+FROM
+  "public"."mcp_connection_projects"
+WHERE
+  "public"."mcp_connection_projects"."projectId" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -1940,7 +2257,6 @@ SELECT
   "public"."projects"."id",
   "public"."projects"."name",
   "public"."projects"."public",
-  "public"."projects"."secret",
   "public"."projects"."disabled",
   "public"."projects"."disabledReason"::text,
   "public"."projects"."customer",
@@ -1977,7 +2293,7 @@ OFFSET
 **create**: Create a row
 
 ```ts
-await prisma.project.create({ data: { name: "example", public: "example", secret: "example" } });
+await prisma.project.create({ data: { name: "example", public: "example" } });
 ```
 
 ```sql
@@ -1986,7 +2302,6 @@ INSERT INTO
     "id",
     "name",
     "public",
-    "secret",
     "disabled",
     "cardVerificationAttempts",
     "tracking",
@@ -2001,17 +2316,15 @@ VALUES
     $3,
     $4,
     $5,
-    $6,
-    CAST($7::text AS "public"."TrackingMode"),
+    CAST($6::text AS "public"."TrackingMode"),
+    $7,
     $8,
-    $9,
-    $10
+    $9
   )
 RETURNING
   "public"."projects"."id",
   "public"."projects"."name",
   "public"."projects"."public",
-  "public"."projects"."secret",
   "public"."projects"."disabled",
   "public"."projects"."disabledReason"::text,
   "public"."projects"."customer",
@@ -2031,7 +2344,7 @@ RETURNING
   "public"."projects"."language",
   "public"."projects"."createdAt",
   "public"."projects"."updatedAt"
--- params: ["<uuid(4)>","example","example","example",false,"0","ENABLED","en","<now()>","<now()>"]
+-- params: ["<uuid(4)>","example","example",false,"0","ENABLED","en","<now()>","<now()>"]
 ```
 
 **update**: Update a row
@@ -2054,7 +2367,6 @@ RETURNING
   "public"."projects"."id",
   "public"."projects"."name",
   "public"."projects"."public",
-  "public"."projects"."secret",
   "public"."projects"."disabled",
   "public"."projects"."disabledReason"::text,
   "public"."projects"."customer",
@@ -2094,7 +2406,6 @@ RETURNING
   "public"."projects"."id",
   "public"."projects"."name",
   "public"."projects"."public",
-  "public"."projects"."secret",
   "public"."projects"."disabled",
   "public"."projects"."disabledReason"::text,
   "public"."projects"."customer",
@@ -2254,7 +2565,6 @@ SELECT
   "public"."projects"."id",
   "public"."projects"."name",
   "public"."projects"."public",
-  "public"."projects"."secret",
   "public"."projects"."disabled",
   "public"."projects"."disabledReason"::text,
   "public"."projects"."customer",
@@ -2429,6 +2739,10 @@ Table `domains`.
 
 - `projectId` → [Project.id](#model-Project) (many-to-one, on delete Cascade)
 
+#### Referenced by
+
+- `id` ← [ApiKeyDomain.domainId](#model-ApiKeyDomain) (one-to-many, on delete Cascade)
+
 #### Definition
 
 ```sql
@@ -2506,7 +2820,7 @@ FROM
 **findMany**: Every row with its relations
 
 ```ts
-await prisma.domain.findMany({ include: { project: true } });
+await prisma.domain.findMany({ include: { apiKeys: true, project: true } });
 ```
 
 ```sql
@@ -2527,10 +2841,20 @@ OFFSET
 -- params: ["0"]
 
 SELECT
+  "public"."api_key_domains"."apiKeyId",
+  "public"."api_key_domains"."domainId"
+FROM
+  "public"."api_key_domains"
+WHERE
+  "public"."api_key_domains"."domainId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
   "public"."projects"."id",
   "public"."projects"."name",
   "public"."projects"."public",
-  "public"."projects"."secret",
   "public"."projects"."disabled",
   "public"."projects"."disabledReason"::text,
   "public"."projects"."customer",
@@ -2826,7 +3150,6 @@ SELECT
   "public"."projects"."id",
   "public"."projects"."name",
   "public"."projects"."public",
-  "public"."projects"."secret",
   "public"."projects"."disabled",
   "public"."projects"."disabledReason"::text,
   "public"."projects"."customer",
@@ -2871,6 +3194,8 @@ SELECT
   "public"."emails"."campaignId",
   "public"."emails"."workflowExecutionId",
   "public"."emails"."workflowStepExecutionId",
+  "public"."emails"."trackingOverride",
+  "public"."emails"."tracked",
   "public"."emails"."status"::text,
   "public"."emails"."scheduledFor",
   "public"."emails"."sentAt",
@@ -2884,6 +3209,7 @@ SELECT
   "public"."emails"."clicks",
   "public"."emails"."simulated",
   "public"."emails"."error",
+  "public"."emails"."apiKeyId",
   "public"."emails"."projectId",
   "public"."emails"."createdAt",
   "public"."emails"."updatedAt"
@@ -3101,6 +3427,7 @@ Table `templates`.
 | `fromName`    | `String`                             | NULL                                    |              |             |
 | `replyTo`     | `String`                             | NULL                                    |              |             |
 | `type`        | [`TemplateType`](#enum-TemplateType) | NOT NULL                                | `MARKETING`  |             |
+| `tracking`    | `Boolean`                            | NULL                                    |              |             |
 | `projectId`   | `String`                             | NOT NULL → [Project.id](#model-Project) |              |             |
 | `createdAt`   | `DateTime`                           | NOT NULL                                | `now()`      |             |
 | `updatedAt`   | `DateTime`                           | NOT NULL                                | `@updatedAt` |             |
@@ -3132,6 +3459,7 @@ CREATE TABLE "templates" (
     "fromName" TEXT,
     "replyTo" TEXT,
     "type" "TemplateType" NOT NULL DEFAULT 'MARKETING',
+    "tracking" BOOLEAN,
     "projectId" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
@@ -3166,6 +3494,7 @@ SELECT
   "public"."templates"."fromName",
   "public"."templates"."replyTo",
   "public"."templates"."type"::text,
+  "public"."templates"."tracking",
   "public"."templates"."projectId",
   "public"."templates"."createdAt",
   "public"."templates"."updatedAt"
@@ -3218,6 +3547,7 @@ SELECT
   "public"."templates"."fromName",
   "public"."templates"."replyTo",
   "public"."templates"."type"::text,
+  "public"."templates"."tracking",
   "public"."templates"."projectId",
   "public"."templates"."createdAt",
   "public"."templates"."updatedAt"
@@ -3233,7 +3563,6 @@ SELECT
   "public"."projects"."id",
   "public"."projects"."name",
   "public"."projects"."public",
-  "public"."projects"."secret",
   "public"."projects"."disabled",
   "public"."projects"."disabledReason"::text,
   "public"."projects"."customer",
@@ -3278,6 +3607,8 @@ SELECT
   "public"."emails"."campaignId",
   "public"."emails"."workflowExecutionId",
   "public"."emails"."workflowStepExecutionId",
+  "public"."emails"."trackingOverride",
+  "public"."emails"."tracked",
   "public"."emails"."status"::text,
   "public"."emails"."scheduledFor",
   "public"."emails"."sentAt",
@@ -3291,6 +3622,7 @@ SELECT
   "public"."emails"."clicks",
   "public"."emails"."simulated",
   "public"."emails"."error",
+  "public"."emails"."apiKeyId",
   "public"."emails"."projectId",
   "public"."emails"."createdAt",
   "public"."emails"."updatedAt"
@@ -3338,6 +3670,7 @@ SELECT
   "public"."templates"."fromName",
   "public"."templates"."replyTo",
   "public"."templates"."type"::text,
+  "public"."templates"."tracking",
   "public"."templates"."projectId",
   "public"."templates"."createdAt",
   "public"."templates"."updatedAt"
@@ -3404,6 +3737,7 @@ RETURNING
   "public"."templates"."fromName",
   "public"."templates"."replyTo",
   "public"."templates"."type"::text,
+  "public"."templates"."tracking",
   "public"."templates"."projectId",
   "public"."templates"."createdAt",
   "public"."templates"."updatedAt"
@@ -3436,6 +3770,7 @@ RETURNING
   "public"."templates"."fromName",
   "public"."templates"."replyTo",
   "public"."templates"."type"::text,
+  "public"."templates"."tracking",
   "public"."templates"."projectId",
   "public"."templates"."createdAt",
   "public"."templates"."updatedAt"
@@ -3465,6 +3800,7 @@ RETURNING
   "public"."templates"."fromName",
   "public"."templates"."replyTo",
   "public"."templates"."type"::text,
+  "public"."templates"."tracking",
   "public"."templates"."projectId",
   "public"."templates"."createdAt",
   "public"."templates"."updatedAt"
@@ -3616,7 +3952,6 @@ SELECT
   "public"."projects"."id",
   "public"."projects"."name",
   "public"."projects"."public",
-  "public"."projects"."secret",
   "public"."projects"."disabled",
   "public"."projects"."disabledReason"::text,
   "public"."projects"."customer",
@@ -3670,10 +4005,12 @@ SELECT
   "public"."campaigns"."fromName",
   "public"."campaigns"."replyTo",
   "public"."campaigns"."type"::text,
+  "public"."campaigns"."tracking",
   "public"."campaigns"."audienceType"::text,
   "public"."campaigns"."audienceCondition",
   "public"."campaigns"."segmentId",
   "public"."campaigns"."scheduledFor",
+  "public"."campaigns"."sentByApiKeyId",
   "public"."campaigns"."totalRecipients",
   "public"."campaigns"."sentCount",
   "public"."campaigns"."deliveredCount",
@@ -3682,6 +4019,7 @@ SELECT
   "public"."campaigns"."bouncedCount",
   "public"."campaigns"."complainedCount",
   "public"."campaigns"."unsubscribedCount",
+  "public"."campaigns"."untrackedCount",
   "public"."campaigns"."archived",
   "public"."campaigns"."projectId",
   "public"."campaigns"."sentAt",
@@ -4123,35 +4461,38 @@ Table `campaigns`.
 
 ![Campaign and the models it relates to](tables/Campaign.svg)
 
-| Field               | Type                                                 | Constraints                             | Default      | Description |
-| ------------------- | ---------------------------------------------------- | --------------------------------------- | ------------ | ----------- |
-| `id`                | `String`                                             | PK NOT NULL                             | `uuid(4)`    |             |
-| `name`              | `String`                                             | NOT NULL                                |              |             |
-| `description`       | `String`                                             | NULL                                    |              |             |
-| `status`            | [`CampaignStatus`](#enum-CampaignStatus)             | NOT NULL                                | `DRAFT`      |             |
-| `subject`           | `String`                                             | NOT NULL                                |              |             |
-| `body`              | `String` `@db.Text`                                  | NOT NULL                                |              |             |
-| `from`              | `String`                                             | NOT NULL                                |              |             |
-| `fromName`          | `String`                                             | NULL                                    |              |             |
-| `replyTo`           | `String`                                             | NULL                                    |              |             |
-| `type`              | [`TemplateType`](#enum-TemplateType)                 | NOT NULL                                | `MARKETING`  |             |
-| `audienceType`      | [`CampaignAudienceType`](#enum-CampaignAudienceType) | NOT NULL                                | `ALL`        |             |
-| `audienceCondition` | `Json`                                               | NULL                                    |              |             |
-| `segmentId`         | `String`                                             | NULL → [Segment.id](#model-Segment)     |              |             |
-| `scheduledFor`      | `DateTime`                                           | NULL                                    |              |             |
-| `totalRecipients`   | `Int`                                                | NOT NULL                                | `0`          |             |
-| `sentCount`         | `Int`                                                | NOT NULL                                | `0`          |             |
-| `deliveredCount`    | `Int`                                                | NOT NULL                                | `0`          |             |
-| `openedCount`       | `Int`                                                | NOT NULL                                | `0`          |             |
-| `clickedCount`      | `Int`                                                | NOT NULL                                | `0`          |             |
-| `bouncedCount`      | `Int`                                                | NOT NULL                                | `0`          |             |
-| `complainedCount`   | `Int`                                                | NOT NULL                                | `0`          |             |
-| `unsubscribedCount` | `Int`                                                | NOT NULL                                | `0`          |             |
-| `archived`          | `Boolean`                                            | NOT NULL                                | `false`      |             |
-| `projectId`         | `String`                                             | NOT NULL → [Project.id](#model-Project) |              |             |
-| `sentAt`            | `DateTime`                                           | NULL                                    |              |             |
-| `createdAt`         | `DateTime`                                           | NOT NULL                                | `now()`      |             |
-| `updatedAt`         | `DateTime`                                           | NOT NULL                                | `@updatedAt` |             |
+| Field               | Type                                                 | Constraints                             | Default      | Description                                                                                                                                                                |
+| ------------------- | ---------------------------------------------------- | --------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                | `String`                                             | PK NOT NULL                             | `uuid(4)`    |                                                                                                                                                                            |
+| `name`              | `String`                                             | NOT NULL                                |              |                                                                                                                                                                            |
+| `description`       | `String`                                             | NULL                                    |              |                                                                                                                                                                            |
+| `status`            | [`CampaignStatus`](#enum-CampaignStatus)             | NOT NULL                                | `DRAFT`      |                                                                                                                                                                            |
+| `subject`           | `String`                                             | NOT NULL                                |              |                                                                                                                                                                            |
+| `body`              | `String` `@db.Text`                                  | NOT NULL                                |              |                                                                                                                                                                            |
+| `from`              | `String`                                             | NOT NULL                                |              |                                                                                                                                                                            |
+| `fromName`          | `String`                                             | NULL                                    |              |                                                                                                                                                                            |
+| `replyTo`           | `String`                                             | NULL                                    |              |                                                                                                                                                                            |
+| `type`              | [`TemplateType`](#enum-TemplateType)                 | NOT NULL                                | `MARKETING`  |                                                                                                                                                                            |
+| `tracking`          | `Boolean`                                            | NULL                                    |              |                                                                                                                                                                            |
+| `audienceType`      | [`CampaignAudienceType`](#enum-CampaignAudienceType) | NOT NULL                                | `ALL`        |                                                                                                                                                                            |
+| `audienceCondition` | `Json`                                               | NULL                                    |              |                                                                                                                                                                            |
+| `segmentId`         | `String`                                             | NULL → [Segment.id](#model-Segment)     |              |                                                                                                                                                                            |
+| `scheduledFor`      | `DateTime`                                           | NULL                                    |              |                                                                                                                                                                            |
+| `sentByApiKeyId`    | `String`                                             | NULL                                    |              | The API key that sent or scheduled the campaign; null when sent from the dashboard. No foreign key: key rows are never deleted. Campaign emails carry no key of their own. |
+| `totalRecipients`   | `Int`                                                | NOT NULL                                | `0`          |                                                                                                                                                                            |
+| `sentCount`         | `Int`                                                | NOT NULL                                | `0`          |                                                                                                                                                                            |
+| `deliveredCount`    | `Int`                                                | NOT NULL                                | `0`          |                                                                                                                                                                            |
+| `openedCount`       | `Int`                                                | NOT NULL                                | `0`          |                                                                                                                                                                            |
+| `clickedCount`      | `Int`                                                | NOT NULL                                | `0`          |                                                                                                                                                                            |
+| `bouncedCount`      | `Int`                                                | NOT NULL                                | `0`          |                                                                                                                                                                            |
+| `complainedCount`   | `Int`                                                | NOT NULL                                | `0`          |                                                                                                                                                                            |
+| `unsubscribedCount` | `Int`                                                | NOT NULL                                | `0`          |                                                                                                                                                                            |
+| `untrackedCount`    | `Int`                                                | NOT NULL                                | `0`          |                                                                                                                                                                            |
+| `archived`          | `Boolean`                                            | NOT NULL                                | `false`      |                                                                                                                                                                            |
+| `projectId`         | `String`                                             | NOT NULL → [Project.id](#model-Project) |              |                                                                                                                                                                            |
+| `sentAt`            | `DateTime`                                           | NULL                                    |              |                                                                                                                                                                            |
+| `createdAt`         | `DateTime`                                           | NOT NULL                                | `now()`      |                                                                                                                                                                            |
+| `updatedAt`         | `DateTime`                                           | NOT NULL                                | `@updatedAt` |                                                                                                                                                                            |
 
 #### Indexes
 
@@ -4184,10 +4525,12 @@ CREATE TABLE "campaigns" (
     "fromName" TEXT,
     "replyTo" TEXT,
     "type" "TemplateType" NOT NULL DEFAULT 'MARKETING',
+    "tracking" BOOLEAN,
     "audienceType" "CampaignAudienceType" NOT NULL DEFAULT 'ALL',
     "audienceCondition" JSONB,
     "segmentId" TEXT,
     "scheduledFor" TIMESTAMP(3),
+    "sentByApiKeyId" TEXT,
     "totalRecipients" INTEGER NOT NULL DEFAULT 0,
     "sentCount" INTEGER NOT NULL DEFAULT 0,
     "deliveredCount" INTEGER NOT NULL DEFAULT 0,
@@ -4196,6 +4539,7 @@ CREATE TABLE "campaigns" (
     "bouncedCount" INTEGER NOT NULL DEFAULT 0,
     "complainedCount" INTEGER NOT NULL DEFAULT 0,
     "unsubscribedCount" INTEGER NOT NULL DEFAULT 0,
+    "untrackedCount" INTEGER NOT NULL DEFAULT 0,
     "archived" BOOLEAN NOT NULL DEFAULT false,
     "projectId" TEXT NOT NULL,
     "sentAt" TIMESTAMP(3),
@@ -4241,10 +4585,12 @@ SELECT
   "public"."campaigns"."fromName",
   "public"."campaigns"."replyTo",
   "public"."campaigns"."type"::text,
+  "public"."campaigns"."tracking",
   "public"."campaigns"."audienceType"::text,
   "public"."campaigns"."audienceCondition",
   "public"."campaigns"."segmentId",
   "public"."campaigns"."scheduledFor",
+  "public"."campaigns"."sentByApiKeyId",
   "public"."campaigns"."totalRecipients",
   "public"."campaigns"."sentCount",
   "public"."campaigns"."deliveredCount",
@@ -4253,6 +4599,7 @@ SELECT
   "public"."campaigns"."bouncedCount",
   "public"."campaigns"."complainedCount",
   "public"."campaigns"."unsubscribedCount",
+  "public"."campaigns"."untrackedCount",
   "public"."campaigns"."archived",
   "public"."campaigns"."projectId",
   "public"."campaigns"."sentAt",
@@ -4308,10 +4655,12 @@ SELECT
   "public"."campaigns"."fromName",
   "public"."campaigns"."replyTo",
   "public"."campaigns"."type"::text,
+  "public"."campaigns"."tracking",
   "public"."campaigns"."audienceType"::text,
   "public"."campaigns"."audienceCondition",
   "public"."campaigns"."segmentId",
   "public"."campaigns"."scheduledFor",
+  "public"."campaigns"."sentByApiKeyId",
   "public"."campaigns"."totalRecipients",
   "public"."campaigns"."sentCount",
   "public"."campaigns"."deliveredCount",
@@ -4320,6 +4669,7 @@ SELECT
   "public"."campaigns"."bouncedCount",
   "public"."campaigns"."complainedCount",
   "public"."campaigns"."unsubscribedCount",
+  "public"."campaigns"."untrackedCount",
   "public"."campaigns"."archived",
   "public"."campaigns"."projectId",
   "public"."campaigns"."sentAt",
@@ -4356,7 +4706,6 @@ SELECT
   "public"."projects"."id",
   "public"."projects"."name",
   "public"."projects"."public",
-  "public"."projects"."secret",
   "public"."projects"."disabled",
   "public"."projects"."disabledReason"::text,
   "public"."projects"."customer",
@@ -4401,6 +4750,8 @@ SELECT
   "public"."emails"."campaignId",
   "public"."emails"."workflowExecutionId",
   "public"."emails"."workflowStepExecutionId",
+  "public"."emails"."trackingOverride",
+  "public"."emails"."tracked",
   "public"."emails"."status"::text,
   "public"."emails"."scheduledFor",
   "public"."emails"."sentAt",
@@ -4414,6 +4765,7 @@ SELECT
   "public"."emails"."clicks",
   "public"."emails"."simulated",
   "public"."emails"."error",
+  "public"."emails"."apiKeyId",
   "public"."emails"."projectId",
   "public"."emails"."createdAt",
   "public"."emails"."updatedAt"
@@ -4444,10 +4796,12 @@ SELECT
   "public"."campaigns"."fromName",
   "public"."campaigns"."replyTo",
   "public"."campaigns"."type"::text,
+  "public"."campaigns"."tracking",
   "public"."campaigns"."audienceType"::text,
   "public"."campaigns"."audienceCondition",
   "public"."campaigns"."segmentId",
   "public"."campaigns"."scheduledFor",
+  "public"."campaigns"."sentByApiKeyId",
   "public"."campaigns"."totalRecipients",
   "public"."campaigns"."sentCount",
   "public"."campaigns"."deliveredCount",
@@ -4456,6 +4810,7 @@ SELECT
   "public"."campaigns"."bouncedCount",
   "public"."campaigns"."complainedCount",
   "public"."campaigns"."unsubscribedCount",
+  "public"."campaigns"."untrackedCount",
   "public"."campaigns"."archived",
   "public"."campaigns"."projectId",
   "public"."campaigns"."sentAt",
@@ -4508,6 +4863,7 @@ INSERT INTO
     "bouncedCount",
     "complainedCount",
     "unsubscribedCount",
+    "untrackedCount",
     "archived",
     "projectId",
     "createdAt",
@@ -4534,7 +4890,8 @@ VALUES
     $17,
     $18,
     $19,
-    $20
+    $20,
+    $21
   )
 RETURNING
   "public"."campaigns"."id",
@@ -4547,10 +4904,12 @@ RETURNING
   "public"."campaigns"."fromName",
   "public"."campaigns"."replyTo",
   "public"."campaigns"."type"::text,
+  "public"."campaigns"."tracking",
   "public"."campaigns"."audienceType"::text,
   "public"."campaigns"."audienceCondition",
   "public"."campaigns"."segmentId",
   "public"."campaigns"."scheduledFor",
+  "public"."campaigns"."sentByApiKeyId",
   "public"."campaigns"."totalRecipients",
   "public"."campaigns"."sentCount",
   "public"."campaigns"."deliveredCount",
@@ -4559,12 +4918,13 @@ RETURNING
   "public"."campaigns"."bouncedCount",
   "public"."campaigns"."complainedCount",
   "public"."campaigns"."unsubscribedCount",
+  "public"."campaigns"."untrackedCount",
   "public"."campaigns"."archived",
   "public"."campaigns"."projectId",
   "public"."campaigns"."sentAt",
   "public"."campaigns"."createdAt",
   "public"."campaigns"."updatedAt"
--- params: ["<uuid(4)>","example","DRAFT","example","example","example","MARKETING","ALL","0","0","0","0","0","0","0","0",false,"example","<now()>","<now()>"]
+-- params: ["<uuid(4)>","example","DRAFT","example","example","example","MARKETING","ALL","0","0","0","0","0","0","0","0","0",false,"example","<now()>","<now()>"]
 ```
 
 **update**: Update a row
@@ -4594,10 +4954,12 @@ RETURNING
   "public"."campaigns"."fromName",
   "public"."campaigns"."replyTo",
   "public"."campaigns"."type"::text,
+  "public"."campaigns"."tracking",
   "public"."campaigns"."audienceType"::text,
   "public"."campaigns"."audienceCondition",
   "public"."campaigns"."segmentId",
   "public"."campaigns"."scheduledFor",
+  "public"."campaigns"."sentByApiKeyId",
   "public"."campaigns"."totalRecipients",
   "public"."campaigns"."sentCount",
   "public"."campaigns"."deliveredCount",
@@ -4606,6 +4968,7 @@ RETURNING
   "public"."campaigns"."bouncedCount",
   "public"."campaigns"."complainedCount",
   "public"."campaigns"."unsubscribedCount",
+  "public"."campaigns"."untrackedCount",
   "public"."campaigns"."archived",
   "public"."campaigns"."projectId",
   "public"."campaigns"."sentAt",
@@ -4638,10 +5001,12 @@ RETURNING
   "public"."campaigns"."fromName",
   "public"."campaigns"."replyTo",
   "public"."campaigns"."type"::text,
+  "public"."campaigns"."tracking",
   "public"."campaigns"."audienceType"::text,
   "public"."campaigns"."audienceCondition",
   "public"."campaigns"."segmentId",
   "public"."campaigns"."scheduledFor",
+  "public"."campaigns"."sentByApiKeyId",
   "public"."campaigns"."totalRecipients",
   "public"."campaigns"."sentCount",
   "public"."campaigns"."deliveredCount",
@@ -4650,6 +5015,7 @@ RETURNING
   "public"."campaigns"."bouncedCount",
   "public"."campaigns"."complainedCount",
   "public"."campaigns"."unsubscribedCount",
+  "public"."campaigns"."untrackedCount",
   "public"."campaigns"."archived",
   "public"."campaigns"."projectId",
   "public"."campaigns"."sentAt",
@@ -4814,7 +5180,6 @@ SELECT
   "public"."projects"."id",
   "public"."projects"."name",
   "public"."projects"."public",
-  "public"."projects"."secret",
   "public"."projects"."disabled",
   "public"."projects"."disabledReason"::text,
   "public"."projects"."customer",
@@ -5225,6 +5590,7 @@ SELECT
   "public"."templates"."fromName",
   "public"."templates"."replyTo",
   "public"."templates"."type"::text,
+  "public"."templates"."tracking",
   "public"."templates"."projectId",
   "public"."templates"."createdAt",
   "public"."templates"."updatedAt"
@@ -5966,6 +6332,8 @@ SELECT
   "public"."emails"."campaignId",
   "public"."emails"."workflowExecutionId",
   "public"."emails"."workflowStepExecutionId",
+  "public"."emails"."trackingOverride",
+  "public"."emails"."tracked",
   "public"."emails"."status"::text,
   "public"."emails"."scheduledFor",
   "public"."emails"."sentAt",
@@ -5979,6 +6347,7 @@ SELECT
   "public"."emails"."clicks",
   "public"."emails"."simulated",
   "public"."emails"."error",
+  "public"."emails"."apiKeyId",
   "public"."emails"."projectId",
   "public"."emails"."createdAt",
   "public"."emails"."updatedAt"
@@ -6339,6 +6708,8 @@ SELECT
   "public"."emails"."campaignId",
   "public"."emails"."workflowExecutionId",
   "public"."emails"."workflowStepExecutionId",
+  "public"."emails"."trackingOverride",
+  "public"."emails"."tracked",
   "public"."emails"."status"::text,
   "public"."emails"."scheduledFor",
   "public"."emails"."sentAt",
@@ -6352,6 +6723,7 @@ SELECT
   "public"."emails"."clicks",
   "public"."emails"."simulated",
   "public"."emails"."error",
+  "public"."emails"."apiKeyId",
   "public"."emails"."projectId",
   "public"."emails"."createdAt",
   "public"."emails"."updatedAt"
@@ -6531,6 +6903,8 @@ Table `emails`.
 | `campaignId`              | `String`                                   | NULL → [Campaign.id](#model-Campaign)                           |              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `workflowExecutionId`     | `String`                                   | NULL → [WorkflowExecution.id](#model-WorkflowExecution)         |              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `workflowStepExecutionId` | `String`                                   | NULL → [WorkflowStepExecution.id](#model-WorkflowStepExecution) |              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `trackingOverride`        | `Boolean`                                  | NULL                                                            |              | The `tracking` field of the `POST /v1/send` call that created this email. Null leaves the decision to the template (or campaign), then the project's TrackingMode.                                                                                                                                                                                                                                                                                                                                                                                              |
+| `tracked`                 | `Boolean`                                  | NULL                                                            |              | Whether this email went out with open and click tracking, stamped when SES accepts it, so later setting changes do not rewrite history. Null until it is sent, and for emails sent before this was recorded; reports count those as tracked.                                                                                                                                                                                                                                                                                                                    |
 | `status`                  | [`EmailStatus`](#enum-EmailStatus)         | NOT NULL                                                        | `PENDING`    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `scheduledFor`            | `DateTime`                                 | NULL                                                            |              | When a transactional email sent with `delivery.at` is due. Only meaningful while the status is SCHEDULED; the delayed queue job is the timer and the scheduled-email sweep re-queues any row still SCHEDULED past this time. The partial index on SCHEDULED rows is built by the background index builder, not a migration (see background-index-builder.ts).                                                                                                                                                                                                   |
 | `sentAt`                  | `DateTime`                                 | NULL                                                            |              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -6544,6 +6918,7 @@ Table `emails`.
 | `clicks`                  | `Int`                                      | NOT NULL                                                        | `0`          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `simulated`               | `Boolean`                                  | NOT NULL                                                        | `false`      | The address handed to SES belonged to the mailbox simulator (`@simulator.amazonses.com`), stamped at send time from the address actually used -- which is the recipient override when one is set, not necessarily `contact.email`. AWS itself excludes simulator mail from bounce rates, complaint rates, sending quotas and reputation metrics, so Plunk's security rates exclude it from both the numerator and the denominator. The events themselves are untouched: the webhook fires, the activity feed shows the bounce, the contact is still suppressed. |
 | `error`                   | `String`                                   | NULL                                                            |              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `apiKeyId`                | `String`                                   | NULL                                                            |              | The API key behind a transactional send (`/v1/send` or SMTP). No foreign key: key rows are never deleted. Not indexed yet.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `projectId`               | `String`                                   | NOT NULL → [Project.id](#model-Project)                         |              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `createdAt`               | `DateTime`                                 | NOT NULL                                                        | `now()`      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `updatedAt`               | `DateTime`                                 | NOT NULL                                                        | `@updatedAt` |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -6597,6 +6972,8 @@ CREATE TABLE "emails" (
     "campaignId" TEXT,
     "workflowExecutionId" TEXT,
     "workflowStepExecutionId" TEXT,
+    "trackingOverride" BOOLEAN,
+    "tracked" BOOLEAN,
     "status" "EmailStatus" NOT NULL DEFAULT 'PENDING',
     "scheduledFor" TIMESTAMP(3),
     "sentAt" TIMESTAMP(3),
@@ -6610,6 +6987,7 @@ CREATE TABLE "emails" (
     "clicks" INTEGER NOT NULL DEFAULT 0,
     "simulated" BOOLEAN NOT NULL DEFAULT false,
     "error" TEXT,
+    "apiKeyId" TEXT,
     "projectId" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
@@ -6685,6 +7063,8 @@ SELECT
   "public"."emails"."campaignId",
   "public"."emails"."workflowExecutionId",
   "public"."emails"."workflowStepExecutionId",
+  "public"."emails"."trackingOverride",
+  "public"."emails"."tracked",
   "public"."emails"."status"::text,
   "public"."emails"."scheduledFor",
   "public"."emails"."sentAt",
@@ -6698,6 +7078,7 @@ SELECT
   "public"."emails"."clicks",
   "public"."emails"."simulated",
   "public"."emails"."error",
+  "public"."emails"."apiKeyId",
   "public"."emails"."projectId",
   "public"."emails"."createdAt",
   "public"."emails"."updatedAt"
@@ -6767,6 +7148,8 @@ SELECT
   "public"."emails"."campaignId",
   "public"."emails"."workflowExecutionId",
   "public"."emails"."workflowStepExecutionId",
+  "public"."emails"."trackingOverride",
+  "public"."emails"."tracked",
   "public"."emails"."status"::text,
   "public"."emails"."scheduledFor",
   "public"."emails"."sentAt",
@@ -6780,6 +7163,7 @@ SELECT
   "public"."emails"."clicks",
   "public"."emails"."simulated",
   "public"."emails"."error",
+  "public"."emails"."apiKeyId",
   "public"."emails"."projectId",
   "public"."emails"."createdAt",
   "public"."emails"."updatedAt"
@@ -6818,6 +7202,7 @@ SELECT
   "public"."templates"."fromName",
   "public"."templates"."replyTo",
   "public"."templates"."type"::text,
+  "public"."templates"."tracking",
   "public"."templates"."projectId",
   "public"."templates"."createdAt",
   "public"."templates"."updatedAt"
@@ -6840,10 +7225,12 @@ SELECT
   "public"."campaigns"."fromName",
   "public"."campaigns"."replyTo",
   "public"."campaigns"."type"::text,
+  "public"."campaigns"."tracking",
   "public"."campaigns"."audienceType"::text,
   "public"."campaigns"."audienceCondition",
   "public"."campaigns"."segmentId",
   "public"."campaigns"."scheduledFor",
+  "public"."campaigns"."sentByApiKeyId",
   "public"."campaigns"."totalRecipients",
   "public"."campaigns"."sentCount",
   "public"."campaigns"."deliveredCount",
@@ -6852,6 +7239,7 @@ SELECT
   "public"."campaigns"."bouncedCount",
   "public"."campaigns"."complainedCount",
   "public"."campaigns"."unsubscribedCount",
+  "public"."campaigns"."untrackedCount",
   "public"."campaigns"."archived",
   "public"."campaigns"."projectId",
   "public"."campaigns"."sentAt",
@@ -6910,7 +7298,6 @@ SELECT
   "public"."projects"."id",
   "public"."projects"."name",
   "public"."projects"."public",
-  "public"."projects"."secret",
   "public"."projects"."disabled",
   "public"."projects"."disabledReason"::text,
   "public"."projects"."customer",
@@ -6979,6 +7366,8 @@ SELECT
   "public"."emails"."campaignId",
   "public"."emails"."workflowExecutionId",
   "public"."emails"."workflowStepExecutionId",
+  "public"."emails"."trackingOverride",
+  "public"."emails"."tracked",
   "public"."emails"."status"::text,
   "public"."emails"."scheduledFor",
   "public"."emails"."sentAt",
@@ -6992,6 +7381,7 @@ SELECT
   "public"."emails"."clicks",
   "public"."emails"."simulated",
   "public"."emails"."error",
+  "public"."emails"."apiKeyId",
   "public"."emails"."projectId",
   "public"."emails"."createdAt",
   "public"."emails"."updatedAt"
@@ -7074,6 +7464,8 @@ RETURNING
   "public"."emails"."campaignId",
   "public"."emails"."workflowExecutionId",
   "public"."emails"."workflowStepExecutionId",
+  "public"."emails"."trackingOverride",
+  "public"."emails"."tracked",
   "public"."emails"."status"::text,
   "public"."emails"."scheduledFor",
   "public"."emails"."sentAt",
@@ -7087,6 +7479,7 @@ RETURNING
   "public"."emails"."clicks",
   "public"."emails"."simulated",
   "public"."emails"."error",
+  "public"."emails"."apiKeyId",
   "public"."emails"."projectId",
   "public"."emails"."createdAt",
   "public"."emails"."updatedAt"
@@ -7126,6 +7519,8 @@ RETURNING
   "public"."emails"."campaignId",
   "public"."emails"."workflowExecutionId",
   "public"."emails"."workflowStepExecutionId",
+  "public"."emails"."trackingOverride",
+  "public"."emails"."tracked",
   "public"."emails"."status"::text,
   "public"."emails"."scheduledFor",
   "public"."emails"."sentAt",
@@ -7139,6 +7534,7 @@ RETURNING
   "public"."emails"."clicks",
   "public"."emails"."simulated",
   "public"."emails"."error",
+  "public"."emails"."apiKeyId",
   "public"."emails"."projectId",
   "public"."emails"."createdAt",
   "public"."emails"."updatedAt"
@@ -7175,6 +7571,8 @@ RETURNING
   "public"."emails"."campaignId",
   "public"."emails"."workflowExecutionId",
   "public"."emails"."workflowStepExecutionId",
+  "public"."emails"."trackingOverride",
+  "public"."emails"."tracked",
   "public"."emails"."status"::text,
   "public"."emails"."scheduledFor",
   "public"."emails"."sentAt",
@@ -7188,6 +7586,7 @@ RETURNING
   "public"."emails"."clicks",
   "public"."emails"."simulated",
   "public"."emails"."error",
+  "public"."emails"."apiKeyId",
   "public"."emails"."projectId",
   "public"."emails"."createdAt",
   "public"."emails"."updatedAt"
@@ -7349,7 +7748,6 @@ SELECT
   "public"."projects"."id",
   "public"."projects"."name",
   "public"."projects"."public",
-  "public"."projects"."secret",
   "public"."projects"."disabled",
   "public"."projects"."disabledReason"::text,
   "public"."projects"."customer",
@@ -7411,6 +7809,8 @@ SELECT
   "public"."emails"."campaignId",
   "public"."emails"."workflowExecutionId",
   "public"."emails"."workflowStepExecutionId",
+  "public"."emails"."trackingOverride",
+  "public"."emails"."tracked",
   "public"."emails"."status"::text,
   "public"."emails"."scheduledFor",
   "public"."emails"."sentAt",
@@ -7424,6 +7824,7 @@ SELECT
   "public"."emails"."clicks",
   "public"."emails"."simulated",
   "public"."emails"."error",
+  "public"."emails"."apiKeyId",
   "public"."emails"."projectId",
   "public"."emails"."createdAt",
   "public"."emails"."updatedAt"
@@ -7669,7 +8070,6 @@ SELECT
   "public"."projects"."id",
   "public"."projects"."name",
   "public"."projects"."public",
-  "public"."projects"."secret",
   "public"."projects"."disabled",
   "public"."projects"."disabledReason"::text,
   "public"."projects"."customer",
@@ -7984,7 +8384,6 @@ SELECT
   "public"."projects"."id",
   "public"."projects"."name",
   "public"."projects"."public",
-  "public"."projects"."secret",
   "public"."projects"."disabled",
   "public"."projects"."disabledReason"::text,
   "public"."projects"."customer",
@@ -8180,6 +8579,1497 @@ RETURNING
 
 </details>
 
+<a id="model-ApiKey"></a>
+
+### ApiKey
+
+Table `api_keys`. A secret API key. Only the sha256 of the key is stored; the key itself is shown once. Rows are
+never deleted: revoked keys keep who revoked them and why, and requests and emails point here.
+
+![ApiKey and the models it relates to](tables/ApiKey.svg)
+
+| Field              | Type                                 | Constraints                              | Default      | Description                                                                                                                                                     |
+| ------------------ | ------------------------------------ | ---------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`               | `String`                             | PK NOT NULL                              | `uuid(4)`    |                                                                                                                                                                 |
+| `projectId`        | `String`                             | NOT NULL → [Project.id](#model-Project)  |              |                                                                                                                                                                 |
+| `name`             | `String`                             | NOT NULL                                 |              |                                                                                                                                                                 |
+| `hash`             | `String`                             | UNIQUE NOT NULL                          |              |                                                                                                                                                                 |
+| `lastFour`         | `String`                             | NOT NULL                                 |              |                                                                                                                                                                 |
+| `format`           | [`ApiKeyFormat`](#enum-ApiKeyFormat) | NOT NULL                                 |              |                                                                                                                                                                 |
+| `fullAccess`       | `Boolean`                            | NOT NULL                                 | `true`       | fullAccess ignores `permissions` and includes future resources. Otherwise `permissions` maps resource -> "read" \| "write"; a missing resource means no access. |
+| `permissions`      | `Json`                               | NOT NULL                                 | `"{}"`       |                                                                                                                                                                 |
+| `domainRestricted` | `Boolean`                            | NOT NULL                                 | `false`      | A separate flag so deleting the last allowed domain blocks the key instead of opening it up                                                                     |
+| `expiresAt`        | `DateTime`                           | NULL                                     |              |                                                                                                                                                                 |
+| `expiryWarnedAt`   | `DateTime`                           | NULL                                     |              |                                                                                                                                                                 |
+| `createdAt`        | `DateTime`                           | NOT NULL                                 | `now()`      |                                                                                                                                                                 |
+| `createdById`      | `String`                             | NULL → [User.id](#model-User)            |              |                                                                                                                                                                 |
+| `createdByEmail`   | `String`                             | NULL                                     |              |                                                                                                                                                                 |
+| `lastUsedAt`       | `DateTime`                           | NULL                                     |              |                                                                                                                                                                 |
+| `revokedAt`        | `DateTime`                           | NULL                                     |              |                                                                                                                                                                 |
+| `revokedById`      | `String`                             | NULL → [User.id](#model-User)            |              |                                                                                                                                                                 |
+| `revokedByEmail`   | `String`                             | NULL                                     |              |                                                                                                                                                                 |
+| `revokeReason`     | `String`                             | NULL                                     |              |                                                                                                                                                                 |
+| `replacedById`     | `String`                             | UNIQUE NULL → [ApiKey.id](#model-ApiKey) |              | Set on the old key when it is rolled                                                                                                                            |
+| `updatedAt`        | `DateTime`                           | NOT NULL                                 | `@updatedAt` |                                                                                                                                                                 |
+
+#### Indexes
+
+- `@@index([projectId, revokedAt])`
+- `@@index([expiresAt])`
+
+#### References
+
+- `projectId` → [Project.id](#model-Project) (many-to-one, on delete Cascade)
+- `createdById` → [User.id](#model-User) (many-to-one, on delete SetNull)
+- `revokedById` → [User.id](#model-User) (many-to-one, on delete SetNull)
+- `replacedById` → [ApiKey.id](#model-ApiKey) (one-to-one)
+
+#### Referenced by
+
+- `id` ← [ApiKey.replacedById](#model-ApiKey) (one-to-one)
+- `id` ← [ApiKeyDomain.apiKeyId](#model-ApiKeyDomain) (one-to-many, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "api_keys" (
+    "id" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "hash" TEXT NOT NULL,
+    "lastFour" TEXT NOT NULL,
+    "format" "ApiKeyFormat" NOT NULL,
+    "fullAccess" BOOLEAN NOT NULL DEFAULT true,
+    "permissions" JSONB NOT NULL DEFAULT '{}',
+    "domainRestricted" BOOLEAN NOT NULL DEFAULT false,
+    "expiresAt" TIMESTAMP(3),
+    "expiryWarnedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" TEXT,
+    "createdByEmail" TEXT,
+    "lastUsedAt" TIMESTAMP(3),
+    "revokedAt" TIMESTAMP(3),
+    "revokedById" TEXT,
+    "revokedByEmail" TEXT,
+    "revokeReason" TEXT,
+    "replacedById" TEXT,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "api_keys_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "api_keys_hash_key" ON "api_keys"("hash");
+
+CREATE UNIQUE INDEX "api_keys_replacedById_key" ON "api_keys"("replacedById");
+
+CREATE INDEX "api_keys_projectId_revokedAt_idx" ON "api_keys"("projectId", "revokedAt");
+
+CREATE INDEX "api_keys_expiresAt_idx" ON "api_keys"("expiresAt");
+
+ALTER TABLE "api_keys" ADD CONSTRAINT "api_keys_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "projects"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "api_keys" ADD CONSTRAINT "api_keys_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "api_keys" ADD CONSTRAINT "api_keys_revokedById_fkey" FOREIGN KEY ("revokedById") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "api_keys" ADD CONSTRAINT "api_keys_replacedById_fkey" FOREIGN KEY ("replacedById") REFERENCES "api_keys"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.apiKey.findMany();
+```
+
+```sql
+SELECT
+  "public"."api_keys"."id",
+  "public"."api_keys"."projectId",
+  "public"."api_keys"."name",
+  "public"."api_keys"."hash",
+  "public"."api_keys"."lastFour",
+  "public"."api_keys"."format"::text,
+  "public"."api_keys"."fullAccess",
+  "public"."api_keys"."permissions",
+  "public"."api_keys"."domainRestricted",
+  "public"."api_keys"."expiresAt",
+  "public"."api_keys"."expiryWarnedAt",
+  "public"."api_keys"."createdAt",
+  "public"."api_keys"."createdById",
+  "public"."api_keys"."createdByEmail",
+  "public"."api_keys"."lastUsedAt",
+  "public"."api_keys"."revokedAt",
+  "public"."api_keys"."revokedById",
+  "public"."api_keys"."revokedByEmail",
+  "public"."api_keys"."revokeReason",
+  "public"."api_keys"."replacedById",
+  "public"."api_keys"."updatedAt"
+FROM
+  "public"."api_keys"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.apiKey.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."api_keys"."id"
+    FROM
+      "public"."api_keys"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.apiKey.findMany({
+  include: {
+    project: true,
+    domains: true,
+    createdBy: true,
+    revokedBy: true,
+    replacedBy: true,
+    replaces: true,
+  },
+});
+```
+
+```sql
+SELECT
+  "public"."api_keys"."id",
+  "public"."api_keys"."projectId",
+  "public"."api_keys"."name",
+  "public"."api_keys"."hash",
+  "public"."api_keys"."lastFour",
+  "public"."api_keys"."format"::text,
+  "public"."api_keys"."fullAccess",
+  "public"."api_keys"."permissions",
+  "public"."api_keys"."domainRestricted",
+  "public"."api_keys"."expiresAt",
+  "public"."api_keys"."expiryWarnedAt",
+  "public"."api_keys"."createdAt",
+  "public"."api_keys"."createdById",
+  "public"."api_keys"."createdByEmail",
+  "public"."api_keys"."lastUsedAt",
+  "public"."api_keys"."revokedAt",
+  "public"."api_keys"."revokedById",
+  "public"."api_keys"."revokedByEmail",
+  "public"."api_keys"."revokeReason",
+  "public"."api_keys"."replacedById",
+  "public"."api_keys"."updatedAt"
+FROM
+  "public"."api_keys"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."projects"."id",
+  "public"."projects"."name",
+  "public"."projects"."public",
+  "public"."projects"."disabled",
+  "public"."projects"."disabledReason"::text,
+  "public"."projects"."customer",
+  "public"."projects"."subscription",
+  "public"."projects"."cardVerification"::text,
+  "public"."projects"."cardVerificationIntent",
+  "public"."projects"."cardVerificationAt",
+  "public"."projects"."cardVerificationSession",
+  "public"."projects"."cardVerificationPaymentMethod",
+  "public"."projects"."cardVerificationFingerprint",
+  "public"."projects"."cardVerificationAttempts",
+  "public"."projects"."billingLimitWorkflows",
+  "public"."projects"."billingLimitCampaigns",
+  "public"."projects"."billingLimitTransactional",
+  "public"."projects"."billingLimitInbound",
+  "public"."projects"."tracking"::text,
+  "public"."projects"."language",
+  "public"."projects"."createdAt",
+  "public"."projects"."updatedAt"
+FROM
+  "public"."projects"
+WHERE
+  "public"."projects"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<projectId of the rows above>","0"]
+
+SELECT
+  "public"."api_key_domains"."apiKeyId",
+  "public"."api_key_domains"."domainId"
+FROM
+  "public"."api_key_domains"
+WHERE
+  "public"."api_key_domains"."apiKeyId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."users"."id",
+  "public"."users"."email",
+  "public"."users"."password",
+  "public"."users"."type"::text,
+  "public"."users"."emailVerified",
+  "public"."users"."termsAcceptedAt",
+  "public"."users"."termsVersion",
+  "public"."users"."createdAt",
+  "public"."users"."updatedAt"
+FROM
+  "public"."users"
+WHERE
+  "public"."users"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<createdById of the rows above>","0"]
+
+SELECT
+  "public"."users"."id",
+  "public"."users"."email",
+  "public"."users"."password",
+  "public"."users"."type"::text,
+  "public"."users"."emailVerified",
+  "public"."users"."termsAcceptedAt",
+  "public"."users"."termsVersion",
+  "public"."users"."createdAt",
+  "public"."users"."updatedAt"
+FROM
+  "public"."users"
+WHERE
+  "public"."users"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<revokedById of the rows above>","0"]
+
+SELECT
+  "public"."api_keys"."id",
+  "public"."api_keys"."projectId",
+  "public"."api_keys"."name",
+  "public"."api_keys"."hash",
+  "public"."api_keys"."lastFour",
+  "public"."api_keys"."format"::text,
+  "public"."api_keys"."fullAccess",
+  "public"."api_keys"."permissions",
+  "public"."api_keys"."domainRestricted",
+  "public"."api_keys"."expiresAt",
+  "public"."api_keys"."expiryWarnedAt",
+  "public"."api_keys"."createdAt",
+  "public"."api_keys"."createdById",
+  "public"."api_keys"."createdByEmail",
+  "public"."api_keys"."lastUsedAt",
+  "public"."api_keys"."revokedAt",
+  "public"."api_keys"."revokedById",
+  "public"."api_keys"."revokedByEmail",
+  "public"."api_keys"."revokeReason",
+  "public"."api_keys"."replacedById",
+  "public"."api_keys"."updatedAt"
+FROM
+  "public"."api_keys"
+WHERE
+  "public"."api_keys"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<replacedById of the rows above>","0"]
+
+SELECT
+  "public"."api_keys"."id",
+  "public"."api_keys"."projectId",
+  "public"."api_keys"."name",
+  "public"."api_keys"."hash",
+  "public"."api_keys"."lastFour",
+  "public"."api_keys"."format"::text,
+  "public"."api_keys"."fullAccess",
+  "public"."api_keys"."permissions",
+  "public"."api_keys"."domainRestricted",
+  "public"."api_keys"."expiresAt",
+  "public"."api_keys"."expiryWarnedAt",
+  "public"."api_keys"."createdAt",
+  "public"."api_keys"."createdById",
+  "public"."api_keys"."createdByEmail",
+  "public"."api_keys"."lastUsedAt",
+  "public"."api_keys"."revokedAt",
+  "public"."api_keys"."revokedById",
+  "public"."api_keys"."revokedByEmail",
+  "public"."api_keys"."revokeReason",
+  "public"."api_keys"."replacedById",
+  "public"."api_keys"."updatedAt"
+FROM
+  "public"."api_keys"
+WHERE
+  "public"."api_keys"."replacedById" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.apiKey.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."api_keys"."id",
+  "public"."api_keys"."projectId",
+  "public"."api_keys"."name",
+  "public"."api_keys"."hash",
+  "public"."api_keys"."lastFour",
+  "public"."api_keys"."format"::text,
+  "public"."api_keys"."fullAccess",
+  "public"."api_keys"."permissions",
+  "public"."api_keys"."domainRestricted",
+  "public"."api_keys"."expiresAt",
+  "public"."api_keys"."expiryWarnedAt",
+  "public"."api_keys"."createdAt",
+  "public"."api_keys"."createdById",
+  "public"."api_keys"."createdByEmail",
+  "public"."api_keys"."lastUsedAt",
+  "public"."api_keys"."revokedAt",
+  "public"."api_keys"."revokedById",
+  "public"."api_keys"."revokedByEmail",
+  "public"."api_keys"."revokeReason",
+  "public"."api_keys"."replacedById",
+  "public"."api_keys"."updatedAt"
+FROM
+  "public"."api_keys"
+WHERE
+  (
+    "public"."api_keys"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.apiKey.create({
+  data: {
+    projectId: "example",
+    name: "example",
+    hash: "example",
+    lastFour: "example",
+    format: "LEGACY",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."api_keys" (
+    "id",
+    "projectId",
+    "name",
+    "hash",
+    "lastFour",
+    "format",
+    "fullAccess",
+    "permissions",
+    "domainRestricted",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    CAST($6::text AS "public"."ApiKeyFormat"),
+    $7,
+    $8,
+    $9,
+    $10,
+    $11
+  )
+RETURNING
+  "public"."api_keys"."id",
+  "public"."api_keys"."projectId",
+  "public"."api_keys"."name",
+  "public"."api_keys"."hash",
+  "public"."api_keys"."lastFour",
+  "public"."api_keys"."format"::text,
+  "public"."api_keys"."fullAccess",
+  "public"."api_keys"."permissions",
+  "public"."api_keys"."domainRestricted",
+  "public"."api_keys"."expiresAt",
+  "public"."api_keys"."expiryWarnedAt",
+  "public"."api_keys"."createdAt",
+  "public"."api_keys"."createdById",
+  "public"."api_keys"."createdByEmail",
+  "public"."api_keys"."lastUsedAt",
+  "public"."api_keys"."revokedAt",
+  "public"."api_keys"."revokedById",
+  "public"."api_keys"."revokedByEmail",
+  "public"."api_keys"."revokeReason",
+  "public"."api_keys"."replacedById",
+  "public"."api_keys"."updatedAt"
+-- params: ["<uuid(4)>","example","example","example","example","LEGACY",true,"{}",false,"<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.apiKey.update({ where: { id: "example" }, data: { name: "example" } });
+```
+
+```sql
+UPDATE "public"."api_keys"
+SET
+  "name" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."api_keys"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."api_keys"."id",
+  "public"."api_keys"."projectId",
+  "public"."api_keys"."name",
+  "public"."api_keys"."hash",
+  "public"."api_keys"."lastFour",
+  "public"."api_keys"."format"::text,
+  "public"."api_keys"."fullAccess",
+  "public"."api_keys"."permissions",
+  "public"."api_keys"."domainRestricted",
+  "public"."api_keys"."expiresAt",
+  "public"."api_keys"."expiryWarnedAt",
+  "public"."api_keys"."createdAt",
+  "public"."api_keys"."createdById",
+  "public"."api_keys"."createdByEmail",
+  "public"."api_keys"."lastUsedAt",
+  "public"."api_keys"."revokedAt",
+  "public"."api_keys"."revokedById",
+  "public"."api_keys"."revokedByEmail",
+  "public"."api_keys"."revokeReason",
+  "public"."api_keys"."replacedById",
+  "public"."api_keys"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.apiKey.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."api_keys"
+WHERE
+  (
+    "public"."api_keys"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."api_keys"."id",
+  "public"."api_keys"."projectId",
+  "public"."api_keys"."name",
+  "public"."api_keys"."hash",
+  "public"."api_keys"."lastFour",
+  "public"."api_keys"."format"::text,
+  "public"."api_keys"."fullAccess",
+  "public"."api_keys"."permissions",
+  "public"."api_keys"."domainRestricted",
+  "public"."api_keys"."expiresAt",
+  "public"."api_keys"."expiryWarnedAt",
+  "public"."api_keys"."createdAt",
+  "public"."api_keys"."createdById",
+  "public"."api_keys"."createdByEmail",
+  "public"."api_keys"."lastUsedAt",
+  "public"."api_keys"."revokedAt",
+  "public"."api_keys"."revokedById",
+  "public"."api_keys"."revokedByEmail",
+  "public"."api_keys"."revokeReason",
+  "public"."api_keys"."replacedById",
+  "public"."api_keys"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-ApiKeyDomain"></a>
+
+### ApiKeyDomain
+
+Table `api_key_domains`.
+
+![ApiKeyDomain and the models it relates to](tables/ApiKeyDomain.svg)
+
+| Field      | Type     | Constraints                              | Default | Description |
+| ---------- | -------- | ---------------------------------------- | ------- | ----------- |
+| `apiKeyId` | `String` | PK NOT NULL → [ApiKey.id](#model-ApiKey) |         |             |
+| `domainId` | `String` | PK NOT NULL → [Domain.id](#model-Domain) |         |             |
+
+#### Indexes
+
+- `@@id([apiKeyId, domainId])`
+- `@@index([domainId])`
+
+#### References
+
+- `apiKeyId` → [ApiKey.id](#model-ApiKey) (many-to-one, on delete Cascade)
+- `domainId` → [Domain.id](#model-Domain) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "api_key_domains" (
+    "apiKeyId" TEXT NOT NULL,
+    "domainId" TEXT NOT NULL,
+
+    CONSTRAINT "api_key_domains_pkey" PRIMARY KEY ("apiKeyId","domainId")
+);
+
+CREATE INDEX "api_key_domains_domainId_idx" ON "api_key_domains"("domainId");
+
+ALTER TABLE "api_key_domains" ADD CONSTRAINT "api_key_domains_apiKeyId_fkey" FOREIGN KEY ("apiKeyId") REFERENCES "api_keys"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "api_key_domains" ADD CONSTRAINT "api_key_domains_domainId_fkey" FOREIGN KEY ("domainId") REFERENCES "domains"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.apiKeyDomain.findMany();
+```
+
+```sql
+SELECT
+  "public"."api_key_domains"."apiKeyId",
+  "public"."api_key_domains"."domainId"
+FROM
+  "public"."api_key_domains"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.apiKeyDomain.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."api_key_domains"."apiKeyId",
+      "public"."api_key_domains"."domainId"
+    FROM
+      "public"."api_key_domains"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.apiKeyDomain.findMany({ include: { apiKey: true, domain: true } });
+```
+
+```sql
+SELECT
+  "public"."api_key_domains"."apiKeyId",
+  "public"."api_key_domains"."domainId"
+FROM
+  "public"."api_key_domains"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."api_keys"."id",
+  "public"."api_keys"."projectId",
+  "public"."api_keys"."name",
+  "public"."api_keys"."hash",
+  "public"."api_keys"."lastFour",
+  "public"."api_keys"."format"::text,
+  "public"."api_keys"."fullAccess",
+  "public"."api_keys"."permissions",
+  "public"."api_keys"."domainRestricted",
+  "public"."api_keys"."expiresAt",
+  "public"."api_keys"."expiryWarnedAt",
+  "public"."api_keys"."createdAt",
+  "public"."api_keys"."createdById",
+  "public"."api_keys"."createdByEmail",
+  "public"."api_keys"."lastUsedAt",
+  "public"."api_keys"."revokedAt",
+  "public"."api_keys"."revokedById",
+  "public"."api_keys"."revokedByEmail",
+  "public"."api_keys"."revokeReason",
+  "public"."api_keys"."replacedById",
+  "public"."api_keys"."updatedAt"
+FROM
+  "public"."api_keys"
+WHERE
+  "public"."api_keys"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<apiKeyId of the rows above>","0"]
+
+SELECT
+  "public"."domains"."id",
+  "public"."domains"."domain",
+  "public"."domains"."verified",
+  "public"."domains"."dkimTokens",
+  "public"."domains"."projectId",
+  "public"."domains"."createdAt",
+  "public"."domains"."updatedAt"
+FROM
+  "public"."domains"
+WHERE
+  "public"."domains"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<domainId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.apiKeyDomain.findUnique({
+  where: { apiKeyId_domainId: { apiKeyId: "example", domainId: "example" } },
+});
+```
+
+```sql
+SELECT
+  "public"."api_key_domains"."apiKeyId",
+  "public"."api_key_domains"."domainId"
+FROM
+  "public"."api_key_domains"
+WHERE
+  (
+    (
+      "public"."api_key_domains"."apiKeyId" = $1
+      AND "public"."api_key_domains"."domainId" = $2
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $3
+OFFSET
+  $4
+-- params: ["example","example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.apiKeyDomain.create({ data: { apiKeyId: "example", domainId: "example" } });
+```
+
+```sql
+INSERT INTO
+  "public"."api_key_domains" ("apiKeyId", "domainId")
+VALUES
+  ($1, $2)
+RETURNING
+  "public"."api_key_domains"."apiKeyId",
+  "public"."api_key_domains"."domainId"
+-- params: ["example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.apiKeyDomain.delete({
+  where: { apiKeyId_domainId: { apiKeyId: "example", domainId: "example" } },
+});
+```
+
+```sql
+DELETE FROM "public"."api_key_domains"
+WHERE
+  (
+    (
+      "public"."api_key_domains"."apiKeyId" = $1
+      AND "public"."api_key_domains"."domainId" = $2
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."api_key_domains"."apiKeyId",
+  "public"."api_key_domains"."domainId"
+-- params: ["example","example"]
+```
+
+</details>
+
+<a id="model-OauthRecord"></a>
+
+### OauthRecord
+
+Table `oauth_records`. What the OAuth server behind the hosted MCP endpoint stores: clients, grants, codes and tokens.
+`id` is "<model>:<sha256 of the token or id>", so a copy of this table contains no usable token.
+
+| Field        | Type       | Constraints | Default | Description |
+| ------------ | ---------- | ----------- | ------- | ----------- |
+| `id`         | `String`   | PK NOT NULL |         |             |
+| `model`      | `String`   | NOT NULL    |         |             |
+| `payload`    | `Json`     | NOT NULL    |         |             |
+| `grantId`    | `String`   | NULL        |         |             |
+| `expiresAt`  | `DateTime` | NULL        |         |             |
+| `consumedAt` | `DateTime` | NULL        |         |             |
+| `createdAt`  | `DateTime` | NOT NULL    | `now()` |             |
+
+#### Indexes
+
+- `@@index([grantId])`
+- `@@index([expiresAt])`
+
+#### Definition
+
+```sql
+CREATE TABLE "oauth_records" (
+    "id" TEXT NOT NULL,
+    "model" TEXT NOT NULL,
+    "payload" JSONB NOT NULL,
+    "grantId" TEXT,
+    "expiresAt" TIMESTAMP(3),
+    "consumedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "oauth_records_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "oauth_records_grantId_idx" ON "oauth_records"("grantId");
+
+CREATE INDEX "oauth_records_expiresAt_idx" ON "oauth_records"("expiresAt");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.oauthRecord.findMany();
+```
+
+```sql
+SELECT
+  "public"."oauth_records"."id",
+  "public"."oauth_records"."model",
+  "public"."oauth_records"."payload",
+  "public"."oauth_records"."grantId",
+  "public"."oauth_records"."expiresAt",
+  "public"."oauth_records"."consumedAt",
+  "public"."oauth_records"."createdAt"
+FROM
+  "public"."oauth_records"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.oauthRecord.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."oauth_records"."id"
+    FROM
+      "public"."oauth_records"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.oauthRecord.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."oauth_records"."id",
+  "public"."oauth_records"."model",
+  "public"."oauth_records"."payload",
+  "public"."oauth_records"."grantId",
+  "public"."oauth_records"."expiresAt",
+  "public"."oauth_records"."consumedAt",
+  "public"."oauth_records"."createdAt"
+FROM
+  "public"."oauth_records"
+WHERE
+  (
+    "public"."oauth_records"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.oauthRecord.create({ data: { id: "example", model: "example", payload: {} } });
+```
+
+```sql
+INSERT INTO
+  "public"."oauth_records" ("id", "model", "payload", "createdAt")
+VALUES
+  ($1, $2, $3, $4)
+RETURNING
+  "public"."oauth_records"."id",
+  "public"."oauth_records"."model",
+  "public"."oauth_records"."payload",
+  "public"."oauth_records"."grantId",
+  "public"."oauth_records"."expiresAt",
+  "public"."oauth_records"."consumedAt",
+  "public"."oauth_records"."createdAt"
+-- params: ["example","example","{}","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.oauthRecord.update({ where: { id: "example" }, data: { model: "example" } });
+```
+
+```sql
+UPDATE "public"."oauth_records"
+SET
+  "model" = $1
+WHERE
+  (
+    "public"."oauth_records"."id" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."oauth_records"."id",
+  "public"."oauth_records"."model",
+  "public"."oauth_records"."payload",
+  "public"."oauth_records"."grantId",
+  "public"."oauth_records"."expiresAt",
+  "public"."oauth_records"."consumedAt",
+  "public"."oauth_records"."createdAt"
+-- params: ["example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.oauthRecord.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."oauth_records"
+WHERE
+  (
+    "public"."oauth_records"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."oauth_records"."id",
+  "public"."oauth_records"."model",
+  "public"."oauth_records"."payload",
+  "public"."oauth_records"."grantId",
+  "public"."oauth_records"."expiresAt",
+  "public"."oauth_records"."consumedAt",
+  "public"."oauth_records"."createdAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-McpConnection"></a>
+
+### McpConnection
+
+Table `mcp_connections`. An AI app a user signed in to Plunk from, and what they allowed it to do. Their own role in each
+project still applies on top, and is checked on every request.
+
+![McpConnection and the models it relates to](tables/McpConnection.svg)
+
+| Field               | Type       | Constraints                       | Default   | Description                                                                               |
+| ------------------- | ---------- | --------------------------------- | --------- | ----------------------------------------------------------------------------------------- |
+| `id`                | `String`   | PK NOT NULL                       | `uuid(4)` |                                                                                           |
+| `grantId`           | `String`   | UNIQUE NOT NULL                   |           |                                                                                           |
+| `userId`            | `String`   | NOT NULL → [User.id](#model-User) |           |                                                                                           |
+| `clientId`          | `String`   | NOT NULL                          |           |                                                                                           |
+| `clientName`        | `String`   | NOT NULL                          |           |                                                                                           |
+| `allProjects`       | `Boolean`  | NOT NULL                          | `false`   | allProjects includes projects the user joins or creates later. Otherwise only `projects`. |
+| `readOnly`          | `Boolean`  | NOT NULL                          | `false`   |                                                                                           |
+| `canCreateProjects` | `Boolean`  | NOT NULL                          | `false`   |                                                                                           |
+| `createdAt`         | `DateTime` | NOT NULL                          | `now()`   |                                                                                           |
+| `lastUsedAt`        | `DateTime` | NULL                              |           |                                                                                           |
+| `revokedAt`         | `DateTime` | NULL                              |           |                                                                                           |
+
+#### Indexes
+
+- `@@index([userId, revokedAt])`
+- `@@index([clientId])`
+
+#### References
+
+- `userId` → [User.id](#model-User) (many-to-one, on delete Cascade)
+
+#### Referenced by
+
+- `id` ← [McpConnectionProject.connectionId](#model-McpConnectionProject) (one-to-many, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "mcp_connections" (
+    "id" TEXT NOT NULL,
+    "grantId" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "clientId" TEXT NOT NULL,
+    "clientName" TEXT NOT NULL,
+    "allProjects" BOOLEAN NOT NULL DEFAULT false,
+    "readOnly" BOOLEAN NOT NULL DEFAULT false,
+    "canCreateProjects" BOOLEAN NOT NULL DEFAULT false,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "lastUsedAt" TIMESTAMP(3),
+    "revokedAt" TIMESTAMP(3),
+
+    CONSTRAINT "mcp_connections_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "mcp_connections_grantId_key" ON "mcp_connections"("grantId");
+
+CREATE INDEX "mcp_connections_userId_revokedAt_idx" ON "mcp_connections"("userId", "revokedAt");
+
+CREATE INDEX "mcp_connections_clientId_idx" ON "mcp_connections"("clientId");
+
+ALTER TABLE "mcp_connections" ADD CONSTRAINT "mcp_connections_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.mcpConnection.findMany();
+```
+
+```sql
+SELECT
+  "public"."mcp_connections"."id",
+  "public"."mcp_connections"."grantId",
+  "public"."mcp_connections"."userId",
+  "public"."mcp_connections"."clientId",
+  "public"."mcp_connections"."clientName",
+  "public"."mcp_connections"."allProjects",
+  "public"."mcp_connections"."readOnly",
+  "public"."mcp_connections"."canCreateProjects",
+  "public"."mcp_connections"."createdAt",
+  "public"."mcp_connections"."lastUsedAt",
+  "public"."mcp_connections"."revokedAt"
+FROM
+  "public"."mcp_connections"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.mcpConnection.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."mcp_connections"."id"
+    FROM
+      "public"."mcp_connections"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.mcpConnection.findMany({ include: { user: true, projects: true } });
+```
+
+```sql
+SELECT
+  "public"."mcp_connections"."id",
+  "public"."mcp_connections"."grantId",
+  "public"."mcp_connections"."userId",
+  "public"."mcp_connections"."clientId",
+  "public"."mcp_connections"."clientName",
+  "public"."mcp_connections"."allProjects",
+  "public"."mcp_connections"."readOnly",
+  "public"."mcp_connections"."canCreateProjects",
+  "public"."mcp_connections"."createdAt",
+  "public"."mcp_connections"."lastUsedAt",
+  "public"."mcp_connections"."revokedAt"
+FROM
+  "public"."mcp_connections"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."users"."id",
+  "public"."users"."email",
+  "public"."users"."password",
+  "public"."users"."type"::text,
+  "public"."users"."emailVerified",
+  "public"."users"."termsAcceptedAt",
+  "public"."users"."termsVersion",
+  "public"."users"."createdAt",
+  "public"."users"."updatedAt"
+FROM
+  "public"."users"
+WHERE
+  "public"."users"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<userId of the rows above>","0"]
+
+SELECT
+  "public"."mcp_connection_projects"."connectionId",
+  "public"."mcp_connection_projects"."projectId"
+FROM
+  "public"."mcp_connection_projects"
+WHERE
+  "public"."mcp_connection_projects"."connectionId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.mcpConnection.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."mcp_connections"."id",
+  "public"."mcp_connections"."grantId",
+  "public"."mcp_connections"."userId",
+  "public"."mcp_connections"."clientId",
+  "public"."mcp_connections"."clientName",
+  "public"."mcp_connections"."allProjects",
+  "public"."mcp_connections"."readOnly",
+  "public"."mcp_connections"."canCreateProjects",
+  "public"."mcp_connections"."createdAt",
+  "public"."mcp_connections"."lastUsedAt",
+  "public"."mcp_connections"."revokedAt"
+FROM
+  "public"."mcp_connections"
+WHERE
+  (
+    "public"."mcp_connections"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.mcpConnection.create({
+  data: { grantId: "example", userId: "example", clientId: "example", clientName: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."mcp_connections" (
+    "id",
+    "grantId",
+    "userId",
+    "clientId",
+    "clientName",
+    "allProjects",
+    "readOnly",
+    "canCreateProjects",
+    "createdAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING
+  "public"."mcp_connections"."id",
+  "public"."mcp_connections"."grantId",
+  "public"."mcp_connections"."userId",
+  "public"."mcp_connections"."clientId",
+  "public"."mcp_connections"."clientName",
+  "public"."mcp_connections"."allProjects",
+  "public"."mcp_connections"."readOnly",
+  "public"."mcp_connections"."canCreateProjects",
+  "public"."mcp_connections"."createdAt",
+  "public"."mcp_connections"."lastUsedAt",
+  "public"."mcp_connections"."revokedAt"
+-- params: ["<uuid(4)>","example","example","example","example",false,false,false,"<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.mcpConnection.update({ where: { id: "example" }, data: { grantId: "example" } });
+```
+
+```sql
+UPDATE "public"."mcp_connections"
+SET
+  "grantId" = $1
+WHERE
+  (
+    "public"."mcp_connections"."id" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."mcp_connections"."id",
+  "public"."mcp_connections"."grantId",
+  "public"."mcp_connections"."userId",
+  "public"."mcp_connections"."clientId",
+  "public"."mcp_connections"."clientName",
+  "public"."mcp_connections"."allProjects",
+  "public"."mcp_connections"."readOnly",
+  "public"."mcp_connections"."canCreateProjects",
+  "public"."mcp_connections"."createdAt",
+  "public"."mcp_connections"."lastUsedAt",
+  "public"."mcp_connections"."revokedAt"
+-- params: ["example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.mcpConnection.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."mcp_connections"
+WHERE
+  (
+    "public"."mcp_connections"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."mcp_connections"."id",
+  "public"."mcp_connections"."grantId",
+  "public"."mcp_connections"."userId",
+  "public"."mcp_connections"."clientId",
+  "public"."mcp_connections"."clientName",
+  "public"."mcp_connections"."allProjects",
+  "public"."mcp_connections"."readOnly",
+  "public"."mcp_connections"."canCreateProjects",
+  "public"."mcp_connections"."createdAt",
+  "public"."mcp_connections"."lastUsedAt",
+  "public"."mcp_connections"."revokedAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-McpConnectionProject"></a>
+
+### McpConnectionProject
+
+Table `mcp_connection_projects`.
+
+![McpConnectionProject and the models it relates to](tables/McpConnectionProject.svg)
+
+| Field          | Type     | Constraints                                            | Default | Description |
+| -------------- | -------- | ------------------------------------------------------ | ------- | ----------- |
+| `connectionId` | `String` | PK NOT NULL → [McpConnection.id](#model-McpConnection) |         |             |
+| `projectId`    | `String` | PK NOT NULL → [Project.id](#model-Project)             |         |             |
+
+#### Indexes
+
+- `@@id([connectionId, projectId])`
+- `@@index([projectId])`
+
+#### References
+
+- `connectionId` → [McpConnection.id](#model-McpConnection) (many-to-one, on delete Cascade)
+- `projectId` → [Project.id](#model-Project) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "mcp_connection_projects" (
+    "connectionId" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+
+    CONSTRAINT "mcp_connection_projects_pkey" PRIMARY KEY ("connectionId","projectId")
+);
+
+CREATE INDEX "mcp_connection_projects_projectId_idx" ON "mcp_connection_projects"("projectId");
+
+ALTER TABLE "mcp_connection_projects" ADD CONSTRAINT "mcp_connection_projects_connectionId_fkey" FOREIGN KEY ("connectionId") REFERENCES "mcp_connections"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "mcp_connection_projects" ADD CONSTRAINT "mcp_connection_projects_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "projects"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.mcpConnectionProject.findMany();
+```
+
+```sql
+SELECT
+  "public"."mcp_connection_projects"."connectionId",
+  "public"."mcp_connection_projects"."projectId"
+FROM
+  "public"."mcp_connection_projects"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.mcpConnectionProject.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."mcp_connection_projects"."connectionId",
+      "public"."mcp_connection_projects"."projectId"
+    FROM
+      "public"."mcp_connection_projects"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.mcpConnectionProject.findMany({ include: { connection: true, project: true } });
+```
+
+```sql
+SELECT
+  "public"."mcp_connection_projects"."connectionId",
+  "public"."mcp_connection_projects"."projectId"
+FROM
+  "public"."mcp_connection_projects"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."mcp_connections"."id",
+  "public"."mcp_connections"."grantId",
+  "public"."mcp_connections"."userId",
+  "public"."mcp_connections"."clientId",
+  "public"."mcp_connections"."clientName",
+  "public"."mcp_connections"."allProjects",
+  "public"."mcp_connections"."readOnly",
+  "public"."mcp_connections"."canCreateProjects",
+  "public"."mcp_connections"."createdAt",
+  "public"."mcp_connections"."lastUsedAt",
+  "public"."mcp_connections"."revokedAt"
+FROM
+  "public"."mcp_connections"
+WHERE
+  "public"."mcp_connections"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<connectionId of the rows above>","0"]
+
+SELECT
+  "public"."projects"."id",
+  "public"."projects"."name",
+  "public"."projects"."public",
+  "public"."projects"."disabled",
+  "public"."projects"."disabledReason"::text,
+  "public"."projects"."customer",
+  "public"."projects"."subscription",
+  "public"."projects"."cardVerification"::text,
+  "public"."projects"."cardVerificationIntent",
+  "public"."projects"."cardVerificationAt",
+  "public"."projects"."cardVerificationSession",
+  "public"."projects"."cardVerificationPaymentMethod",
+  "public"."projects"."cardVerificationFingerprint",
+  "public"."projects"."cardVerificationAttempts",
+  "public"."projects"."billingLimitWorkflows",
+  "public"."projects"."billingLimitCampaigns",
+  "public"."projects"."billingLimitTransactional",
+  "public"."projects"."billingLimitInbound",
+  "public"."projects"."tracking"::text,
+  "public"."projects"."language",
+  "public"."projects"."createdAt",
+  "public"."projects"."updatedAt"
+FROM
+  "public"."projects"
+WHERE
+  "public"."projects"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<projectId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.mcpConnectionProject.findUnique({
+  where: { connectionId_projectId: { connectionId: "example", projectId: "example" } },
+});
+```
+
+```sql
+SELECT
+  "public"."mcp_connection_projects"."connectionId",
+  "public"."mcp_connection_projects"."projectId"
+FROM
+  "public"."mcp_connection_projects"
+WHERE
+  (
+    (
+      "public"."mcp_connection_projects"."connectionId" = $1
+      AND "public"."mcp_connection_projects"."projectId" = $2
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $3
+OFFSET
+  $4
+-- params: ["example","example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.mcpConnectionProject.create({
+  data: { connectionId: "example", projectId: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."mcp_connection_projects" ("connectionId", "projectId")
+VALUES
+  ($1, $2)
+RETURNING
+  "public"."mcp_connection_projects"."connectionId",
+  "public"."mcp_connection_projects"."projectId"
+-- params: ["example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.mcpConnectionProject.delete({
+  where: { connectionId_projectId: { connectionId: "example", projectId: "example" } },
+});
+```
+
+```sql
+DELETE FROM "public"."mcp_connection_projects"
+WHERE
+  (
+    (
+      "public"."mcp_connection_projects"."connectionId" = $1
+      AND "public"."mcp_connection_projects"."projectId" = $2
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."mcp_connection_projects"."connectionId",
+  "public"."mcp_connection_projects"."projectId"
+-- params: ["example","example"]
+```
+
+</details>
+
 <a id="model-ApiRequest"></a>
 
 ### ApiRequest
@@ -8188,23 +10078,25 @@ Table `api_requests`.
 
 ![ApiRequest and the models it relates to](tables/ApiRequest.svg)
 
-| Field          | Type       | Constraints                         | Default | Description |
-| -------------- | ---------- | ----------------------------------- | ------- | ----------- |
-| `id`           | `String`   | PK NOT NULL                         |         |             |
-| `method`       | `String`   | NOT NULL                            |         |             |
-| `path`         | `String`   | NOT NULL                            |         |             |
-| `statusCode`   | `Int`      | NOT NULL                            |         |             |
-| `duration`     | `Int`      | NOT NULL                            |         |             |
-| `projectId`    | `String`   | NULL → [Project.id](#model-Project) |         |             |
-| `userId`       | `String`   | NULL                                |         |             |
-| `authType`     | `String`   | NULL                                |         |             |
-| `ip`           | `String`   | NULL                                |         |             |
-| `userAgent`    | `String`   | NULL                                |         |             |
-| `errorCode`    | `String`   | NULL                                |         |             |
-| `errorMessage` | `String`   | NULL                                |         |             |
-| `requestSize`  | `Int`      | NULL                                |         |             |
-| `responseSize` | `Int`      | NULL                                |         |             |
-| `createdAt`    | `DateTime` | NOT NULL                            | `now()` |             |
+| Field             | Type       | Constraints                         | Default | Description                                                                                                                                                  |
+| ----------------- | ---------- | ----------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`              | `String`   | PK NOT NULL                         |         |                                                                                                                                                              |
+| `method`          | `String`   | NOT NULL                            |         |                                                                                                                                                              |
+| `path`            | `String`   | NOT NULL                            |         |                                                                                                                                                              |
+| `statusCode`      | `Int`      | NOT NULL                            |         |                                                                                                                                                              |
+| `duration`        | `Int`      | NOT NULL                            |         |                                                                                                                                                              |
+| `projectId`       | `String`   | NULL → [Project.id](#model-Project) |         |                                                                                                                                                              |
+| `userId`          | `String`   | NULL                                |         |                                                                                                                                                              |
+| `authType`        | `String`   | NULL                                |         |                                                                                                                                                              |
+| `apiKeyId`        | `String`   | NULL                                |         | Secret key that made the request. No foreign key: key rows are never deleted. Its index (apiKeyId, createdAt DESC) is built by the background index builder. |
+| `mcpConnectionId` | `String`   | NULL                                |         | AI app connection that made the request. No foreign key, like apiKeyId.                                                                                      |
+| `ip`              | `String`   | NULL                                |         |                                                                                                                                                              |
+| `userAgent`       | `String`   | NULL                                |         |                                                                                                                                                              |
+| `errorCode`       | `String`   | NULL                                |         |                                                                                                                                                              |
+| `errorMessage`    | `String`   | NULL                                |         |                                                                                                                                                              |
+| `requestSize`     | `Int`      | NULL                                |         |                                                                                                                                                              |
+| `responseSize`    | `Int`      | NULL                                |         |                                                                                                                                                              |
+| `createdAt`       | `DateTime` | NOT NULL                            | `now()` |                                                                                                                                                              |
 
 #### Indexes
 
@@ -8231,6 +10123,8 @@ CREATE TABLE "api_requests" (
     "projectId" TEXT,
     "userId" TEXT,
     "authType" TEXT,
+    "apiKeyId" TEXT,
+    "mcpConnectionId" TEXT,
     "ip" TEXT,
     "userAgent" TEXT,
     "errorCode" TEXT,
@@ -8276,6 +10170,8 @@ SELECT
   "public"."api_requests"."projectId",
   "public"."api_requests"."userId",
   "public"."api_requests"."authType",
+  "public"."api_requests"."apiKeyId",
+  "public"."api_requests"."mcpConnectionId",
   "public"."api_requests"."ip",
   "public"."api_requests"."userAgent",
   "public"."api_requests"."errorCode",
@@ -8331,6 +10227,8 @@ SELECT
   "public"."api_requests"."projectId",
   "public"."api_requests"."userId",
   "public"."api_requests"."authType",
+  "public"."api_requests"."apiKeyId",
+  "public"."api_requests"."mcpConnectionId",
   "public"."api_requests"."ip",
   "public"."api_requests"."userAgent",
   "public"."api_requests"."errorCode",
@@ -8350,7 +10248,6 @@ SELECT
   "public"."projects"."id",
   "public"."projects"."name",
   "public"."projects"."public",
-  "public"."projects"."secret",
   "public"."projects"."disabled",
   "public"."projects"."disabledReason"::text,
   "public"."projects"."customer",
@@ -8395,6 +10292,8 @@ SELECT
   "public"."api_requests"."projectId",
   "public"."api_requests"."userId",
   "public"."api_requests"."authType",
+  "public"."api_requests"."apiKeyId",
+  "public"."api_requests"."mcpConnectionId",
   "public"."api_requests"."ip",
   "public"."api_requests"."userAgent",
   "public"."api_requests"."errorCode",
@@ -8445,6 +10344,8 @@ RETURNING
   "public"."api_requests"."projectId",
   "public"."api_requests"."userId",
   "public"."api_requests"."authType",
+  "public"."api_requests"."apiKeyId",
+  "public"."api_requests"."mcpConnectionId",
   "public"."api_requests"."ip",
   "public"."api_requests"."userAgent",
   "public"."api_requests"."errorCode",
@@ -8479,6 +10380,8 @@ RETURNING
   "public"."api_requests"."projectId",
   "public"."api_requests"."userId",
   "public"."api_requests"."authType",
+  "public"."api_requests"."apiKeyId",
+  "public"."api_requests"."mcpConnectionId",
   "public"."api_requests"."ip",
   "public"."api_requests"."userAgent",
   "public"."api_requests"."errorCode",
@@ -8511,6 +10414,8 @@ RETURNING
   "public"."api_requests"."projectId",
   "public"."api_requests"."userId",
   "public"."api_requests"."authType",
+  "public"."api_requests"."apiKeyId",
+  "public"."api_requests"."mcpConnectionId",
   "public"."api_requests"."ip",
   "public"."api_requests"."userAgent",
   "public"."api_requests"."errorCode",
@@ -8532,6 +10437,7 @@ RETURNING
 - `PAYMENT_FAILED`
 - `EMAIL_REPUTATION`
 - `PHISHING_DETECTED`
+- `COLD_OUTREACH`
 - `CARD_VERIFICATION_FAILED`
 - `CARD_VERIFICATION_REQUIRED`
 - `MANUAL`
@@ -8539,7 +10445,7 @@ RETURNING
 #### Definition
 
 ```sql
-CREATE TYPE "ProjectDisabledReason" AS ENUM ('PAYMENT_FAILED', 'EMAIL_REPUTATION', 'PHISHING_DETECTED', 'CARD_VERIFICATION_FAILED', 'CARD_VERIFICATION_REQUIRED', 'MANUAL');
+CREATE TYPE "ProjectDisabledReason" AS ENUM ('PAYMENT_FAILED', 'EMAIL_REPUTATION', 'PHISHING_DETECTED', 'COLD_OUTREACH', 'CARD_VERIFICATION_FAILED', 'CARD_VERIFICATION_REQUIRED', 'MANUAL');
 ```
 
 <a id="enum-CardVerificationStatus"></a>
@@ -8557,16 +10463,30 @@ CREATE TYPE "ProjectDisabledReason" AS ENUM ('PAYMENT_FAILED', 'EMAIL_REPUTATION
 CREATE TYPE "CardVerificationStatus" AS ENUM ('PENDING', 'VERIFIED', 'REQUIRES_ACTION', 'FAILED');
 ```
 
+<a id="enum-ApiKeyFormat"></a>
+
+### ApiKeyFormat
+
+- `LEGACY`
+- `V1`
+
+#### Definition
+
+```sql
+CREATE TYPE "ApiKeyFormat" AS ENUM ('LEGACY', 'V1');
+```
+
 <a id="enum-MfaFactorType"></a>
 
 ### MfaFactorType
 
 - `TOTP`
+- `PASSKEY`
 
 #### Definition
 
 ```sql
-CREATE TYPE "MfaFactorType" AS ENUM ('TOTP');
+CREATE TYPE "MfaFactorType" AS ENUM ('TOTP', 'PASSKEY');
 ```
 
 <a id="enum-AuthMethod"></a>
@@ -8576,11 +10496,12 @@ CREATE TYPE "MfaFactorType" AS ENUM ('TOTP');
 - `PASSWORD`
 - `GOOGLE_OAUTH`
 - `GITHUB_OAUTH`
+- `AUTHENTIK_OAUTH`
 
 #### Definition
 
 ```sql
-CREATE TYPE "AuthMethod" AS ENUM ('PASSWORD', 'GOOGLE_OAUTH', 'GITHUB_OAUTH');
+CREATE TYPE "AuthMethod" AS ENUM ('PASSWORD', 'GOOGLE_OAUTH', 'GITHUB_OAUTH', 'AUTHENTIK_OAUTH');
 ```
 
 <a id="enum-Role"></a>

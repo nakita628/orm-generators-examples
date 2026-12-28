@@ -18,6 +18,7 @@ class Invites extends Model
         'status',
         'claimedBy',
         'workspaceIds',
+        'role',
         'createdBy',
         'lastUpdatedAt',
     ];

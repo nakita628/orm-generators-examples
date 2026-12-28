@@ -268,6 +268,15 @@ export type BookingStatus =
   | 'ARCHIVED'
   | 'CANCELLED'
 
+/** How a booking slice's units are attributed to source locations. */
+export type BookingSourceAllocation = 'LEGACY' | 'KIT' | 'AUTO' | 'MANUAL'
+
+/** Where a `BookingAssetSource` row's units come from. */
+export type BookingSourceKind = 'LOCATION' | 'UNPLACED' | 'UNKNOWN' | 'UNASSIGNED' | 'KIT'
+
+/** How a `BookingDispositionShare` row was made. Audit only. */
+export type DispositionShareOrigin = 'SEEDED' | 'RECORDED' | 'OVERFLOW'
+
 /** The operating system a companion-app push token was issued for. */
 export type DevicePlatform = 'IOS' | 'ANDROID'
 
@@ -334,6 +343,8 @@ export type ActivityAction =
   | 'ASSET_AVAILABLE_TO_BOOK_CHANGED'
   | 'ASSET_ARCHIVED'
   | 'ASSET_UNARCHIVED'
+  | 'ASSET_OUT_OF_SERVICE'
+  | 'ASSET_BACK_IN_SERVICE'
   | 'ASSET_DELETED'
   | 'ASSET_PROBLEM_REPORTED'
   | 'ASSET_PROBLEM_RESOLVED'
@@ -351,6 +362,7 @@ export type ActivityAction =
   | 'BOOKING_PARTIAL_CHECKOUT'
   | 'BOOKING_CANCELLED'
   | 'BOOKING_ARCHIVED'
+  | 'BOOKING_ASSET_SOURCES_CHANGED'
   | 'BOOKING_APPROVED'
   | 'BOOKING_MODEL_REQUESTED'
   | 'BOOKING_MODEL_REQUEST_CHANGED'
@@ -460,6 +472,10 @@ export interface Asset {
   availableToBook: Generated<boolean>
   sequentialId: string | null
   archivedAt: Timestamp | null
+  outOfServiceAt: Timestamp | null
+  outOfServiceReason: string | null
+  outOfServiceUntil: Timestamp | null
+  outOfServiceById: string | null
   type: Generated<AssetType>
   assetModelId: string | null
   quantity: number | null
@@ -1001,6 +1017,7 @@ export interface ConsumptionLog {
   bookingId: string | null
   custodianId: string | null
   bookingAssetId: string | null
+  removedFromBookingAt: Timestamp | null
   locationId: string | null
   stockChange: number | null
   createdAt: Generated<Timestamp>
@@ -1025,6 +1042,82 @@ export interface BookingAsset {
   checkedInById: string | null
   checkedOutQuantity: Generated<number>
   sourceLocationId: string | null
+  sourceAllocation: Generated<BookingSourceAllocation>
+  sourcesConvertedAt: Timestamp | null
+}
+
+/**
+ * *
+ * * One source of a converted booking slice: how many of the slice's units are
+ * * planned from, out from and released from one source (a location, the
+ * * unplaced units, an unknown origin, no source yet, or the slice's kit).
+ * * Kind rules: `locationId` is set if and only if `kind` is LOCATION. Counters
+ * * are never negative and `outQuantity + releasedQuantity <= quantity`.
+ * * Derived values: pending = `quantity - releasedQuantity - outQuantity`,
+ * * history = `dispatchedTotal - outQuantity` = the shares on this row.
+ * * Every column is a plain scalar with no Prisma `@relation`, because one more
+ * * relation on `BookingAsset` (its grandparent `Booking` is a hub) or a
+ * * back-relation on `Location` / `Organization` pushes the extended client's
+ * * generics past TypeScript's recursion limit (TS2321). The migration SQL
+ * * creates the foreign keys (`bookingAssetId` CASCADE, `locationId` NO ACTION,
+ * * `organizationId` CASCADE), the CHECK constraints and the unique key
+ * * `BookingAssetSource_slice_kind_location_key` on
+ * * `(bookingAssetId, kind, locationId) NULLS NOT DISTINCT`, which Prisma
+ * * cannot express. The foreign keys and the unique key are registered in
+ * * `src/protected-indexes.ts`. Prisma does not model CHECK constraints and
+ * * its schema diffs leave them alone, so they are not registered.
+ * *
+ * * Deferred constraint triggers, in raw SQL only (migration
+ * * `20261112100100_booking_source_contract`), check the source contract at
+ * * commit for every writer of `BookingAsset`, `BookingAssetSource`,
+ * * `BookingDispositionShare` and `ConsumptionLog` (checks 1 to 10, listed at
+ * * the top of that migration): for example a converted slice's rows sum to
+ * * its quantity and its dispatches, and every disposition log of a converted
+ * * group is fully shared. A write that breaks one fails the whole
+ * * transaction. Read that migration before changing how any of those four
+ * * tables is written.
+ */
+export interface BookingAssetSource {
+  id: string
+  organizationId: string
+  bookingAssetId: string
+  kind: BookingSourceKind
+  locationId: string | null
+  quantity: number
+  outQuantity: Generated<number>
+  releasedQuantity: Generated<number>
+  dispatchedTotal: Generated<number>
+  createdAt: Generated<Timestamp>
+  updatedAt: Timestamp
+}
+
+/**
+ * *
+ * * Quantity-level attribution of a disposition log in a converted
+ * * (booking, asset) group: `quantity` units of `consumptionLogId` count against
+ * * slice `bookingAssetId` and its source row `bookingAssetSourceId`.
+ * * Every disposition log of a converted group is fully shared (the shares sum
+ * * to the log's quantity). `bookingAssetId` NULL is an orphaned share: its
+ * * slice was removed, or at conversion the quantity fitted no slice. It counts
+ * * against nobody and is never redistributed. Several rows may carry the same
+ * * (log, slice, source) tuple, so there is deliberately no uniqueness on it.
+ * * Plain scalar columns with no Prisma `@relation`, for the same TS2321 reason
+ * * as `BookingAssetSource`. The migration SQL creates the foreign keys
+ * * (`consumptionLogId`, `bookingId`, `assetId`, `organizationId` CASCADE;
+ * * `bookingAssetId`, `bookingAssetSourceId` SET NULL) and the `quantity > 0`
+ * * CHECK; the foreign keys are registered in `src/protected-indexes.ts`.
+ */
+export interface BookingDispositionShare {
+  id: string
+  organizationId: string
+  consumptionLogId: string
+  bookingId: string
+  assetId: string
+  bookingAssetId: string | null
+  bookingAssetSourceId: string | null
+  quantity: number
+  origin: DispositionShareOrigin
+  createdAt: Generated<Timestamp>
 }
 
 export interface Booking {
@@ -1598,6 +1691,8 @@ export interface DB {
   Announcement: Announcement
   ConsumptionLog: ConsumptionLog
   BookingAsset: BookingAsset
+  BookingAssetSource: BookingAssetSource
+  BookingDispositionShare: BookingDispositionShare
   Booking: Booking
   BookingSettings: BookingSettings
   PartialBookingCheckin: PartialBookingCheckin

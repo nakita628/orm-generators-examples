@@ -30,6 +30,12 @@ object InsightDailyScheduleProjectionTable : IdTable<String>("\"InsightDailySche
     val timezone = text("timezone").nullable()
     val maxInsights = integer("maxInsights").nullable()
 
+    /**
+     * The person's writing notes for the run: plain text, at most 500 characters. NULL when
+     * they wrote none.
+     */
+    val instructions = text("instructions").nullable()
+
     /** The last run that recorded an outcome. NULL until one did. */
     val lastRunId = text("lastRunId").nullable()
     val lastRunAt = double("lastRunAt").nullable()
@@ -42,6 +48,12 @@ object InsightDailyScheduleProjectionTable : IdTable<String>("\"InsightDailySche
     /** How many insights the run found still true and renewed. */
     val lastRunRenewed = integer("lastRunRenewed").nullable()
     val lastRunConversationId = text("lastRunConversationId").nullable()
+
+    /**
+     * The Langy conversation a card's actions and comments post into: the first one a settled
+     * run named, kept. NULL until a run named one.
+     */
+    val conversationId = text("conversationId").nullable()
 
     /** The scheduled days in a row whose run ended skipped, and the slot of the newest counted. */
     val consecutiveSkips = integer("consecutiveSkips").default(0)

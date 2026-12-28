@@ -1,9 +1,14 @@
+# version:: 1 sends the legacy payload with the raw secret header. 2 sends signed Standard Webhooks requests.
+# eventTriggers:: Version 1 subscriptions.
+# events:: Version 2 subscriptions, as dot-delimited event types such as `recipient.external_2fa_requested`.
 class Webhook < ApplicationRecord
   self.table_name = "Webhook"
   self.implicit_order_column = "createdAt"
 
   attribute :id, default: -> { Cuid.generate }
+  attribute :version, default: 1
   attribute :eventTriggers, default: -> { [] }
+  attribute :events, default: -> { [] }
   attribute :enabled, default: true
   alias_attribute :created_at, :createdAt
   alias_attribute :updated_at, :updatedAt

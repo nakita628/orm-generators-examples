@@ -17,6 +17,7 @@ defmodule Documenso.OrganisationGlobalSettings do
           document_timezone: String.t() | nil,
           document_date_format: String.t(),
           delegate_document_ownership: boolean(),
+          allow_document_rejection: boolean(),
           typed_signature_enabled: boolean(),
           upload_signature_enabled: boolean(),
           draw_signature_enabled: boolean(),
@@ -46,6 +47,7 @@ defmodule Documenso.OrganisationGlobalSettings do
     field(:document_timezone, :string, source: :documentTimezone)
     field(:document_date_format, :string, default: "yyyy-MM-dd hh:mm a", source: :documentDateFormat)
     field(:delegate_document_ownership, :boolean, default: false, source: :delegateDocumentOwnership)
+    field(:allow_document_rejection, :boolean, default: true, source: :allowDocumentRejection)
     field(:typed_signature_enabled, :boolean, default: true, source: :typedSignatureEnabled)
     field(:upload_signature_enabled, :boolean, default: true, source: :uploadSignatureEnabled)
     field(:draw_signature_enabled, :boolean, default: true, source: :drawSignatureEnabled)

@@ -18,6 +18,7 @@ defmodule LiteLLM.LiteLLMOrganizationTable do
           updated_at: DateTime.t(),
           litellm_budget_table: LiteLLM.LiteLLMBudgetTable.t() | nil,
           object_permission: LiteLLM.LiteLLMObjectPermissionTable.t() | nil,
+          threshold_emails: [LiteLLM.LiteLLMOrganizationBudgetEmail.t()],
           teams: [LiteLLM.LiteLLMTeamTable.t()],
           users: [LiteLLM.LiteLLMUserTable.t()],
           keys: [LiteLLM.LiteLLMVerificationToken.t()],
@@ -34,6 +35,7 @@ defmodule LiteLLM.LiteLLMOrganizationTable do
     field(:updated_by, :string)
     belongs_to(:litellm_budget_table, LiteLLM.LiteLLMBudgetTable, foreign_key: :budget_id)
     belongs_to(:object_permission, LiteLLM.LiteLLMObjectPermissionTable, foreign_key: :object_permission_id)
+    has_many(:threshold_emails, LiteLLM.LiteLLMOrganizationBudgetEmail, foreign_key: :organization_id)
     has_many(:teams, LiteLLM.LiteLLMTeamTable, foreign_key: :organization_id)
     has_many(:users, LiteLLM.LiteLLMUserTable, foreign_key: :organization_id)
     has_many(:keys, LiteLLM.LiteLLMVerificationToken, foreign_key: :organization_id)

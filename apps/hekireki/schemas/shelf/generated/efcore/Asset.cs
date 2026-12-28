@@ -29,6 +29,16 @@ public partial class Asset
 
     public DateTime? ArchivedAt { get; set; }
 
+    public DateTime? OutOfServiceAt { get; set; }
+
+    public string? OutOfServiceReason { get; set; }
+
+    public DateOnly? OutOfServiceUntil { get; set; }
+
+    public string? OutOfServiceById { get; set; }
+
+    public virtual User? OutOfServiceBy { get; set; }
+
     public AssetType Type { get; set; } = AssetType.Individual;
 
     public string? AssetModelId { get; set; }

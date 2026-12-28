@@ -104,6 +104,37 @@ object ResponseTable : IdTable<String>("\"Response\"") {
             onUpdate = ReferenceOption.CASCADE,
             fkName = "\"Response_displayId_fkey\"",
         ).uniqueIndex("\"Response_displayId_key\"")
+
+    /**
+     * The survey invite whose link created this response (ADR 0094). Set only by the server, never from
+     * API or browser input. Unique, so an invite is answered once; the response goes when its invite
+     * does. Omitted from reads without a `select` (PRISMA_GLOBAL_OMIT): no response payload carries it yet.
+     * Its unique index is built concurrently in a migration of its own.
+     */
+    val inviteId =
+        optReference(
+            "inviteId",
+            SurveyInviteTable,
+            onDelete = ReferenceOption.CASCADE,
+            onUpdate = ReferenceOption.CASCADE,
+            fkName = "\"Response_inviteId_fkey\"",
+        ).uniqueIndex("\"Response_inviteId_key\"")
+
+    /**
+     * The distribution whose link the response came through (ADR 0113). Set by the server after it checks
+     * the distribution; null on app surveys, and on a link survey's responses from before the backfill,
+     * which count under its Survey link. `NoAction` blocks deleting a distribution that has responses,
+     * but, checked at the end of the statement, lets a survey or workspace delete remove both. Omitted
+     * from reads without a `select` (PRISMA_GLOBAL_OMIT). Its index is in ONLINE_INDEXES.
+     */
+    val distributionId =
+        optReference(
+            "distributionId",
+            DistributionTable,
+            onDelete = ReferenceOption.NO_ACTION,
+            onUpdate = ReferenceOption.CASCADE,
+            fkName = "\"Response_distributionId_fkey\"",
+        )
     override val primaryKey = PrimaryKey(id, name = "\"Response_pkey\"")
 
     init {
@@ -113,6 +144,7 @@ object ResponseTable : IdTable<String>("\"Response\"") {
         index("\"Response_surveyId_created_at_id_idx\"", false, surveyId, createdAt, id)
         index("\"Response_contactId_created_at_idx\"", false, contactId, createdAt)
         index("\"Response_contactId_created_at_id_idx\"", false, contactId, createdAt, id)
+        index("\"Response_distributionId_created_at_idx\"", false, distributionId, createdAt)
         index("\"Response_surveyId_finished_idx\"", false, surveyId, finished)
         uniqueIndex("\"Response_surveyId_singleUseId_key\"", surveyId, singleUseId)
     }

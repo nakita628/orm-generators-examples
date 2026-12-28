@@ -659,6 +659,7 @@ export interface Rule {
   emailAccountId: string
   organizationRuleId: string | null
   organizationRuleMemberEnabled: boolean | null
+  organizationRuleAdminStopped: Generated<boolean>
   conditionalOperator: Generated<LogicalOperator>
   instructions: string | null
   groupId: string | null
@@ -1156,6 +1157,7 @@ export interface Chat {
   updatedAt: Timestamp
   deletedAt: Timestamp | null
   name: string | null
+  teamsThreadId: string | null
   compactionCount: Generated<number>
   lastSeenRulesRevision: number | null
   activeStreamId: string | null

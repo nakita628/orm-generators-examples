@@ -20,11 +20,11 @@ public partial class BatchEvaluation
 
     public string Status { get; set; } = null!;
 
-    public double Score { get; set; }
+    public double? Score { get; set; }
 
     public string? Label { get; set; }
 
-    public bool Passed { get; set; }
+    public bool? Passed { get; set; }
 
     public string Details { get; set; } = null!;
 

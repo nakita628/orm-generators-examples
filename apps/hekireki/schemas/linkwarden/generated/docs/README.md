@@ -23,18 +23,47 @@ CREATE TYPE "AppMigrationStatus" AS ENUM ('APPLIED', 'PENDING', 'FAILED');
 CREATE TABLE "Account" (
     "id" TEXT NOT NULL,
     "userId" INTEGER NOT NULL,
-    "type" TEXT NOT NULL,
+    "type" TEXT NOT NULL DEFAULT 'oauth',
     "provider" TEXT NOT NULL,
     "providerAccountId" TEXT NOT NULL,
     "refresh_token" TEXT,
     "access_token" TEXT,
-    "expires_at" INTEGER,
-    "token_type" TEXT,
     "scope" TEXT,
     "id_token" TEXT,
+    "expires_at" INTEGER,
+    "token_type" TEXT,
     "session_state" TEXT,
+    "accessTokenExpiresAt" TIMESTAMP(3),
+    "refreshTokenExpiresAt" TIMESTAMP(3),
+    "password" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "Account_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "Session" (
+    "id" TEXT NOT NULL,
+    "token" TEXT NOT NULL,
+    "userId" INTEGER NOT NULL,
+    "expiresAt" TIMESTAMP(3) NOT NULL,
+    "ipAddress" TEXT,
+    "userAgent" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "Session_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "Verification" (
+    "id" TEXT NOT NULL,
+    "identifier" TEXT NOT NULL,
+    "value" TEXT NOT NULL,
+    "expiresAt" TIMESTAMP(3) NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "Verification_pkey" PRIMARY KEY ("id")
 );
 
 CREATE TABLE "User" (
@@ -66,6 +95,7 @@ CREATE TABLE "User" (
     "archiveAsPDF" BOOLEAN NOT NULL DEFAULT true,
     "archiveAsReadable" BOOLEAN NOT NULL DEFAULT true,
     "archiveAsWaybackMachine" BOOLEAN NOT NULL DEFAULT false,
+    "hideCookieBannersAndAds" BOOLEAN NOT NULL DEFAULT true,
     "referredBy" TEXT,
     "lastPickedAt" TIMESTAMP(3),
     "acceptPromotionalEmails" BOOLEAN NOT NULL DEFAULT false,
@@ -281,6 +311,12 @@ CREATE TABLE "_LinkToTag" (
 
 CREATE UNIQUE INDEX "Account_provider_providerAccountId_key" ON "Account"("provider", "providerAccountId");
 
+CREATE UNIQUE INDEX "Session_token_key" ON "Session"("token");
+
+CREATE INDEX "Session_userId_idx" ON "Session"("userId");
+
+CREATE INDEX "Verification_identifier_idx" ON "Verification"("identifier");
+
 CREATE UNIQUE INDEX "User_uuid_key" ON "User"("uuid");
 
 CREATE UNIQUE INDEX "User_username_key" ON "User"("username");
@@ -302,6 +338,8 @@ CREATE INDEX "UsersAndCollections_userId_idx" ON "UsersAndCollections"("userId")
 CREATE INDEX "Link_collectionId_idx" ON "Link"("collectionId");
 
 CREATE INDEX "Link_collectionId_collectionOrder_id_idx" ON "Link"("collectionId", "collectionOrder", "id");
+
+CREATE INDEX "Link_createdById_idx" ON "Link"("createdById");
 
 CREATE INDEX "Tag_ownerId_idx" ON "Tag"("ownerId");
 
@@ -326,6 +364,8 @@ CREATE INDEX "_PinnedLinks_B_index" ON "_PinnedLinks"("B");
 CREATE INDEX "_LinkToTag_B_index" ON "_LinkToTag"("B");
 
 ALTER TABLE "Account" ADD CONSTRAINT "Account_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "Session" ADD CONSTRAINT "Session_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "User" ADD CONSTRAINT "User_parentSubscriptionId_fkey" FOREIGN KEY ("parentSubscriptionId") REFERENCES "Subscription"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
@@ -375,6 +415,8 @@ ALTER TABLE "_LinkToTag" ADD CONSTRAINT "_LinkToTag_B_fkey" FOREIGN KEY ("B") RE
 | Model                                                 | Table                   | Description |
 | ----------------------------------------------------- | ----------------------- | ----------- |
 | [Account](#model-Account)                             | `Account`               |             |
+| [Session](#model-Session)                             | `Session`               |             |
+| [Verification](#model-Verification)                   | `Verification`          |             |
 | [User](#model-User)                                   | `User`                  |             |
 | [VerificationToken](#model-VerificationToken)         | `VerificationToken`     |             |
 | [EmailVerificationCode](#model-EmailVerificationCode) | `EmailVerificationCode` |             |
@@ -407,20 +449,22 @@ ALTER TABLE "_LinkToTag" ADD CONSTRAINT "_LinkToTag_B_fkey" FOREIGN KEY ("B") RE
 
 ![Account and the models it relates to](tables/Account.svg)
 
-| Field               | Type     | Constraints                       | Default   | Description |
-| ------------------- | -------- | --------------------------------- | --------- | ----------- |
-| `id`                | `String` | PK NOT NULL                       | `cuid(1)` |             |
-| `userId`            | `Int`    | NOT NULL → [User.id](#model-User) |           |             |
-| `type`              | `String` | NOT NULL                          |           |             |
-| `provider`          | `String` | NOT NULL                          |           |             |
-| `providerAccountId` | `String` | NOT NULL                          |           |             |
-| `refresh_token`     | `String` | NULL                              |           |             |
-| `access_token`      | `String` | NULL                              |           |             |
-| `expires_at`        | `Int`    | NULL                              |           |             |
-| `token_type`        | `String` | NULL                              |           |             |
-| `scope`             | `String` | NULL                              |           |             |
-| `id_token`          | `String` | NULL                              |           |             |
-| `session_state`     | `String` | NULL                              |           |             |
+| Field                   | Type       | Constraints                       | Default              | Description |
+| ----------------------- | ---------- | --------------------------------- | -------------------- | ----------- |
+| `id`                    | `String`   | PK NOT NULL                       | `cuid(1)`            |             |
+| `userId`                | `Int`      | NOT NULL → [User.id](#model-User) |                      |             |
+| `type`                  | `String`   | NOT NULL                          | `"oauth"`            |             |
+| `provider`              | `String`   | NOT NULL                          |                      |             |
+| `providerAccountId`     | `String`   | NOT NULL                          |                      |             |
+| `refresh_token`         | `String`   | NULL                              |                      |             |
+| `access_token`          | `String`   | NULL                              |                      |             |
+| `scope`                 | `String`   | NULL                              |                      |             |
+| `id_token`              | `String`   | NULL                              |                      |             |
+| `accessTokenExpiresAt`  | `DateTime` | NULL                              |                      |             |
+| `refreshTokenExpiresAt` | `DateTime` | NULL                              |                      |             |
+| `password`              | `String`   | NULL                              |                      |             |
+| `createdAt`             | `DateTime` | NOT NULL                          | `now()`              |             |
+| `updatedAt`             | `DateTime` | NOT NULL                          | `now()` `@updatedAt` |             |
 
 #### Indexes
 
@@ -436,16 +480,21 @@ ALTER TABLE "_LinkToTag" ADD CONSTRAINT "_LinkToTag_B_fkey" FOREIGN KEY ("B") RE
 CREATE TABLE "Account" (
     "id" TEXT NOT NULL,
     "userId" INTEGER NOT NULL,
-    "type" TEXT NOT NULL,
+    "type" TEXT NOT NULL DEFAULT 'oauth',
     "provider" TEXT NOT NULL,
     "providerAccountId" TEXT NOT NULL,
     "refresh_token" TEXT,
     "access_token" TEXT,
-    "expires_at" INTEGER,
-    "token_type" TEXT,
     "scope" TEXT,
     "id_token" TEXT,
+    "expires_at" INTEGER,
+    "token_type" TEXT,
     "session_state" TEXT,
+    "accessTokenExpiresAt" TIMESTAMP(3),
+    "refreshTokenExpiresAt" TIMESTAMP(3),
+    "password" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "Account_pkey" PRIMARY KEY ("id")
 );
@@ -473,11 +522,13 @@ SELECT
   "public"."Account"."providerAccountId",
   "public"."Account"."refresh_token",
   "public"."Account"."access_token",
-  "public"."Account"."expires_at",
-  "public"."Account"."token_type",
   "public"."Account"."scope",
   "public"."Account"."id_token",
-  "public"."Account"."session_state"
+  "public"."Account"."accessTokenExpiresAt",
+  "public"."Account"."refreshTokenExpiresAt",
+  "public"."Account"."password",
+  "public"."Account"."createdAt",
+  "public"."Account"."updatedAt"
 FROM
   "public"."Account"
 WHERE
@@ -525,11 +576,13 @@ SELECT
   "public"."Account"."providerAccountId",
   "public"."Account"."refresh_token",
   "public"."Account"."access_token",
-  "public"."Account"."expires_at",
-  "public"."Account"."token_type",
   "public"."Account"."scope",
   "public"."Account"."id_token",
-  "public"."Account"."session_state"
+  "public"."Account"."accessTokenExpiresAt",
+  "public"."Account"."refreshTokenExpiresAt",
+  "public"."Account"."password",
+  "public"."Account"."createdAt",
+  "public"."Account"."updatedAt"
 FROM
   "public"."Account"
 WHERE
@@ -567,14 +620,13 @@ SELECT
   "public"."User"."archiveAsPDF",
   "public"."User"."archiveAsReadable",
   "public"."User"."archiveAsWaybackMachine",
+  "public"."User"."hideCookieBannersAndAds",
   "public"."User"."referredBy",
   "public"."User"."lastPickedAt",
   "public"."User"."acceptPromotionalEmails",
   "public"."User"."shareUsageAnalytics",
   "public"."User"."trialEndEmailSent",
   "public"."User"."sessionVersion",
-  "public"."User"."passwordRetries",
-  "public"."User"."passwordRetryAt",
   "public"."User"."createdAt",
   "public"."User"."updatedAt"
 FROM
@@ -601,11 +653,13 @@ SELECT
   "public"."Account"."providerAccountId",
   "public"."Account"."refresh_token",
   "public"."Account"."access_token",
-  "public"."Account"."expires_at",
-  "public"."Account"."token_type",
   "public"."Account"."scope",
   "public"."Account"."id_token",
-  "public"."Account"."session_state"
+  "public"."Account"."accessTokenExpiresAt",
+  "public"."Account"."refreshTokenExpiresAt",
+  "public"."Account"."password",
+  "public"."Account"."createdAt",
+  "public"."Account"."updatedAt"
 FROM
   "public"."Account"
 WHERE
@@ -624,7 +678,7 @@ OFFSET
 
 ```ts
 await prisma.account.create({
-  data: { userId: 1, type: "example", provider: "example", providerAccountId: "example" },
+  data: { userId: 1, provider: "example", providerAccountId: "example" },
 });
 ```
 
@@ -635,10 +689,12 @@ INSERT INTO
     "userId",
     "type",
     "provider",
-    "providerAccountId"
+    "providerAccountId",
+    "createdAt",
+    "updatedAt"
   )
 VALUES
-  ($1, $2, $3, $4, $5)
+  ($1, $2, $3, $4, $5, $6, $7)
 RETURNING
   "public"."Account"."id",
   "public"."Account"."userId",
@@ -647,12 +703,14 @@ RETURNING
   "public"."Account"."providerAccountId",
   "public"."Account"."refresh_token",
   "public"."Account"."access_token",
-  "public"."Account"."expires_at",
-  "public"."Account"."token_type",
   "public"."Account"."scope",
   "public"."Account"."id_token",
-  "public"."Account"."session_state"
--- params: ["<cuid(1)>","1","example","example","example"]
+  "public"."Account"."accessTokenExpiresAt",
+  "public"."Account"."refreshTokenExpiresAt",
+  "public"."Account"."password",
+  "public"."Account"."createdAt",
+  "public"."Account"."updatedAt"
+-- params: ["<cuid(1)>","1","oauth","example","example","<now()>","<now()>"]
 ```
 
 **update**: Update a row
@@ -664,10 +722,11 @@ await prisma.account.update({ where: { id: "example" }, data: { type: "example" 
 ```sql
 UPDATE "public"."Account"
 SET
-  "type" = $1
+  "type" = $1,
+  "updatedAt" = $2
 WHERE
   (
-    "public"."Account"."id" = $2
+    "public"."Account"."id" = $3
     AND 1 = 1
   )
 RETURNING
@@ -678,12 +737,14 @@ RETURNING
   "public"."Account"."providerAccountId",
   "public"."Account"."refresh_token",
   "public"."Account"."access_token",
-  "public"."Account"."expires_at",
-  "public"."Account"."token_type",
   "public"."Account"."scope",
   "public"."Account"."id_token",
-  "public"."Account"."session_state"
--- params: ["example","example"]
+  "public"."Account"."accessTokenExpiresAt",
+  "public"."Account"."refreshTokenExpiresAt",
+  "public"."Account"."password",
+  "public"."Account"."createdAt",
+  "public"."Account"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
 ```
 
 **delete**: Delete a row
@@ -707,11 +768,496 @@ RETURNING
   "public"."Account"."providerAccountId",
   "public"."Account"."refresh_token",
   "public"."Account"."access_token",
-  "public"."Account"."expires_at",
-  "public"."Account"."token_type",
   "public"."Account"."scope",
   "public"."Account"."id_token",
-  "public"."Account"."session_state"
+  "public"."Account"."accessTokenExpiresAt",
+  "public"."Account"."refreshTokenExpiresAt",
+  "public"."Account"."password",
+  "public"."Account"."createdAt",
+  "public"."Account"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-Session"></a>
+
+### Session
+
+![Session and the models it relates to](tables/Session.svg)
+
+| Field       | Type       | Constraints                       | Default              | Description |
+| ----------- | ---------- | --------------------------------- | -------------------- | ----------- |
+| `id`        | `String`   | PK NOT NULL                       | `cuid(1)`            |             |
+| `token`     | `String`   | UNIQUE NOT NULL                   |                      |             |
+| `userId`    | `Int`      | NOT NULL → [User.id](#model-User) |                      |             |
+| `expiresAt` | `DateTime` | NOT NULL                          |                      |             |
+| `ipAddress` | `String`   | NULL                              |                      |             |
+| `userAgent` | `String`   | NULL                              |                      |             |
+| `createdAt` | `DateTime` | NOT NULL                          | `now()`              |             |
+| `updatedAt` | `DateTime` | NOT NULL                          | `now()` `@updatedAt` |             |
+
+#### Indexes
+
+- `@@index([userId])`
+
+#### References
+
+- `userId` → [User.id](#model-User) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "Session" (
+    "id" TEXT NOT NULL,
+    "token" TEXT NOT NULL,
+    "userId" INTEGER NOT NULL,
+    "expiresAt" TIMESTAMP(3) NOT NULL,
+    "ipAddress" TEXT,
+    "userAgent" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "Session_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "Session_token_key" ON "Session"("token");
+
+CREATE INDEX "Session_userId_idx" ON "Session"("userId");
+
+ALTER TABLE "Session" ADD CONSTRAINT "Session_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.session.findMany();
+```
+
+```sql
+SELECT
+  "public"."Session"."id",
+  "public"."Session"."token",
+  "public"."Session"."userId",
+  "public"."Session"."expiresAt",
+  "public"."Session"."ipAddress",
+  "public"."Session"."userAgent",
+  "public"."Session"."createdAt",
+  "public"."Session"."updatedAt"
+FROM
+  "public"."Session"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.session.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."Session"."id"
+    FROM
+      "public"."Session"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.session.findMany({ include: { user: true } });
+```
+
+```sql
+SELECT
+  "public"."Session"."id",
+  "public"."Session"."token",
+  "public"."Session"."userId",
+  "public"."Session"."expiresAt",
+  "public"."Session"."ipAddress",
+  "public"."Session"."userAgent",
+  "public"."Session"."createdAt",
+  "public"."Session"."updatedAt"
+FROM
+  "public"."Session"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."User"."id",
+  "public"."User"."uuid",
+  "public"."User"."name",
+  "public"."User"."username",
+  "public"."User"."email",
+  "public"."User"."emailVerified",
+  "public"."User"."unverifiedNewEmail",
+  "public"."User"."image",
+  "public"."User"."password",
+  "public"."User"."locale",
+  "public"."User"."parentSubscriptionId",
+  "public"."User"."collectionOrder",
+  "public"."User"."linksRouteTo"::text,
+  "public"."User"."aiTaggingMethod"::text,
+  "public"."User"."aiPredefinedTags",
+  "public"."User"."aiTagExistingLinks",
+  "public"."User"."theme"::text,
+  "public"."User"."dismissedAnnouncementId",
+  "public"."User"."readableFontFamily",
+  "public"."User"."readableFontSize",
+  "public"."User"."readableLineHeight",
+  "public"."User"."readableLineWidth",
+  "public"."User"."preventDuplicateLinks",
+  "public"."User"."archiveAsScreenshot",
+  "public"."User"."archiveAsMonolith",
+  "public"."User"."archiveAsPDF",
+  "public"."User"."archiveAsReadable",
+  "public"."User"."archiveAsWaybackMachine",
+  "public"."User"."hideCookieBannersAndAds",
+  "public"."User"."referredBy",
+  "public"."User"."lastPickedAt",
+  "public"."User"."acceptPromotionalEmails",
+  "public"."User"."shareUsageAnalytics",
+  "public"."User"."trialEndEmailSent",
+  "public"."User"."sessionVersion",
+  "public"."User"."createdAt",
+  "public"."User"."updatedAt"
+FROM
+  "public"."User"
+WHERE
+  "public"."User"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<userId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.session.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."Session"."id",
+  "public"."Session"."token",
+  "public"."Session"."userId",
+  "public"."Session"."expiresAt",
+  "public"."Session"."ipAddress",
+  "public"."Session"."userAgent",
+  "public"."Session"."createdAt",
+  "public"."Session"."updatedAt"
+FROM
+  "public"."Session"
+WHERE
+  (
+    "public"."Session"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.session.create({
+  data: { token: "example", userId: 1, expiresAt: new Date("2026-01-01T00:00:00.000Z") },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."Session" (
+    "id",
+    "token",
+    "userId",
+    "expiresAt",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6)
+RETURNING
+  "public"."Session"."id",
+  "public"."Session"."token",
+  "public"."Session"."userId",
+  "public"."Session"."expiresAt",
+  "public"."Session"."ipAddress",
+  "public"."Session"."userAgent",
+  "public"."Session"."createdAt",
+  "public"."Session"."updatedAt"
+-- params: ["<cuid(1)>","example","1","2026-01-01T00:00:00.000Z","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.session.update({ where: { id: "example" }, data: { token: "example" } });
+```
+
+```sql
+UPDATE "public"."Session"
+SET
+  "token" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."Session"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."Session"."id",
+  "public"."Session"."token",
+  "public"."Session"."userId",
+  "public"."Session"."expiresAt",
+  "public"."Session"."ipAddress",
+  "public"."Session"."userAgent",
+  "public"."Session"."createdAt",
+  "public"."Session"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.session.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."Session"
+WHERE
+  (
+    "public"."Session"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."Session"."id",
+  "public"."Session"."token",
+  "public"."Session"."userId",
+  "public"."Session"."expiresAt",
+  "public"."Session"."ipAddress",
+  "public"."Session"."userAgent",
+  "public"."Session"."createdAt",
+  "public"."Session"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-Verification"></a>
+
+### Verification
+
+| Field        | Type       | Constraints | Default              | Description |
+| ------------ | ---------- | ----------- | -------------------- | ----------- |
+| `id`         | `String`   | PK NOT NULL | `cuid(1)`            |             |
+| `identifier` | `String`   | NOT NULL    |                      |             |
+| `value`      | `String`   | NOT NULL    |                      |             |
+| `expiresAt`  | `DateTime` | NOT NULL    |                      |             |
+| `createdAt`  | `DateTime` | NOT NULL    | `now()`              |             |
+| `updatedAt`  | `DateTime` | NOT NULL    | `now()` `@updatedAt` |             |
+
+#### Indexes
+
+- `@@index([identifier])`
+
+#### Definition
+
+```sql
+CREATE TABLE "Verification" (
+    "id" TEXT NOT NULL,
+    "identifier" TEXT NOT NULL,
+    "value" TEXT NOT NULL,
+    "expiresAt" TIMESTAMP(3) NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "Verification_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "Verification_identifier_idx" ON "Verification"("identifier");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.verification.findMany();
+```
+
+```sql
+SELECT
+  "public"."Verification"."id",
+  "public"."Verification"."identifier",
+  "public"."Verification"."value",
+  "public"."Verification"."expiresAt",
+  "public"."Verification"."createdAt",
+  "public"."Verification"."updatedAt"
+FROM
+  "public"."Verification"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.verification.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."Verification"."id"
+    FROM
+      "public"."Verification"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.verification.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."Verification"."id",
+  "public"."Verification"."identifier",
+  "public"."Verification"."value",
+  "public"."Verification"."expiresAt",
+  "public"."Verification"."createdAt",
+  "public"."Verification"."updatedAt"
+FROM
+  "public"."Verification"
+WHERE
+  (
+    "public"."Verification"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.verification.create({
+  data: {
+    identifier: "example",
+    value: "example",
+    expiresAt: new Date("2026-01-01T00:00:00.000Z"),
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."Verification" (
+    "id",
+    "identifier",
+    "value",
+    "expiresAt",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6)
+RETURNING
+  "public"."Verification"."id",
+  "public"."Verification"."identifier",
+  "public"."Verification"."value",
+  "public"."Verification"."expiresAt",
+  "public"."Verification"."createdAt",
+  "public"."Verification"."updatedAt"
+-- params: ["<cuid(1)>","example","example","2026-01-01T00:00:00.000Z","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.verification.update({ where: { id: "example" }, data: { identifier: "example" } });
+```
+
+```sql
+UPDATE "public"."Verification"
+SET
+  "identifier" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."Verification"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."Verification"."id",
+  "public"."Verification"."identifier",
+  "public"."Verification"."value",
+  "public"."Verification"."expiresAt",
+  "public"."Verification"."createdAt",
+  "public"."Verification"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.verification.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."Verification"
+WHERE
+  (
+    "public"."Verification"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."Verification"."id",
+  "public"."Verification"."identifier",
+  "public"."Verification"."value",
+  "public"."Verification"."expiresAt",
+  "public"."Verification"."createdAt",
+  "public"."Verification"."updatedAt"
 -- params: ["example"]
 ```
 
@@ -753,14 +1299,13 @@ RETURNING
 | `archiveAsPDF`            | `Boolean`                                  | NOT NULL                                      | `true`               |             |
 | `archiveAsReadable`       | `Boolean`                                  | NOT NULL                                      | `true`               |             |
 | `archiveAsWaybackMachine` | `Boolean`                                  | NOT NULL                                      | `false`              |             |
+| `hideCookieBannersAndAds` | `Boolean`                                  | NOT NULL                                      | `true`               |             |
 | `referredBy`              | `String`                                   | NULL                                          |                      |             |
 | `lastPickedAt`            | `DateTime`                                 | NULL                                          |                      |             |
 | `acceptPromotionalEmails` | `Boolean`                                  | NOT NULL                                      | `false`              |             |
 | `shareUsageAnalytics`     | `Boolean`                                  | NOT NULL                                      | `true`               |             |
 | `trialEndEmailSent`       | `Boolean`                                  | NOT NULL                                      | `false`              |             |
 | `sessionVersion`          | `Int`                                      | NOT NULL                                      | `0`                  |             |
-| `passwordRetries`         | `Int`                                      | NOT NULL                                      | `0`                  |             |
-| `passwordRetryAt`         | `DateTime`                                 | NULL                                          |                      |             |
 | `createdAt`               | `DateTime`                                 | NOT NULL                                      | `now()`              |             |
 | `updatedAt`               | `DateTime`                                 | NOT NULL                                      | `now()` `@updatedAt` |             |
 
@@ -771,6 +1316,7 @@ RETURNING
 #### Referenced by
 
 - `id` ← [Account.userId](#model-Account) (one-to-many, on delete Cascade)
+- `id` ← [Session.userId](#model-Session) (one-to-many, on delete Cascade)
 - `id` ← [Collection.ownerId](#model-Collection) (one-to-many, on delete Cascade)
 - `id` ← [Collection.createdById](#model-Collection) (one-to-many)
 - `id` ← [UsersAndCollections.userId](#model-UsersAndCollections) (one-to-many, on delete Cascade)
@@ -817,6 +1363,7 @@ CREATE TABLE "User" (
     "archiveAsPDF" BOOLEAN NOT NULL DEFAULT true,
     "archiveAsReadable" BOOLEAN NOT NULL DEFAULT true,
     "archiveAsWaybackMachine" BOOLEAN NOT NULL DEFAULT false,
+    "hideCookieBannersAndAds" BOOLEAN NOT NULL DEFAULT true,
     "referredBy" TEXT,
     "lastPickedAt" TIMESTAMP(3),
     "acceptPromotionalEmails" BOOLEAN NOT NULL DEFAULT false,
@@ -879,14 +1426,13 @@ SELECT
   "public"."User"."archiveAsPDF",
   "public"."User"."archiveAsReadable",
   "public"."User"."archiveAsWaybackMachine",
+  "public"."User"."hideCookieBannersAndAds",
   "public"."User"."referredBy",
   "public"."User"."lastPickedAt",
   "public"."User"."acceptPromotionalEmails",
   "public"."User"."shareUsageAnalytics",
   "public"."User"."trialEndEmailSent",
   "public"."User"."sessionVersion",
-  "public"."User"."passwordRetries",
-  "public"."User"."passwordRetryAt",
   "public"."User"."createdAt",
   "public"."User"."updatedAt"
 FROM
@@ -928,6 +1474,7 @@ await prisma.user.findMany({
   include: {
     parentSubscription: true,
     accounts: true,
+    sessions: true,
     collections: true,
     tags: true,
     pinnedLinks: true,
@@ -972,14 +1519,13 @@ SELECT
   "public"."User"."archiveAsPDF",
   "public"."User"."archiveAsReadable",
   "public"."User"."archiveAsWaybackMachine",
+  "public"."User"."hideCookieBannersAndAds",
   "public"."User"."referredBy",
   "public"."User"."lastPickedAt",
   "public"."User"."acceptPromotionalEmails",
   "public"."User"."shareUsageAnalytics",
   "public"."User"."trialEndEmailSent",
   "public"."User"."sessionVersion",
-  "public"."User"."passwordRetries",
-  "public"."User"."passwordRetryAt",
   "public"."User"."createdAt",
   "public"."User"."updatedAt"
 FROM
@@ -1021,15 +1567,34 @@ SELECT
   "public"."Account"."providerAccountId",
   "public"."Account"."refresh_token",
   "public"."Account"."access_token",
-  "public"."Account"."expires_at",
-  "public"."Account"."token_type",
   "public"."Account"."scope",
   "public"."Account"."id_token",
-  "public"."Account"."session_state"
+  "public"."Account"."accessTokenExpiresAt",
+  "public"."Account"."refreshTokenExpiresAt",
+  "public"."Account"."password",
+  "public"."Account"."createdAt",
+  "public"."Account"."updatedAt"
 FROM
   "public"."Account"
 WHERE
   "public"."Account"."userId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."Session"."id",
+  "public"."Session"."token",
+  "public"."Session"."userId",
+  "public"."Session"."expiresAt",
+  "public"."Session"."ipAddress",
+  "public"."Session"."userAgent",
+  "public"."Session"."createdAt",
+  "public"."Session"."updatedAt"
+FROM
+  "public"."Session"
+WHERE
+  "public"."Session"."userId" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -1300,14 +1865,13 @@ SELECT
   "public"."User"."archiveAsPDF",
   "public"."User"."archiveAsReadable",
   "public"."User"."archiveAsWaybackMachine",
+  "public"."User"."hideCookieBannersAndAds",
   "public"."User"."referredBy",
   "public"."User"."lastPickedAt",
   "public"."User"."acceptPromotionalEmails",
   "public"."User"."shareUsageAnalytics",
   "public"."User"."trialEndEmailSent",
   "public"."User"."sessionVersion",
-  "public"."User"."passwordRetries",
-  "public"."User"."passwordRetryAt",
   "public"."User"."createdAt",
   "public"."User"."updatedAt"
 FROM
@@ -1351,11 +1915,11 @@ INSERT INTO
     "archiveAsPDF",
     "archiveAsReadable",
     "archiveAsWaybackMachine",
+    "hideCookieBannersAndAds",
     "acceptPromotionalEmails",
     "shareUsageAnalytics",
     "trialEndEmailSent",
     "sessionVersion",
-    "passwordRetries",
     "createdAt",
     "updatedAt"
   )
@@ -1416,17 +1980,16 @@ RETURNING
   "public"."User"."archiveAsPDF",
   "public"."User"."archiveAsReadable",
   "public"."User"."archiveAsWaybackMachine",
+  "public"."User"."hideCookieBannersAndAds",
   "public"."User"."referredBy",
   "public"."User"."lastPickedAt",
   "public"."User"."acceptPromotionalEmails",
   "public"."User"."shareUsageAnalytics",
   "public"."User"."trialEndEmailSent",
   "public"."User"."sessionVersion",
-  "public"."User"."passwordRetries",
-  "public"."User"."passwordRetryAt",
   "public"."User"."createdAt",
   "public"."User"."updatedAt"
--- params: ["<uuid(4)>","en",[],"ORIGINAL","DISABLED",[],false,"dark","sans-serif","20px","1.8","normal",false,true,true,true,true,false,false,true,false,"0","0","<now()>","<now()>"]
+-- params: ["<uuid(4)>","en",[],"ORIGINAL","DISABLED",[],false,"dark","sans-serif","20px","1.8","normal",false,true,true,true,true,false,true,false,true,false,"0","<now()>","<now()>"]
 ```
 
 **update**: Update a row
@@ -1474,14 +2037,13 @@ RETURNING
   "public"."User"."archiveAsPDF",
   "public"."User"."archiveAsReadable",
   "public"."User"."archiveAsWaybackMachine",
+  "public"."User"."hideCookieBannersAndAds",
   "public"."User"."referredBy",
   "public"."User"."lastPickedAt",
   "public"."User"."acceptPromotionalEmails",
   "public"."User"."shareUsageAnalytics",
   "public"."User"."trialEndEmailSent",
   "public"."User"."sessionVersion",
-  "public"."User"."passwordRetries",
-  "public"."User"."passwordRetryAt",
   "public"."User"."createdAt",
   "public"."User"."updatedAt"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"1"]
@@ -1529,14 +2091,13 @@ RETURNING
   "public"."User"."archiveAsPDF",
   "public"."User"."archiveAsReadable",
   "public"."User"."archiveAsWaybackMachine",
+  "public"."User"."hideCookieBannersAndAds",
   "public"."User"."referredBy",
   "public"."User"."lastPickedAt",
   "public"."User"."acceptPromotionalEmails",
   "public"."User"."shareUsageAnalytics",
   "public"."User"."trialEndEmailSent",
   "public"."User"."sessionVersion",
-  "public"."User"."passwordRetries",
-  "public"."User"."passwordRetryAt",
   "public"."User"."createdAt",
   "public"."User"."updatedAt"
 -- params: ["1"]
@@ -2334,14 +2895,13 @@ SELECT
   "public"."User"."archiveAsPDF",
   "public"."User"."archiveAsReadable",
   "public"."User"."archiveAsWaybackMachine",
+  "public"."User"."hideCookieBannersAndAds",
   "public"."User"."referredBy",
   "public"."User"."lastPickedAt",
   "public"."User"."acceptPromotionalEmails",
   "public"."User"."shareUsageAnalytics",
   "public"."User"."trialEndEmailSent",
   "public"."User"."sessionVersion",
-  "public"."User"."passwordRetries",
-  "public"."User"."passwordRetryAt",
   "public"."User"."createdAt",
   "public"."User"."updatedAt"
 FROM
@@ -2397,14 +2957,13 @@ SELECT
   "public"."User"."archiveAsPDF",
   "public"."User"."archiveAsReadable",
   "public"."User"."archiveAsWaybackMachine",
+  "public"."User"."hideCookieBannersAndAds",
   "public"."User"."referredBy",
   "public"."User"."lastPickedAt",
   "public"."User"."acceptPromotionalEmails",
   "public"."User"."shareUsageAnalytics",
   "public"."User"."trialEndEmailSent",
   "public"."User"."sessionVersion",
-  "public"."User"."passwordRetries",
-  "public"."User"."passwordRetryAt",
   "public"."User"."createdAt",
   "public"."User"."updatedAt"
 FROM
@@ -2766,14 +3325,13 @@ SELECT
   "public"."User"."archiveAsPDF",
   "public"."User"."archiveAsReadable",
   "public"."User"."archiveAsWaybackMachine",
+  "public"."User"."hideCookieBannersAndAds",
   "public"."User"."referredBy",
   "public"."User"."lastPickedAt",
   "public"."User"."acceptPromotionalEmails",
   "public"."User"."shareUsageAnalytics",
   "public"."User"."trialEndEmailSent",
   "public"."User"."sessionVersion",
-  "public"."User"."passwordRetries",
-  "public"."User"."passwordRetryAt",
   "public"."User"."createdAt",
   "public"."User"."updatedAt"
 FROM
@@ -2974,6 +3532,7 @@ RETURNING
 
 - `@@index([collectionId])`
 - `@@index([collectionId, collectionOrder, id])`
+- `@@index([createdById])`
 
 #### References
 
@@ -3025,6 +3584,8 @@ CREATE TABLE "Link" (
 CREATE INDEX "Link_collectionId_idx" ON "Link"("collectionId");
 
 CREATE INDEX "Link_collectionId_collectionOrder_id_idx" ON "Link"("collectionId", "collectionOrder", "id");
+
+CREATE INDEX "Link_createdById_idx" ON "Link"("createdById");
 
 ALTER TABLE "Link" ADD CONSTRAINT "Link_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -3190,14 +3751,13 @@ SELECT
   "public"."User"."archiveAsPDF",
   "public"."User"."archiveAsReadable",
   "public"."User"."archiveAsWaybackMachine",
+  "public"."User"."hideCookieBannersAndAds",
   "public"."User"."referredBy",
   "public"."User"."lastPickedAt",
   "public"."User"."acceptPromotionalEmails",
   "public"."User"."shareUsageAnalytics",
   "public"."User"."trialEndEmailSent",
   "public"."User"."sessionVersion",
-  "public"."User"."passwordRetries",
-  "public"."User"."passwordRetryAt",
   "public"."User"."createdAt",
   "public"."User"."updatedAt",
   "t0"."A" AS "PinnedLinks@Link"
@@ -3242,14 +3802,13 @@ SELECT
   "public"."User"."archiveAsPDF",
   "public"."User"."archiveAsReadable",
   "public"."User"."archiveAsWaybackMachine",
+  "public"."User"."hideCookieBannersAndAds",
   "public"."User"."referredBy",
   "public"."User"."lastPickedAt",
   "public"."User"."acceptPromotionalEmails",
   "public"."User"."shareUsageAnalytics",
   "public"."User"."trialEndEmailSent",
   "public"."User"."sessionVersion",
-  "public"."User"."passwordRetries",
-  "public"."User"."passwordRetryAt",
   "public"."User"."createdAt",
   "public"."User"."updatedAt"
 FROM
@@ -3706,14 +4265,13 @@ SELECT
   "public"."User"."archiveAsPDF",
   "public"."User"."archiveAsReadable",
   "public"."User"."archiveAsWaybackMachine",
+  "public"."User"."hideCookieBannersAndAds",
   "public"."User"."referredBy",
   "public"."User"."lastPickedAt",
   "public"."User"."acceptPromotionalEmails",
   "public"."User"."shareUsageAnalytics",
   "public"."User"."trialEndEmailSent",
   "public"."User"."sessionVersion",
-  "public"."User"."passwordRetries",
-  "public"."User"."passwordRetryAt",
   "public"."User"."createdAt",
   "public"."User"."updatedAt"
 FROM
@@ -4035,14 +4593,13 @@ SELECT
   "public"."User"."archiveAsPDF",
   "public"."User"."archiveAsReadable",
   "public"."User"."archiveAsWaybackMachine",
+  "public"."User"."hideCookieBannersAndAds",
   "public"."User"."referredBy",
   "public"."User"."lastPickedAt",
   "public"."User"."acceptPromotionalEmails",
   "public"."User"."shareUsageAnalytics",
   "public"."User"."trialEndEmailSent",
   "public"."User"."sessionVersion",
-  "public"."User"."passwordRetries",
-  "public"."User"."passwordRetryAt",
   "public"."User"."createdAt",
   "public"."User"."updatedAt"
 FROM
@@ -4082,14 +4639,13 @@ SELECT
   "public"."User"."archiveAsPDF",
   "public"."User"."archiveAsReadable",
   "public"."User"."archiveAsWaybackMachine",
+  "public"."User"."hideCookieBannersAndAds",
   "public"."User"."referredBy",
   "public"."User"."lastPickedAt",
   "public"."User"."acceptPromotionalEmails",
   "public"."User"."shareUsageAnalytics",
   "public"."User"."trialEndEmailSent",
   "public"."User"."sessionVersion",
-  "public"."User"."passwordRetries",
-  "public"."User"."passwordRetryAt",
   "public"."User"."createdAt",
   "public"."User"."updatedAt"
 FROM
@@ -4413,14 +4969,13 @@ SELECT
   "public"."User"."archiveAsPDF",
   "public"."User"."archiveAsReadable",
   "public"."User"."archiveAsWaybackMachine",
+  "public"."User"."hideCookieBannersAndAds",
   "public"."User"."referredBy",
   "public"."User"."lastPickedAt",
   "public"."User"."acceptPromotionalEmails",
   "public"."User"."shareUsageAnalytics",
   "public"."User"."trialEndEmailSent",
   "public"."User"."sessionVersion",
-  "public"."User"."passwordRetries",
-  "public"."User"."passwordRetryAt",
   "public"."User"."createdAt",
   "public"."User"."updatedAt"
 FROM
@@ -5007,14 +5562,13 @@ SELECT
   "public"."User"."archiveAsPDF",
   "public"."User"."archiveAsReadable",
   "public"."User"."archiveAsWaybackMachine",
+  "public"."User"."hideCookieBannersAndAds",
   "public"."User"."referredBy",
   "public"."User"."lastPickedAt",
   "public"."User"."acceptPromotionalEmails",
   "public"."User"."shareUsageAnalytics",
   "public"."User"."trialEndEmailSent",
   "public"."User"."sessionVersion",
-  "public"."User"."passwordRetries",
-  "public"."User"."passwordRetryAt",
   "public"."User"."createdAt",
   "public"."User"."updatedAt"
 FROM
@@ -5302,14 +5856,13 @@ SELECT
   "public"."User"."archiveAsPDF",
   "public"."User"."archiveAsReadable",
   "public"."User"."archiveAsWaybackMachine",
+  "public"."User"."hideCookieBannersAndAds",
   "public"."User"."referredBy",
   "public"."User"."lastPickedAt",
   "public"."User"."acceptPromotionalEmails",
   "public"."User"."shareUsageAnalytics",
   "public"."User"."trialEndEmailSent",
   "public"."User"."sessionVersion",
-  "public"."User"."passwordRetries",
-  "public"."User"."passwordRetryAt",
   "public"."User"."createdAt",
   "public"."User"."updatedAt"
 FROM

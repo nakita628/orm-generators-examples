@@ -18,6 +18,7 @@ object OrganisationGlobalSettingsTable : IdTable<String>("\"OrganisationGlobalSe
     val documentTimezone = text("documentTimezone").nullable()
     val documentDateFormat = text("documentDateFormat").default("yyyy-MM-dd hh:mm a")
     val delegateDocumentOwnership = bool("delegateDocumentOwnership").default(false)
+    val allowDocumentRejection = bool("allowDocumentRejection").default(true)
     val typedSignatureEnabled = bool("typedSignatureEnabled").default(true)
     val uploadSignatureEnabled = bool("uploadSignatureEnabled").default(true)
     val drawSignatureEnabled = bool("drawSignatureEnabled").default(true)

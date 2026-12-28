@@ -31,6 +31,7 @@ class SubscriptionEntity(
     var apiAddonTier by SubscriptionTable.apiAddonTier
     var apiPollRetainedTier by SubscriptionTable.apiPollRetainedTier
     var apiPollRetainedUntil by SubscriptionTable.apiPollRetainedUntil
+    var syncedAt by SubscriptionTable.syncedAt
     var user by UserEntity referencedOn SubscriptionTable.userId
     var space by SpaceEntity referencedOn SubscriptionTable.spaceId
 }

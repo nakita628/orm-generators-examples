@@ -1,6 +1,6 @@
 // Documenso: Documenso document signing: users, teams, documents, recipients, fields and signatures.
 //
-// Imported from https://github.com/documenso/documenso/blob/cc491f1ec224bda8d3e09338e291ca11fe47641a/packages/prisma/schema.prisma
+// Imported from https://github.com/documenso/documenso/blob/1af80278910157ec04783552cfeafd2ce017fbad/packages/prisma/schema.prisma
 // (AGPL-3.0 license) by tools/import/import-schema.mjs, which dropped the original
 // generator blocks and the datasource's connection URLs and added the hekireki generators below.
 // The models, enums and `///` comments are the project's own, as they are at that commit.
@@ -248,7 +248,12 @@ enum WebhookTriggerEvents {
 model Webhook {
   id            String                 @id @default(cuid())
   webhookUrl    String
+  /// 1 sends the legacy payload with the raw secret header. 2 sends signed Standard Webhooks requests.
+  version       Int                    @default(1)
+  /// Version 1 subscriptions.
   eventTriggers WebhookTriggerEvents[]
+  /// Version 2 subscriptions, as dot-delimited event types such as `recipient.external_2fa_requested`.
+  events        String[]               @default([])
   secret        String?
   enabled       Boolean                @default(true)
   createdAt     DateTime               @default(now())
@@ -266,17 +271,22 @@ enum WebhookCallStatus {
 }
 
 model WebhookCall {
-  id              String               @id @default(cuid())
+  id              String                @id @default(cuid())
   status          WebhookCallStatus
   url             String
-  event           WebhookTriggerEvents
+  /// Version 1 calls only.
+  event           WebhookTriggerEvents?
+  /// Version 2 calls only, such as `recipient.external_2fa_requested`.
+  eventType       String?
+  /// Version 2 calls only. The `id` of the event, sent in the `webhook-id` header.
+  eventId         String?
   requestBody     Json
   responseCode    Int
   responseHeaders Json?
   responseBody    Json?
-  createdAt       DateTime             @default(now())
+  createdAt       DateTime              @default(now())
   webhookId       String
-  webhook         Webhook              @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  webhook         Webhook               @relation(fields: [webhookId], references: [id], onDelete: Cascade)
 }
 
 enum ApiTokenAlgorithm {
@@ -666,6 +676,8 @@ model DocumentMeta {
   envelopeExpirationPeriod Json? /// [EnvelopeExpirationPeriod] @zod.custom.use(ZEnvelopeExpirationPeriodSchema)
 
   reminderSettings Json? /// [EnvelopeReminderSettings] @zod.custom.use(ZEnvelopeReminderSettingsSchema)
+
+  allowDocumentRejection Boolean @default(true)
 
   envelope Envelope?
 }
@@ -1090,6 +1102,7 @@ model OrganisationGlobalSettings {
   documentTimezone          String? // Nullable to allow using local timezones if not set.
   documentDateFormat        String             @default("yyyy-MM-dd hh:mm a")
   delegateDocumentOwnership Boolean            @default(false)
+  allowDocumentRejection    Boolean            @default(true)
 
   typedSignatureEnabled  Boolean @default(true)
   uploadSignatureEnabled Boolean @default(true)
@@ -1129,6 +1142,7 @@ model TeamGlobalSettings {
   documentTimezone          String?
   documentDateFormat        String?
   delegateDocumentOwnership Boolean?
+  allowDocumentRejection    Boolean?
 
   includeSenderDetails      Boolean?
   includeSigningCertificate Boolean?

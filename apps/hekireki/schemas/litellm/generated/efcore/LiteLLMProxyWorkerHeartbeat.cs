@@ -13,4 +13,8 @@ public partial class LiteLLMProxyWorkerHeartbeat
     public DateTime StartedAt { get; set; }
 
     public DateTime LastHeartbeatAt { get; set; }
+
+    public string? NewestMigration { get; set; }
+
+    public DateTime? NewestMigrationStableSince { get; set; }
 }

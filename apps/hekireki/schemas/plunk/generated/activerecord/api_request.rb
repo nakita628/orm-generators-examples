@@ -1,3 +1,6 @@
+# apiKeyId:: Secret key that made the request. No foreign key: key rows are never deleted. Its index
+#   (apiKeyId, createdAt DESC) is built by the background index builder.
+# mcpConnectionId:: AI app connection that made the request. No foreign key, like apiKeyId.
 class ApiRequest < ApplicationRecord
   alias_attribute :created_at, :createdAt
 

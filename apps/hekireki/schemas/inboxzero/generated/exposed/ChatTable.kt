@@ -12,6 +12,7 @@ object ChatTable : IdTable<String>("\"Chat\"") {
     val updatedAt = pgTimestamp("updatedAt", 3).clientDefault { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val deletedAt = pgTimestamp("deletedAt", 3).nullable()
     val name = text("name").nullable()
+    val teamsThreadId = text("teamsThreadId").nullable().uniqueIndex("\"Chat_teamsThreadId_key\"")
     val compactionCount = integer("compactionCount").default(0)
     val lastSeenRulesRevision = integer("lastSeenRulesRevision").nullable()
     val activeStreamId = text("activeStreamId").nullable()

@@ -15,6 +15,11 @@ public partial class Waitpoint
 
     public string FriendlyId { get; set; } = null!;
 
+    /// <summary>
+    /// Only this run may wait on the token. Null for standalone and internal waitpoints.
+    /// </summary>
+    public string? OwnerRunId { get; set; }
+
     public WaitpointType Type { get; set; }
 
     public WaitpointStatus Status { get; set; } = WaitpointStatus.Pending;

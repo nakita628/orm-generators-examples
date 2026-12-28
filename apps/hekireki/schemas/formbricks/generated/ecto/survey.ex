@@ -35,6 +35,7 @@ defmodule Formbricks.Survey do
           visibility_pending: boolean(),
           visibility_changed_at: DateTime.t() | nil,
           visibility_changed_by_id: String.t() | nil,
+          highest_question_number: integer(),
           status: atom(),
           welcome_card: map() | list() | String.t() | number() | boolean(),
           questions: map() | list() | String.t() | number() | boolean(),
@@ -51,6 +52,7 @@ defmodule Formbricks.Survey do
           publish_on: DateTime.t() | nil,
           close_on: DateTime.t() | nil,
           archived_at: DateTime.t() | nil,
+          purging_at: DateTime.t() | nil,
           survey_closed_message: map() | list() | String.t() | number() | boolean() | nil,
           workspace_overwrites: map() | list() | String.t() | number() | boolean() | nil,
           styling: map() | list() | String.t() | number() | boolean() | nil,
@@ -79,8 +81,10 @@ defmodule Formbricks.Survey do
           owner: Formbricks.User.t() | nil,
           segment: Formbricks.Segment.t() | nil,
           brand_kit: Formbricks.BrandKit.t() | nil,
+          preview_link: Formbricks.SurveyPreviewLink.t() | nil,
           retention_restore: Formbricks.RetentionSurveyRestore.t() | nil,
           responses: [Formbricks.Response.t()],
+          survey_invites: [Formbricks.SurveyInvite.t()],
           quotas: [Formbricks.SurveyQuota.t()],
           triggers: [Formbricks.SurveyTrigger.t()],
           attribute_filters: [Formbricks.SurveyAttributeFilter.t()],
@@ -116,6 +120,7 @@ defmodule Formbricks.Survey do
     field(:visibility_pending, :boolean, default: false, source: :visibilityPending)
     field(:visibility_changed_at, Formbricks.PrismaDateTime, source: :visibilityChangedAt)
     field(:visibility_changed_by_id, :string, source: :visibilityChangedById)
+    field(:highest_question_number, :integer, default: 0, source: :highestQuestionNumber)
     field(:status, Ecto.Enum, values: [:draft, :inProgress, :paused, :completed], default: :draft)
     # [SurveyWelcomeCard]
     field(:welcome_card, Formbricks.PrismaJson, default: %{"enabled" => false}, source: :welcomeCard)
@@ -137,6 +142,7 @@ defmodule Formbricks.Survey do
     field(:publish_on, Formbricks.PrismaDateTime, source: :publishOn)
     field(:close_on, Formbricks.PrismaDateTime, source: :closeOn)
     field(:archived_at, Formbricks.PrismaDateTime, source: :archivedAt)
+    field(:purging_at, Formbricks.PrismaDateTime, source: :purgingAt)
     # [SurveyClosedMessage]
     field(:survey_closed_message, Formbricks.PrismaJson, source: :surveyClosedMessage)
     # [SurveyWorkspaceOverwrites]
@@ -185,8 +191,10 @@ defmodule Formbricks.Survey do
     # The survey's brand kit (ADR-0067), required. An insert that leaves it out gets the workspace's
     # default kit from the `brand_kit_survey_default` trigger, so the default is DB-generated here.
     belongs_to(:brand_kit, Formbricks.BrandKit, foreign_key: :brand_kit_id, define_field: false, type: :string)
+    has_one(:preview_link, Formbricks.SurveyPreviewLink, foreign_key: :survey_id, references: :id)
     has_one(:retention_restore, Formbricks.RetentionSurveyRestore, foreign_key: :survey_id, references: :id)
     has_many(:responses, Formbricks.Response, foreign_key: :survey_id, references: :id)
+    has_many(:survey_invites, Formbricks.SurveyInvite, foreign_key: :survey_id, references: :id)
     has_many(:quotas, Formbricks.SurveyQuota, foreign_key: :survey_id, references: :id)
     has_many(:triggers, Formbricks.SurveyTrigger, foreign_key: :survey_id, references: :id)
     has_many(:attribute_filters, Formbricks.SurveyAttributeFilter, foreign_key: :survey_id, references: :id)

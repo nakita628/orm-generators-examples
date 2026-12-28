@@ -20,6 +20,7 @@ erDiagram
     oauth_app ||--o{ oauth_app_secret : "(clientId) - (clientId)"
     oauth_app_secret |o--o{ oauth_app_token : "(id) - (appSecretId)"
     oauth_app ||--o{ oauth_app_token : "(clientId) - (clientId)"
+    table_trash ||--o{ record_trash_member : "(id) - (operationId)"
     plugin ||--o{ plugin_install : "(id) - (pluginId)"
     table_meta ||--o{ plugin_panel : "(id) - (tableId)"
     table_meta ||--o{ plugin_context_menu : "(id) - (tableId)"
@@ -181,6 +182,7 @@ erDiagram
     schema_operation {
         string id PK
         string type
+        string workerLane
         string status
         string phase
         string resourceType
@@ -200,6 +202,15 @@ erDiagram
         string createdBy
         datetime lastModifiedTime
         string lastModifiedBy
+    }
+    provision_attempt {
+        string resourceType PK
+        string resourceId PK
+        string baseId
+        string attemptId
+        string owner
+        datetime startedTime
+        datetime heartbeatTime
     }
     field {
         string id PK
@@ -696,6 +707,33 @@ erDiagram
         string snapshot
         datetime createdTime
         string createdBy
+    }
+    record_trash_member {
+        string operationId PK, FK
+        string recordId PK
+        string tableId
+        datetime createdTime
+    }
+    record_trash_action {
+        string tableId PK
+        string id PK
+        bigint sequence
+        string kind
+        string actorId
+        string windowId
+        string state
+        string fence
+        datetime leaseUntil
+        datetime finishedAt
+        json result
+    }
+    record_trash_receipt {
+        string tableId PK
+        string actionId PK
+        string deletionId PK
+        string recordId PK
+        string outcome
+        datetime createdTime
     }
     record_trash {
         string id PK

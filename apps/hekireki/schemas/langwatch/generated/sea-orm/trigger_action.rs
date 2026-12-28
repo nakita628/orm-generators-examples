@@ -14,4 +14,6 @@ pub enum TriggerAction {
     SendSlackMessage,
     #[sea_orm(string_value = "SEND_WEBHOOK")]
     SendWebhook,
+    #[sea_orm(string_value = "ADD_LABEL")]
+    AddLabel,
 }

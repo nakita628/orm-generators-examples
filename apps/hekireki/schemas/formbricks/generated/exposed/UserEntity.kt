@@ -55,7 +55,9 @@ class UserEntity(
     var locale by UserTable.locale
     val surveys by SurveyEntity optionalReferrersOn SurveyTable.createdBy
     val ownedSurveys by SurveyEntity optionalReferrersOn SurveyTable.ownerId
+    val surveyCollaborations by SurveyUserCollaboratorEntity referrersOn SurveyUserCollaboratorTable.userId
     val charts by ChartEntity optionalReferrersOn ChartTable.createdBy
+    val apiKeysCreated by ApiKeyEntity optionalReferrersOn ApiKeyTable.createdBy
     val dashboards by DashboardEntity optionalReferrersOn DashboardTable.createdBy
     val creatives by CreativeEntity optionalReferrersOn CreativeTable.createdBy
     val feedbackSources by FeedbackSourceEntity optionalReferrersOn FeedbackSourceTable.createdBy

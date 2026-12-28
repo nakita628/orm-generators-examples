@@ -96,6 +96,8 @@ public partial class JitsuContext : DbContext
 
     public virtual DbSet<ReprocessingWorkers> ReprocessingWorkers { get; set; }
 
+    public virtual DbSet<DomainClaim> DomainClaims { get; set; }
+
     public virtual DbSet<FunctionsServer> FunctionsServers { get; set; }
 
     public virtual DbSet<RateLimitCounter> RateLimitCounters { get; set; }
@@ -1423,6 +1425,50 @@ public partial class JitsuContext : DbContext
                 .HasConstraintName("reprocessing_workers_job_id_fkey");
         });
 
+        modelBuilder.Entity<DomainClaim>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("DomainClaim_pkey");
+
+            entity.ToTable("DomainClaim");
+
+            entity.HasIndex(e => e.Domain, "DomainClaim_domain_idx");
+
+            entity.HasIndex(e => new { e.WorkspaceId, e.Domain }, "DomainClaim_workspaceId_domain_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.Domain).HasColumnName("domain");
+            entity.Property(e => e.Status)
+                .ValueGeneratedNever()
+                .HasDefaultValue("pending")
+                .HasColumnName("status");
+            entity.Property(e => e.VerifiedAt)
+                .HasPrecision(3)
+                .HasConversion<UtcConverter>()
+                .HasColumnName("verifiedAt");
+            entity.Property(e => e.VerifiedVia).HasColumnName("verifiedVia");
+            entity.Property(e => e.VerifiedValue).HasColumnName("verifiedValue");
+            entity.Property(e => e.LastCheckedAt)
+                .HasPrecision(3)
+                .HasConversion<UtcConverter>()
+                .HasColumnName("lastCheckedAt");
+            entity.Property(e => e.LastError).HasColumnName("lastError");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasPrecision(3)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcConverter>()
+                .HasColumnName("createdAt");
+            entity.Property(e => e.UpdatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasPrecision(3)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcConverter>()
+                .HasColumnName("updatedAt");
+        });
+
         modelBuilder.Entity<FunctionsServer>(entity =>
         {
             entity.HasKey(e => new { e.WorkspaceId, e.Class }).HasName("FunctionsServer_pkey");
@@ -1635,6 +1681,15 @@ public partial class JitsuContext : DbContext
         }
 
         foreach (var entry in ChangeTracker.Entries<OidcLoginGroup>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<DomainClaim>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))

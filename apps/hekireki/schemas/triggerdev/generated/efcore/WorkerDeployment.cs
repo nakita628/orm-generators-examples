@@ -57,6 +57,11 @@ public partial class WorkerDeployment
     /// </summary>
     public string? BuildEnvVars { get; set; }
 
+    /// <summary>
+    /// Names a variable sync in this deploy did not write, because builds cannot read them
+    /// </summary>
+    public List<string>? SyncSkippedEnvVars { get; set; } = new List<string>();
+
     public WorkerDeploymentStatus Status { get; set; } = WorkerDeploymentStatus.Pending;
 
     public WorkerDeploymentType Type { get; set; } = WorkerDeploymentType.V1;

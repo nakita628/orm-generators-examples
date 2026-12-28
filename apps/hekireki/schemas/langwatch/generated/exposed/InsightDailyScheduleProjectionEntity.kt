@@ -34,6 +34,12 @@ class InsightDailyScheduleProjectionEntity(
     var timezone by InsightDailyScheduleProjectionTable.timezone
     var maxInsights by InsightDailyScheduleProjectionTable.maxInsights
 
+    /**
+     * The person's writing notes for the run: plain text, at most 500 characters. NULL when
+     * they wrote none.
+     */
+    var instructions by InsightDailyScheduleProjectionTable.instructions
+
     /** The last run that recorded an outcome. NULL until one did. */
     var lastRunId by InsightDailyScheduleProjectionTable.lastRunId
     var lastRunAt by InsightDailyScheduleProjectionTable.lastRunAt
@@ -46,6 +52,12 @@ class InsightDailyScheduleProjectionEntity(
     /** How many insights the run found still true and renewed. */
     var lastRunRenewed by InsightDailyScheduleProjectionTable.lastRunRenewed
     var lastRunConversationId by InsightDailyScheduleProjectionTable.lastRunConversationId
+
+    /**
+     * The Langy conversation a card's actions and comments post into: the first one a settled
+     * run named, kept. NULL until a run named one.
+     */
+    var conversationId by InsightDailyScheduleProjectionTable.conversationId
 
     /** The scheduled days in a row whose run ended skipped, and the slot of the newest counted. */
     var consecutiveSkips by InsightDailyScheduleProjectionTable.consecutiveSkips

@@ -16,6 +16,8 @@ public partial class Invites
 
     public string? WorkspaceIds { get; set; }
 
+    public string? Role { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public int CreatedBy { get; set; }

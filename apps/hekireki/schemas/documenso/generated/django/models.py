@@ -439,7 +439,12 @@ class VerificationToken(models.Model):
 class Webhook(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     webhook_url = models.TextField(db_column="webhookUrl")
+    version = models.IntegerField(default=1, db_default=1)
+    """1 sends the legacy payload with the raw secret header. 2 sends signed Standard Webhooks requests."""
     event_triggers = EnumArrayField(models.TextField(choices=WebhookTriggerEvents.choices), db_enum="\"WebhookTriggerEvents\"", db_column="eventTriggers")
+    """Version 1 subscriptions."""
+    events = ArrayField(models.TextField(), default=list, db_default=[])
+    """Version 2 subscriptions, as dot-delimited event types such as `recipient.external_2fa_requested`."""
     secret = models.TextField(null=True)
     enabled = models.BooleanField(default=True, db_default=True)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
@@ -456,7 +461,12 @@ class WebhookCall(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     status = models.TextField(choices=WebhookCallStatus.choices)
     url = models.TextField()
-    event = models.TextField(choices=WebhookTriggerEvents.choices)
+    event = models.TextField(choices=WebhookTriggerEvents.choices, null=True)
+    """Version 1 calls only."""
+    event_type = models.TextField(null=True, db_column="eventType")
+    """Version 2 calls only, such as `recipient.external_2fa_requested`."""
+    event_id = models.TextField(null=True, db_column="eventId")
+    """Version 2 calls only. The `id` of the event, sent in the `webhook-id` header."""
     request_body = models.JSONField(db_column="requestBody")
     response_code = models.IntegerField(db_column="responseCode")
     response_headers = models.JSONField(null=True, db_column="responseHeaders")
@@ -790,6 +800,7 @@ class DocumentMeta(models.Model):
     """[EnvelopeExpirationPeriod] @zod.custom.use(ZEnvelopeExpirationPeriodSchema)"""
     reminder_settings = models.JSONField(null=True, db_column="reminderSettings")
     """[EnvelopeReminderSettings] @zod.custom.use(ZEnvelopeReminderSettingsSchema)"""
+    allow_document_rejection = models.BooleanField(db_column="allowDocumentRejection", default=True, db_default=True)
 
     class Meta:
         db_table = "DocumentMeta"
@@ -1144,6 +1155,7 @@ class OrganisationGlobalSettings(models.Model):
     document_timezone = models.TextField(null=True, db_column="documentTimezone")
     document_date_format = models.TextField(db_column="documentDateFormat", default="yyyy-MM-dd hh:mm a", db_default="yyyy-MM-dd hh:mm a")
     delegate_document_ownership = models.BooleanField(db_column="delegateDocumentOwnership", default=False, db_default=False)
+    allow_document_rejection = models.BooleanField(db_column="allowDocumentRejection", default=True, db_default=True)
     typed_signature_enabled = models.BooleanField(db_column="typedSignatureEnabled", default=True, db_default=True)
     upload_signature_enabled = models.BooleanField(db_column="uploadSignatureEnabled", default=True, db_default=True)
     draw_signature_enabled = models.BooleanField(db_column="drawSignatureEnabled", default=True, db_default=True)
@@ -1179,6 +1191,7 @@ class TeamGlobalSettings(models.Model):
     document_timezone = models.TextField(null=True, db_column="documentTimezone")
     document_date_format = models.TextField(null=True, db_column="documentDateFormat")
     delegate_document_ownership = models.BooleanField(null=True, db_column="delegateDocumentOwnership")
+    allow_document_rejection = models.BooleanField(null=True, db_column="allowDocumentRejection")
     include_sender_details = models.BooleanField(null=True, db_column="includeSenderDetails")
     include_signing_certificate = models.BooleanField(null=True, db_column="includeSigningCertificate")
     include_audit_log = models.BooleanField(null=True, db_column="includeAuditLog")

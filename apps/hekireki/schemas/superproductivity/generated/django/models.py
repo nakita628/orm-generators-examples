@@ -316,3 +316,34 @@ class ConnectRequest(models.Model):
             models.Index(fields=["user"]),
             models.Index(fields=["expires_at"]),
         ]
+
+
+class Invite(models.Model):
+    """Sign-up link the owner of a server without SMTP creates; see
+    src/private-install/private-install.store.ts. Redeeming deletes the row.
+    """
+
+    id = models.TextField(primary_key=True, default=None)
+    token_hash = models.TextField(unique=True)
+    user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="invites", db_column="created_by", db_index=False)
+    created_at = models.BigIntegerField()
+    expires_at = models.BigIntegerField()
+
+    class Meta:
+        db_table = "invites"
+        indexes = [
+            models.Index(fields=["user"]),
+        ]
+
+
+class InstallOwner(models.Model):
+    """The owner of a server without SMTP: at most one row (the CHECK on
+    `singleton` lives in the migration). Set at owner setup or by
+    scripts/set-owner.ts; deleting the owner's account empties it.
+    """
+
+    singleton = models.BooleanField(primary_key=True, default=True, db_default=True)
+    user = models.OneToOneField("User", on_delete=models.CASCADE, related_name="install_owner")
+
+    class Meta:
+        db_table = "install_owner"

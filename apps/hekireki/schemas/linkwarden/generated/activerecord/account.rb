@@ -1,10 +1,13 @@
 class Account < ApplicationRecord
   self.table_name = "Account"
   self.inheritance_column = nil
+  self.implicit_order_column = "createdAt"
 
   attribute :id, default: -> { Cuid.generate }
+  attribute :type, default: "oauth"
+  alias_attribute :created_at, :createdAt
+  alias_attribute :updated_at, :updatedAt
 
-  validates :type, presence: true
   validates :provider, presence: true, uniqueness: { scope: :providerAccountId }
   validates :providerAccountId, presence: true
 

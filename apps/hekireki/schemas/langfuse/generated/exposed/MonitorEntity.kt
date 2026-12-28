@@ -32,6 +32,7 @@ class MonitorEntity(
     var severityChangedAt by MonitorTable.severityChangedAt
     var noData by MonitorTable.noData
     var renotify by MonitorTable.renotify
+    var notifyOnRecovery by MonitorTable.notifyOnRecovery
     var status by MonitorTable.status
     var schedulerBatchId by MonitorTable.schedulerBatchId
     var nextRunAt by MonitorTable.nextRunAt

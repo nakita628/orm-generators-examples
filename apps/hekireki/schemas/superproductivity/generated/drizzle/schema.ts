@@ -404,6 +404,55 @@ export const connectRequests = pgTable(
   ],
 )
 
+/**
+ * Sign-up link the owner of a server without SMTP creates; see
+ * src/private-install/private-install.store.ts. Redeeming deletes the row.
+ */
+export const invites = pgTable(
+  'invites',
+  {
+    id: text('id').primaryKey(),
+    tokenHash: text('token_hash').notNull(),
+    createdBy: integer('created_by').notNull(),
+    createdAt: bigint('created_at', { mode: 'bigint' }).notNull(),
+    expiresAt: bigint('expires_at', { mode: 'bigint' }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('invites_token_hash_key').on(table.tokenHash),
+    index('invites_created_by_idx').on(table.createdBy),
+    foreignKey({
+      name: 'invites_created_by_fkey',
+      columns: [table.createdBy],
+      foreignColumns: [users.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+/**
+ * The owner of a server without SMTP: at most one row (the CHECK on
+ * `singleton` lives in the migration). Set at owner setup or by
+ * scripts/set-owner.ts; deleting the owner's account empties it.
+ */
+export const installOwner = pgTable(
+  'install_owner',
+  {
+    singleton: boolean('singleton').primaryKey().default(true),
+    userId: integer('user_id').notNull(),
+  },
+  (table) => [
+    uniqueIndex('install_owner_user_id_key').on(table.userId),
+    foreignKey({
+      name: 'install_owner_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
 export const relations = defineRelations(
   {
     users,
@@ -418,6 +467,8 @@ export const relations = defineRelations(
     captureConnectCodes,
     captureAuth,
     connectRequests,
+    invites,
+    installOwner,
   },
   (r) => ({
     users: {
@@ -435,6 +486,8 @@ export const relations = defineRelations(
       }),
       captureAuthorizations: r.many.captureAuth(),
       connectRequests: r.many.connectRequests(),
+      invites: r.many.invites(),
+      installOwner: r.one.installOwner({ from: r.users.id, to: r.installOwner.userId }),
     },
     passkeys: { user: r.one.users({ from: r.passkeys.userId, to: r.users.id, optional: false }) },
     pendingPasskeyRegistrations: {
@@ -467,5 +520,9 @@ export const relations = defineRelations(
     },
     captureAuth: { user: r.one.users({ from: r.captureAuth.userId, to: r.users.id }) },
     connectRequests: { user: r.one.users({ from: r.connectRequests.userId, to: r.users.id }) },
+    invites: { user: r.one.users({ from: r.invites.createdBy, to: r.users.id, optional: false }) },
+    installOwner: {
+      user: r.one.users({ from: r.installOwner.userId, to: r.users.id, optional: false }),
+    },
   }),
 )

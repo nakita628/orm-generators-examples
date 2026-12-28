@@ -73,10 +73,16 @@ pub enum Relation {
     GatewayGuardrails,
     #[sea_orm(has_many = "super::gateway_guardrail_assignment::Entity")]
     GatewayGuardrailAssignments,
-    #[sea_orm(has_many = "super::gateway_model_access_policy::Entity")]
-    GatewayModelAccessPolicies,
-    #[sea_orm(has_many = "super::gateway_model_access_policy_assignment::Entity")]
-    GatewayModelAccessPolicyAssignments,
+    #[sea_orm(has_many = "super::gateway_policy::Entity")]
+    GatewayPolicies,
+    #[sea_orm(has_many = "super::gateway_policy_assignment::Entity")]
+    GatewayPolicyAssignments,
+    #[sea_orm(has_many = "super::gateway_virtual_model::Entity")]
+    GatewayVirtualModels,
+    #[sea_orm(has_many = "super::gateway_mcp_server::Entity")]
+    GatewayMcpServers,
+    #[sea_orm(has_many = "super::gateway_mcp_user_credential::Entity")]
+    GatewayMcpUserCredentials,
     #[sea_orm(has_many = "super::llm_api_keys::Entity")]
     OrganizationLlmApiKeys,
     #[sea_orm(has_many = "super::model::Entity")]
@@ -87,6 +93,10 @@ pub enum Relation {
     Groups,
     #[sea_orm(has_one = "super::gateway_config::Entity")]
     GatewayConfig,
+    #[sea_orm(has_one = "super::topic_config::Entity")]
+    TopicConfig,
+    #[sea_orm(has_one = "super::blob_storage_integration::Entity")]
+    BlobStorageIntegration,
 }
 
 impl Related<super::organization_membership::Entity> for Entity {
@@ -155,15 +165,33 @@ impl Related<super::gateway_guardrail_assignment::Entity> for Entity {
     }
 }
 
-impl Related<super::gateway_model_access_policy::Entity> for Entity {
+impl Related<super::gateway_policy::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::GatewayModelAccessPolicies.def()
+        Relation::GatewayPolicies.def()
     }
 }
 
-impl Related<super::gateway_model_access_policy_assignment::Entity> for Entity {
+impl Related<super::gateway_policy_assignment::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::GatewayModelAccessPolicyAssignments.def()
+        Relation::GatewayPolicyAssignments.def()
+    }
+}
+
+impl Related<super::gateway_virtual_model::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::GatewayVirtualModels.def()
+    }
+}
+
+impl Related<super::gateway_mcp_server::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::GatewayMcpServers.def()
+    }
+}
+
+impl Related<super::gateway_mcp_user_credential::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::GatewayMcpUserCredentials.def()
     }
 }
 
@@ -194,6 +222,18 @@ impl Related<super::group::Entity> for Entity {
 impl Related<super::gateway_config::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::GatewayConfig.def()
+    }
+}
+
+impl Related<super::topic_config::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::TopicConfig.def()
+    }
+}
+
+impl Related<super::blob_storage_integration::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::BlobStorageIntegration.def()
     }
 }
 

@@ -51,6 +51,8 @@ pub struct Model {
     pub custom_domain: Option<String>,
     #[sea_orm(column_name = "workspaceId", column_type = "Text")]
     pub workspace_id: String,
+    #[sea_orm(column_name = "resultsExportVersion", column_type = "Text")]
+    pub results_export_version: Option<String>,
     #[sea_orm(column_name = "resultsTablePreferences", column_type = "JsonBinary")]
     pub results_table_preferences: Option<Json>,
     #[sea_orm(column_name = "isArchived", default_value = false)]

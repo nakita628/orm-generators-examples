@@ -79,5 +79,11 @@ public partial class LiteLLMUserTable
 
     public virtual ICollection<LiteLLMInvitationLink> InvitationsUser { get; set; } = new List<LiteLLMInvitationLink>();
 
+    public virtual ICollection<LiteLLMArtifactTable> Artifacts { get; set; } = new List<LiteLLMArtifactTable>();
+
+    public virtual ICollection<LiteLLMArtifactShareTable> ArtifactShares { get; set; } = new List<LiteLLMArtifactShareTable>();
+
+    public virtual ICollection<LiteLLMArtifactCommentTable> ArtifactComments { get; set; } = new List<LiteLLMArtifactCommentTable>();
+
     public virtual LiteLLMObjectPermissionTable? ObjectPermission { get; set; }
 }

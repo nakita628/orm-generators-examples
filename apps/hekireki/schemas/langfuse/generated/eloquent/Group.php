@@ -52,8 +52,8 @@ class Group extends \Illuminate\Database\Eloquent\Model
         return $this->hasMany(GatewayGuardrailAssignment::class, 'group_id');
     }
 
-    public function gatewayModelAccessPolicyAssignments(): HasMany
+    public function gatewayPolicyAssignments(): HasMany
     {
-        return $this->hasMany(GatewayModelAccessPolicyAssignment::class, 'group_id');
+        return $this->hasMany(GatewayPolicyAssignment::class, 'group_id');
     }
 }

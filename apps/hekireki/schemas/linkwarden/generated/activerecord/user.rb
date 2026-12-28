@@ -16,11 +16,11 @@ class User < ApplicationRecord
   attribute :archiveAsPDF, default: true
   attribute :archiveAsReadable, default: true
   attribute :archiveAsWaybackMachine, default: false
+  attribute :hideCookieBannersAndAds, default: true
   attribute :acceptPromotionalEmails, default: false
   attribute :shareUsageAnalytics, default: true
   attribute :trialEndEmailSent, default: false
   attribute :sessionVersion, default: 0
-  attribute :passwordRetries, default: 0
   alias_attribute :created_at, :createdAt
   alias_attribute :updated_at, :updatedAt
 
@@ -38,6 +38,7 @@ class User < ApplicationRecord
                                    inverse_of: :child_users
   has_one :subscriptions, class_name: "Subscription", foreign_key: "userId", inverse_of: :user, dependent: :destroy
   has_many :accounts, foreign_key: "userId", inverse_of: :user, dependent: :destroy
+  has_many :sessions, foreign_key: "userId", inverse_of: :user, dependent: :destroy
   has_many :collections, foreign_key: "ownerId", inverse_of: :owner, dependent: :destroy
   has_many :tags, foreign_key: "ownerId", inverse_of: :owner, dependent: :destroy
   has_many :created_links, class_name: "Link", foreign_key: "createdById", inverse_of: :created_by, dependent: :destroy

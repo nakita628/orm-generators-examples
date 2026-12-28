@@ -17,6 +17,8 @@ namespace Formbricks.Models;
 /// </summary>
 public partial class FeedbackDirectory
 {
+    public virtual TaxonomyContextDelivery? TaxonomyContextDelivery { get; set; }
+
     public string Id { get; set; } = null!;
 
     public DateTime CreatedAt { get; set; }
@@ -28,6 +30,13 @@ public partial class FeedbackDirectory
     public bool IsArchived { get; set; } = false;
 
     public string OrganizationId { get; set; } = null!;
+
+    /// <summary>
+    /// Retained when the dataset loses its last workspace; defaults only on creation.
+    /// </summary>
+    public string KnowledgeGraphId { get; set; } = null!;
+
+    public virtual KnowledgeGraph KnowledgeGraph { get; set; } = null!;
 
     public virtual Organization Organization { get; set; } = null!;
 

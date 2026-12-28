@@ -105,6 +105,29 @@ erDiagram
         json settings
         datetime lastActivityAt
     }
+    PendingFileDeletion {
+        string id PK
+        string workspaceId
+        string typebotId
+        json resultIds
+        boolean deleteBot
+        string exportVersion
+        json stores
+        boolean recheck
+        datetime nextAttemptAt
+    }
+    PendingWorkspaceCleanup {
+        string workspaceId PK
+        string requestedById
+        string claimableCustomPlanId UK
+        datetime checkoutExpiresAt
+        json stripeIds
+        string stripeIdToRecheck
+        datetime stripeRecheckAt
+        boolean hasFilesToDelete
+        string workflowId
+        datetime claimedUntil
+    }
     Space {
         string id PK, UK
         datetime createdAt
@@ -135,6 +158,7 @@ erDiagram
     }
     Credentials {
         string id PK
+        string refreshReservationId
         datetime createdAt
         string workspaceId FK
         string data
@@ -144,6 +168,7 @@ erDiagram
     }
     UserCredentials {
         string id PK
+        string refreshReservationId
         datetime createdAt
         string userId FK
         string data
@@ -184,6 +209,7 @@ erDiagram
         string publicId UK
         string customDomain UK
         string workspaceId FK
+        string resultsExportVersion
         json resultsTablePreferences
         boolean isArchived
         boolean isClosed

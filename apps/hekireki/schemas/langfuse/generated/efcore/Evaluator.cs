@@ -38,4 +38,6 @@ public partial class Evaluator
     public virtual ICollection<EvaluatorVersion> Versions { get; set; } = new List<EvaluatorVersion>();
 
     public virtual ICollection<EvaluationRuleEvaluatorAssignment> Assignments { get; set; } = new List<EvaluationRuleEvaluatorAssignment>();
+
+    public virtual FacetEvaluatorOutputConfig? FacetOutputConfig { get; set; }
 }

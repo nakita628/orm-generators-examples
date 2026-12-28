@@ -14,6 +14,7 @@ defmodule LangWatch.LangyMessageProjection do
           message_id: String.t(),
           role: String.t(),
           parts: map() | list() | String.t() | number() | boolean(),
+          user_id: String.t() | nil,
           source_event_id: String.t(),
           occurred_at: float(),
           accepted_at: float(),
@@ -28,6 +29,8 @@ defmodule LangWatch.LangyMessageProjection do
     field(:message_id, :string, source: :messageId)
     field(:role, :string)
     field(:parts, LangWatch.PrismaJson)
+    # Who sent the message; null for an answer, an import, or a row from before it was kept.
+    field(:user_id, :string, source: :userId)
     field(:source_event_id, :string, source: :sourceEventId)
     field(:occurred_at, :float, source: :occurredAt)
     field(:accepted_at, :float, source: :acceptedAt)

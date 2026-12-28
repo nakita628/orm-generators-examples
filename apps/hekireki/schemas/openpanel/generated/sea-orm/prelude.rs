@@ -19,6 +19,7 @@ pub use super::member_project::Entity as MemberProject;
 pub use super::notification::Entity as Notification;
 pub use super::notification_rule::Entity as NotificationRule;
 pub use super::organization::Entity as Organization;
+pub use super::profile_deletion::Entity as ProfileDeletion;
 pub use super::project::Entity as Project;
 pub use super::project_insight::Entity as ProjectInsight;
 pub use super::reference::Entity as Reference;

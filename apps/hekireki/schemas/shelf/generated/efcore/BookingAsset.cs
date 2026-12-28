@@ -40,4 +40,8 @@ public partial class BookingAsset
     public int CheckedOutQuantity { get; set; } = 0;
 
     public string? SourceLocationId { get; set; }
+
+    public BookingSourceAllocation SourceAllocation { get; set; } = BookingSourceAllocation.Legacy;
+
+    public DateTime? SourcesConvertedAt { get; set; }
 }

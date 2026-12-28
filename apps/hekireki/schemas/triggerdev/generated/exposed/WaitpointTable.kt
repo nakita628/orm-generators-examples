@@ -14,6 +14,9 @@ import java.time.temporal.ChronoUnit
 object WaitpointTable : IdTable<String>("\"Waitpoint\"") {
     override val id = text("id").clientDefault { CUID.randomCUID1().toString() }.entityId()
     val friendlyId = text("friendlyId").uniqueIndex("\"Waitpoint_friendlyId_key\"")
+
+    /** Only this run may wait on the token. Null for standalone and internal waitpoints. */
+    val ownerRunId = text("ownerRunId").nullable()
     val type = pgEnum("type", "\"WaitpointType\"", WaitpointType.entries, WaitpointType::dbName)
     val status = pgEnum("status", "\"WaitpointStatus\"", WaitpointStatus.entries, WaitpointStatus::dbName).default(WaitpointStatus.PENDING)
     val completedAt = pgTimestamp("completedAt", 3).nullable()

@@ -1760,6 +1760,10 @@ public partial class InboxZeroContext : DbContext
             entity.Property(e => e.EmailAccountId).HasColumnName("emailAccountId");
             entity.Property(e => e.OrganizationRuleId).HasColumnName("organizationRuleId");
             entity.Property(e => e.OrganizationRuleMemberEnabled).HasColumnName("organizationRuleMemberEnabled");
+            entity.Property(e => e.OrganizationRuleAdminStopped)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("organizationRuleAdminStopped");
             entity.Property(e => e.ConditionalOperator)
                 .ValueGeneratedNever()
                 .HasDefaultValue(LogicalOperator.And)
@@ -3352,6 +3356,8 @@ public partial class InboxZeroContext : DbContext
 
             entity.ToTable("Chat");
 
+            entity.HasIndex(e => e.TeamsThreadId, "Chat_teamsThreadId_key").IsUnique();
+
             entity.HasIndex(e => e.EmailAccountId, "Chat_emailAccountId_idx");
 
             entity.HasIndex(e => e.DeletedAt, "Chat_deletedAt_idx");
@@ -3374,6 +3380,7 @@ public partial class InboxZeroContext : DbContext
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("deletedAt");
             entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.TeamsThreadId).HasColumnName("teamsThreadId");
             entity.Property(e => e.CompactionCount)
                 .ValueGeneratedNever()
                 .HasDefaultValue(0)

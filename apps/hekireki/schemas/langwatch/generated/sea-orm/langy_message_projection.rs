@@ -18,6 +18,9 @@ pub struct Model {
     pub role: String,
     #[sea_orm(column_type = "JsonBinary")]
     pub parts: Json,
+    /// Who sent the message; null for an answer, an import, or a row from before it was kept.
+    #[sea_orm(column_name = "userId", column_type = "Text")]
+    pub user_id: Option<String>,
     #[sea_orm(column_name = "sourceEventId", column_type = "Text")]
     pub source_event_id: String,
     #[sea_orm(column_name = "occurredAt")]

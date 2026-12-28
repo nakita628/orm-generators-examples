@@ -288,6 +288,7 @@ class CostType(models.TextChoices):
     GUARDRAIL = "GUARDRAIL"
     CLUSTERING = "CLUSTERING"
     BATCH_EVALUATION = "BATCH_EVALUATION"
+    EVALUATION_TEST = "EVALUATION_TEST"
 
 
 class CostReferenceType(models.TextChoices):
@@ -311,6 +312,7 @@ class TriggerAction(models.TextChoices):
     ADD_TO_ANNOTATION_QUEUE = "ADD_TO_ANNOTATION_QUEUE"
     SEND_SLACK_MESSAGE = "SEND_SLACK_MESSAGE"
     SEND_WEBHOOK = "SEND_WEBHOOK"
+    ADD_LABEL = "ADD_LABEL"
 
 
 class TriggerKind(models.TextChoices):
@@ -1663,6 +1665,10 @@ class OrganizationUser(models.Model):
     """Set when admission wrote this membership disabled because no seat was free: the person
     is waiting for one. Cleared when the membership is enabled.
     """
+    seat_pending_lite = models.BooleanField(db_column="seatPendingLite", default=False, db_default=False)
+    """Set with seatPendingSince for a directory arrival the organization lands on a Lite Member
+    seat: they wait for a Lite seat, so a freed full seat never admits them.
+    """
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1752,6 +1758,22 @@ class SeatRequest(models.Model):
         ]
 
 
+class OverseerAccessRequest(models.Model):
+    """An admin asked for overseer access to the organization's personal projects (modules/organization/
+    specs/overseer-access-request.feature). One row per organization; it never turns access on.
+    """
+
+    organization_id = models.TextField(primary_key=True, db_column="organizationId", default=None)
+    requested_by_user_id = models.TextField(db_column="requestedByUserId")
+    reason = models.TextField(null=True)
+    requested_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="requestedAt")
+    staff_notified_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="staffNotifiedAt")
+    """When LangWatch staff were told; null while they were not."""
+
+    class Meta:
+        db_table = "OverseerAccessRequest"
+
+
 class OrganizationSeatLease(models.Model):
     """Held by the one seat-taking write running on an organization (seat-requests.feature). A
     row past expiresAt is free to take; a holder deletes its own row when its write is done.
@@ -1767,6 +1789,59 @@ class OrganizationSeatLease(models.Model):
         db_table = "OrganizationSeatLease"
 
 
+class ClickHouseServerMove(models.Model):
+    """An organization's move between ClickHouse servers, owned by process-stores: one row per
+    organization that ever moved. Which server serves it is `Organization.privateClickHouseLabel`.
+    Spec: specs/private-dataplane/clickhouse-live-switch.feature.
+    """
+
+    organization_id = models.TextField(primary_key=True, db_column="organizationId", default=None)
+    label = models.TextField()
+    """The label of the staged route the organization moves to or back from."""
+    number = models.IntegerField()
+    """Grows with every change, so a process reports exactly the state it follows."""
+    phase = models.TextField()
+    """open | held"""
+    held_since = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="heldSince")
+    """When the hold began, and when any reader opens it again unless its driver renews it."""
+    held_until = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="heldUntil")
+    write_database = models.TextField(null=True, db_column="writeDatabase")
+    """The database of aliases its writes go through; null while no move is prepared."""
+    write_role = models.TextField(null=True, db_column="writeRole")
+    """On a managed server, which has no alias tables: the role its writes name instead."""
+    return_role = models.TextField(null=True, db_column="returnRole")
+    """The role its writes name once a hold ran out, while the user's default role is closed."""
+    direction = models.TextField(null=True)
+    """out | back: the way `copiedSince` was copied, kept when a move is undone; null once switched."""
+    note = models.TextField(null=True)
+    """Why the state last changed, for the operator who reads it."""
+    copied_since = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="copiedSince")
+    """Every row written before this is on the other server; null until a full copy ended."""
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+
+    class Meta:
+        db_table = "ClickHouseServerMove"
+
+
+class ClickHouseServerMoveReport(models.Model):
+    """What each serving process follows of a move, stamped by the database's clock. A process that
+    serves (the upgrade ledger's roster) with no report here does not follow moves.
+    """
+
+    pk = models.CompositePrimaryKey("organization_id", "process_id")
+    organization_id = models.TextField(db_column="organizationId")
+    process_id = models.TextField(db_column="processId")
+    """The process id of the serving roster: `<host>:<pid>:<role>`."""
+    number = models.IntegerField()
+    earlier_writes = models.IntegerField(db_column="earlierWrites")
+    """Writes that started under an earlier number and still run."""
+    reported_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="reportedAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+
+    class Meta:
+        db_table = "ClickHouseServerMoveReport"
+
+
 class OrganizationAccessNotice(models.Model):
     """The mail log for seat requests and refused sign-ins: at most one row per organization,
     kind, address and UTC day, each mailed at once.
@@ -1775,7 +1850,7 @@ class OrganizationAccessNotice(models.Model):
     id = models.TextField(primary_key=True, default=None)
     organization_id = models.TextField(db_column="organizationId")
     kind = models.TextField()
-    """seat_request | idp_refused"""
+    """seat_request | idp_refused | team_access"""
     email = models.TextField()
     name = models.TextField(null=True)
     idp = models.TextField(null=True)
@@ -1786,6 +1861,12 @@ class OrganizationAccessNotice(models.Model):
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     mailed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="mailedAt")
     """Set once the notice was handed to the mailer; null if a send never started."""
+    delivered_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="deliveredAt")
+    """Set once the mail reached its recipients; a set mailedAt without it is a send in flight."""
+    project_slug = models.TextField(null=True, db_column="projectSlug")
+    """The project link a team access ask named, null when it named none."""
+    mailed_to_user_ids = ArrayField(models.TextField(), db_column="mailedToUserIds", default=list, db_default=[])
+    """Recipients this notice's mail already reached, so a retry mails only the rest."""
 
     class Meta:
         db_table = "OrganizationAccessNotice"
@@ -1936,6 +2017,12 @@ class Organization(models.Model):
     organisation settings page only; the join flow never asks, and an
     invitation always names its own role.
     """
+    directory_seat = models.TextField(db_column="directorySeat", default="FULL", db_default="FULL")
+    """The seat a SCIM create or a first single sign-on lands on while one is
+    free: `FULL` (default, a full member seat) or `LITE` (a Lite Member seat,
+    an admin promotes later). A Developer joiner seat and a directory group
+    asserting the admin role are unaffected.
+    """
     join_domains = ArrayField(models.TextField(), db_column="joinDomains")
     """The domains an administrator NAMED when turning automatic joining on.
     Empty means automatic joining admits nobody whatever `domainJoin` says -
@@ -2003,6 +2090,16 @@ class Organization(models.Model):
     """
     pii_redaction_model_accepted_by_user_id = models.TextField(null=True, db_column="piiRedactionModelAcceptedByUserId")
     """The admin who accepted it, so the record names a person."""
+    pii_checks_price_accepted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="piiChecksPriceAcceptedAt")
+    """When an organization admin accepted the PII price for checks alone, or
+    LangWatch staff set it: PII evaluators, guardrails and /v1/pii (ADR-201
+    decision 15). Traces keep waiting for the acceptance above. Billing
+    counts from the earlier one.
+    """
+    pii_checks_price_accepted_by_user_id = models.TextField(null=True, db_column="piiChecksPriceAcceptedByUserId")
+    """The admin who accepted it. Null beside a date: LangWatch staff set the
+    charge, and can take it away until an admin accepts.
+    """
     connect_last_sync_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="connectLastSyncAt")
     """When the last license sync succeeded."""
     connect_last_sync_error = models.TextField(null=True, db_column="connectLastSyncError")
@@ -2384,6 +2481,11 @@ class ScimToken(models.Model):
     secret, so a dump on its own is inert. Every new row is the latter.
     """
     description = models.TextField(null=True)
+    minted_by_api_key_id = models.TextField(null=True, db_column="mintedByApiKeyId")
+    """The API key that minted this token, null when a person minted it. A key never
+    braids (ADR-201 §2), so a token it minted never adds anyone to a group that
+    confers braids:manage. No relation: a revoked key leaves its token's ceiling as it was.
+    """
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastUsedAt")
 
@@ -2871,9 +2973,22 @@ class Monitor(models.Model):
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     auto_paused_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="autoPausedAt")
     auto_paused_reason = models.TextField(null=True, db_column="autoPausedReason")
+    auto_paused_cause = models.TextField(null=True, db_column="autoPausedCause")
     evaluator_label = models.TextField(null=True, db_column="evaluatorLabel")
     created_by_id = models.TextField(null=True, db_column="createdById")
     updated_by_id = models.TextField(null=True, db_column="updatedById")
+    query = models.TextField(null=True)
+    end_rule = models.JSONField(null=True, db_column="endRule")
+    schedule = models.JSONField(null=True)
+    daily_cap_usd = models.FloatField(null=True, db_column="dailyCapUsd")
+    capped_until = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="cappedUntil")
+    match_plan = models.JSONField(null=True, db_column="matchPlan")
+    system_created = models.BooleanField(db_column="systemCreated", default=False, db_default=False)
+    batch_starts_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="batchStartsAt")
+    evaluator_since = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="evaluatorSince")
+    pii_enabled_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="piiEnabledAt")
+    pii_price_confirmed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="piiPriceConfirmedAt")
+    preconditions_after_query = models.BooleanField(db_column="preconditionsAfterQuery", default=False, db_default=False)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -2884,6 +2999,200 @@ class Monitor(models.Model):
         indexes = [
             models.Index(fields=["project"]),
             models.Index(fields=["evaluator"]),
+        ]
+
+
+class OnlineEvaluationBatchWindow(models.Model):
+    """One window of a batch-level online evaluation: what it matched and sent, and how it ended
+    (ADR-261). The window's end identifies it; a row is claimed before the window runs.
+    """
+
+    id = models.TextField(primary_key=True, default=None)
+    project_id = models.TextField(db_column="projectId")
+    monitor_id = models.TextField(db_column="monitorId")
+    period_start = UtcDateTimeField(db_column_type="timestamp(3)", db_column="periodStart")
+    period_end = UtcDateTimeField(db_column_type="timestamp(3)", db_column="periodEnd")
+    status = models.TextField()
+    """running, judged, capped, limited, failed or crashed"""
+    matched = models.IntegerField(default=0, db_default=0)
+    sent = models.IntegerField(default=0, db_default=0)
+    error = models.TextField(null=True)
+    started_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="startedAt")
+    finished_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="finishedAt")
+    reported_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="reportedAt")
+    """When the batch clock recorded that the window's results settled (ADR-263)"""
+    late_read_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lateReadAt")
+    """Its late traces are judged up to this time (ADR-261); null on an older release's window"""
+    late_items = ArrayField(models.TextField(), db_column="lateItems", default=list, db_default=[])
+    """The late traces, or their conversations, that matched and sent already count (ADR-261)"""
+    late_after_trace_id = models.TextField(null=True, db_column="lateAfterTraceId")
+    """The last trace a full read of its late traces reached, and when the read began (ADR-261)"""
+    late_since_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lateSinceAt")
+    by_conversation = models.BooleanField(null=True, db_column="byConversation")
+    """Whether its items are conversations; null on an older release's window: traces"""
+
+    class Meta:
+        db_table = "OnlineEvaluationBatchWindow"
+        constraints = [
+            models.UniqueConstraint(fields=["project_id", "monitor_id", "period_end"], name="OnlineEvaluationBatchWindow_projectId_monitorId_periodEnd_key"),
+        ]
+        indexes = [
+            models.Index(fields=["monitor_id", "period_end"]),
+        ]
+
+
+class EvaluationReviewBatch(models.Model):
+    """One batch of an online evaluation's results that people reviewed, and what each of them said
+    (ADR-283). It holds ids and the answers given, never trace text.
+    """
+
+    id = models.TextField(primary_key=True, default=None)
+    project_id = models.TextField(db_column="projectId")
+    monitor_id = models.TextField(db_column="monitorId")
+    evaluator_version = models.IntegerField(null=True, db_column="evaluatorVersion")
+    """The evaluator version every result in the batch was judged with; null when it has none"""
+    items = models.JSONField()
+    """[{ evaluationId, traceId, passed, score, label }]"""
+    reviews = models.JSONField(default=dict)
+    """By evaluation id: { outcome, userId, annotationId, at }"""
+    created_by_id = models.TextField(db_column="createdById")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt")
+    closed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="closedAt")
+    open_monitor_id = models.TextField(null=True, unique=True, db_column="openMonitorId")
+    """The monitor's id while the batch is open and null after, so only one is open at a time"""
+
+    class Meta:
+        db_table = "EvaluationReviewBatch"
+        indexes = [
+            models.Index(fields=["project_id", "monitor_id", "closed_at"]),
+        ]
+
+
+class EvaluationReviewCheck(models.Model):
+    """What one daily check of an online evaluation counted (ADR-283): never a trace id or text."""
+
+    id = models.TextField(primary_key=True, default=None)
+    project_id = models.TextField(db_column="projectId")
+    monitor_id = models.TextField(db_column="monitorId")
+    kind = models.TextField()
+    """thumbs | rejudge"""
+    day = models.TextField()
+    """The UTC day it ran, YYYY-MM-DD"""
+    evaluator_version = models.IntegerField(null=True, db_column="evaluatorVersion")
+    """The evaluator version it checked; null when the evaluation has none"""
+    compared = models.IntegerField()
+    agreed = models.IntegerField()
+    note = models.TextField(null=True)
+    """Why judging again ended early: budget | errors | no_model | no_results"""
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt")
+
+    class Meta:
+        db_table = "EvaluationReviewCheck"
+        constraints = [
+            models.UniqueConstraint(fields=["monitor_id", "kind", "day"], name="EvaluationReviewCheck_monitorId_kind_day_key"),
+        ]
+        indexes = [
+            models.Index(fields=["created_at"]),
+        ]
+
+
+class EvaluationAuditResult(models.Model):
+    """One result of an online evaluation judged again by a stronger model (ADR-283). It is never a row
+    of evaluation_runs, so nothing a customer reads as a result changes. Erased with its trace.
+    """
+
+    id = models.TextField(primary_key=True, default=None)
+    project_id = models.TextField(db_column="projectId")
+    monitor_id = models.TextField(db_column="monitorId")
+    evaluation_id = models.TextField(db_column="evaluationId")
+    """The stored result that was judged again"""
+    trace_id = models.TextField(db_column="traceId")
+    evaluator_version = models.IntegerField(null=True, db_column="evaluatorVersion")
+    model = models.TextField()
+    day = models.TextField()
+    """The UTC day it was judged again, YYYY-MM-DD"""
+    agreement = models.TextField()
+    """agrees | differs | not_compared"""
+    passed = models.BooleanField(null=True)
+    label = models.TextField(null=True)
+    error = models.TextField(null=True)
+    cost_usd = models.FloatField(null=True, db_column="costUsd")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt")
+
+    class Meta:
+        db_table = "EvaluationAuditResult"
+        constraints = [
+            models.UniqueConstraint(fields=["project_id", "evaluation_id"], name="EvaluationAuditResult_projectId_evaluationId_key"),
+        ]
+        indexes = [
+            models.Index(fields=["project_id", "trace_id"]),
+            models.Index(fields=["project_id", "monitor_id", "created_at"]),
+            models.Index(fields=["created_at"]),
+        ]
+
+
+class EvaluationAuditSwitch(models.Model):
+    """The online evaluations a member lets a stronger model judge again; no row means off (ADR-283)."""
+
+    monitor_id = models.TextField(primary_key=True, db_column="monitorId", default=None)
+    project_id = models.TextField(db_column="projectId")
+    enabled_by_id = models.TextField(db_column="enabledById")
+    enabled_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="enabledAt")
+
+    class Meta:
+        db_table = "EvaluationAuditSwitch"
+
+
+class OnlineEvaluationBackfill(models.Model):
+    """One backfill of an online evaluation over the traces a project already stores: where it stands,
+    what it counted and spent, and how it ended (ADR-277).
+    """
+
+    id = models.TextField(primary_key=True, default=None)
+    project_id = models.TextField(db_column="projectId")
+    monitor_id = models.TextField(db_column="monitorId")
+    running_monitor_id = models.TextField(null=True, unique=True, db_column="runningMonitorId")
+    """The evaluation while the backfill runs, null once it ended: one runs per evaluation at a time"""
+    evaluator_version = models.IntegerField(null=True, db_column="evaluatorVersion")
+    """The evaluator version that judges, null for an evaluation with no saved evaluator"""
+    monitor_revision = UtcDateTimeField(db_column_type="timestamp(3)", db_column="monitorRevision")
+    """The evaluation's updatedAt when the backfill started; an edit since stops it"""
+    from_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="fromAt")
+    to_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="toAt")
+    status = models.TextField()
+    """running, done or stopped"""
+    stop_reason = models.TextField(null=True, db_column="stopReason")
+    """user, amount, budget, changed, errors, limit, not_enabled, off, removed or stalled"""
+    stop_detail = models.TextField(null=True, db_column="stopDetail")
+    """The budget that stopped it by name, or the last error after 50 in a row"""
+    cursor_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="cursorAt")
+    """The last trace read, newest first; null before the first page"""
+    cursor_trace_id = models.TextField(null=True, db_column="cursorTraceId")
+    read_all = models.BooleanField(db_column="readAll", default=False, db_default=False)
+    """Every page was read; it ends once the sent traces settled"""
+    expected = models.IntegerField(default=0, db_default=0)
+    """How many traces the preview said it would judge"""
+    checked = models.IntegerField(default=0, db_default=0)
+    matched = models.IntegerField(default=0, db_default=0)
+    already_judged = models.IntegerField(db_column="alreadyJudged", default=0, db_default=0)
+    sent = models.IntegerField(default=0, db_default=0)
+    judged = models.IntegerField(default=0, db_default=0)
+    skipped = models.IntegerField(default=0, db_default=0)
+    failed = models.IntegerField(default=0, db_default=0)
+    error_streak = models.IntegerField(db_column="errorStreak", default=0, db_default=0)
+    spent_usd = models.FloatField(db_column="spentUsd", default=0, db_default=0)
+    limit_usd = models.FloatField(null=True, db_column="limitUsd")
+    """The most it spends; null only for an evaluation that pays no judge"""
+    created_by_id = models.TextField(null=True, db_column="createdById")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt")
+    progressed_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="progressedAt")
+    """When a page was read or a trace settled last"""
+    finished_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="finishedAt")
+
+    class Meta:
+        db_table = "OnlineEvaluationBackfill"
+        indexes = [
+            models.Index(fields=["project_id", "monitor_id", "created_at"]),
         ]
 
 
@@ -2944,6 +3253,53 @@ class Topic(models.Model):
             models.Index(fields=["parent"]),
             models.Index(fields=["project"]),
         ]
+
+
+class EvaluationTopic(models.Model):
+    """A topic an online evaluation's topic clustering found (ADR-262): its name, and the centroid and
+    p95 distance later windows assign by. Kept apart from `Topic`, which the daily clustering owns.
+    """
+
+    id = models.TextField(primary_key=True, default=None)
+    project_id = models.TextField(db_column="projectId")
+    monitor_id = models.TextField(db_column="monitorId")
+    name = models.TextField()
+    centroid = models.JSONField()
+    p95_distance = models.FloatField(db_column="p95Distance")
+    embeddings_model = models.TextField(db_column="embeddingsModel")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+
+    class Meta:
+        db_table = "EvaluationTopic"
+        indexes = [
+            models.Index(fields=["project_id", "monitor_id"]),
+        ]
+
+
+class TopicDefaultEvaluation(models.Model):
+    """The online evaluation a project's topics are read from (at most one per project), and the move
+    from the daily topic clustering that created it: where its backfill got to and when it finished.
+    """
+
+    project_id = models.TextField(primary_key=True, db_column="projectId", default=None)
+    evaluator_id = models.TextField(db_column="evaluatorId")
+    monitor_id = models.TextField(null=True, db_column="monitorId")
+    """The move's derived online evaluation id, written with the row; null once the move finished without one."""
+    monitor_created = models.BooleanField(db_column="monitorCreated", default=False, db_default=False)
+    """Whether the move created its online evaluation; it creates it only while this is false."""
+    backfill_after = models.TextField(null=True, db_column="backfillAfter")
+    """The backfill's window and last sent trace, `<since>..<before>|<ts>:<traceId>`; saved as
+    `<since>..<before>|` when the evaluation is marked created, before the first page.
+    """
+    moved_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="movedAt")
+    version = models.IntegerField(default=0, db_default=0)
+    """Bumped by every write; a write lands only on the version its pass last read (ADR-266)."""
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "TopicDefaultEvaluation"
 
 
 class Dataset(models.Model):
@@ -3146,6 +3502,28 @@ class DashboardSidebarOrder(models.Model):
         ]
 
 
+class DashboardSidebarPlacement(models.Model):
+    """One member's own placement of a board in a product sidebar, over its shared home (ADR-003)."""
+
+    id = models.TextField(primary_key=True, default=nanoid_str)
+    user_id = models.TextField(db_column="userId")
+    organization_id = models.TextField(db_column="organizationId")
+    home_product = models.TextField(db_column="homeProduct")
+    """The sidebar the placement is in: llm-ops or me (Coding agents)."""
+    dashboard_id = models.TextField(db_column="dashboardId")
+    placement = models.TextField()
+    """"added" lists the board there for the member; "removed" leaves it out. The last write wins."""
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "DashboardSidebarPlacement"
+        constraints = [
+            models.UniqueConstraint(fields=["user_id", "organization_id", "home_product", "dashboard_id"], name="DashboardSidebarPlacement_member_board_key"),
+        ]
+
+
 class DashboardsV2(models.Model):
     """A Dashboards v2 board, apart from the Analytics Reports boards in Dashboard. Boards
     made before the split were copied here with their ids, so stars and insight
@@ -3177,6 +3555,10 @@ class DashboardsV2(models.Model):
     excluded_origins = models.JSONField(null=True, db_column="excludedOrigins")
     """Deprecated: unused since each widget query names its own sources (dashboards-v2 AC200,
     2026-10-28); dropped in a later migration, once no serving release reads it.
+    """
+    data_from = models.JSONField(null=True, db_column="dataFrom")
+    """Where every widget reads (ADR-003, decision 5): a project, a member's coding agents,
+    Gateway or Governance, as JSON; null on a board whose Data from was never picked.
     """
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
@@ -3270,18 +3652,36 @@ class InsightProjection(models.Model):
     and files no twin. NULL for an insight saved from a chat and on a row folded before
     the column existed.
     """
+    actions = models.JSONField(null=True)
+    """Up to three `{ id, label, prompt }` a run proposed, the primary first. NULL on a row
+    folded before the column existed, which reads as none.
+    """
+    draft = models.JSONField(null=True)
+    """`{ body, header }` the card previews; NULL when there is none."""
+    audience = models.TextField(default="person", db_default="person")
+    """person | team. A team insight is the project's, read by every reader, and its owner
+    column is NULL; every row folded before the column existed is "person".
+    """
+    turn_source = models.JSONField(null=True, db_column="turnSource")
+    """`{ kind, ref }` of the Langy turn that filed it; NULL when that turn had none."""
+    turn_source_key = models.TextField(null=True, db_column="turnSourceKey")
+    """`turnSource` as one exact-match text (kind, then ref sorted by key), so a lookup by
+    source is an index probe and not a JSON comparison. NULL with `turnSource`.
+    """
 
     class Meta:
         db_table = "InsightProjection"
         indexes = [
             models.Index(fields=["project_id", "filed_at"]),
             models.Index(fields=["project_id", "owner_user_id", "filed_at"]),
+            models.Index(fields=["project_id", "audience", "filed_at"]),
+            models.Index(fields=["project_id", "turn_source_key"]),
         ]
 
 
 class InsightReaderProjection(models.Model):
-    """One reader's own state on one insight (seen, done, kept), folded from the same stream.
-    An insight has one reader today, its owner; a later forward may add more.
+    """One reader's own state on one insight (seen, done, kept, postponed, acted), folded from the
+    same stream: a personal insight's owner, or each member reading a team insight.
     """
 
     id = models.TextField(primary_key=True, default=None)
@@ -3291,6 +3691,16 @@ class InsightReaderProjection(models.Model):
     seen_at = models.FloatField(null=True, db_column="seenAt")
     archived_at = models.FloatField(null=True, db_column="archivedAt")
     kept_at = models.FloatField(null=True, db_column="keptAt")
+    postponed_until = models.FloatField(null=True, db_column="postponedUntil")
+    """Out of the reader's Inbox until then; NULL when not postponed."""
+    postponed_at = models.FloatField(null=True, db_column="postponedAt")
+    """When they postponed it; NULL when not postponed."""
+    acted_at = models.FloatField(null=True, db_column="actedAt")
+    """Their last press or comment on the card: when, action | comment, and the action a
+    press named (NULL for a comment). NULL until they made one.
+    """
+    action_kind = models.TextField(null=True, db_column="actionKind")
+    action_id = models.TextField(null=True, db_column="actionId")
     created_at = models.FloatField(db_column="createdAt")
     updated_at = models.FloatField(db_column="updatedAt")
     occurred_at = models.FloatField(db_column="occurredAt")
@@ -3331,6 +3741,10 @@ class InsightDailyScheduleProjection(models.Model):
     hour = models.IntegerField(null=True)
     timezone = models.TextField(null=True)
     max_insights = models.IntegerField(null=True, db_column="maxInsights")
+    instructions = models.TextField(null=True)
+    """The person's writing notes for the run: plain text, at most 500 characters. NULL when
+    they wrote none.
+    """
     last_run_id = models.TextField(null=True, db_column="lastRunId")
     """The last run that recorded an outcome. NULL until one did."""
     last_run_at = models.FloatField(null=True, db_column="lastRunAt")
@@ -3341,6 +3755,10 @@ class InsightDailyScheduleProjection(models.Model):
     last_run_renewed = models.IntegerField(null=True, db_column="lastRunRenewed")
     """How many insights the run found still true and renewed."""
     last_run_conversation_id = models.TextField(null=True, db_column="lastRunConversationId")
+    conversation_id = models.TextField(null=True, db_column="conversationId")
+    """The Langy conversation a card's actions and comments post into: the first one a settled
+    run named, kept. NULL until a run named one.
+    """
     consecutive_skips = models.IntegerField(db_column="consecutiveSkips", default=0, db_default=0)
     """The scheduled days in a row whose run ended skipped, and the slot of the newest counted."""
     skip_streak_slot = models.FloatField(null=True, db_column="skipStreakSlot")
@@ -3480,9 +3898,9 @@ class BatchEvaluation(models.Model):
     project = models.ForeignKey("Project", on_delete=models.RESTRICT, related_name="batch_evaluations", db_column="projectId", db_index=False)
     data = models.JSONField(default=dict)
     status = models.TextField()
-    score = models.FloatField()
+    score = models.FloatField(null=True)
     label = models.TextField(null=True)
-    passed = models.BooleanField()
+    passed = models.BooleanField(null=True)
     details = models.TextField()
     cost = models.FloatField()
     dataset_slug = models.TextField(db_column="datasetSlug")
@@ -3513,12 +3931,18 @@ class Trigger(models.Model):
     action_params = models.JSONField(db_column="actionParams")
     filters = models.JSONField()
     filter_query = models.TextField(null=True, db_column="filterQuery")
+    query = models.TextField(null=True)
+    match_plan = models.JSONField(null=True, db_column="matchPlan")
+    monitor_id = models.TextField(null=True, db_column="monitorId")
+    query_migration = models.JSONField(null=True, db_column="queryMigration")
     last_run_at = models.FloatField(db_column="lastRunAt", default=0, db_default=0)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     active = models.BooleanField(default=True, db_default=True)
     paused_reason = models.TextField(null=True, db_column="pausedReason")
     paused_at = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="pausedAt")
+    query_refused_at = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="queryRefusedAt")
+    saved_by_id = models.TextField(null=True, db_column="savedById")
     message = models.TextField(null=True)
     deleted = models.BooleanField(default=False, db_default=False)
     alert_type = models.TextField(choices=AlertType.choices, null=True, db_column="alertType")
@@ -3535,6 +3959,7 @@ class Trigger(models.Model):
         db_table = "Trigger"
         indexes = [
             models.Index(fields=["project"]),
+            models.Index(fields=["project", "monitor_id"]),
         ]
 
 
@@ -3768,6 +4193,42 @@ class Experiment(models.Model):
         ]
 
 
+class ExperimentResultFeedback(models.Model):
+    """One person's verdict on one stored output of an experiment. Plain ids, no relations."""
+
+    id = models.TextField(primary_key=True, default=None)
+    project_id = models.TextField(db_column="projectId")
+    experiment_id = models.TextField(db_column="experimentId")
+    result_key = models.TextField(db_column="resultKey")
+    """"v1:" + sha256 of the output judged; see experiment-result-feedback-key.rules.ts"""
+    run_id = models.TextField(db_column="runId")
+    """The run it was last given in; information only, not part of the identity."""
+    row_index = models.IntegerField(db_column="rowIndex")
+    """The run's row, not the board's."""
+    target_id = models.TextField(db_column="targetId")
+    trace_id = models.TextField(null=True, db_column="traceId")
+    user_id = models.TextField(null=True, db_column="userId")
+    """Null once the author is erased."""
+    verdict = models.TextField()
+    """"up" or "down", checked by Zod at the boundary."""
+    comment = models.TextField(null=True)
+    category = models.TextField(null=True)
+    """A short free-text label the author put on the output; checked for length by Zod."""
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "ExperimentResultFeedback"
+        constraints = [
+            models.UniqueConstraint(fields=["project_id", "experiment_id", "result_key", "user_id"], name="ExperimentResultFeedback_result_author_key"),
+        ]
+        indexes = [
+            models.Index(fields=["project_id", "trace_id"]),
+            models.Index(fields=["user_id"]),
+        ]
+
+
 class ExperimentVersion(models.Model):
     id = models.TextField(primary_key=True, default=nanoid_str)
     experiment_id = models.TextField(db_column="experimentId")
@@ -3833,6 +4294,7 @@ class Annotation(models.Model):
     anchor_kind = models.TextField(null=True, db_column="anchorKind")
     anchor_id = models.TextField(null=True, db_column="anchorId")
     anchor_path = models.TextField(null=True, db_column="anchorPath")
+    correction = models.JSONField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -4105,6 +4567,13 @@ class LangyConversationProjection(models.Model):
     module acting for them with nobody at the keyboard. A row folded before the column
     existed reads as interactive.
     """
+    scope_type = models.TextField(null=True, db_column="scopeType")
+    """The kind of project the conversation belongs to (ADR-232): llm_ops_project,
+    gateway_project, governance_project or personal_project. Null when none was recorded,
+    so the project decides it.
+    """
+    visibility = models.TextField(null=True)
+    """team or private (ADR-232). Null on a row folded before the column, which reads as private."""
     status = models.TextField()
     is_shared = models.BooleanField(db_column="isShared", default=False, db_default=False)
     shared_at = models.FloatField(null=True, db_column="sharedAt")
@@ -4283,6 +4752,8 @@ class LangyMessageProjection(models.Model):
     message_id = models.TextField(db_column="messageId")
     role = models.TextField()
     parts = models.JSONField()
+    user_id = models.TextField(null=True, db_column="userId")
+    """Who sent the message; null for an answer, an import, or a row from before it was kept."""
     source_event_id = models.TextField(db_column="sourceEventId")
     occurred_at = models.FloatField(db_column="occurredAt")
     accepted_at = models.FloatField(db_column="acceptedAt")
@@ -4329,6 +4800,8 @@ class TriggerSent(models.Model):
     project = models.ForeignKey("Project", on_delete=models.RESTRICT, related_name="trigger_sent", db_column="projectId", db_index=False)
     resolved_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="resolvedAt")
     open_incident_key = models.TextField(null=True, unique=True, db_column="openIncidentKey")
+    group_key = models.TextField(null=True, db_column="groupKey")
+    send_pending_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="sendPendingAt")
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
@@ -4739,6 +5212,53 @@ class CustomLLMModelCost(models.Model):
         ]
 
 
+class PrivateModelEndpoint(models.Model):
+    """A private endpoint staff registered for one organization (ADR-203): the exact addresses of a
+    PrivateLink endpoint's interfaces and the one port it serves. Owned by model-provider.
+    """
+
+    id = models.TextField(primary_key=True, default=None)
+    organization_id = models.TextField(db_column="organizationId")
+    name = models.TextField()
+    region = models.TextField()
+    addresses = ArrayField(models.TextField())
+    port = models.IntegerField()
+    created_by_id = models.TextField(null=True, db_column="createdById")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "PrivateModelEndpoint"
+        indexes = [
+            models.Index(fields=["organization_id"]),
+        ]
+
+
+class PrivateModelEndpointBinding(models.Model):
+    """A hostname an organization bound to one of its own private endpoints (ADR-203). The endpoint
+    is a plain column: the owning service removes the bindings with the endpoint.
+    """
+
+    id = models.TextField(primary_key=True, default=None)
+    organization_id = models.TextField(db_column="organizationId")
+    endpoint_id = models.TextField(db_column="endpointId")
+    hostname = models.TextField()
+    created_by_id = models.TextField(null=True, db_column="createdById")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "PrivateModelEndpointBinding"
+        constraints = [
+            models.UniqueConstraint(fields=["organization_id", "hostname"], name="PrivateModelEndpointBinding_organizationId_hostname_key"),
+        ]
+        indexes = [
+            models.Index(fields=["endpoint_id"]),
+        ]
+
+
 class Workflow(models.Model):
     id = models.TextField(primary_key=True, default=nanoid_str)
     project = models.ForeignKey("Project", on_delete=models.RESTRICT, related_name="workflows", db_column="projectId", db_index=False)
@@ -5086,8 +5606,15 @@ class Evaluator(models.Model):
     slug = models.TextField(null=True)
     type = models.TextField()
     config = models.JSONField()
+    engine = models.JSONField(null=True)
+    """How the evaluator judges (evaluatorEngineSchema, ADR-234); null until a write records it."""
     workflow = models.ForeignKey("Workflow", on_delete=models.SET_NULL, related_name="evaluators", db_column="workflowId", null=True, db_index=False)
+    workflow_version_id = models.TextField(null=True, db_column="workflowVersionId")
+    """The workflow version a workflow evaluator runs; null runs the published one."""
     copied_from = models.ForeignKey("self", on_delete=models.RESTRICT, related_name="copied_evaluators", db_column="copiedFromEvaluatorId", null=True, db_index=False)
+    template_id = models.TextField(null=True, db_column="templateId")
+    """The shipped template this evaluator was made from and its version (ADR-265); never re-synced."""
+    template_version = models.IntegerField(null=True, db_column="templateVersion")
     archived_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="archivedAt")
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
@@ -5117,7 +5644,11 @@ class EvaluatorVersion(models.Model):
     name = models.TextField()
     type = models.TextField()
     config = models.JSONField()
+    engine = models.JSONField(null=True)
+    """The engine this version snapshots (ADR-234); null for versions written before it."""
     workflow_id = models.TextField(null=True, db_column="workflowId")
+    workflow_version_id = models.TextField(null=True, db_column="workflowVersionId")
+    """The workflow version this version runs; null runs the published one."""
     commit_message = models.TextField(null=True, db_column="commitMessage")
     author_id = models.TextField(null=True, db_column="authorId")
     author_kind = models.TextField(null=True, db_column="authorKind")
@@ -5244,6 +5775,7 @@ class SimulationSuite(models.Model):
     judge_model = models.TextField(null=True, db_column="judgeModel")
     trace_quiet_period_ms = models.IntegerField(null=True, db_column="traceQuietPeriodMs")
     trace_wait_timeout_ms = models.IntegerField(null=True, db_column="traceWaitTimeoutMs")
+    max_parallel = models.IntegerField(null=True, db_column="maxParallel")
     kind = models.TextField(default="run_plan", db_default="run_plan")
     scope = models.JSONField(null=True)
     fields = models.JSONField(null=True)
@@ -6110,6 +6642,12 @@ class GatewayGuardrail(models.Model):
     name = models.TextField()
     description = models.TextField(null=True)
     evaluator = models.ForeignKey("Evaluator", on_delete=models.RESTRICT, related_name="gateway_guardrails", db_column="evaluatorId", db_index=False)
+    evaluator_label = models.TextField(null=True, db_column="evaluatorLabel")
+    """The deploy label the evaluator runs at; null runs its latest version (ADR-285)."""
+    variables = models.JSONField(null=True)
+    """Which part of the call each evaluator variable reads: { name: "input" | "output" }."""
+    uses_monitor = models.BooleanField(db_column="usesMonitor", default=True, db_default=True)
+    """Whether the evaluator's AS_GUARDRAIL monitor says what runs, as for every row before ADR-285."""
     direction = models.TextField(choices=GatewayGuardrailDirection.choices)
     failure_mode = models.TextField(choices=GatewayGuardrailFailureMode.choices, db_column="failureMode", default=GatewayGuardrailFailureMode.FAIL_CLOSED, db_default=GatewayGuardrailFailureMode.FAIL_CLOSED)
     archived_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="archivedAt")
@@ -8026,6 +8564,174 @@ class BlockedSeatChange(models.Model):
         ]
 
 
+class CreditPurchase(models.Model):
+    """One prepaid credits purchase (ADR-250): a one-off Stripe Checkout payment, spent first on
+    billable Strict PII checks for 12 months. Billing owns it. Amounts are whole US cents.
+    """
+
+    id = models.TextField(primary_key=True, default=nanoid_str)
+    organization_id = models.TextField(db_column="organizationId")
+    amount_usd_cents = models.IntegerField(db_column="amountUsdCents")
+    """The credit bought, in US cents, whatever currency the card was charged in."""
+    charged_amount_minor = models.IntegerField(db_column="chargedAmountMinor")
+    """What the card was charged before VAT, in the minor unit of `chargedCurrency` (the same number in EUR as in USD)."""
+    charged_currency = models.TextField(db_column="chargedCurrency")
+    """"USD" or "EUR"."""
+    stripe_checkout_session_id = models.TextField(unique=True, db_column="stripeCheckoutSessionId")
+    """One purchase per paid checkout: a replayed webhook finds this row."""
+    stripe_payment_intent_id = models.TextField(null=True, db_column="stripePaymentIntentId")
+    stripe_invoice_id = models.TextField(null=True, db_column="stripeInvoiceId")
+    purchased_by_user_id = models.TextField(null=True, db_column="purchasedByUserId")
+    purchased_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="purchasedAt")
+    """When our webhook recorded the paid checkout, never Stripe's event time."""
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
+    """purchasedAt plus 12 calendar months."""
+    state = models.TextField(default="paid", db_default="paid")
+    """"paid", "disputed", "kept" (a dispute we won) or "refunded_by_stripe"."""
+    disputed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="disputedAt")
+    kept_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="keptAt")
+    refunded_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="refundedAt")
+    depletion_notice_sent_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="depletionNoticeSentAt")
+    """When "Your credits ran out" went out for this, the newest purchase."""
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "CreditPurchase"
+        indexes = [
+            models.Index(fields=["organization_id"]),
+            models.Index(fields=["stripe_payment_intent_id"]),
+        ]
+
+
+class CreditPurchaseDispute(models.Model):
+    """One Stripe dispute on a credits purchase's payment (ADR-250 decision 18): each stamped once,
+    at our clock. The purchase pays for nothing while any of its disputes is open.
+    """
+
+    id = models.TextField(primary_key=True, default=nanoid_str)
+    organization_id = models.TextField(db_column="organizationId")
+    credit_purchase_id = models.TextField(db_column="creditPurchaseId")
+    stripe_payment_intent_id = models.TextField(db_column="stripePaymentIntentId")
+    stripe_dispute_id = models.TextField(db_column="stripeDisputeId")
+    """Stripe's dispute id (dp_...)."""
+    disputed_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="disputedAt")
+    """When we recorded the chargeback, or the win when its opening was never seen."""
+    kept_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="keptAt")
+    """When we recorded the win; null while the dispute stops the credit."""
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "CreditPurchaseDispute"
+        constraints = [
+            models.UniqueConstraint(fields=["credit_purchase_id", "stripe_dispute_id"], name="CreditPurchaseDispute_creditPurchaseId_stripeDisputeId_key"),
+        ]
+        indexes = [
+            models.Index(fields=["organization_id"]),
+            models.Index(fields=["stripe_payment_intent_id"]),
+        ]
+
+
+class CreditAutoTopUpAgreement(models.Model):
+    """An organisation's agreement to auto top-up of prepaid credits (ADR-253), kept for good: a new
+    agreement ends the one before as replaced, and no row is deleted (Visa stored credentials).
+    """
+
+    id = models.TextField(primary_key=True, default=nanoid_str)
+    organization_id = models.TextField(db_column="organizationId")
+    status = models.TextField(default="on", db_default="on")
+    """"on", "paused" (a top-up waits for the cardholder) or "ended"."""
+    amount_usd_cents = models.IntegerField(db_column="amountUsdCents")
+    """The credit each top-up adds, in US cents: the purchase's amount."""
+    charged_amount_minor = models.IntegerField(db_column="chargedAmountMinor")
+    """What each top-up charges before tax, in the minor unit of `chargedCurrency`."""
+    charged_currency = models.TextField(db_column="chargedCurrency")
+    threshold_usd_cents = models.IntegerField(db_column="thresholdUsdCents")
+    monthly_limit_usd_cents = models.IntegerField(db_column="monthlyLimitUsdCents")
+    stripe_customer_id = models.TextField(db_column="stripeCustomerId")
+    stripe_payment_method_id = models.TextField(db_column="stripePaymentMethodId")
+    """The card saved at the checkout that turned it on."""
+    card_brand = models.TextField(db_column="cardBrand")
+    card_last4 = models.TextField(db_column="cardLast4")
+    terms_version = models.TextField(db_column="termsVersion")
+    terms_text = models.TextField(db_column="termsText")
+    """The exact wording shown beside the box and above Pay."""
+    agreed_by_user_id = models.TextField(null=True, db_column="agreedByUserId")
+    agreed_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="agreedAt")
+    stripe_checkout_session_id = models.TextField(unique=True, db_column="stripeCheckoutSessionId")
+    """The paid checkout that turned it on: a replayed webhook finds this row."""
+    in_flight_attempt_id = models.TextField(null=True, db_column="inFlightAttemptId")
+    """The one top-up charging now, claimed by a conditional write."""
+    paused_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="pausedAt")
+    confirm_mail_pending = models.BooleanField(db_column="confirmMailPending", default=False, db_default=False)
+    """The pause's "confirm this payment" email is still to be sent; the sweep sends it again."""
+    limit_notice_month = models.TextField(null=True, db_column="limitNoticeMonth")
+    """The UTC month ("2026-12") the "monthly limit reached" email went out for."""
+    ended_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="endedAt")
+    end_reason = models.TextField(null=True, db_column="endReason")
+    """"turned_off", "declined", "not_confirmed", "not_chargeable", "disputed", "refunded" or "replaced"."""
+    ended_by_user_id = models.TextField(null=True, db_column="endedByUserId")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "CreditAutoTopUpAgreement"
+        indexes = [
+            models.Index(fields=["organization_id"]),
+        ]
+
+
+class CreditAutoTopUpAttempt(models.Model):
+    """One auto top-up charge (ADR-253); its id is the Stripe idempotency key of every call it makes."""
+
+    id = models.TextField(primary_key=True, default=None)
+    agreement_id = models.TextField(db_column="agreementId")
+    organization_id = models.TextField(db_column="organizationId")
+    amount_usd_cents = models.IntegerField(db_column="amountUsdCents")
+    charged_amount_minor = models.IntegerField(db_column="chargedAmountMinor")
+    charged_currency = models.TextField(db_column="chargedCurrency")
+    status = models.TextField(default="charging", db_default="charging")
+    """"claimed" (not yet sent), "charging", "paid", "needs_confirmation", "declined" or "voided"."""
+    stripe_invoice_id = models.TextField(null=True, unique=True, db_column="stripeInvoiceId")
+    confirm_url = models.TextField(null=True, db_column="confirmUrl")
+    """The invoice's page, where the cardholder confirms a payment the bank asked about."""
+    failure_code = models.TextField(null=True, db_column="failureCode")
+    started_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="startedAt")
+    settled_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="settledAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "CreditAutoTopUpAttempt"
+        indexes = [
+            models.Index(fields=["organization_id", "started_at"]),
+        ]
+
+
+class CreditPaymentFailureNotice(models.Model):
+    """One "your credits payment did not go through" email per failed credits checkout (ADR-250
+    decision 14): claimed before sending, so a redelivered webhook sends nothing.
+    """
+
+    id = models.TextField(primary_key=True, default=nanoid_str)
+    organization_id = models.TextField(db_column="organizationId")
+    stripe_checkout_session_id = models.TextField(unique=True, db_column="stripeCheckoutSessionId")
+    claimed_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="claimedAt")
+    """When the email was claimed, just before it was sent."""
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+
+    class Meta:
+        db_table = "CreditPaymentFailureNotice"
+        indexes = [
+            models.Index(fields=["organization_id"]),
+        ]
+
+
 class InstanceIdentity(models.Model):
     """The identity this install presents to LangWatch (ADR-139, section 2).
 
@@ -8535,7 +9241,7 @@ class DigestSend(models.Model):
 
 
 class DigestSettings(models.Model):
-    """The digest's one settings row. `armed` is the weekly send's master switch; it starts off."""
+    """The digest's one settings row. `armed` is unread, kept until a later drop (digest ADR-006)."""
 
     id = models.TextField(primary_key=True, default="singleton", db_default="singleton")
     armed = models.BooleanField(default=False, db_default=False)
@@ -8714,6 +9420,69 @@ class SignUpReview(models.Model):
         db_table = "SignUpReview"
 
 
+class SignUpCard(models.Model):
+    """One person's card in #new-signups (ADR-228): the state it is drawn from, each event's personal
+    details, and its Slack message. Found by its inbox; swept at 90 days. Erasure tombstones the
+    row (no address, details or state left); what stays in Slack follows ADR-228's own cleanup
+    rules, not this row's. Platform-wide. Owned by the organization module.
+    """
+
+    card_key = models.TextField(primary_key=True, db_column="cardKey", default=None)
+    """A random id, the card's aggregate id in the event log: nothing links it to a person once
+    this row is erased.
+    """
+    inbox = models.TextField(unique=True)
+    """The inbox the card is found by (`cardInboxOf`): every alias of one inbox shares it."""
+    email = models.TextField()
+    """The first address seen for this inbox."""
+    details = models.JSONField(default=dict)
+    """Each event's personal details (address, company and organisation names), by event key."""
+    state = models.JSONField(null=True)
+    """The card lane's fold: verdict, chips, thread lines, applied keys, announcement. Null until then."""
+    verdict = models.TextField(null=True)
+    """The verdict word, beside the state, for the flood count and the digest."""
+    announcement = models.TextField(null=True)
+    """null not shown yet, `held` for the flood digest, `digest`, or `card` shown."""
+    user_ids = ArrayField(models.TextField(), db_column="userIds", default=list, db_default=[])
+    """Live card: every account linked to its inbox. Tombstone or account marker: the accounts it
+    refuses (ADR-228 v4 bot review).
+    """
+    posted_line_keys = ArrayField(models.TextField(), db_column="postedLineKeys")
+    """Event keys whose thread line Slack has."""
+    scrubbed_line_keys = ArrayField(models.TextField(), db_column="scrubbedLineKeys", default=list, db_default=[])
+    """Line keys of an erased account scrubbed from a live card, for its lane to delete in Slack."""
+    scrubs = models.IntegerField(default=0, db_default=0)
+    """Counts scrubs of an erased account: a lane's save from before one fails and is retried."""
+    pending_line_key = models.TextField(null=True, db_column="pendingLineKey")
+    """The line being posted when a run stopped; looked up in the thread before it is posted again."""
+    slack_channel = models.TextField(null=True, db_column="slackChannel")
+    slack_ts = models.TextField(null=True, db_column="slackTs")
+    erased_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="erasedAt")
+    """Set when the person was erased: the row is a tombstone (no address, no details) that stops a
+    late event recreating the card, until the 90-day sweep.
+    """
+    announced_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="announcedAt")
+    """When the card last turned shown or held; the flood counts refusals by it."""
+    unsent = models.JSONField(null=True)
+    """Events whose send failed in their request, by event key: the digest run sends them again."""
+    erased_post = models.JSONField(null=True, db_column="erasedPost")
+    """On a tombstone: the message key and attempt time of a post whose id was never saved, so a
+    retried lane can find that message and delete it.
+    """
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "SignUpCard"
+        indexes = [
+            GinIndex(fields=["user_ids"]),
+            models.Index(fields=["announcement", "created_at"]),
+            models.Index(fields=["announced_at"]),
+            models.Index(fields=["created_at"]),
+        ]
+
+
 class PlusAddressDomain(models.Model):
     """The email domains that allow plus-addressed sign-ups (ADR-221); organization owns it."""
 
@@ -8751,3 +9520,57 @@ class PiiRedactionDailyOutcome(models.Model):
 
     class Meta:
         db_table = "PiiRedactionDailyOutcome"
+
+
+class PiiRedactionDailyUsage(models.Model):
+    """PII redaction model usage per UTC day, organization, use ("trace_masking", "evaluator") and
+    outcome, owned by data-privacy: batches, texts, characters, model calls and held repeats.
+    The free columns sum its unpriced calls: billable characters, and what they cost LangWatch.
+    """
+
+    pk = models.CompositePrimaryKey("day", "organization_id", "use", "outcome")
+    day = models.DateField()
+    organization_id = models.TextField(db_column="organizationId")
+    use = models.TextField()
+    outcome = models.TextField()
+    batches = models.IntegerField(default=0, db_default=0)
+    texts = models.BigIntegerField(default=0, db_default=0)
+    characters = models.BigIntegerField(default=0, db_default=0)
+    calls = models.BigIntegerField(default=0, db_default=0)
+    held_texts = models.BigIntegerField(db_column="heldTexts", default=0, db_default=0)
+    held_calls = models.BigIntegerField(db_column="heldCalls", default=0, db_default=0)
+    oversized_batches = models.IntegerField(db_column="oversizedBatches", default=0, db_default=0)
+    free_characters = models.BigIntegerField(db_column="freeCharacters", default=0, db_default=0)
+    free_cost_nano_usd = models.BigIntegerField(db_column="freeCostNanoUsd", default=0, db_default=0)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "PiiRedactionDailyUsage"
+
+
+class PiiModelFinancing(models.Model):
+    """An organization whose PII redaction model LangWatch pays for, owned by data-privacy: when one
+    of its admins accepted paying instead, whether staff keep it free whatever its admins change,
+    and the last month operators heard its cap was reached.
+    """
+
+    organization_id = models.TextField(primary_key=True, db_column="organizationId", default=None)
+    ended_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="endedAt")
+    ended_by_user_id = models.TextField(null=True, db_column="endedByUserId")
+    kept_free = models.BooleanField(db_column="keptFree", default=False, db_default=False)
+    cap_noticed_month = models.DateField(null=True, db_column="capNoticedMonth")
+    checks_free_monthly_nano_usd = models.BigIntegerField(null=True, db_column="checksFreeMonthlyNanoUsd")
+    """Staff keep PII checks free up to this much a month at list price; null when not."""
+    checks_maximum_nano_usd = models.BigIntegerField(null=True, db_column="checksMaximumNanoUsd")
+    """The monthly maximum staff set on PII checks; null for the default."""
+    checks_noticed_month = models.DateField(null=True, db_column="checksNoticedMonth")
+    """The last maximum notice sent for checks, kept as capNoticedMonth is."""
+    checks_noticed_maximum_nano_usd = models.BigIntegerField(null=True, db_column="checksNoticedMaximumNanoUsd")
+    """The maximum that notice named, and whether the checks were paid for; another has its own."""
+    checks_noticed_charged = models.BooleanField(null=True, db_column="checksNoticedCharged")
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "PiiModelFinancing"

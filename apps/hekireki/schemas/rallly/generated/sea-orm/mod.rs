@@ -1,5 +1,7 @@
 pub mod account;
 pub mod calendar_connection;
+pub mod calendar_entry;
+pub mod calendar_entry_status;
 pub mod comment;
 pub mod conferencing_connection;
 pub mod contact;
@@ -32,6 +34,7 @@ pub mod queued_email;
 pub mod queued_email_status;
 pub mod registered_instance;
 pub mod rescheduled_event_date;
+pub mod results_visibility;
 pub mod scheduled_event;
 pub mod scheduled_event_invite;
 pub mod scheduled_event_invite_status;

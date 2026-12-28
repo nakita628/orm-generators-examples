@@ -23,6 +23,15 @@ class RuntimeEnvironmentEntity(
     /** Non-null disables automatic root key injection into new deployed attempts. */
     var rootKeyInjectionDisabledAt by RuntimeEnvironmentTable.rootKeyInjectionDisabledAt
 
+    /** Public ES256 JWK that verifies the environment's server-signed public JWTs. */
+    var publicJwtVerificationKey by RuntimeEnvironmentTable.publicJwtVerificationKey
+
+    /**
+     * The matching private key and the waitpoint callback secret, encrypted with the environment
+     * key. Created on first use together with `publicJwtVerificationKey`.
+     */
+    var serverSigningSecrets by RuntimeEnvironmentTable.serverSigningSecrets
+
     /** @deprecated was for v2 */
     var pkApiKey by RuntimeEnvironmentTable.pkApiKey
     var type by RuntimeEnvironmentTable.type

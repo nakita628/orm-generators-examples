@@ -1,5 +1,7 @@
 #nullable enable
 
+using System;
+
 namespace Linkwarden.Models;
 
 public partial class Account
@@ -8,7 +10,7 @@ public partial class Account
 
     public int UserId { get; set; }
 
-    public string Type { get; set; } = null!;
+    public string Type { get; set; } = "oauth";
 
     public string Provider { get; set; } = null!;
 
@@ -18,15 +20,19 @@ public partial class Account
 
     public string? AccessToken { get; set; }
 
-    public int? ExpiresAt { get; set; }
-
-    public string? TokenType { get; set; }
-
     public string? Scope { get; set; }
 
     public string? IdToken { get; set; }
 
-    public string? SessionState { get; set; }
+    public DateTime? AccessTokenExpiresAt { get; set; }
+
+    public DateTime? RefreshTokenExpiresAt { get; set; }
+
+    public string? Password { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+
+    public DateTime UpdatedAt { get; set; }
 
     public virtual User User { get; set; } = null!;
 }

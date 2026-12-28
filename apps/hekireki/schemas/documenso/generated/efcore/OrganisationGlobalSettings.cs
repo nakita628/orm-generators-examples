@@ -27,6 +27,8 @@ public partial class OrganisationGlobalSettings
 
     public bool DelegateDocumentOwnership { get; set; } = false;
 
+    public bool AllowDocumentRejection { get; set; } = true;
+
     public bool TypedSignatureEnabled { get; set; } = true;
 
     public bool UploadSignatureEnabled { get; set; } = true;

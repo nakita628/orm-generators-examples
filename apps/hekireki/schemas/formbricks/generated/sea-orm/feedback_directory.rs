@@ -31,6 +31,9 @@ pub struct Model {
     pub is_archived: bool,
     #[sea_orm(column_name = "organizationId", column_type = "Text")]
     pub organization_id: String,
+    /// Retained when the dataset loses its last workspace; defaults only on creation.
+    #[sea_orm(column_name = "knowledgeGraphId", column_type = "Text")]
+    pub knowledge_graph_id: String,
     /// How the Dashboard Viewer access conditions combine: every one ("all") or at least one ("any").
     #[sea_orm(column_name = "viewerAccessJoin", default_value = "all")]
     pub viewer_access_join: DashboardViewerAccessJoin,
@@ -38,6 +41,15 @@ pub struct Model {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
+    #[sea_orm(
+        belongs_to = "super::knowledge_graph::Entity",
+        from = "(Column::KnowledgeGraphId, Column::OrganizationId)",
+        to = "(super::knowledge_graph::Column::Id, super::knowledge_graph::Column::OrganizationId)",
+        on_update = "Cascade",
+        on_delete = "NoAction",
+        fk_name = "FeedbackDirectory_knowledgeGraphId_organizationId_fkey"
+    )]
+    KnowledgeGraph,
     #[sea_orm(
         belongs_to = "super::organization::Entity",
         from = "Column::OrganizationId",
@@ -55,6 +67,14 @@ pub enum Relation {
     Charts,
     #[sea_orm(has_many = "super::feedback_directory_viewer_condition::Entity")]
     ViewerAccessConditions,
+    #[sea_orm(has_one = "super::taxonomy_context_delivery::Entity")]
+    TaxonomyContextDelivery,
+}
+
+impl Related<super::knowledge_graph::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::KnowledgeGraph.def()
+    }
 }
 
 impl Related<super::organization::Entity> for Entity {
@@ -84,6 +104,12 @@ impl Related<super::chart::Entity> for Entity {
 impl Related<super::feedback_directory_viewer_condition::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ViewerAccessConditions.def()
+    }
+}
+
+impl Related<super::taxonomy_context_delivery::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::TaxonomyContextDelivery.def()
     }
 }
 

@@ -102,6 +102,10 @@ public partial class ShelfContext : DbContext
 
     public virtual DbSet<BookingAsset> BookingAssets { get; set; }
 
+    public virtual DbSet<BookingAssetSource> BookingAssetSources { get; set; }
+
+    public virtual DbSet<BookingDispositionShare> BookingDispositionShares { get; set; }
+
     public virtual DbSet<Booking> Bookings { get; set; }
 
     public virtual DbSet<BookingSettings> BookingSettings { get; set; }
@@ -183,6 +187,9 @@ public partial class ShelfContext : DbContext
         npgsql.MapEnum<Currency>("Currency");
         npgsql.MapEnum<InviteStatuses>("InviteStatuses");
         npgsql.MapEnum<BookingStatus>("BookingStatus");
+        npgsql.MapEnum<BookingSourceAllocation>("BookingSourceAllocation");
+        npgsql.MapEnum<BookingSourceKind>("BookingSourceKind");
+        npgsql.MapEnum<DispositionShareOrigin>("DispositionShareOrigin");
         npgsql.MapEnum<DevicePlatform>("DevicePlatform");
         npgsql.MapEnum<KitStatus>("KitStatus");
         npgsql.MapEnum<ReminderRecurrenceUnit>("ReminderRecurrenceUnit");
@@ -226,6 +233,9 @@ public partial class ShelfContext : DbContext
         dataSource.MapEnum<Currency>("Currency");
         dataSource.MapEnum<InviteStatuses>("InviteStatuses");
         dataSource.MapEnum<BookingStatus>("BookingStatus");
+        dataSource.MapEnum<BookingSourceAllocation>("BookingSourceAllocation");
+        dataSource.MapEnum<BookingSourceKind>("BookingSourceKind");
+        dataSource.MapEnum<DispositionShareOrigin>("DispositionShareOrigin");
         dataSource.MapEnum<DevicePlatform>("DevicePlatform");
         dataSource.MapEnum<KitStatus>("KitStatus");
         dataSource.MapEnum<ReminderRecurrenceUnit>("ReminderRecurrenceUnit");
@@ -277,6 +287,9 @@ public partial class ShelfContext : DbContext
         modelBuilder.HasPostgresEnum<Currency>(name: "Currency");
         modelBuilder.HasPostgresEnum<InviteStatuses>(name: "InviteStatuses");
         modelBuilder.HasPostgresEnum<BookingStatus>(name: "BookingStatus");
+        modelBuilder.HasPostgresEnum<BookingSourceAllocation>(name: "BookingSourceAllocation");
+        modelBuilder.HasPostgresEnum<BookingSourceKind>(name: "BookingSourceKind");
+        modelBuilder.HasPostgresEnum<DispositionShareOrigin>(name: "DispositionShareOrigin");
         modelBuilder.HasPostgresEnum<DevicePlatform>(name: "DevicePlatform");
         modelBuilder.HasPostgresEnum<KitStatus>(name: "KitStatus");
         modelBuilder.HasPostgresEnum<ReminderRecurrenceUnit>(name: "ReminderRecurrenceUnit");
@@ -557,6 +570,8 @@ public partial class ShelfContext : DbContext
 
             entity.HasIndex(e => new { e.OrganizationId, e.ArchivedAt }, "Asset_organizationId_archivedAt_idx");
 
+            entity.HasIndex(e => new { e.OrganizationId, e.OutOfServiceAt }, "Asset_organizationId_outOfServiceAt_idx");
+
             entity.HasIndex(e => new { e.CreatedAt, e.OrganizationId }, "Asset_createdAt_organizationId_idx");
 
             entity.HasIndex(e => new { e.OrganizationId, e.CreatedAt, e.Id }, "Asset_organizationId_createdAt_id_idx").IsDescending(false, true, false);
@@ -570,6 +585,8 @@ public partial class ShelfContext : DbContext
             entity.HasIndex(e => e.SequentialId, "Asset_sequentialId_idx");
 
             entity.HasIndex(e => e.UserId, "Asset_userId_idx");
+
+            entity.HasIndex(e => e.OutOfServiceById, "Asset_outOfServiceById_idx");
 
             entity.HasIndex(e => new { e.OrganizationId, e.SequentialId }, "Asset_organizationId_sequentialId_key").IsUnique();
 
@@ -598,6 +615,13 @@ public partial class ShelfContext : DbContext
                 .HasPrecision(3)
                 .HasConversion<UtcConverter>()
                 .HasColumnName("archivedAt");
+            entity.Property(e => e.OutOfServiceAt)
+                .HasPrecision(3)
+                .HasConversion<UtcConverter>()
+                .HasColumnName("outOfServiceAt");
+            entity.Property(e => e.OutOfServiceReason).HasColumnName("outOfServiceReason");
+            entity.Property(e => e.OutOfServiceUntil).HasColumnName("outOfServiceUntil");
+            entity.Property(e => e.OutOfServiceById).HasColumnName("outOfServiceById");
             entity.Property(e => e.Type)
                 .ValueGeneratedNever()
                 .HasDefaultValue(AssetType.Individual)
@@ -629,6 +653,11 @@ public partial class ShelfContext : DbContext
             entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
             entity.Property(e => e.CategoryId).HasColumnName("categoryId");
             entity.Property(e => e.PreferredBarcodeId).HasColumnName("preferredBarcodeId");
+
+            entity.HasOne(d => d.OutOfServiceBy).WithMany(p => p.OutOfServiceAssets)
+                .HasForeignKey(d => d.OutOfServiceById)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("Asset_outOfServiceById_fkey");
 
             entity.HasOne(d => d.AssetModel).WithMany(p => p.Assets)
                 .HasForeignKey(d => d.AssetModelId)
@@ -2410,6 +2439,10 @@ public partial class ShelfContext : DbContext
             entity.Property(e => e.BookingId).HasColumnName("bookingId");
             entity.Property(e => e.CustodianId).HasColumnName("custodianId");
             entity.Property(e => e.BookingAssetId).HasColumnName("bookingAssetId");
+            entity.Property(e => e.RemovedFromBookingAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("removedFromBookingAt");
             entity.Property(e => e.LocationId).HasColumnName("locationId");
             entity.Property(e => e.StockChange).HasColumnName("stockChange");
             entity.Property(e => e.CreatedAt)
@@ -2486,6 +2519,14 @@ public partial class ShelfContext : DbContext
                 .HasDefaultValue(0)
                 .HasColumnName("checkedOutQuantity");
             entity.Property(e => e.SourceLocationId).HasColumnName("sourceLocationId");
+            entity.Property(e => e.SourceAllocation)
+                .ValueGeneratedNever()
+                .HasDefaultValue(BookingSourceAllocation.Legacy)
+                .HasColumnName("sourceAllocation");
+            entity.Property(e => e.SourcesConvertedAt)
+                .HasPrecision(3)
+                .HasConversion<UtcConverter>()
+                .HasColumnName("sourcesConvertedAt");
 
             entity.HasOne(d => d.Booking).WithMany(p => p.BookingAssets)
                 .HasForeignKey(d => d.BookingId)
@@ -2496,6 +2537,85 @@ public partial class ShelfContext : DbContext
                 .HasForeignKey(d => d.AssetId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("BookingAsset_assetId_fkey");
+        });
+
+        modelBuilder.Entity<BookingAssetSource>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("BookingAssetSource_pkey");
+
+            entity.ToTable("BookingAssetSource");
+
+            entity.HasIndex(e => e.LocationId, "BookingAssetSource_locationId_idx");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.LocationId }, "BookingAssetSource_organizationId_locationId_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.BookingAssetId).HasColumnName("bookingAssetId");
+            entity.Property(e => e.Kind).HasColumnName("kind");
+            entity.Property(e => e.LocationId).HasColumnName("locationId");
+            entity.Property(e => e.Quantity).HasColumnName("quantity");
+            entity.Property(e => e.OutQuantity)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("outQuantity");
+            entity.Property(e => e.ReleasedQuantity)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("releasedQuantity");
+            entity.Property(e => e.DispatchedTotal)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("dispatchedTotal");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
+        });
+
+        modelBuilder.Entity<BookingDispositionShare>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("BookingDispositionShare_pkey");
+
+            entity.ToTable("BookingDispositionShare");
+
+            entity.HasIndex(e => e.ConsumptionLogId, "BookingDispositionShare_consumptionLogId_idx");
+
+            entity.HasIndex(e => e.BookingAssetSourceId, "BookingDispositionShare_bookingAssetSourceId_idx");
+
+            entity.HasIndex(e => e.BookingAssetId, "BookingDispositionShare_bookingAssetId_idx");
+
+            entity.HasIndex(e => new { e.BookingId, e.AssetId }, "BookingDispositionShare_bookingId_assetId_idx");
+
+            entity.HasIndex(e => e.AssetId, "BookingDispositionShare_assetId_idx");
+
+            entity.HasIndex(e => e.OrganizationId, "BookingDispositionShare_organizationId_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.ConsumptionLogId).HasColumnName("consumptionLogId");
+            entity.Property(e => e.BookingId).HasColumnName("bookingId");
+            entity.Property(e => e.AssetId).HasColumnName("assetId");
+            entity.Property(e => e.BookingAssetId).HasColumnName("bookingAssetId");
+            entity.Property(e => e.BookingAssetSourceId).HasColumnName("bookingAssetSourceId");
+            entity.Property(e => e.Quantity).HasColumnName("quantity");
+            entity.Property(e => e.Origin).HasColumnName("origin");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
         });
 
         modelBuilder.Entity<Booking>(entity =>
@@ -4427,6 +4547,15 @@ public partial class ShelfContext : DbContext
         }
 
         foreach (var entry in ChangeTracker.Entries<Announcement>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<BookingAssetSource>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))

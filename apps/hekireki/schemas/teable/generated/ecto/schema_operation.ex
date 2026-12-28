@@ -7,6 +7,7 @@ defmodule Teable.SchemaOperation do
   @type t :: %__MODULE__{
           id: String.t(),
           type: String.t(),
+          worker_lane: String.t(),
           status: String.t(),
           phase: String.t(),
           resource_type: String.t(),
@@ -31,6 +32,7 @@ defmodule Teable.SchemaOperation do
   schema "schema_operation" do
     field(:id, :string, primary_key: true)
     field(:type, :string)
+    field(:worker_lane, :string, default: "production")
     field(:status, :string)
     field(:phase, :string)
     field(:resource_type, :string)

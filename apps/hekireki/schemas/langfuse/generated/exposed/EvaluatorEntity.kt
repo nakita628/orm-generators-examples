@@ -27,6 +27,7 @@ class EvaluatorEntity(
     var blockMessage by EvaluatorTable.blockMessage
     val versions by EvaluatorVersionEntity referrersOn EvaluatorVersionTable.evaluatorId
     val assignments by EvaluationRuleEvaluatorAssignmentEntity referrersOn EvaluationRuleEvaluatorAssignmentTable.evaluatorId
+    val facetOutputConfig by FacetEvaluatorOutputConfigEntity optionalBackReferencedOn FacetEvaluatorOutputConfigTable.id
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

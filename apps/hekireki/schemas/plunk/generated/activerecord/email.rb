@@ -1,3 +1,8 @@
+# trackingOverride:: The `tracking` field of the `POST /v1/send` call that created this email. Null leaves the
+#   decision to the template (or campaign), then the project's TrackingMode.
+# tracked:: Whether this email went out with open and click tracking, stamped when SES accepts it, so
+#   later setting changes do not rewrite history. Null until it is sent, and for emails sent
+#   before this was recorded; reports count those as tracked.
 # scheduledFor:: When a transactional email sent with `delivery.at` is due. Only meaningful while the
 #   status is SCHEDULED; the delayed queue job is the timer and the scheduled-email sweep
 #   re-queues any row still SCHEDULED past this time. The partial index on SCHEDULED rows
@@ -14,6 +19,8 @@
 #   and reputation metrics, so Plunk's security rates exclude it from both the numerator
 #   and the denominator. The events themselves are untouched: the webhook fires, the
 #   activity feed shows the bounce, the contact is still suppressed.
+# apiKeyId:: The API key behind a transactional send (`/v1/send` or SMTP). No foreign key: key rows are
+#   never deleted. Not indexed yet.
 class Email < ApplicationRecord
   self.implicit_order_column = "createdAt"
 

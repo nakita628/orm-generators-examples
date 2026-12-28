@@ -52,6 +52,8 @@ public partial class Subscription
 
     public DateTime? ApiPollRetainedUntil { get; set; }
 
+    public DateTime? SyncedAt { get; set; }
+
     public virtual User User { get; set; } = null!;
 
     public virtual Space Space { get; set; } = null!;

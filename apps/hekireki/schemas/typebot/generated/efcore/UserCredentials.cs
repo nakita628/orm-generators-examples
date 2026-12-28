@@ -8,6 +8,8 @@ public partial class UserCredentials
 {
     public string Id { get; set; } = null!;
 
+    public string? RefreshReservationId { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public string UserId { get; set; } = null!;

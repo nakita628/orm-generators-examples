@@ -107,6 +107,35 @@ CREATE TABLE "Workspace" (
     CONSTRAINT "Workspace_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE "PendingFileDeletion" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "typebotId" TEXT NOT NULL,
+    "resultIds" JSONB NOT NULL,
+    "deleteBot" BOOLEAN NOT NULL,
+    "exportVersion" TEXT,
+    "stores" JSONB NOT NULL,
+    "recheck" BOOLEAN NOT NULL DEFAULT false,
+    "nextAttemptAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "PendingFileDeletion_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "PendingWorkspaceCleanup" (
+    "workspaceId" TEXT NOT NULL,
+    "requestedById" TEXT,
+    "claimableCustomPlanId" TEXT,
+    "checkoutExpiresAt" TIMESTAMP(3) NOT NULL,
+    "stripeIds" JSONB NOT NULL,
+    "stripeIdToRecheck" TEXT,
+    "stripeRecheckAt" TIMESTAMP(3),
+    "hasFilesToDelete" BOOLEAN NOT NULL,
+    "workflowId" TEXT,
+    "claimedUntil" TIMESTAMP(3),
+
+    CONSTRAINT "PendingWorkspaceCleanup_pkey" PRIMARY KEY ("workspaceId")
+);
+
 CREATE TABLE "Space" (
     "id" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -147,6 +176,7 @@ CREATE TABLE "CustomDomain" (
 
 CREATE TABLE "Credentials" (
     "id" TEXT NOT NULL,
+    "refreshReservationId" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "workspaceId" TEXT NOT NULL,
     "data" TEXT NOT NULL,
@@ -159,6 +189,7 @@ CREATE TABLE "Credentials" (
 
 CREATE TABLE "UserCredentials" (
     "id" TEXT NOT NULL,
+    "refreshReservationId" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "userId" TEXT NOT NULL,
     "data" TEXT NOT NULL,
@@ -206,6 +237,7 @@ CREATE TABLE "Typebot" (
     "publicId" TEXT,
     "customDomain" TEXT,
     "workspaceId" TEXT NOT NULL,
+    "resultsExportVersion" TEXT,
     "resultsTablePreferences" JSONB,
     "isArchived" BOOLEAN NOT NULL DEFAULT false,
     "isClosed" BOOLEAN NOT NULL DEFAULT false,
@@ -412,6 +444,14 @@ CREATE UNIQUE INDEX "ApiToken_token_key" ON "ApiToken"("token");
 
 CREATE UNIQUE INDEX "Workspace_stripeId_key" ON "Workspace"("stripeId");
 
+CREATE INDEX "PendingFileDeletion_nextAttemptAt_idx" ON "PendingFileDeletion"("nextAttemptAt");
+
+CREATE INDEX "PendingFileDeletion_typebotId_idx" ON "PendingFileDeletion"("typebotId");
+
+CREATE UNIQUE INDEX "PendingWorkspaceCleanup_claimableCustomPlanId_key" ON "PendingWorkspaceCleanup"("claimableCustomPlanId");
+
+CREATE INDEX "PendingWorkspaceCleanup_claimedUntil_idx" ON "PendingWorkspaceCleanup"("claimedUntil");
+
 CREATE UNIQUE INDEX "Space_id_workspaceId_key" ON "Space"("id", "workspaceId");
 
 CREATE UNIQUE INDEX "MemberInWorkspace_userId_workspaceId_key" ON "MemberInWorkspace"("userId", "workspaceId");
@@ -451,6 +491,8 @@ CREATE UNIQUE INDEX "VisitedEdge_resultId_index_key" ON "VisitedEdge"("resultId"
 CREATE INDEX "Log_resultId_idx" ON "Log"("resultId");
 
 CREATE UNIQUE INDEX "Answer_resultId_blockId_groupId_key" ON "Answer"("resultId", "blockId", "groupId");
+
+CREATE INDEX "AnswerV2_resultId_idx" ON "AnswerV2"("resultId");
 
 CREATE INDEX "AnswerV2_blockId_idx" ON "AnswerV2"("blockId");
 
@@ -536,6 +578,8 @@ ALTER TABLE "BannedIp" ADD CONSTRAINT "BannedIp_userId_fkey" FOREIGN KEY ("userI
 | [User](#model-User)                                       | `User`                    |             |
 | [ApiToken](#model-ApiToken)                               | `ApiToken`                |             |
 | [Workspace](#model-Workspace)                             | `Workspace`               |             |
+| [PendingFileDeletion](#model-PendingFileDeletion)         | `PendingFileDeletion`     |             |
+| [PendingWorkspaceCleanup](#model-PendingWorkspaceCleanup) | `PendingWorkspaceCleanup` |             |
 | [Space](#model-Space)                                     | `Space`                   |             |
 | [MemberInWorkspace](#model-MemberInWorkspace)             | `MemberInWorkspace`       |             |
 | [WorkspaceInvitation](#model-WorkspaceInvitation)         | `WorkspaceInvitation`     |             |
@@ -1379,6 +1423,7 @@ OFFSET
 
 SELECT
   "public"."UserCredentials"."id",
+  "public"."UserCredentials"."refreshReservationId",
   "public"."UserCredentials"."createdAt",
   "public"."UserCredentials"."userId",
   "public"."UserCredentials"."data",
@@ -1974,6 +2019,7 @@ OFFSET
 
 SELECT
   "public"."Credentials"."id",
+  "public"."Credentials"."refreshReservationId",
   "public"."Credentials"."createdAt",
   "public"."Credentials"."workspaceId",
   "public"."Credentials"."data",
@@ -2047,6 +2093,7 @@ SELECT
   "public"."Typebot"."publicId",
   "public"."Typebot"."customDomain",
   "public"."Typebot"."workspaceId",
+  "public"."Typebot"."resultsExportVersion",
   "public"."Typebot"."resultsTablePreferences",
   "public"."Typebot"."isArchived",
   "public"."Typebot"."isClosed",
@@ -2324,6 +2371,459 @@ RETURNING
 
 </details>
 
+<a id="model-PendingFileDeletion"></a>
+
+### PendingFileDeletion
+
+| Field           | Type       | Constraints | Default   | Description |
+| --------------- | ---------- | ----------- | --------- | ----------- |
+| `id`            | `String`   | PK NOT NULL | `cuid(1)` |             |
+| `workspaceId`   | `String`   | NOT NULL    |           |             |
+| `typebotId`     | `String`   | NOT NULL    |           |             |
+| `resultIds`     | `Json`     | NOT NULL    |           |             |
+| `deleteBot`     | `Boolean`  | NOT NULL    |           |             |
+| `exportVersion` | `String`   | NULL        |           |             |
+| `stores`        | `Json`     | NOT NULL    |           |             |
+| `recheck`       | `Boolean`  | NOT NULL    | `false`   |             |
+| `nextAttemptAt` | `DateTime` | NOT NULL    | `now()`   |             |
+
+#### Indexes
+
+- `@@index([nextAttemptAt])`
+- `@@index([typebotId])`
+
+#### Definition
+
+```sql
+CREATE TABLE "PendingFileDeletion" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "typebotId" TEXT NOT NULL,
+    "resultIds" JSONB NOT NULL,
+    "deleteBot" BOOLEAN NOT NULL,
+    "exportVersion" TEXT,
+    "stores" JSONB NOT NULL,
+    "recheck" BOOLEAN NOT NULL DEFAULT false,
+    "nextAttemptAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "PendingFileDeletion_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "PendingFileDeletion_nextAttemptAt_idx" ON "PendingFileDeletion"("nextAttemptAt");
+
+CREATE INDEX "PendingFileDeletion_typebotId_idx" ON "PendingFileDeletion"("typebotId");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.pendingFileDeletion.findMany();
+```
+
+```sql
+SELECT
+  "public"."PendingFileDeletion"."id",
+  "public"."PendingFileDeletion"."workspaceId",
+  "public"."PendingFileDeletion"."typebotId",
+  "public"."PendingFileDeletion"."resultIds",
+  "public"."PendingFileDeletion"."deleteBot",
+  "public"."PendingFileDeletion"."exportVersion",
+  "public"."PendingFileDeletion"."stores",
+  "public"."PendingFileDeletion"."recheck",
+  "public"."PendingFileDeletion"."nextAttemptAt"
+FROM
+  "public"."PendingFileDeletion"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.pendingFileDeletion.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."PendingFileDeletion"."id"
+    FROM
+      "public"."PendingFileDeletion"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.pendingFileDeletion.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."PendingFileDeletion"."id",
+  "public"."PendingFileDeletion"."workspaceId",
+  "public"."PendingFileDeletion"."typebotId",
+  "public"."PendingFileDeletion"."resultIds",
+  "public"."PendingFileDeletion"."deleteBot",
+  "public"."PendingFileDeletion"."exportVersion",
+  "public"."PendingFileDeletion"."stores",
+  "public"."PendingFileDeletion"."recheck",
+  "public"."PendingFileDeletion"."nextAttemptAt"
+FROM
+  "public"."PendingFileDeletion"
+WHERE
+  (
+    "public"."PendingFileDeletion"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.pendingFileDeletion.create({
+  data: {
+    workspaceId: "example",
+    typebotId: "example",
+    resultIds: {},
+    deleteBot: true,
+    stores: {},
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."PendingFileDeletion" (
+    "id",
+    "workspaceId",
+    "typebotId",
+    "resultIds",
+    "deleteBot",
+    "stores",
+    "recheck",
+    "nextAttemptAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING
+  "public"."PendingFileDeletion"."id",
+  "public"."PendingFileDeletion"."workspaceId",
+  "public"."PendingFileDeletion"."typebotId",
+  "public"."PendingFileDeletion"."resultIds",
+  "public"."PendingFileDeletion"."deleteBot",
+  "public"."PendingFileDeletion"."exportVersion",
+  "public"."PendingFileDeletion"."stores",
+  "public"."PendingFileDeletion"."recheck",
+  "public"."PendingFileDeletion"."nextAttemptAt"
+-- params: ["<cuid(1)>","example","example","{}",true,"{}",false,"<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.pendingFileDeletion.update({
+  where: { id: "example" },
+  data: { workspaceId: "example" },
+});
+```
+
+```sql
+UPDATE "public"."PendingFileDeletion"
+SET
+  "workspaceId" = $1
+WHERE
+  (
+    "public"."PendingFileDeletion"."id" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."PendingFileDeletion"."id",
+  "public"."PendingFileDeletion"."workspaceId",
+  "public"."PendingFileDeletion"."typebotId",
+  "public"."PendingFileDeletion"."resultIds",
+  "public"."PendingFileDeletion"."deleteBot",
+  "public"."PendingFileDeletion"."exportVersion",
+  "public"."PendingFileDeletion"."stores",
+  "public"."PendingFileDeletion"."recheck",
+  "public"."PendingFileDeletion"."nextAttemptAt"
+-- params: ["example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.pendingFileDeletion.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."PendingFileDeletion"
+WHERE
+  (
+    "public"."PendingFileDeletion"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."PendingFileDeletion"."id",
+  "public"."PendingFileDeletion"."workspaceId",
+  "public"."PendingFileDeletion"."typebotId",
+  "public"."PendingFileDeletion"."resultIds",
+  "public"."PendingFileDeletion"."deleteBot",
+  "public"."PendingFileDeletion"."exportVersion",
+  "public"."PendingFileDeletion"."stores",
+  "public"."PendingFileDeletion"."recheck",
+  "public"."PendingFileDeletion"."nextAttemptAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-PendingWorkspaceCleanup"></a>
+
+### PendingWorkspaceCleanup
+
+| Field                   | Type       | Constraints | Default | Description |
+| ----------------------- | ---------- | ----------- | ------- | ----------- |
+| `workspaceId`           | `String`   | PK NOT NULL |         |             |
+| `requestedById`         | `String`   | NULL        |         |             |
+| `claimableCustomPlanId` | `String`   | UNIQUE NULL |         |             |
+| `checkoutExpiresAt`     | `DateTime` | NOT NULL    |         |             |
+| `stripeIds`             | `Json`     | NOT NULL    |         |             |
+| `stripeIdToRecheck`     | `String`   | NULL        |         |             |
+| `stripeRecheckAt`       | `DateTime` | NULL        |         |             |
+| `hasFilesToDelete`      | `Boolean`  | NOT NULL    |         |             |
+| `workflowId`            | `String`   | NULL        |         |             |
+| `claimedUntil`          | `DateTime` | NULL        |         |             |
+
+#### Indexes
+
+- `@@index([claimedUntil])`
+
+#### Definition
+
+```sql
+CREATE TABLE "PendingWorkspaceCleanup" (
+    "workspaceId" TEXT NOT NULL,
+    "requestedById" TEXT,
+    "claimableCustomPlanId" TEXT,
+    "checkoutExpiresAt" TIMESTAMP(3) NOT NULL,
+    "stripeIds" JSONB NOT NULL,
+    "stripeIdToRecheck" TEXT,
+    "stripeRecheckAt" TIMESTAMP(3),
+    "hasFilesToDelete" BOOLEAN NOT NULL,
+    "workflowId" TEXT,
+    "claimedUntil" TIMESTAMP(3),
+
+    CONSTRAINT "PendingWorkspaceCleanup_pkey" PRIMARY KEY ("workspaceId")
+);
+
+CREATE UNIQUE INDEX "PendingWorkspaceCleanup_claimableCustomPlanId_key" ON "PendingWorkspaceCleanup"("claimableCustomPlanId");
+
+CREATE INDEX "PendingWorkspaceCleanup_claimedUntil_idx" ON "PendingWorkspaceCleanup"("claimedUntil");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.pendingWorkspaceCleanup.findMany();
+```
+
+```sql
+SELECT
+  "public"."PendingWorkspaceCleanup"."workspaceId",
+  "public"."PendingWorkspaceCleanup"."requestedById",
+  "public"."PendingWorkspaceCleanup"."claimableCustomPlanId",
+  "public"."PendingWorkspaceCleanup"."checkoutExpiresAt",
+  "public"."PendingWorkspaceCleanup"."stripeIds",
+  "public"."PendingWorkspaceCleanup"."stripeIdToRecheck",
+  "public"."PendingWorkspaceCleanup"."stripeRecheckAt",
+  "public"."PendingWorkspaceCleanup"."hasFilesToDelete",
+  "public"."PendingWorkspaceCleanup"."workflowId",
+  "public"."PendingWorkspaceCleanup"."claimedUntil"
+FROM
+  "public"."PendingWorkspaceCleanup"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.pendingWorkspaceCleanup.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."PendingWorkspaceCleanup"."workspaceId"
+    FROM
+      "public"."PendingWorkspaceCleanup"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.pendingWorkspaceCleanup.findUnique({ where: { workspaceId: "example" } });
+```
+
+```sql
+SELECT
+  "public"."PendingWorkspaceCleanup"."workspaceId",
+  "public"."PendingWorkspaceCleanup"."requestedById",
+  "public"."PendingWorkspaceCleanup"."claimableCustomPlanId",
+  "public"."PendingWorkspaceCleanup"."checkoutExpiresAt",
+  "public"."PendingWorkspaceCleanup"."stripeIds",
+  "public"."PendingWorkspaceCleanup"."stripeIdToRecheck",
+  "public"."PendingWorkspaceCleanup"."stripeRecheckAt",
+  "public"."PendingWorkspaceCleanup"."hasFilesToDelete",
+  "public"."PendingWorkspaceCleanup"."workflowId",
+  "public"."PendingWorkspaceCleanup"."claimedUntil"
+FROM
+  "public"."PendingWorkspaceCleanup"
+WHERE
+  (
+    "public"."PendingWorkspaceCleanup"."workspaceId" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.pendingWorkspaceCleanup.create({
+  data: {
+    workspaceId: "example",
+    checkoutExpiresAt: new Date("2026-01-01T00:00:00.000Z"),
+    stripeIds: {},
+    hasFilesToDelete: true,
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."PendingWorkspaceCleanup" (
+    "workspaceId",
+    "checkoutExpiresAt",
+    "stripeIds",
+    "hasFilesToDelete"
+  )
+VALUES
+  ($1, $2, $3, $4)
+RETURNING
+  "public"."PendingWorkspaceCleanup"."workspaceId",
+  "public"."PendingWorkspaceCleanup"."requestedById",
+  "public"."PendingWorkspaceCleanup"."claimableCustomPlanId",
+  "public"."PendingWorkspaceCleanup"."checkoutExpiresAt",
+  "public"."PendingWorkspaceCleanup"."stripeIds",
+  "public"."PendingWorkspaceCleanup"."stripeIdToRecheck",
+  "public"."PendingWorkspaceCleanup"."stripeRecheckAt",
+  "public"."PendingWorkspaceCleanup"."hasFilesToDelete",
+  "public"."PendingWorkspaceCleanup"."workflowId",
+  "public"."PendingWorkspaceCleanup"."claimedUntil"
+-- params: ["example","2026-01-01T00:00:00.000Z","{}",true]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.pendingWorkspaceCleanup.update({
+  where: { workspaceId: "example" },
+  data: { requestedById: "example" },
+});
+```
+
+```sql
+UPDATE "public"."PendingWorkspaceCleanup"
+SET
+  "requestedById" = $1
+WHERE
+  (
+    "public"."PendingWorkspaceCleanup"."workspaceId" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."PendingWorkspaceCleanup"."workspaceId",
+  "public"."PendingWorkspaceCleanup"."requestedById",
+  "public"."PendingWorkspaceCleanup"."claimableCustomPlanId",
+  "public"."PendingWorkspaceCleanup"."checkoutExpiresAt",
+  "public"."PendingWorkspaceCleanup"."stripeIds",
+  "public"."PendingWorkspaceCleanup"."stripeIdToRecheck",
+  "public"."PendingWorkspaceCleanup"."stripeRecheckAt",
+  "public"."PendingWorkspaceCleanup"."hasFilesToDelete",
+  "public"."PendingWorkspaceCleanup"."workflowId",
+  "public"."PendingWorkspaceCleanup"."claimedUntil"
+-- params: ["example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.pendingWorkspaceCleanup.delete({ where: { workspaceId: "example" } });
+```
+
+```sql
+DELETE FROM "public"."PendingWorkspaceCleanup"
+WHERE
+  (
+    "public"."PendingWorkspaceCleanup"."workspaceId" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."PendingWorkspaceCleanup"."workspaceId",
+  "public"."PendingWorkspaceCleanup"."requestedById",
+  "public"."PendingWorkspaceCleanup"."claimableCustomPlanId",
+  "public"."PendingWorkspaceCleanup"."checkoutExpiresAt",
+  "public"."PendingWorkspaceCleanup"."stripeIds",
+  "public"."PendingWorkspaceCleanup"."stripeIdToRecheck",
+  "public"."PendingWorkspaceCleanup"."stripeRecheckAt",
+  "public"."PendingWorkspaceCleanup"."hasFilesToDelete",
+  "public"."PendingWorkspaceCleanup"."workflowId",
+  "public"."PendingWorkspaceCleanup"."claimedUntil"
+-- params: ["example"]
+```
+
+</details>
+
 <a id="model-Space"></a>
 
 ### Space
@@ -2491,6 +2991,7 @@ SELECT
   "public"."Typebot"."publicId",
   "public"."Typebot"."customDomain",
   "public"."Typebot"."workspaceId",
+  "public"."Typebot"."resultsExportVersion",
   "public"."Typebot"."resultsTablePreferences",
   "public"."Typebot"."isArchived",
   "public"."Typebot"."isClosed",
@@ -3394,15 +3895,16 @@ RETURNING
 
 ![Credentials and the models it relates to](tables/Credentials.svg)
 
-| Field         | Type       | Constraints                                 | Default   | Description |
-| ------------- | ---------- | ------------------------------------------- | --------- | ----------- |
-| `id`          | `String`   | PK NOT NULL                                 | `cuid(1)` |             |
-| `createdAt`   | `DateTime` | NOT NULL                                    | `now()`   |             |
-| `workspaceId` | `String`   | NOT NULL → [Workspace.id](#model-Workspace) |           |             |
-| `data`        | `String`   | NOT NULL                                    |           |             |
-| `name`        | `String`   | NOT NULL                                    |           |             |
-| `type`        | `String`   | NOT NULL                                    |           |             |
-| `iv`          | `String`   | NOT NULL                                    |           |             |
+| Field                  | Type       | Constraints                                 | Default   | Description |
+| ---------------------- | ---------- | ------------------------------------------- | --------- | ----------- |
+| `id`                   | `String`   | PK NOT NULL                                 | `cuid(1)` |             |
+| `refreshReservationId` | `String`   | NULL                                        |           |             |
+| `createdAt`            | `DateTime` | NOT NULL                                    | `now()`   |             |
+| `workspaceId`          | `String`   | NOT NULL → [Workspace.id](#model-Workspace) |           |             |
+| `data`                 | `String`   | NOT NULL                                    |           |             |
+| `name`                 | `String`   | NOT NULL                                    |           |             |
+| `type`                 | `String`   | NOT NULL                                    |           |             |
+| `iv`                   | `String`   | NOT NULL                                    |           |             |
 
 #### References
 
@@ -3413,6 +3915,7 @@ RETURNING
 ```sql
 CREATE TABLE "Credentials" (
     "id" TEXT NOT NULL,
+    "refreshReservationId" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "workspaceId" TEXT NOT NULL,
     "data" TEXT NOT NULL,
@@ -3438,6 +3941,7 @@ await prisma.credentials.findMany();
 ```sql
 SELECT
   "public"."Credentials"."id",
+  "public"."Credentials"."refreshReservationId",
   "public"."Credentials"."createdAt",
   "public"."Credentials"."workspaceId",
   "public"."Credentials"."data",
@@ -3485,6 +3989,7 @@ await prisma.credentials.findMany({ include: { workspace: true } });
 ```sql
 SELECT
   "public"."Credentials"."id",
+  "public"."Credentials"."refreshReservationId",
   "public"."Credentials"."createdAt",
   "public"."Credentials"."workspaceId",
   "public"."Credentials"."data",
@@ -3541,6 +4046,7 @@ await prisma.credentials.findUnique({ where: { id: "example" } });
 ```sql
 SELECT
   "public"."Credentials"."id",
+  "public"."Credentials"."refreshReservationId",
   "public"."Credentials"."createdAt",
   "public"."Credentials"."workspaceId",
   "public"."Credentials"."data",
@@ -3590,6 +4096,7 @@ VALUES
   ($1, $2, $3, $4, $5, $6, $7)
 RETURNING
   "public"."Credentials"."id",
+  "public"."Credentials"."refreshReservationId",
   "public"."Credentials"."createdAt",
   "public"."Credentials"."workspaceId",
   "public"."Credentials"."data",
@@ -3604,14 +4111,14 @@ RETURNING
 ```ts
 await prisma.credentials.update({
   where: { id: "example" },
-  data: { createdAt: new Date("2026-01-01T00:00:00.000Z") },
+  data: { refreshReservationId: "example" },
 });
 ```
 
 ```sql
 UPDATE "public"."Credentials"
 SET
-  "createdAt" = $1
+  "refreshReservationId" = $1
 WHERE
   (
     "public"."Credentials"."id" = $2
@@ -3619,13 +4126,14 @@ WHERE
   )
 RETURNING
   "public"."Credentials"."id",
+  "public"."Credentials"."refreshReservationId",
   "public"."Credentials"."createdAt",
   "public"."Credentials"."workspaceId",
   "public"."Credentials"."data",
   "public"."Credentials"."name",
   "public"."Credentials"."type",
   "public"."Credentials"."iv"
--- params: ["2026-01-01T00:00:00.000Z","example"]
+-- params: ["example","example"]
 ```
 
 **delete**: Delete a row
@@ -3643,6 +4151,7 @@ WHERE
   )
 RETURNING
   "public"."Credentials"."id",
+  "public"."Credentials"."refreshReservationId",
   "public"."Credentials"."createdAt",
   "public"."Credentials"."workspaceId",
   "public"."Credentials"."data",
@@ -3660,15 +4169,16 @@ RETURNING
 
 ![UserCredentials and the models it relates to](tables/UserCredentials.svg)
 
-| Field       | Type                | Constraints                       | Default   | Description |
-| ----------- | ------------------- | --------------------------------- | --------- | ----------- |
-| `id`        | `String`            | PK NOT NULL                       | `cuid(1)` |             |
-| `createdAt` | `DateTime`          | NOT NULL                          | `now()`   |             |
-| `userId`    | `String`            | NOT NULL → [User.id](#model-User) |           |             |
-| `data`      | `String` `@db.Text` | NOT NULL                          |           |             |
-| `name`      | `String`            | NOT NULL                          |           |             |
-| `type`      | `String`            | NOT NULL                          |           |             |
-| `iv`        | `String`            | NOT NULL                          |           |             |
+| Field                  | Type                | Constraints                       | Default   | Description |
+| ---------------------- | ------------------- | --------------------------------- | --------- | ----------- |
+| `id`                   | `String`            | PK NOT NULL                       | `cuid(1)` |             |
+| `refreshReservationId` | `String`            | NULL                              |           |             |
+| `createdAt`            | `DateTime`          | NOT NULL                          | `now()`   |             |
+| `userId`               | `String`            | NOT NULL → [User.id](#model-User) |           |             |
+| `data`                 | `String` `@db.Text` | NOT NULL                          |           |             |
+| `name`                 | `String`            | NOT NULL                          |           |             |
+| `type`                 | `String`            | NOT NULL                          |           |             |
+| `iv`                   | `String`            | NOT NULL                          |           |             |
 
 #### References
 
@@ -3679,6 +4189,7 @@ RETURNING
 ```sql
 CREATE TABLE "UserCredentials" (
     "id" TEXT NOT NULL,
+    "refreshReservationId" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "userId" TEXT NOT NULL,
     "data" TEXT NOT NULL,
@@ -3704,6 +4215,7 @@ await prisma.userCredentials.findMany();
 ```sql
 SELECT
   "public"."UserCredentials"."id",
+  "public"."UserCredentials"."refreshReservationId",
   "public"."UserCredentials"."createdAt",
   "public"."UserCredentials"."userId",
   "public"."UserCredentials"."data",
@@ -3751,6 +4263,7 @@ await prisma.userCredentials.findMany({ include: { user: true } });
 ```sql
 SELECT
   "public"."UserCredentials"."id",
+  "public"."UserCredentials"."refreshReservationId",
   "public"."UserCredentials"."createdAt",
   "public"."UserCredentials"."userId",
   "public"."UserCredentials"."data",
@@ -3801,6 +4314,7 @@ await prisma.userCredentials.findUnique({ where: { id: "example" } });
 ```sql
 SELECT
   "public"."UserCredentials"."id",
+  "public"."UserCredentials"."refreshReservationId",
   "public"."UserCredentials"."createdAt",
   "public"."UserCredentials"."userId",
   "public"."UserCredentials"."data",
@@ -3844,6 +4358,7 @@ VALUES
   ($1, $2, $3, $4, $5, $6, $7)
 RETURNING
   "public"."UserCredentials"."id",
+  "public"."UserCredentials"."refreshReservationId",
   "public"."UserCredentials"."createdAt",
   "public"."UserCredentials"."userId",
   "public"."UserCredentials"."data",
@@ -3858,14 +4373,14 @@ RETURNING
 ```ts
 await prisma.userCredentials.update({
   where: { id: "example" },
-  data: { createdAt: new Date("2026-01-01T00:00:00.000Z") },
+  data: { refreshReservationId: "example" },
 });
 ```
 
 ```sql
 UPDATE "public"."UserCredentials"
 SET
-  "createdAt" = $1
+  "refreshReservationId" = $1
 WHERE
   (
     "public"."UserCredentials"."id" = $2
@@ -3873,13 +4388,14 @@ WHERE
   )
 RETURNING
   "public"."UserCredentials"."id",
+  "public"."UserCredentials"."refreshReservationId",
   "public"."UserCredentials"."createdAt",
   "public"."UserCredentials"."userId",
   "public"."UserCredentials"."data",
   "public"."UserCredentials"."name",
   "public"."UserCredentials"."type",
   "public"."UserCredentials"."iv"
--- params: ["2026-01-01T00:00:00.000Z","example"]
+-- params: ["example","example"]
 ```
 
 **delete**: Delete a row
@@ -3897,6 +4413,7 @@ WHERE
   )
 RETURNING
   "public"."UserCredentials"."id",
+  "public"."UserCredentials"."refreshReservationId",
   "public"."UserCredentials"."createdAt",
   "public"."UserCredentials"."userId",
   "public"."UserCredentials"."data",
@@ -4290,6 +4807,7 @@ SELECT
   "public"."Typebot"."publicId",
   "public"."Typebot"."customDomain",
   "public"."Typebot"."workspaceId",
+  "public"."Typebot"."resultsExportVersion",
   "public"."Typebot"."resultsTablePreferences",
   "public"."Typebot"."isArchived",
   "public"."Typebot"."isClosed",
@@ -4439,6 +4957,7 @@ RETURNING
 | `publicId`                | `String`   | UNIQUE NULL                                         |                      |             |
 | `customDomain`            | `String`   | UNIQUE NULL                                         |                      |             |
 | `workspaceId`             | `String`   | NOT NULL → [Workspace.id](#model-Workspace)         |                      |             |
+| `resultsExportVersion`    | `String`   | NULL                                                |                      |             |
 | `resultsTablePreferences` | `Json`     | NULL                                                |                      |             |
 | `isArchived`              | `Boolean`  | NOT NULL                                            | `false`              |             |
 | `isClosed`                | `Boolean`  | NOT NULL                                            | `false`              |             |
@@ -4487,6 +5006,7 @@ CREATE TABLE "Typebot" (
     "publicId" TEXT,
     "customDomain" TEXT,
     "workspaceId" TEXT NOT NULL,
+    "resultsExportVersion" TEXT,
     "resultsTablePreferences" JSONB,
     "isArchived" BOOLEAN NOT NULL DEFAULT false,
     "isClosed" BOOLEAN NOT NULL DEFAULT false,
@@ -4540,6 +5060,7 @@ SELECT
   "public"."Typebot"."publicId",
   "public"."Typebot"."customDomain",
   "public"."Typebot"."workspaceId",
+  "public"."Typebot"."resultsExportVersion",
   "public"."Typebot"."resultsTablePreferences",
   "public"."Typebot"."isArchived",
   "public"."Typebot"."isClosed",
@@ -4615,6 +5136,7 @@ SELECT
   "public"."Typebot"."publicId",
   "public"."Typebot"."customDomain",
   "public"."Typebot"."workspaceId",
+  "public"."Typebot"."resultsExportVersion",
   "public"."Typebot"."resultsTablePreferences",
   "public"."Typebot"."isArchived",
   "public"."Typebot"."isClosed",
@@ -4815,6 +5337,7 @@ SELECT
   "public"."Typebot"."publicId",
   "public"."Typebot"."customDomain",
   "public"."Typebot"."workspaceId",
+  "public"."Typebot"."resultsExportVersion",
   "public"."Typebot"."resultsTablePreferences",
   "public"."Typebot"."isArchived",
   "public"."Typebot"."isClosed",
@@ -4887,6 +5410,7 @@ RETURNING
   "public"."Typebot"."publicId",
   "public"."Typebot"."customDomain",
   "public"."Typebot"."workspaceId",
+  "public"."Typebot"."resultsExportVersion",
   "public"."Typebot"."resultsTablePreferences",
   "public"."Typebot"."isArchived",
   "public"."Typebot"."isClosed",
@@ -4930,6 +5454,7 @@ RETURNING
   "public"."Typebot"."publicId",
   "public"."Typebot"."customDomain",
   "public"."Typebot"."workspaceId",
+  "public"."Typebot"."resultsExportVersion",
   "public"."Typebot"."resultsTablePreferences",
   "public"."Typebot"."isArchived",
   "public"."Typebot"."isClosed",
@@ -4970,6 +5495,7 @@ RETURNING
   "public"."Typebot"."publicId",
   "public"."Typebot"."customDomain",
   "public"."Typebot"."workspaceId",
+  "public"."Typebot"."resultsExportVersion",
   "public"."Typebot"."resultsTablePreferences",
   "public"."Typebot"."isArchived",
   "public"."Typebot"."isClosed",
@@ -5107,6 +5633,7 @@ SELECT
   "public"."Typebot"."publicId",
   "public"."Typebot"."customDomain",
   "public"."Typebot"."workspaceId",
+  "public"."Typebot"."resultsExportVersion",
   "public"."Typebot"."resultsTablePreferences",
   "public"."Typebot"."isArchived",
   "public"."Typebot"."isClosed",
@@ -5375,6 +5902,7 @@ SELECT
   "public"."Typebot"."publicId",
   "public"."Typebot"."customDomain",
   "public"."Typebot"."workspaceId",
+  "public"."Typebot"."resultsExportVersion",
   "public"."Typebot"."resultsTablePreferences",
   "public"."Typebot"."isArchived",
   "public"."Typebot"."isClosed",
@@ -5703,6 +6231,7 @@ SELECT
   "public"."Typebot"."publicId",
   "public"."Typebot"."customDomain",
   "public"."Typebot"."workspaceId",
+  "public"."Typebot"."resultsExportVersion",
   "public"."Typebot"."resultsTablePreferences",
   "public"."Typebot"."isArchived",
   "public"."Typebot"."isClosed",
@@ -6299,6 +6828,7 @@ SELECT
   "public"."Typebot"."publicId",
   "public"."Typebot"."customDomain",
   "public"."Typebot"."workspaceId",
+  "public"."Typebot"."resultsExportVersion",
   "public"."Typebot"."resultsTablePreferences",
   "public"."Typebot"."isArchived",
   "public"."Typebot"."isClosed",
@@ -7506,6 +8036,7 @@ RETURNING
 
 #### Indexes
 
+- `@@index([resultId])`
 - `@@index([blockId])`
 
 #### References
@@ -7525,6 +8056,8 @@ CREATE TABLE "AnswerV2" (
 
     CONSTRAINT "AnswerV2_pkey" PRIMARY KEY ("id")
 );
+
+CREATE INDEX "AnswerV2_resultId_idx" ON "AnswerV2"("resultId");
 
 CREATE INDEX "AnswerV2_blockId_idx" ON "AnswerV2"("blockId");
 
@@ -8018,6 +8551,7 @@ SELECT
   "public"."Typebot"."publicId",
   "public"."Typebot"."customDomain",
   "public"."Typebot"."workspaceId",
+  "public"."Typebot"."resultsExportVersion",
   "public"."Typebot"."resultsTablePreferences",
   "public"."Typebot"."isArchived",
   "public"."Typebot"."isClosed",
@@ -9044,6 +9578,7 @@ SELECT
   "public"."Typebot"."publicId",
   "public"."Typebot"."customDomain",
   "public"."Typebot"."workspaceId",
+  "public"."Typebot"."resultsExportVersion",
   "public"."Typebot"."resultsTablePreferences",
   "public"."Typebot"."isArchived",
   "public"."Typebot"."isClosed",

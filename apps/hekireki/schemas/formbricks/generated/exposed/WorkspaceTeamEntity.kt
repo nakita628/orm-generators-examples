@@ -28,6 +28,7 @@ class WorkspaceTeamEntity(
     val teamId by WorkspaceTeamTable.teamId
     val team by TeamEntity referencedOn WorkspaceTeamTable.teamId
     var permission by WorkspaceTeamTable.permission
+    val surveyCollaborators by SurveyTeamCollaboratorEntity referrersOn SurveyTeamCollaboratorTable
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

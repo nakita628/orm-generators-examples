@@ -29,6 +29,8 @@ pub mod notification;
 pub mod notification_rule;
 pub mod organization;
 pub mod prelude;
+pub mod profile_deletion;
+pub mod profile_deletion_status;
 pub mod project;
 pub mod project_insight;
 pub mod project_scope;

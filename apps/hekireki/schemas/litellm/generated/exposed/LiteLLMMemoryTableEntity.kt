@@ -12,6 +12,11 @@ class LiteLLMMemoryTableEntity(
 ) : Entity<String>(id) {
     companion object : EntityClass<String, LiteLLMMemoryTableEntity>(LiteLLMMemoryTableTable)
 
+    var vectorKey by LiteLLMMemoryTableTable.vectorKey
+    var embeddingModel by LiteLLMMemoryTableTable.embeddingModel
+    var embedding by LiteLLMMemoryTableTable.embedding
+    var scope by LiteLLMMemoryTableTable.scope
+    var scopeId by LiteLLMMemoryTableTable.scopeId
     var key by LiteLLMMemoryTableTable.key
     var value by LiteLLMMemoryTableTable.value
     var metadata by LiteLLMMemoryTableTable.metadata

@@ -5,6 +5,7 @@ class Organization < ApplicationRecord
   attribute :id, default: -> { SecureRandom.uuid }
   attribute :allowTrial, default: false
   attribute :isTrailing, default: false
+  attribute :autoLinkPreview, default: false
   alias_attribute :created_at, :createdAt
   alias_attribute :updated_at, :updatedAt
 

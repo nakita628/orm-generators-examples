@@ -39,6 +39,8 @@ public partial class ConsumptionLog
 
     public string? BookingAssetId { get; set; }
 
+    public DateTime? RemovedFromBookingAt { get; set; }
+
     public virtual Location? Location { get; set; }
 
     public string? LocationId { get; set; }

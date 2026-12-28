@@ -14,12 +14,18 @@ object TriggerTable : IdTable<String>("\"Trigger\"") {
     val actionParams = jsonb<String>("actionParams", { it }, { it })
     val filters = jsonb<String>("filters", { it }, { it })
     val filterQuery = text("filterQuery").nullable()
+    val query = text("query").nullable()
+    val matchPlan = jsonb<String>("matchPlan", { it }, { it }).nullable()
+    val monitorId = text("monitorId").nullable()
+    val queryMigration = jsonb<String>("queryMigration", { it }, { it }).nullable()
     val lastRunAt = double("lastRunAt").default(0.0)
     val createdAt = pgTimestamp("createdAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val updatedAt = pgTimestamp("updatedAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val active = bool("active").default(true)
     val pausedReason = text("pausedReason").nullable()
     val pausedAt = pgTimestamptz("pausedAt", 3).nullable()
+    val queryRefusedAt = pgTimestamptz("queryRefusedAt", 3).nullable()
+    val savedById = text("savedById").nullable()
     val message = text("message").nullable()
     val deleted = bool("deleted").default(false)
     val alertType = pgEnum("alertType", "\"AlertType\"", AlertType.entries, AlertType::dbName).nullable()
@@ -34,5 +40,6 @@ object TriggerTable : IdTable<String>("\"Trigger\"") {
 
     init {
         index("\"Trigger_projectId_idx\"", false, projectId)
+        index("\"Trigger_projectId_monitorId_idx\"", false, projectId, monitorId)
     }
 }

@@ -61,6 +61,8 @@ pub enum Relation {
     SymbolProfile,
     #[sea_orm(has_one = "super::analytics::Entity")]
     Analytics,
+    #[sea_orm(has_one = "super::scratchpad::Entity")]
+    Scratchpad,
     #[sea_orm(has_one = "super::settings::Entity")]
     Settings,
 }
@@ -116,6 +118,12 @@ impl Related<super::symbol_profile::Entity> for Entity {
 impl Related<super::analytics::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Analytics.def()
+    }
+}
+
+impl Related<super::scratchpad::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Scratchpad.def()
     }
 }
 

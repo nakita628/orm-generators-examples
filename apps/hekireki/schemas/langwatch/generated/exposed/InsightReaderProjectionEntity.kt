@@ -5,8 +5,8 @@ import org.jetbrains.exposed.v1.dao.Entity
 import org.jetbrains.exposed.v1.dao.EntityClass
 
 /**
- * One reader's own state on one insight (seen, done, kept), folded from the same stream.
- * An insight has one reader today, its owner; a later forward may add more.
+ * One reader's own state on one insight (seen, done, kept, postponed, acted), folded from the
+ * same stream: a personal insight's owner, or each member reading a team insight.
  */
 class InsightReaderProjectionEntity(
     id: EntityID<String>,
@@ -19,6 +19,20 @@ class InsightReaderProjectionEntity(
     var seenAt by InsightReaderProjectionTable.seenAt
     var archivedAt by InsightReaderProjectionTable.archivedAt
     var keptAt by InsightReaderProjectionTable.keptAt
+
+    /** Out of the reader's Inbox until then; NULL when not postponed. */
+    var postponedUntil by InsightReaderProjectionTable.postponedUntil
+
+    /** When they postponed it; NULL when not postponed. */
+    var postponedAt by InsightReaderProjectionTable.postponedAt
+
+    /**
+     * Their last press or comment on the card: when, action | comment, and the action a
+     * press named (NULL for a comment). NULL until they made one.
+     */
+    var actedAt by InsightReaderProjectionTable.actedAt
+    var actionKind by InsightReaderProjectionTable.actionKind
+    var actionId by InsightReaderProjectionTable.actionId
     var createdAt by InsightReaderProjectionTable.createdAt
     var updatedAt by InsightReaderProjectionTable.updatedAt
     var occurredAt by InsightReaderProjectionTable.occurredAt

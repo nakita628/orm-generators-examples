@@ -23,6 +23,7 @@ object AnswerV2Table : IdTable<Int>("\"AnswerV2\"") {
     override val primaryKey = PrimaryKey(id, name = "\"AnswerV2_pkey\"")
 
     init {
+        index("\"AnswerV2_resultId_idx\"", false, resultId)
         index("\"AnswerV2_blockId_idx\"", false, blockId)
     }
 }

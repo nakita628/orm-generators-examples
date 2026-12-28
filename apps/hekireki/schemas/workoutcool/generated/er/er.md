@@ -153,7 +153,7 @@ erDiagram
         int setIndex
         workoutsettype type
         workoutsettype[] types
-        int[] valuesInt
+        float[] valuesInt
         int[] valuesSec
         workoutsetunit[] units
         boolean completed
@@ -324,7 +324,7 @@ erDiagram
         string programSessionExerciseId FK, UK
         int setIndex UK
         workoutsettype[] types
-        int[] valuesInt
+        float[] valuesInt
         int[] valuesSec
         workoutsetunit[] units
     }

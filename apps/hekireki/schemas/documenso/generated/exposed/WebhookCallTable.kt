@@ -11,7 +11,15 @@ object WebhookCallTable : IdTable<String>("\"WebhookCall\"") {
     override val id = text("id").clientDefault { CUID.randomCUID1().toString() }.entityId()
     val status = pgEnum("status", "\"WebhookCallStatus\"", WebhookCallStatus.entries, WebhookCallStatus::dbName)
     val url = text("url")
-    val event = pgEnum("event", "\"WebhookTriggerEvents\"", WebhookTriggerEvents.entries, WebhookTriggerEvents::dbName)
+
+    /** Version 1 calls only. */
+    val event = pgEnum("event", "\"WebhookTriggerEvents\"", WebhookTriggerEvents.entries, WebhookTriggerEvents::dbName).nullable()
+
+    /** Version 2 calls only, such as `recipient.external_2fa_requested`. */
+    val eventType = text("eventType").nullable()
+
+    /** Version 2 calls only. The `id` of the event, sent in the `webhook-id` header. */
+    val eventId = text("eventId").nullable()
     val requestBody = jsonb<String>("requestBody", { it }, { it })
     val responseCode = integer("responseCode")
     val responseHeaders = jsonb<String>("responseHeaders", { it }, { it }).nullable()

@@ -16,4 +16,7 @@ public enum CreativeType
 
     [PgName("banner")]
     Banner,
+
+    [PgName("popup")]
+    Popup,
 }

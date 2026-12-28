@@ -26,7 +26,7 @@
   "langfuse": {
     "repo": "langfuse/langfuse",
     "path": "packages/shared/prisma/schema.prisma",
-    "commit": "a70e37faeacaf0c50b3d4520965f633326a75a67",
+    "commit": "9d347aed3230124dd441834a7041e1871384b025",
     "license": "MIT",
     "app": "Langfuse",
     "description": "Langfuse LLM observability: organizations, projects, traces, prompts, datasets and evaluations."
@@ -50,7 +50,7 @@
   "ghostfolio": {
     "repo": "ghostfolio/ghostfolio",
     "path": "prisma/schema.prisma",
-    "commit": "f4c25ec23cc0487bb5ebde26864ab5a2ca59e588",
+    "commit": "22b859a62b75ffb24c73d79f72043a0e47c7d8a7",
     "license": "AGPL-3.0",
     "app": "Ghostfolio",
     "description": "Ghostfolio wealth management: users, accounts, orders, symbol profiles and market data."
@@ -58,7 +58,7 @@
   "typebot": {
     "repo": "baptisteArno/typebot.io",
     "path": "packages/prisma/postgresql/schema.prisma",
-    "commit": "532c83e78cf2ad3c7b86e7db847456609e363213",
+    "commit": "392c924b22c9258bf3d5b6b8d7030cb9a70f1cb9",
     "license": "FSL-1.1-Apache-2.0",
     "app": "Typebot",
     "description": "Typebot chatbot builder: workspaces, typebots, results, answers and credentials."
@@ -66,7 +66,7 @@
   "linkwarden": {
     "repo": "linkwarden/linkwarden",
     "path": "packages/prisma/schema.prisma",
-    "commit": "24adcc146ba356632859a1e8adb4bffae2874d11",
+    "commit": "3bfe4e55aeacdfdc07f1c1a39ec441d7f86c6493",
     "license": "AGPL-3.0",
     "app": "Linkwarden",
     "description": "Linkwarden bookmark manager: users, collections, links, tags and subscriptions."
@@ -82,7 +82,7 @@
   "rallly": {
     "repo": "lukevella/rallly",
     "path": "packages/database/prisma/",
-    "commit": "009ab1331399a73702d8cbe2bb15bcb89b7e1bd9",
+    "commit": "13ae24fcf9b49fd3766bc12d8d17a18e084c7ed8",
     "license": "AGPL-3.0",
     "app": "Rallly",
     "description": "Rallly scheduling polls: users, spaces, polls, options, participants and votes."
@@ -90,7 +90,7 @@
   "documenso": {
     "repo": "documenso/documenso",
     "path": "packages/prisma/schema.prisma",
-    "commit": "cc491f1ec224bda8d3e09338e291ca11fe47641a",
+    "commit": "1af80278910157ec04783552cfeafd2ce017fbad",
     "license": "AGPL-3.0",
     "app": "Documenso",
     "description": "Documenso document signing: users, teams, documents, recipients, fields and signatures."
@@ -98,7 +98,7 @@
   "teable": {
     "repo": "teableio/teable",
     "path": "packages/db-main-prisma/prisma/postgres/schema.prisma",
-    "commit": "92ad42be3627cbf559c01f93c6478d09354b549d",
+    "commit": "e2cc8d04b81e9b2a25b9148dd26f72b2d9b5ef02",
     "license": "MIT",
     "app": "Teable",
     "description": "Teable no-code database: spaces, bases, tables, fields, views and records."
@@ -106,7 +106,7 @@
   "postiz": {
     "repo": "gitroomhq/postiz-app",
     "path": "libraries/nestjs-libraries/src/database/prisma/schema.prisma",
-    "commit": "615718205ed973e28e1465fa5e866725db024cee",
+    "commit": "ef6c9e637d75bcaf849a48862ac29045dd2e5b66",
     "license": "AGPL-3.0",
     "app": "Postiz",
     "description": "Postiz social media scheduling: organizations, integrations, posts, comments and media."
@@ -122,7 +122,7 @@
   "formbricks": {
     "repo": "formbricks/formbricks",
     "path": "packages/database/schema/",
-    "commit": "4ac6ec58635c170c7642369629d55d686bec4e02",
+    "commit": "4fb74aa223da6e606851cb902f03fb7685c6163d",
     "license": "AGPL-3.0",
     "app": "Formbricks",
     "description": "Formbricks surveys: organizations, environments, surveys, responses and contacts.",
@@ -133,7 +133,7 @@
   "triggerdev": {
     "repo": "triggerdotdev/trigger.dev",
     "path": "internal-packages/database/prisma/schema.prisma",
-    "commit": "d55cb086179eb96806f1893cda46009ea0ddd9b1",
+    "commit": "33ff850594f22d5bb0303c45cc9a5be500c6e039",
     "license": "Apache-2.0",
     "app": "Trigger",
     "description": "Trigger.dev background jobs: organizations, projects, tasks, runs, queues and deployments."
@@ -141,7 +141,7 @@
   "anythingllm": {
     "repo": "Mintplex-Labs/anything-llm",
     "path": "server/prisma/schema.prisma",
-    "commit": "758d816c9805a206d82df1b050a06020caad651b",
+    "commit": "14df84ade8d8e830a5f1b15e99245c87d312e586",
     "license": "MIT",
     "app": "AnythingLLM",
     "description": "AnythingLLM local AI workspace: users, workspaces, documents, chats, embeddings and agents, on SQLite."
@@ -149,7 +149,7 @@
   "inboxzero": {
     "repo": "elie222/inbox-zero",
     "path": "apps/web/prisma/schema.prisma",
-    "commit": "7eec1cccdd8043f3c6f6eacbc4b6fbf8ba31c37e",
+    "commit": "6e23e8b3ee51c228a1efc25611dafa6339a80dd0",
     "license": "AGPL-3.0-with-additional-terms",
     "app": "InboxZero",
     "description": "Inbox Zero email assistant: users, email accounts, threads, rules, drafts and digests.",
@@ -160,7 +160,7 @@
   "openpanel": {
     "repo": "openpanel-dev/openpanel",
     "path": "packages/db/prisma/schema.prisma",
-    "commit": "a5a6eb7d62c9579620ec5e3fbfd4ce760f3d8073",
+    "commit": "a8ac25a95beb2a8deab1e5c083ab0a081329d8df",
     "license": "AGPL-3.0",
     "app": "OpenPanel",
     "description": "OpenPanel product analytics: organizations, projects, dashboards, reports, clients and integrations."
@@ -184,7 +184,7 @@
   "workoutcool": {
     "repo": "Snouzy/workout-cool",
     "path": "prisma/schema.prisma",
-    "commit": "d52f9f62d2a5fcbb78d67a95dc8763f9a34dbf9e",
+    "commit": "960055dc09a25385f44f997374b2cfe43ac5261a",
     "license": "MIT",
     "app": "WorkoutCool",
     "description": "Workout Cool fitness coaching: users, exercises, workout sessions, programs and subscriptions."
@@ -192,7 +192,7 @@
   "plunk": {
     "repo": "useplunk/plunk",
     "path": "packages/db/prisma/schema.prisma",
-    "commit": "3e8946320a02934ec37072d1238e87c9633e818d",
+    "commit": "2dbc348156939d4cfbbd9723eddb22a1d879ef8f",
     "license": "AGPL-3.0",
     "app": "Plunk",
     "description": "Plunk email platform: projects, contacts, templates, campaigns, workflows and emails."
@@ -200,7 +200,7 @@
   "jitsu": {
     "repo": "jitsucom/jitsu",
     "path": "webapps/console/prisma/schema.prisma",
-    "commit": "6c0d189a55c9e6c7b47d024d046e091ff1636565",
+    "commit": "0748c603362fac7853b97733817fbda0d4e36b6b",
     "license": "MIT",
     "app": "Jitsu",
     "description": "Jitsu event collection: workspaces, connections, sources, destinations and syncs."
@@ -216,7 +216,7 @@
   "litellm": {
     "repo": "BerriAI/litellm",
     "path": "litellm/schema.prisma",
-    "commit": "5602af464a471ec57efb38d67946e84707839550",
+    "commit": "ec332dc6cdfe70205150374e53469107115573d6",
     "license": "MIT",
     "app": "LiteLLM",
     "description": "LiteLLM AI gateway: virtual keys, teams, budgets, spend logs and model deployments."
@@ -232,7 +232,7 @@
   "superproductivity": {
     "repo": "johannesjo/super-productivity",
     "path": "packages/super-sync-server/prisma/schema.prisma",
-    "commit": "2b3f78edbf0721f0842daa097e47247fe245852f",
+    "commit": "4d24e8ef599421717a243daf064868a86f2f6995",
     "license": "MIT",
     "app": "SuperProductivity",
     "description": "Super Productivity sync server: users, passkeys, sync operations, devices and agent task captures."
@@ -240,7 +240,7 @@
   "langwatch": {
     "repo": "langwatch/langwatch",
     "path": "packages/prisma-client/prisma/schema.prisma",
-    "commit": "d7848093e83f930d4833da978396e82d0b0056d9",
+    "commit": "a8d39839728ae983da797c38680c02c2b4b4d22a",
     "license": "Apache-2.0",
     "app": "LangWatch",
     "description": "LangWatch LLM observability: organizations, projects, traces, prompts, datasets, evaluations and annotations.",
@@ -251,7 +251,7 @@
   "shelf": {
     "repo": "shelf-nu/shelf.nu",
     "path": "packages/database/prisma/schema.prisma",
-    "commit": "7ce847147864b8ec1e60da649d01789dc9a6de64",
+    "commit": "43537d6297c9d75fe608c324a342fcefe87ce935",
     "license": "AGPL-3.0",
     "app": "Shelf",
     "description": "Shelf asset management: organizations, users, assets, kits, bookings, audits and custody.",

@@ -704,13 +704,18 @@ func (*OrgMemberInvite) BeforeUpdate(tx *gorm.DB) error {
 }
 
 type RuntimeEnvironment struct {
-	ID     string `gorm:"column:id;primaryKey" json:"id"`
-	Slug   string `gorm:"column:slug;uniqueIndex:RuntimeEnvironment_projectId_slug_orgMemberId_key,priority:2;not null" json:"slug"`
-	APIKey string `gorm:"column:apiKey;uniqueIndex:RuntimeEnvironment_apiKey_key;not null" json:"apiKey"`
+	ID     string  `gorm:"column:id;primaryKey" json:"id"`
+	Slug   string  `gorm:"column:slug;uniqueIndex:RuntimeEnvironment_projectId_slug_orgMemberId_key,priority:2;not null" json:"slug"`
+	APIKey *string `gorm:"column:apiKey;uniqueIndex:RuntimeEnvironment_apiKey_key" json:"apiKey"`
 	// Non-null prevents the root API key from being returned to users.
 	RootAPIKeyHiddenAt *DateTime `gorm:"column:rootApiKeyHiddenAt;type:timestamp(3)" json:"rootApiKeyHiddenAt"`
 	// Non-null disables automatic root key injection into new deployed attempts.
 	RootKeyInjectionDisabledAt *DateTime `gorm:"column:rootKeyInjectionDisabledAt;type:timestamp(3)" json:"rootKeyInjectionDisabledAt"`
+	// Public ES256 JWK that verifies the environment's server-signed public JWTs.
+	PublicJwtVerificationKey datatypes.JSON `gorm:"column:publicJwtVerificationKey" json:"publicJwtVerificationKey"`
+	// The matching private key and the waitpoint callback secret, encrypted with the environment
+	// key. Created on first use together with `publicJwtVerificationKey`.
+	ServerSigningSecrets datatypes.JSON `gorm:"column:serverSigningSecrets" json:"serverSigningSecrets"`
 	// @deprecated was for v2
 	PkAPIKey string `gorm:"column:pkApiKey;uniqueIndex:RuntimeEnvironment_pkApiKey_key;not null" json:"pkApiKey"`
 	Type     string `gorm:"column:type;default:'DEVELOPMENT';not null" json:"type"`
@@ -2166,8 +2171,10 @@ func (*TaskRunCheckpoint) BeforeUpdate(tx *gorm.DB) error {
 // A Waitpoint blocks a run from continuing until it's completed
 // If there's a waitpoint blocking a run, it shouldn't be in the queue
 type Waitpoint struct {
-	ID          string    `gorm:"column:id;primaryKey;index:Waitpoint_environmentId_type_id_idx,priority:3,sort:desc" json:"id"`
-	FriendlyID  string    `gorm:"column:friendlyId;uniqueIndex:Waitpoint_friendlyId_key;not null" json:"friendlyId"`
+	ID         string `gorm:"column:id;primaryKey;index:Waitpoint_environmentId_type_id_idx,priority:3,sort:desc" json:"id"`
+	FriendlyID string `gorm:"column:friendlyId;uniqueIndex:Waitpoint_friendlyId_key;not null" json:"friendlyId"`
+	// Only this run may wait on the token. Null for standalone and internal waitpoints.
+	OwnerRunID  *string   `gorm:"column:ownerRunId" json:"ownerRunId"`
 	Type        string    `gorm:"column:type;index:Waitpoint_environmentId_type_createdAt_idx,priority:2;index:Waitpoint_environmentId_type_status_idx,priority:2;index:Waitpoint_environmentId_type_id_idx,priority:2;not null" json:"type"`
 	Status      string    `gorm:"column:status;index:Waitpoint_environmentId_type_status_idx,priority:3;default:'PENDING';not null" json:"status"`
 	CompletedAt *DateTime `gorm:"column:completedAt;type:timestamp(3)" json:"completedAt"`
@@ -3002,16 +3009,19 @@ type EnvironmentVariableValue struct {
 	VariableID       string  `gorm:"column:variableId;uniqueIndex:EnvironmentVariableValue_variableId_environmentId_key,priority:1;index:EnvironmentVariableValue_environmentId_updatedAt_variableId_idx,priority:3;not null" json:"variableId"`
 	EnvironmentID    string  `gorm:"column:environmentId;uniqueIndex:EnvironmentVariableValue_variableId_environmentId_key,priority:2;index:EnvironmentVariableValue_environmentId_idx;index:EnvironmentVariableValue_environmentId_updatedAt_variableId_idx,priority:1;not null" json:"environmentId"`
 	// If true, the value is secret and cannot be revealed
-	IsSecret       bool                 `gorm:"column:isSecret;default:false;not null" json:"isSecret"`
-	IsProxyOnly    bool                 `gorm:"column:isProxyOnly;default:false;not null" json:"isProxyOnly"`
-	ProxyConfig    datatypes.JSON       `gorm:"column:proxyConfig" json:"proxyConfig"`
-	CreatedAt      DateTime             `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	UpdatedAt      DateTime             `gorm:"column:updatedAt;index:EnvironmentVariableValue_environmentId_updatedAt_variableId_idx,priority:2,sort:desc;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
-	Version        *int                 `gorm:"column:version;size:32;default:1;not null" json:"version"`
-	LastUpdatedBy  datatypes.JSON       `gorm:"column:lastUpdatedBy" json:"lastUpdatedBy"`
-	ValueReference *SecretReference     `gorm:"foreignKey:ValueReferenceID;belongsTo"`
-	Variable       *EnvironmentVariable `gorm:"foreignKey:VariableID;belongsTo"`
-	Environment    *RuntimeEnvironment  `gorm:"foreignKey:EnvironmentID;belongsTo"`
+	IsSecret    bool           `gorm:"column:isSecret;default:false;not null" json:"isSecret"`
+	IsProxyOnly bool           `gorm:"column:isProxyOnly;default:false;not null" json:"isProxyOnly"`
+	ProxyConfig datatypes.JSON `gorm:"column:proxyConfig" json:"proxyConfig"`
+	// Read through `effectiveAvailability`, which applies Agent Vault and Development.
+	AvailableInRuns   *bool                `gorm:"column:availableInRuns;default:true;not null" json:"availableInRuns"`
+	AvailableInBuilds *bool                `gorm:"column:availableInBuilds;default:true;not null" json:"availableInBuilds"`
+	CreatedAt         DateTime             `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt         DateTime             `gorm:"column:updatedAt;index:EnvironmentVariableValue_environmentId_updatedAt_variableId_idx,priority:2,sort:desc;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+	Version           *int                 `gorm:"column:version;size:32;default:1;not null" json:"version"`
+	LastUpdatedBy     datatypes.JSON       `gorm:"column:lastUpdatedBy" json:"lastUpdatedBy"`
+	ValueReference    *SecretReference     `gorm:"foreignKey:ValueReferenceID;belongsTo"`
+	Variable          *EnvironmentVariable `gorm:"foreignKey:VariableID;belongsTo"`
+	Environment       *RuntimeEnvironment  `gorm:"foreignKey:EnvironmentID;belongsTo"`
 }
 
 func (EnvironmentVariableValue) TableName() string {
@@ -3190,16 +3200,18 @@ type WorkerDeployment struct {
 	BuildServerMetadata datatypes.JSON `gorm:"column:buildServerMetadata" json:"buildServerMetadata"`
 	// Encrypted build-time env vars for pre-bundled (fromBundle) deploys, as an
 	// EncryptedSecretValue envelope. Kept for the redeploy window, then cleared by a sweep.
-	BuildEnvVars  datatypes.JSON `gorm:"column:buildEnvVars" json:"buildEnvVars"`
-	Status        string         `gorm:"column:status;index:WorkerDeployment_environmentId_status_id_idx,priority:2;default:'PENDING';not null" json:"status"`
-	Type          string         `gorm:"column:type;default:'V1';not null" json:"type"`
-	ProjectID     string         `gorm:"column:projectId;uniqueIndex:WorkerDeployment_projectId_shortCode_key,priority:1;not null" json:"projectId"`
-	EnvironmentID string         `gorm:"column:environmentId;uniqueIndex:WorkerDeployment_environmentId_version_key,priority:1;index:WorkerDeployment_environmentId_createdAt_idx,priority:1;index:WorkerDeployment_environmentId_status_id_idx,priority:1;index:WorkerDeployment_environmentId_externalId_idx,priority:1;not null" json:"environmentId"`
-	WorkerID      *string        `gorm:"column:workerId;uniqueIndex:WorkerDeployment_workerId_key" json:"workerId"`
-	TriggeredByID *string        `gorm:"column:triggeredById" json:"triggeredById"`
-	TriggeredVia  *string        `gorm:"column:triggeredVia" json:"triggeredVia"`
-	CommitSHA     *string        `gorm:"column:commitSHA;index:WorkerDeployment_commitSHA_idx" json:"commitSHA"`
-	ExternalID    *string        `gorm:"column:externalId;index:WorkerDeployment_environmentId_externalId_idx,priority:2" json:"externalId"`
+	BuildEnvVars datatypes.JSON `gorm:"column:buildEnvVars" json:"buildEnvVars"`
+	// Names a variable sync in this deploy did not write, because builds cannot read them
+	SyncSkippedEnvVars ScalarList[string] `gorm:"column:syncSkippedEnvVars;type:text[]" json:"syncSkippedEnvVars"`
+	Status             string             `gorm:"column:status;index:WorkerDeployment_environmentId_status_id_idx,priority:2;default:'PENDING';not null" json:"status"`
+	Type               string             `gorm:"column:type;default:'V1';not null" json:"type"`
+	ProjectID          string             `gorm:"column:projectId;uniqueIndex:WorkerDeployment_projectId_shortCode_key,priority:1;not null" json:"projectId"`
+	EnvironmentID      string             `gorm:"column:environmentId;uniqueIndex:WorkerDeployment_environmentId_version_key,priority:1;index:WorkerDeployment_environmentId_createdAt_idx,priority:1;index:WorkerDeployment_environmentId_status_id_idx,priority:1;index:WorkerDeployment_environmentId_externalId_idx,priority:1;not null" json:"environmentId"`
+	WorkerID           *string            `gorm:"column:workerId;uniqueIndex:WorkerDeployment_workerId_key" json:"workerId"`
+	TriggeredByID      *string            `gorm:"column:triggeredById" json:"triggeredById"`
+	TriggeredVia       *string            `gorm:"column:triggeredVia" json:"triggeredVia"`
+	CommitSHA          *string            `gorm:"column:commitSHA;index:WorkerDeployment_commitSHA_idx" json:"commitSHA"`
+	ExternalID         *string            `gorm:"column:externalId;index:WorkerDeployment_environmentId_externalId_idx,priority:2" json:"externalId"`
 	// The kind of credential that started the deployment. Null when unknown.
 	InitiatedByCredential *string        `gorm:"column:initiatedByCredential" json:"initiatedByCredential"`
 	StartedAt             *DateTime      `gorm:"column:startedAt;type:timestamp(3)" json:"startedAt"`
@@ -4702,6 +4714,48 @@ func (m *OrganizationDataStore) BeforeCreate(tx *gorm.DB) error {
 }
 
 func (*OrganizationDataStore) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// Run-queue partition of each environment placed away from today's node (partition 0).
+// No row means partition 0, and so does a RETIRED row: routing ignores its `partition`.
+// A row is created by a unique insert and changed only by
+// compare-and-set on `epoch`.
+// No foreign keys: the row is written before its RuntimeEnvironment row exists, so the
+// environment is placed before its API key can reach any process. A row turns STABLE
+// only after its RuntimeEnvironment row exists. The re-apply job completes or rolls back
+// rows left in PLACING, including ones whose environment was never created.
+type RunQueuePlacement struct {
+	EnvironmentID  string   `gorm:"column:environmentId;primaryKey" json:"environmentId"`
+	OrganizationID string   `gorm:"column:organizationId;not null" json:"organizationId"`
+	Partition      int      `gorm:"column:partition;size:32;not null" json:"partition"`
+	Epoch          *int     `gorm:"column:epoch;size:32;default:1;not null" json:"epoch"`
+	State          string   `gorm:"column:state;not null" json:"state"`
+	Reason         string   `gorm:"column:reason;not null" json:"reason"`
+	CreatedAt      DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt      DateTime `gorm:"column:updatedAt;index:RunQueuePlacement_updatedAt_idx;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+}
+
+func (RunQueuePlacement) TableName() string {
+	return "RunQueuePlacement"
+}
+
+func (m *RunQueuePlacement) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*RunQueuePlacement) BeforeUpdate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if !tx.Statement.Changed("UpdatedAt") {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})

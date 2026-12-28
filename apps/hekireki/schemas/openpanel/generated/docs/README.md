@@ -24,6 +24,8 @@ CREATE TYPE "Metric" AS ENUM ('sum', 'average', 'min', 'max', 'count');
 
 CREATE TYPE "IntegrationType" AS ENUM ('app', 'mail', 'custom');
 
+CREATE TYPE "ProfileDeletionStatus" AS ENUM ('pending', 'hidden', 'done');
+
 CREATE TYPE "ImportStatus" AS ENUM ('pending', 'processing', 'completed', 'failed');
 
 CREATE TYPE "InsightState" AS ENUM ('active', 'suppressed', 'closed');
@@ -485,6 +487,23 @@ CREATE TABLE "export_watermarks" (
     CONSTRAINT "export_watermarks_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE "profile_deletions" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "projectId" TEXT NOT NULL,
+    "profileId" TEXT,
+    "status" "ProfileDeletionStatus" NOT NULL DEFAULT 'pending',
+    "requestedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "sessionIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "attempts" INTEGER NOT NULL DEFAULT 0,
+    "nextAttemptAt" TIMESTAMP(3),
+    "hiddenAt" TIMESTAMP(3),
+    "completedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "profile_deletions_pkey" PRIMARY KEY ("id")
+);
+
 CREATE TABLE "reset_password" (
     "id" TEXT NOT NULL,
     "accountId" TEXT NOT NULL,
@@ -648,6 +667,10 @@ CREATE INDEX "export_watermarks_integrationId_idx" ON "export_watermarks"("integ
 
 CREATE UNIQUE INDEX "export_watermarks_projectId_integrationId_key" ON "export_watermarks"("projectId", "integrationId");
 
+CREATE INDEX "profile_deletions_projectId_profileId_idx" ON "profile_deletions"("projectId", "profileId");
+
+CREATE INDEX "profile_deletions_status_requestedAt_idx" ON "profile_deletions"("status", "requestedAt");
+
 CREATE INDEX "project_insights_projectId_impactScore_idx" ON "project_insights"("projectId", "impactScore" DESC);
 
 CREATE INDEX "project_insights_projectId_moduleKey_windowKind_state_idx" ON "project_insights"("projectId", "moduleKey", "windowKind", "state");
@@ -760,6 +783,8 @@ ALTER TABLE "export_watermarks" ADD CONSTRAINT "export_watermarks_projectId_fkey
 
 ALTER TABLE "export_watermarks" ADD CONSTRAINT "export_watermarks_integrationId_fkey" FOREIGN KEY ("integrationId") REFERENCES "integrations"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
+ALTER TABLE "profile_deletions" ADD CONSTRAINT "profile_deletions_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "projects"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
 ALTER TABLE "reset_password" ADD CONSTRAINT "reset_password_accountId_fkey" FOREIGN KEY ("accountId") REFERENCES "accounts"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "imports" ADD CONSTRAINT "imports_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "projects"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -811,6 +836,7 @@ ALTER TABLE "_IntegrationToNotificationRule" ADD CONSTRAINT "_IntegrationToNotif
 | [Notification](#model-Notification)             | `notifications`         |             |
 | [Integration](#model-Integration)               | `integrations`          |             |
 | [ExportWatermark](#model-ExportWatermark)       | `export_watermarks`     |             |
+| [ProfileDeletion](#model-ProfileDeletion)       | `profile_deletions`     |             |
 | [ResetPassword](#model-ResetPassword)           | `reset_password`        |             |
 | [Import](#model-Import)                         | `imports`               |             |
 | [ProjectInsight](#model-ProjectInsight)         | `project_insights`      |             |
@@ -818,18 +844,19 @@ ALTER TABLE "_IntegrationToNotificationRule" ADD CONSTRAINT "_IntegrationToNotif
 | [GscConnection](#model-GscConnection)           | `gsc_connections`       |             |
 | [EmailUnsubscribe](#model-EmailUnsubscribe)     | `email_unsubscribes`    |             |
 
-| Enum                                     | Name in the database | Description |
-| ---------------------------------------- | -------------------- | ----------- |
-| [ProjectType](#enum-ProjectType)         | `ProjectType`        |             |
-| [ProjectScope](#enum-ProjectScope)       | `ProjectScope`       |             |
-| [AccessLevel](#enum-AccessLevel)         | `AccessLevel`        |             |
-| [ClientType](#enum-ClientType)           | `ClientType`         |             |
-| [Interval](#enum-Interval)               | `Interval`           |             |
-| [ChartType](#enum-ChartType)             | `ChartType`          |             |
-| [Metric](#enum-Metric)                   | `Metric`             |             |
-| [IntegrationType](#enum-IntegrationType) | `IntegrationType`    |             |
-| [ImportStatus](#enum-ImportStatus)       | `ImportStatus`       |             |
-| [InsightState](#enum-InsightState)       | `InsightState`       |             |
+| Enum                                                 | Name in the database    | Description |
+| ---------------------------------------------------- | ----------------------- | ----------- |
+| [ProjectType](#enum-ProjectType)                     | `ProjectType`           |             |
+| [ProjectScope](#enum-ProjectScope)                   | `ProjectScope`          |             |
+| [AccessLevel](#enum-AccessLevel)                     | `AccessLevel`           |             |
+| [ClientType](#enum-ClientType)                       | `ClientType`            |             |
+| [Interval](#enum-Interval)                           | `Interval`              |             |
+| [ChartType](#enum-ChartType)                         | `ChartType`             |             |
+| [Metric](#enum-Metric)                               | `Metric`                |             |
+| [IntegrationType](#enum-IntegrationType)             | `IntegrationType`       |             |
+| [ProfileDeletionStatus](#enum-ProfileDeletionStatus) | `ProfileDeletionStatus` |             |
+| [ImportStatus](#enum-ImportStatus)                   | `ImportStatus`          |             |
+| [InsightState](#enum-InsightState)                   | `InsightState`          |             |
 
 ## Models
 
@@ -5370,6 +5397,7 @@ Table `projects`.
 - `id` ← [Notification.projectId](#model-Notification) (one-to-many, on delete Cascade)
 - `id` ← [Integration.projectId](#model-Integration) (one-to-many, on delete Cascade)
 - `id` ← [ExportWatermark.projectId](#model-ExportWatermark) (one-to-many, on delete Cascade)
+- `id` ← [ProfileDeletion.projectId](#model-ProfileDeletion) (one-to-many, on delete Cascade)
 - `id` ← [Import.projectId](#model-Import) (one-to-many, on delete Cascade)
 - `id` ← [GscConnection.projectId](#model-GscConnection) (one-to-one, on delete Cascade)
 
@@ -5485,6 +5513,7 @@ await prisma.project.findMany({
     cohorts: true,
     exportWatermarks: true,
     integrations: true,
+    profileDeletions: true,
     conversations: true,
   },
 });
@@ -5885,6 +5914,27 @@ FROM
   "public"."integrations"
 WHERE
   "public"."integrations"."projectId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."profile_deletions"."id",
+  "public"."profile_deletions"."projectId",
+  "public"."profile_deletions"."profileId",
+  "public"."profile_deletions"."status"::text,
+  "public"."profile_deletions"."requestedAt",
+  "public"."profile_deletions"."sessionIds",
+  "public"."profile_deletions"."attempts",
+  "public"."profile_deletions"."nextAttemptAt",
+  "public"."profile_deletions"."hiddenAt",
+  "public"."profile_deletions"."completedAt",
+  "public"."profile_deletions"."createdAt",
+  "public"."profile_deletions"."updatedAt"
+FROM
+  "public"."profile_deletions"
+WHERE
+  "public"."profile_deletions"."projectId" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -11368,6 +11418,315 @@ RETURNING
 
 </details>
 
+<a id="model-ProfileDeletion"></a>
+
+### ProfileDeletion
+
+Table `profile_deletions`.
+
+![ProfileDeletion and the models it relates to](tables/ProfileDeletion.svg)
+
+| Field           | Type                                                   | Constraints                             | Default                            | Description |
+| --------------- | ------------------------------------------------------ | --------------------------------------- | ---------------------------------- | ----------- |
+| `id`            | `String` `@db.Uuid`                                    | PK NOT NULL                             | `dbgenerated("gen_random_uuid()")` |             |
+| `projectId`     | `String`                                               | NOT NULL → [Project.id](#model-Project) |                                    |             |
+| `profileId`     | `String`                                               | NULL                                    |                                    |             |
+| `status`        | [`ProfileDeletionStatus`](#enum-ProfileDeletionStatus) | NOT NULL                                | `pending`                          |             |
+| `requestedAt`   | `DateTime`                                             | NOT NULL                                | `now()`                            |             |
+| `sessionIds`    | `String[]`                                             | NOT NULL                                | `[]`                               |             |
+| `attempts`      | `Int`                                                  | NOT NULL                                | `0`                                |             |
+| `nextAttemptAt` | `DateTime`                                             | NULL                                    |                                    |             |
+| `hiddenAt`      | `DateTime`                                             | NULL                                    |                                    |             |
+| `completedAt`   | `DateTime`                                             | NULL                                    |                                    |             |
+| `createdAt`     | `DateTime`                                             | NOT NULL                                | `now()`                            |             |
+| `updatedAt`     | `DateTime`                                             | NOT NULL                                | `now()` `@updatedAt`               |             |
+
+#### Indexes
+
+- `@@index([projectId, profileId])`
+- `@@index([status, requestedAt])`
+
+#### References
+
+- `projectId` → [Project.id](#model-Project) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "profile_deletions" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "projectId" TEXT NOT NULL,
+    "profileId" TEXT,
+    "status" "ProfileDeletionStatus" NOT NULL DEFAULT 'pending',
+    "requestedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "sessionIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "attempts" INTEGER NOT NULL DEFAULT 0,
+    "nextAttemptAt" TIMESTAMP(3),
+    "hiddenAt" TIMESTAMP(3),
+    "completedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "profile_deletions_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "profile_deletions_projectId_profileId_idx" ON "profile_deletions"("projectId", "profileId");
+
+CREATE INDEX "profile_deletions_status_requestedAt_idx" ON "profile_deletions"("status", "requestedAt");
+
+ALTER TABLE "profile_deletions" ADD CONSTRAINT "profile_deletions_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "projects"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.profileDeletion.findMany();
+```
+
+```sql
+SELECT
+  "public"."profile_deletions"."id",
+  "public"."profile_deletions"."projectId",
+  "public"."profile_deletions"."profileId",
+  "public"."profile_deletions"."status"::text,
+  "public"."profile_deletions"."requestedAt",
+  "public"."profile_deletions"."sessionIds",
+  "public"."profile_deletions"."attempts",
+  "public"."profile_deletions"."nextAttemptAt",
+  "public"."profile_deletions"."hiddenAt",
+  "public"."profile_deletions"."completedAt",
+  "public"."profile_deletions"."createdAt",
+  "public"."profile_deletions"."updatedAt"
+FROM
+  "public"."profile_deletions"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.profileDeletion.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."profile_deletions"."id"
+    FROM
+      "public"."profile_deletions"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.profileDeletion.findMany({ include: { project: true } });
+```
+
+```sql
+SELECT
+  "public"."profile_deletions"."id",
+  "public"."profile_deletions"."projectId",
+  "public"."profile_deletions"."profileId",
+  "public"."profile_deletions"."status"::text,
+  "public"."profile_deletions"."requestedAt",
+  "public"."profile_deletions"."sessionIds",
+  "public"."profile_deletions"."attempts",
+  "public"."profile_deletions"."nextAttemptAt",
+  "public"."profile_deletions"."hiddenAt",
+  "public"."profile_deletions"."completedAt",
+  "public"."profile_deletions"."createdAt",
+  "public"."profile_deletions"."updatedAt"
+FROM
+  "public"."profile_deletions"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."projects"."id",
+  "public"."projects"."name",
+  "public"."projects"."organizationId",
+  "public"."projects"."eventsCount",
+  "public"."projects"."types"::text[],
+  "public"."projects"."domain",
+  "public"."projects"."cors",
+  "public"."projects"."crossDomain",
+  "public"."projects"."allowUnsafeRevenueTracking",
+  "public"."projects"."aiStoreContent",
+  "public"."projects"."filters",
+  "public"."projects"."firstEventAt",
+  "public"."projects"."noDataNotifiedAt",
+  "public"."projects"."dataStoppedNotifiedAt",
+  "public"."projects"."deleteAt",
+  "public"."projects"."createdAt",
+  "public"."projects"."updatedAt"
+FROM
+  "public"."projects"
+WHERE
+  "public"."projects"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<projectId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.profileDeletion.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."profile_deletions"."id",
+  "public"."profile_deletions"."projectId",
+  "public"."profile_deletions"."profileId",
+  "public"."profile_deletions"."status"::text,
+  "public"."profile_deletions"."requestedAt",
+  "public"."profile_deletions"."sessionIds",
+  "public"."profile_deletions"."attempts",
+  "public"."profile_deletions"."nextAttemptAt",
+  "public"."profile_deletions"."hiddenAt",
+  "public"."profile_deletions"."completedAt",
+  "public"."profile_deletions"."createdAt",
+  "public"."profile_deletions"."updatedAt"
+FROM
+  "public"."profile_deletions"
+WHERE
+  (
+    "public"."profile_deletions"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.profileDeletion.create({ data: { projectId: "example" } });
+```
+
+```sql
+INSERT INTO
+  "public"."profile_deletions" (
+    "projectId",
+    "status",
+    "requestedAt",
+    "sessionIds",
+    "attempts",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  (
+    $1,
+    CAST($2::text AS "public"."ProfileDeletionStatus"),
+    $3,
+    $4,
+    $5,
+    $6,
+    $7
+  )
+RETURNING
+  "public"."profile_deletions"."id",
+  "public"."profile_deletions"."projectId",
+  "public"."profile_deletions"."profileId",
+  "public"."profile_deletions"."status"::text,
+  "public"."profile_deletions"."requestedAt",
+  "public"."profile_deletions"."sessionIds",
+  "public"."profile_deletions"."attempts",
+  "public"."profile_deletions"."nextAttemptAt",
+  "public"."profile_deletions"."hiddenAt",
+  "public"."profile_deletions"."completedAt",
+  "public"."profile_deletions"."createdAt",
+  "public"."profile_deletions"."updatedAt"
+-- params: ["example","pending","<now()>",[],"0","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.profileDeletion.update({ where: { id: "example" }, data: { profileId: "example" } });
+```
+
+```sql
+UPDATE "public"."profile_deletions"
+SET
+  "profileId" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."profile_deletions"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."profile_deletions"."id",
+  "public"."profile_deletions"."projectId",
+  "public"."profile_deletions"."profileId",
+  "public"."profile_deletions"."status"::text,
+  "public"."profile_deletions"."requestedAt",
+  "public"."profile_deletions"."sessionIds",
+  "public"."profile_deletions"."attempts",
+  "public"."profile_deletions"."nextAttemptAt",
+  "public"."profile_deletions"."hiddenAt",
+  "public"."profile_deletions"."completedAt",
+  "public"."profile_deletions"."createdAt",
+  "public"."profile_deletions"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.profileDeletion.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."profile_deletions"
+WHERE
+  (
+    "public"."profile_deletions"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."profile_deletions"."id",
+  "public"."profile_deletions"."projectId",
+  "public"."profile_deletions"."profileId",
+  "public"."profile_deletions"."status"::text,
+  "public"."profile_deletions"."requestedAt",
+  "public"."profile_deletions"."sessionIds",
+  "public"."profile_deletions"."attempts",
+  "public"."profile_deletions"."nextAttemptAt",
+  "public"."profile_deletions"."hiddenAt",
+  "public"."profile_deletions"."completedAt",
+  "public"."profile_deletions"."createdAt",
+  "public"."profile_deletions"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
 <a id="model-ResetPassword"></a>
 
 ### ResetPassword
@@ -13207,6 +13566,20 @@ CREATE TYPE "Metric" AS ENUM ('sum', 'average', 'min', 'max', 'count');
 
 ```sql
 CREATE TYPE "IntegrationType" AS ENUM ('app', 'mail', 'custom');
+```
+
+<a id="enum-ProfileDeletionStatus"></a>
+
+### ProfileDeletionStatus
+
+- `pending`
+- `hidden`
+- `done`
+
+#### Definition
+
+```sql
+CREATE TYPE "ProfileDeletionStatus" AS ENUM ('pending', 'hidden', 'done');
 ```
 
 <a id="enum-ImportStatus"></a>

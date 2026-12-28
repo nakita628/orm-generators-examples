@@ -219,6 +219,8 @@ public partial class TriggerContext : DbContext
 
     public virtual DbSet<OrganizationDataStore> OrganizationDataStores { get; set; }
 
+    public virtual DbSet<RunQueuePlacement> RunQueuePlacements { get; set; }
+
     public static void MapEnums(NpgsqlDbContextOptionsBuilder npgsql)
     {
         npgsql.MapEnum<AuthenticationMethod>("AuthenticationMethod");
@@ -284,6 +286,8 @@ public partial class TriggerContext : DbContext
         npgsql.MapEnum<PlatformNotificationScope>("PlatformNotificationScope");
         npgsql.MapEnum<ErrorGroupStatus>("ErrorGroupStatus");
         npgsql.MapEnum<DataStoreKind>("DataStoreKind");
+        npgsql.MapEnum<RunQueuePlacementState>("RunQueuePlacementState");
+        npgsql.MapEnum<RunQueuePlacementReason>("RunQueuePlacementReason");
     }
 
     public static void MapEnums(NpgsqlDataSourceBuilder dataSource)
@@ -351,6 +355,8 @@ public partial class TriggerContext : DbContext
         dataSource.MapEnum<PlatformNotificationScope>("PlatformNotificationScope");
         dataSource.MapEnum<ErrorGroupStatus>("ErrorGroupStatus");
         dataSource.MapEnum<DataStoreKind>("DataStoreKind");
+        dataSource.MapEnum<RunQueuePlacementState>("RunQueuePlacementState");
+        dataSource.MapEnum<RunQueuePlacementReason>("RunQueuePlacementReason");
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -426,6 +432,8 @@ public partial class TriggerContext : DbContext
         modelBuilder.HasPostgresEnum<PlatformNotificationScope>(name: "PlatformNotificationScope");
         modelBuilder.HasPostgresEnum<ErrorGroupStatus>(name: "ErrorGroupStatus");
         modelBuilder.HasPostgresEnum<DataStoreKind>(name: "DataStoreKind");
+        modelBuilder.HasPostgresEnum<RunQueuePlacementState>(name: "RunQueuePlacementState");
+        modelBuilder.HasPostgresEnum<RunQueuePlacementReason>(name: "RunQueuePlacementReason");
 
         modelBuilder.Entity<User>(entity =>
         {
@@ -1223,6 +1231,12 @@ public partial class TriggerContext : DbContext
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("rootKeyInjectionDisabledAt");
+            entity.Property(e => e.PublicJwtVerificationKey)
+                .HasColumnType("jsonb")
+                .HasColumnName("publicJwtVerificationKey");
+            entity.Property(e => e.ServerSigningSecrets)
+                .HasColumnType("jsonb")
+                .HasColumnName("serverSigningSecrets");
             entity.Property(e => e.PkApiKey).HasColumnName("pkApiKey");
             entity.Property(e => e.Type)
                 .ValueGeneratedNever()
@@ -3069,6 +3083,7 @@ public partial class TriggerContext : DbContext
                 .HasValueGenerator<CuidGenerator>()
                 .HasColumnName("id");
             entity.Property(e => e.FriendlyId).HasColumnName("friendlyId");
+            entity.Property(e => e.OwnerRunId).HasColumnName("ownerRunId");
             entity.Property(e => e.Type).HasColumnName("type");
             entity.Property(e => e.Status)
                 .ValueGeneratedNever()
@@ -4103,6 +4118,14 @@ public partial class TriggerContext : DbContext
             entity.Property(e => e.ProxyConfig)
                 .HasColumnType("jsonb")
                 .HasColumnName("proxyConfig");
+            entity.Property(e => e.AvailableInRuns)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("availableInRuns");
+            entity.Property(e => e.AvailableInBuilds)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("availableInBuilds");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
@@ -4353,6 +4376,10 @@ public partial class TriggerContext : DbContext
             entity.Property(e => e.BuildEnvVars)
                 .HasColumnType("jsonb")
                 .HasColumnName("buildEnvVars");
+            entity.Property(e => e.SyncSkippedEnvVars)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("syncSkippedEnvVars");
             entity.Property(e => e.Status)
                 .ValueGeneratedNever()
                 .HasDefaultValue(WorkerDeploymentStatus.Pending)
@@ -6092,6 +6119,35 @@ public partial class TriggerContext : DbContext
                 .HasColumnName("updatedAt");
         });
 
+        modelBuilder.Entity<RunQueuePlacement>(entity =>
+        {
+            entity.HasKey(e => e.EnvironmentId).HasName("RunQueuePlacement_pkey");
+
+            entity.ToTable("RunQueuePlacement");
+
+            entity.HasIndex(e => e.UpdatedAt, "RunQueuePlacement_updatedAt_idx");
+
+            entity.Property(e => e.EnvironmentId).HasColumnName("environmentId");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.Partition).HasColumnName("partition");
+            entity.Property(e => e.Epoch)
+                .ValueGeneratedNever()
+                .HasDefaultValue(1)
+                .HasColumnName("epoch");
+            entity.Property(e => e.State).HasColumnName("state");
+            entity.Property(e => e.Reason).HasColumnName("reason");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
+        });
+
         OnModelCreatingPartial(modelBuilder);
     }
 
@@ -6725,6 +6781,15 @@ public partial class TriggerContext : DbContext
         }
 
         foreach (var entry in ChangeTracker.Entries<OrganizationDataStore>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<RunQueuePlacement>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))

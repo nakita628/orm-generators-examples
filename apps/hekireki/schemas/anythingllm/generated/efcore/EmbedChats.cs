@@ -22,6 +22,8 @@ public partial class EmbedChats
 
     public int? UsersId { get; set; }
 
+    public bool? FeedbackScore { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public virtual EmbedConfigs EmbedConfig { get; set; } = null!;

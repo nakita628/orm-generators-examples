@@ -37,7 +37,8 @@ defmodule LiteLLM.LiteLLMTeamTable do
           litellm_organization_table: LiteLLM.LiteLLMOrganizationTable.t() | nil,
           litellm_model_table: LiteLLM.LiteLLMModelTable.t() | nil,
           object_permission: LiteLLM.LiteLLMObjectPermissionTable.t() | nil,
-          projects: [LiteLLM.LiteLLMProjectTable.t()]
+          projects: [LiteLLM.LiteLLMProjectTable.t()],
+          artifacts: [LiteLLM.LiteLLMArtifactTable.t()]
         }
 
   schema "LiteLLM_TeamTable" do
@@ -70,6 +71,7 @@ defmodule LiteLLM.LiteLLMTeamTable do
     belongs_to(:litellm_model_table, LiteLLM.LiteLLMModelTable, foreign_key: :model_id, type: :id)
     belongs_to(:object_permission, LiteLLM.LiteLLMObjectPermissionTable, foreign_key: :object_permission_id)
     has_many(:projects, LiteLLM.LiteLLMProjectTable, foreign_key: :team_id)
+    has_many(:artifacts, LiteLLM.LiteLLMArtifactTable, foreign_key: :team_id)
     timestamps(inserted_at_source: :created_at)
   end
 end

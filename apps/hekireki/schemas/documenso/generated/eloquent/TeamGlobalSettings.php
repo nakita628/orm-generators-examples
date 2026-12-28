@@ -32,6 +32,7 @@ class TeamGlobalSettings extends Model
         'documentTimezone',
         'documentDateFormat',
         'delegateDocumentOwnership',
+        'allowDocumentRejection',
         'includeSenderDetails',
         'includeSigningCertificate',
         'includeAuditLog',
@@ -56,6 +57,7 @@ class TeamGlobalSettings extends Model
     protected $casts = [
         'documentVisibility' => DocumentVisibility::class,
         'delegateDocumentOwnership' => 'boolean',
+        'allowDocumentRejection' => 'boolean',
         'includeSenderDetails' => 'boolean',
         'includeSigningCertificate' => 'boolean',
         'includeAuditLog' => 'boolean',

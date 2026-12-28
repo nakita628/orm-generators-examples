@@ -53,4 +53,19 @@ class User extends Model
     {
         return $this->hasMany(MfaRecoveryCode::class, 'userId');
     }
+
+    public function apiKeysCreated(): HasMany
+    {
+        return $this->hasMany(ApiKey::class, 'createdById');
+    }
+
+    public function apiKeysRevoked(): HasMany
+    {
+        return $this->hasMany(ApiKey::class, 'revokedById');
+    }
+
+    public function mcpConnections(): HasMany
+    {
+        return $this->hasMany(McpConnection::class, 'userId');
+    }
 }

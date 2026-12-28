@@ -11,6 +11,8 @@ pub struct Model {
     pub id: String,
     #[sea_orm(column_type = "Text")]
     pub r#type: String,
+    #[sea_orm(column_type = "Text", default_value = "production")]
+    pub worker_lane: String,
     #[sea_orm(column_type = "Text")]
     pub status: String,
     #[sea_orm(column_type = "Text")]

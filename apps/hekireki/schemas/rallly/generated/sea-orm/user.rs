@@ -108,6 +108,8 @@ pub enum Relation {
     HostedSheets,
     #[sea_orm(has_many = "super::calendar_connection::Entity")]
     CalendarConnections,
+    #[sea_orm(has_many = "super::calendar_entry::Entity")]
+    CalendarEntries,
     #[sea_orm(has_many = "super::conferencing_connection::Entity")]
     ConferencingConnections,
     #[sea_orm(has_many = "super::credential::Entity")]
@@ -233,6 +235,12 @@ impl Related<super::sheet::Entity> for Entity {
 impl Related<super::calendar_connection::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::CalendarConnections.def()
+    }
+}
+
+impl Related<super::calendar_entry::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::CalendarEntries.def()
     }
 }
 

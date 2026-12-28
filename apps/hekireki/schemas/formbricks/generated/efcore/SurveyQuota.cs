@@ -45,4 +45,10 @@ public partial class SurveyQuota
     public virtual ICollection<ResponseQuotaLink> QuotaLinks { get; set; } = new List<ResponseQuotaLink>();
 
     public bool CountPartialSubmissions { get; set; } = false;
+
+    /// <summary>
+    /// The quota's screened-in links whose response counts (`countPartialSubmissions`, or a finished response),
+    /// maintained on screening and setting changes. Enforcement still counts live links (ENG-3784).
+    /// </summary>
+    public int ScreenedInCount { get; set; } = 0;
 }

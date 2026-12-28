@@ -16,6 +16,8 @@ class LiteLLMOrganizationTable < ApplicationRecord
   belongs_to :litellm_budget_table, class_name: "LiteLLMBudgetTable", foreign_key: "budget_id", optional: true,
                                     inverse_of: :organization
   belongs_to :object_permission, class_name: "LiteLLMObjectPermissionTable", optional: true, inverse_of: :organizations
+  has_many :threshold_emails, class_name: "LiteLLMOrganizationBudgetEmail", foreign_key: "organization_id",
+                              inverse_of: :organization, dependent: :destroy
   has_many :teams, class_name: "LiteLLMTeamTable", foreign_key: "organization_id",
                    inverse_of: :litellm_organization_table, dependent: :nullify
   has_many :users, class_name: "LiteLLMUserTable", foreign_key: "organization_id",

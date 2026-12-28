@@ -17,6 +17,8 @@ public partial class Chat
 
     public string? Name { get; set; }
 
+    public string? TeamsThreadId { get; set; }
+
     public int CompactionCount { get; set; } = 0;
 
     public int? LastSeenRulesRevision { get; set; }

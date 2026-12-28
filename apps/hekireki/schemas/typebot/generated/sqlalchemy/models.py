@@ -157,6 +157,43 @@ class Workspace(Base):
     spaces: Mapped[list["Space"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
     claimable_custom_plan: Mapped[Optional["ClaimableCustomPlan"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
 
+class PendingFileDeletion(Base):
+    __tablename__ = "PendingFileDeletion"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    workspace_id: Mapped[str] = mapped_column("workspaceId")
+    typebot_id: Mapped[str] = mapped_column("typebotId")
+    result_ids: Mapped[dict[str, Any]] = mapped_column("resultIds", JSONB)
+    delete_bot: Mapped[bool] = mapped_column("deleteBot")
+    export_version: Mapped[Optional[str]] = mapped_column("exportVersion")
+    stores: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    recheck: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    next_attempt_at: Mapped[datetime] = mapped_column("nextAttemptAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("PendingFileDeletion_nextAttemptAt_idx", "nextAttemptAt"),
+        Index("PendingFileDeletion_typebotId_idx", "typebotId"),
+    )
+
+class PendingWorkspaceCleanup(Base):
+    __tablename__ = "PendingWorkspaceCleanup"
+
+    workspace_id: Mapped[str] = mapped_column("workspaceId", primary_key=True)
+    requested_by_id: Mapped[Optional[str]] = mapped_column("requestedById")
+    claimable_custom_plan_id: Mapped[Optional[str]] = mapped_column("claimableCustomPlanId")
+    checkout_expires_at: Mapped[datetime] = mapped_column("checkoutExpiresAt")
+    stripe_ids: Mapped[dict[str, Any]] = mapped_column("stripeIds", JSONB)
+    stripe_id_to_recheck: Mapped[Optional[str]] = mapped_column("stripeIdToRecheck")
+    stripe_recheck_at: Mapped[Optional[datetime]] = mapped_column("stripeRecheckAt")
+    has_files_to_delete: Mapped[bool] = mapped_column("hasFilesToDelete")
+    workflow_id: Mapped[Optional[str]] = mapped_column("workflowId")
+    claimed_until: Mapped[Optional[datetime]] = mapped_column("claimedUntil")
+
+    __table_args__ = (
+        Index("PendingWorkspaceCleanup_claimableCustomPlanId_key", "claimableCustomPlanId", unique=True),
+        Index("PendingWorkspaceCleanup_claimedUntil_idx", "claimedUntil"),
+    )
+
 class Space(Base):
     __tablename__ = "Space"
 
@@ -217,6 +254,7 @@ class Credentials(Base):
     __tablename__ = "Credentials"
 
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    refresh_reservation_id: Mapped[Optional[str]] = mapped_column("refreshReservationId")
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     workspace_id: Mapped[str] = mapped_column("workspaceId", ForeignKey("Workspace.id", ondelete="CASCADE", onupdate="CASCADE", name="Credentials_workspaceId_fkey"))
     data: Mapped[str]
@@ -230,6 +268,7 @@ class UserCredentials(Base):
     __tablename__ = "UserCredentials"
 
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    refresh_reservation_id: Mapped[Optional[str]] = mapped_column("refreshReservationId")
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     user_id: Mapped[str] = mapped_column("userId", ForeignKey("User.id", ondelete="CASCADE", onupdate="CASCADE", name="UserCredentials_userId_fkey"))
     data: Mapped[str]
@@ -290,6 +329,7 @@ class Typebot(Base):
     public_id: Mapped[Optional[str]] = mapped_column("publicId")
     custom_domain: Mapped[Optional[str]] = mapped_column("customDomain")
     workspace_id: Mapped[str] = mapped_column("workspaceId", ForeignKey("Workspace.id", ondelete="CASCADE", onupdate="CASCADE", name="Typebot_workspaceId_fkey"))
+    results_export_version: Mapped[Optional[str]] = mapped_column("resultsExportVersion")
     results_table_preferences: Mapped[Optional[dict[str, Any]]] = mapped_column("resultsTablePreferences", JSONB(none_as_null=True))
     is_archived: Mapped[bool] = mapped_column("isArchived", default=False, server_default=text("false"))
     is_closed: Mapped[bool] = mapped_column("isClosed", default=False, server_default=text("false"))
@@ -494,6 +534,7 @@ class AnswerV2(Base):
     result_id: Mapped[str] = mapped_column("resultId", ForeignKey("Result.id", ondelete="CASCADE", onupdate="CASCADE", name="AnswerV2_resultId_fkey"))
 
     __table_args__ = (
+        Index("AnswerV2_resultId_idx", "resultId"),
         Index("AnswerV2_blockId_idx", "blockId"),
     )
 

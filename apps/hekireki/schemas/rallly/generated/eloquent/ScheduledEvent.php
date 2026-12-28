@@ -5,8 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
-/** @property string|null $time_zone Venue / anchor timezone for in-person or hybrid events. Null means no fixed venue (e.g. remote-only). */
+/**
+ * @property string|null $time_zone Venue / anchor timezone for in-person or hybrid events. Null means no fixed venue (e.g. remote-only).
+ * @property bool $registration_open Whether anyone with the link can register. Closed unless a host opens it, so an event made by finalizing a poll never opens to strangers
+ */
 class ScheduledEvent extends Model
 {
     use PrismaDates;
@@ -37,6 +41,7 @@ class ScheduledEvent extends Model
         'sequence',
         'uid',
         'hide_attendees',
+        'registration_open',
     ];
 
     protected $attributes = [
@@ -44,6 +49,7 @@ class ScheduledEvent extends Model
         'all_day' => false,
         'sequence' => 0,
         'hide_attendees' => false,
+        'registration_open' => false,
     ];
 
     protected $casts = [
@@ -57,6 +63,7 @@ class ScheduledEvent extends Model
         'deleted_at' => 'datetime',
         'sequence' => 'integer',
         'hide_attendees' => 'boolean',
+        'registration_open' => 'boolean',
     ];
 
     public function user(): BelongsTo
@@ -77,6 +84,11 @@ class ScheduledEvent extends Model
     public function sheetSlot(): BelongsTo
     {
         return $this->belongsTo(SheetSlot::class, 'sheet_slot_id');
+    }
+
+    public function calendarEntry(): HasOne
+    {
+        return $this->hasOne(CalendarEntry::class, 'scheduled_event_id');
     }
 
     public function rescheduledDates(): HasMany

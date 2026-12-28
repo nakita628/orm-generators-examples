@@ -52,7 +52,7 @@ object ChartTable : IdTable<String>("\"Chart\"") {
         reference(
             "feedbackDirectoryId",
             FeedbackDirectoryTable,
-            onDelete = ReferenceOption.RESTRICT,
+            onDelete = ReferenceOption.NO_ACTION,
             onUpdate = ReferenceOption.CASCADE,
             fkName = "\"Chart_feedbackDirectoryId_fkey\"",
         )

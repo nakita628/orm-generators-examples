@@ -30,6 +30,7 @@ class OAuthAuthorization extends Model
         'codeChallenge',
         'codeChallengeMethod',
         'redirectUri',
+        'platform',
         'revokedAt',
     ];
 

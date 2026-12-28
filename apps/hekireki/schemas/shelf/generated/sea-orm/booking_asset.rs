@@ -1,3 +1,4 @@
+use super::booking_source_allocation::BookingSourceAllocation;
 use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -40,6 +41,13 @@ pub struct Model {
     pub checked_out_quantity: i32,
     #[sea_orm(column_name = "sourceLocationId", column_type = "Text")]
     pub source_location_id: Option<String>,
+    #[sea_orm(column_name = "sourceAllocation", default_value = "LEGACY")]
+    pub source_allocation: BookingSourceAllocation,
+    #[sea_orm(
+        column_name = "sourcesConvertedAt",
+        column_type = "custom(\"timestamptz(3)\")"
+    )]
+    pub sources_converted_at: Option<DateTimeWithTimeZone>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

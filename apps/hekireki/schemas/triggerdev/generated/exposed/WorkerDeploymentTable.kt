@@ -2,6 +2,7 @@ package triggerdev.models
 
 import io.github.thibaultmeyer.cuid.CUID
 import org.jetbrains.exposed.v1.core.ReferenceOption
+import org.jetbrains.exposed.v1.core.TextColumnType
 import org.jetbrains.exposed.v1.core.dao.id.IdTable
 import org.jetbrains.exposed.v1.json.jsonb
 import java.time.Instant
@@ -38,6 +39,9 @@ object WorkerDeploymentTable : IdTable<String>("\"WorkerDeployment\"") {
      * EncryptedSecretValue envelope. Kept for the redeploy window, then cleared by a sweep.
      */
     val buildEnvVars = jsonb<String>("buildEnvVars", { it }, { it }).nullable()
+
+    /** Names a variable sync in this deploy did not write, because builds cannot read them */
+    val syncSkippedEnvVars = array("syncSkippedEnvVars", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
     val status =
         pgEnum("status", "\"WorkerDeploymentStatus\"", WorkerDeploymentStatus.entries, WorkerDeploymentStatus::dbName).default(
             WorkerDeploymentStatus.PENDING,

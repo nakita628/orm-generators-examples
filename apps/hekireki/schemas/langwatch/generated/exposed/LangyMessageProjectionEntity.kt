@@ -15,6 +15,9 @@ class LangyMessageProjectionEntity(
     var messageId by LangyMessageProjectionTable.messageId
     var role by LangyMessageProjectionTable.role
     var parts by LangyMessageProjectionTable.parts
+
+    /** Who sent the message; null for an answer, an import, or a row from before it was kept. */
+    var userId by LangyMessageProjectionTable.userId
     var sourceEventId by LangyMessageProjectionTable.sourceEventId
     var occurredAt by LangyMessageProjectionTable.occurredAt
     var acceptedAt by LangyMessageProjectionTable.acceptedAt

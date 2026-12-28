@@ -13,7 +13,8 @@ namespace Formbricks.Models;
 /// @property label - Optional descriptive name for the key
 /// @property hashedKey - Securely stored API key
 /// @property organization - The organization this key belongs to
-/// @property createdBy - User ID who created this key
+/// @property creator - User who created this key; null for keys migrated from the legacy table and
+/// once the creator's account is deleted (the key itself stays: it belongs to the organization)
 /// @property lastUsedAt - Timestamp of last usage
 /// @property apiKeyWorkspaces - Workspaces this key has access to
 /// </summary>
@@ -22,6 +23,8 @@ public partial class ApiKey
     public string Id { get; set; } = null!;
 
     public DateTime CreatedAt { get; set; }
+
+    public virtual User? Creator { get; set; }
 
     public string? CreatedBy { get; set; }
 

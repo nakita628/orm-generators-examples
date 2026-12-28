@@ -36,6 +36,7 @@ object LiteLLMDeletedVerificationTokenTable : IdTable<String>("\"LiteLLM_Deleted
     val budgetResetAt = pgTimestamp("budget_reset_at", 3).nullable()
     val allowedCacheControls = array("allowed_cache_controls", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
     val allowedRoutes = array("allowed_routes", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
+    val allowedIps = array("allowed_ips", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
     val keyType = text("key_type").nullable()
     val policies = array("policies", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
     val accessGroupIds = array("access_group_ids", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
@@ -71,5 +72,6 @@ object LiteLLMDeletedVerificationTokenTable : IdTable<String>("\"LiteLLM_Deleted
         index("\"LiteLLM_DeletedVerificationToken_organization_id_idx\"", false, organizationId)
         index("\"LiteLLM_DeletedVerificationToken_key_alias_idx\"", false, keyAlias)
         index("\"LiteLLM_DeletedVerificationToken_created_at_idx\"", false, createdAt)
+        index("\"LiteLLM_DeletedVerificationToken_project_id_idx\"", false, projectId)
     }
 }

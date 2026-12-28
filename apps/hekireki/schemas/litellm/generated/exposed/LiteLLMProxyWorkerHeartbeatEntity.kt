@@ -12,4 +12,6 @@ class LiteLLMProxyWorkerHeartbeatEntity(
     var hostname by LiteLLMProxyWorkerHeartbeatTable.hostname
     var startedAt by LiteLLMProxyWorkerHeartbeatTable.startedAt
     var lastHeartbeatAt by LiteLLMProxyWorkerHeartbeatTable.lastHeartbeatAt
+    var newestMigration by LiteLLMProxyWorkerHeartbeatTable.newestMigration
+    var newestMigrationStableSince by LiteLLMProxyWorkerHeartbeatTable.newestMigrationStableSince
 }

@@ -719,6 +719,26 @@ class ReprocessingWorkers(Base):
 
     job: Mapped["ReprocessingJobs"] = relationship(back_populates="reprocessing_workers")
 
+class DomainClaim(Base):
+    __tablename__ = "DomainClaim"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    workspace_id: Mapped[str] = mapped_column("workspaceId")
+    domain: Mapped[str]
+    status: Mapped[str] = mapped_column(default="pending", server_default=text("'pending'"))
+    verified_at: Mapped[Optional[datetime]] = mapped_column("verifiedAt", UtcDateTimeTz(precision=3))
+    verified_via: Mapped[Optional[str]] = mapped_column("verifiedVia")
+    verified_value: Mapped[Optional[str]] = mapped_column("verifiedValue")
+    last_checked_at: Mapped[Optional[datetime]] = mapped_column("lastCheckedAt", UtcDateTimeTz(precision=3))
+    last_error: Mapped[Optional[str]] = mapped_column("lastError")
+    created_at: Mapped[datetime] = mapped_column("createdAt", UtcDateTimeTz(precision=3), default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", UtcDateTimeTz(precision=3), default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
+
+    __table_args__ = (
+        Index("DomainClaim_domain_idx", "domain"),
+        Index("DomainClaim_workspaceId_domain_key", "workspaceId", "domain", unique=True),
+    )
+
 class FunctionsServer(Base):
     __tablename__ = "FunctionsServer"
 

@@ -1105,6 +1105,36 @@ export const reprocessingWorkers = pgTable(
   ],
 )
 
+export const domainClaim = pgTable(
+  'DomainClaim',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    workspaceId: text('workspaceId').notNull(),
+    domain: text('domain').notNull(),
+    status: text('status').notNull().default('pending'),
+    verifiedAt: timestamp('verifiedAt', { withTimezone: true, precision: 3 }),
+    verifiedVia: text('verifiedVia'),
+    verifiedValue: text('verifiedValue'),
+    lastCheckedAt: timestamp('lastCheckedAt', { withTimezone: true, precision: 3 }),
+    lastError: text('lastError'),
+    createdAt: timestamp('createdAt', { withTimezone: true, precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { withTimezone: true, precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow)
+      .$onUpdate(utcNow),
+  },
+  (table) => [
+    index('DomainClaim_domain_idx').on(table.domain),
+    uniqueIndex('DomainClaim_workspaceId_domain_key').on(table.workspaceId, table.domain),
+  ],
+)
+
 export const functionsServer = pgTable(
   'FunctionsServer',
   {
@@ -1178,6 +1208,7 @@ export const relations = defineRelations(
     oidcLoginGroup,
     reprocessingJobs,
     reprocessingWorkers,
+    domainClaim,
     functionsServer,
     rateLimitCounter,
   },

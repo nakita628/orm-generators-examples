@@ -21,6 +21,7 @@ object OrganizationTable : IdTable<String>("\"Organization\"") {
         pgEnum("shortlink", "\"ShortLinkPreference\"", ShortLinkPreference.entries, ShortLinkPreference::dbName).default(
             ShortLinkPreference.ASK,
         )
+    val autoLinkPreview = bool("autoLinkPreview").default(false)
     override val primaryKey = PrimaryKey(id, name = "\"Organization_pkey\"")
 
     init {

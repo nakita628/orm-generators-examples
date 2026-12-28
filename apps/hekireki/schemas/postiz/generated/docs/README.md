@@ -45,6 +45,7 @@ CREATE TABLE "Organization" (
     "allowTrial" BOOLEAN NOT NULL DEFAULT false,
     "isTrailing" BOOLEAN NOT NULL DEFAULT false,
     "shortlink" "ShortLinkPreference" NOT NULL DEFAULT 'ASK',
+    "autoLinkPreview" BOOLEAN NOT NULL DEFAULT false,
 
     CONSTRAINT "Organization_pkey" PRIMARY KEY ("id")
 );
@@ -98,6 +99,7 @@ CREATE TABLE "User" (
     "sendSuccessEmails" BOOLEAN NOT NULL DEFAULT true,
     "sendFailureEmails" BOOLEAN NOT NULL DEFAULT true,
     "sendStreakEmails" BOOLEAN NOT NULL DEFAULT true,
+    "sendInfoEmails" BOOLEAN NOT NULL DEFAULT true,
     "reviewAskCount" INTEGER NOT NULL DEFAULT 0,
     "reviewAskedAt" TIMESTAMP(3),
     "reviewClickedAt" TIMESTAMP(3),
@@ -403,6 +405,7 @@ CREATE TABLE "Post" (
     "lastMessageId" TEXT,
     "intervalInDays" INTEGER,
     "error" TEXT,
+    "note" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "deletedAt" TIMESTAMP(3),
@@ -1582,6 +1585,7 @@ CREATE TABLE "OAuthAuthorization" (
     "codeChallenge" TEXT,
     "codeChallengeMethod" TEXT,
     "redirectUri" TEXT,
+    "platform" TEXT,
     "revokedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
@@ -2283,20 +2287,21 @@ ALTER TABLE "OAuthSelfHostedAuthorization" ADD CONSTRAINT "OAuthSelfHostedAuthor
 
 ![Organization and the models it relates to](tables/Organization.svg)
 
-| Field         | Type                                               | Constraints | Default      | Description |
-| ------------- | -------------------------------------------------- | ----------- | ------------ | ----------- |
-| `id`          | `String`                                           | PK NOT NULL | `uuid(4)`    |             |
-| `name`        | `String`                                           | NOT NULL    |              |             |
-| `description` | `String`                                           | NULL        |              |             |
-| `apiKey`      | `String`                                           | NULL        |              |             |
-| `paymentId`   | `String`                                           | NULL        |              |             |
-| `streakSince` | `DateTime`                                         | NULL        |              |             |
-| `createdAt`   | `DateTime`                                         | NOT NULL    | `now()`      |             |
-| `updatedAt`   | `DateTime`                                         | NOT NULL    | `@updatedAt` |             |
-| `deletedAt`   | `DateTime`                                         | NULL        |              |             |
-| `allowTrial`  | `Boolean`                                          | NOT NULL    | `false`      |             |
-| `isTrailing`  | `Boolean`                                          | NOT NULL    | `false`      |             |
-| `shortlink`   | [`ShortLinkPreference`](#enum-ShortLinkPreference) | NOT NULL    | `ASK`        |             |
+| Field             | Type                                               | Constraints | Default      | Description |
+| ----------------- | -------------------------------------------------- | ----------- | ------------ | ----------- |
+| `id`              | `String`                                           | PK NOT NULL | `uuid(4)`    |             |
+| `name`            | `String`                                           | NOT NULL    |              |             |
+| `description`     | `String`                                           | NULL        |              |             |
+| `apiKey`          | `String`                                           | NULL        |              |             |
+| `paymentId`       | `String`                                           | NULL        |              |             |
+| `streakSince`     | `DateTime`                                         | NULL        |              |             |
+| `createdAt`       | `DateTime`                                         | NOT NULL    | `now()`      |             |
+| `updatedAt`       | `DateTime`                                         | NOT NULL    | `@updatedAt` |             |
+| `deletedAt`       | `DateTime`                                         | NULL        |              |             |
+| `allowTrial`      | `Boolean`                                          | NOT NULL    | `false`      |             |
+| `isTrailing`      | `Boolean`                                          | NOT NULL    | `false`      |             |
+| `shortlink`       | [`ShortLinkPreference`](#enum-ShortLinkPreference) | NOT NULL    | `ASK`        |             |
+| `autoLinkPreview` | `Boolean`                                          | NOT NULL    | `false`      |             |
 
 #### Indexes
 
@@ -2350,6 +2355,7 @@ CREATE TABLE "Organization" (
     "allowTrial" BOOLEAN NOT NULL DEFAULT false,
     "isTrailing" BOOLEAN NOT NULL DEFAULT false,
     "shortlink" "ShortLinkPreference" NOT NULL DEFAULT 'ASK',
+    "autoLinkPreview" BOOLEAN NOT NULL DEFAULT false,
 
     CONSTRAINT "Organization_pkey" PRIMARY KEY ("id")
 );
@@ -2385,7 +2391,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -2466,7 +2473,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -2788,6 +2796,7 @@ SELECT
   "public"."Post"."lastMessageId",
   "public"."Post"."intervalInDays",
   "public"."Post"."error",
+  "public"."Post"."note",
   "public"."Post"."createdAt",
   "public"."Post"."updatedAt",
   "public"."Post"."deletedAt"
@@ -2825,6 +2834,7 @@ SELECT
   "public"."Post"."lastMessageId",
   "public"."Post"."intervalInDays",
   "public"."Post"."error",
+  "public"."Post"."note",
   "public"."Post"."createdAt",
   "public"."Post"."updatedAt",
   "public"."Post"."deletedAt"
@@ -3002,6 +3012,7 @@ SELECT
   "public"."OAuthAuthorization"."codeChallenge",
   "public"."OAuthAuthorization"."codeChallengeMethod",
   "public"."OAuthAuthorization"."redirectUri",
+  "public"."OAuthAuthorization"."platform",
   "public"."OAuthAuthorization"."revokedAt",
   "public"."OAuthAuthorization"."createdAt",
   "public"."OAuthAuthorization"."updatedAt"
@@ -3033,7 +3044,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -3063,7 +3075,8 @@ INSERT INTO
     "updatedAt",
     "allowTrial",
     "isTrailing",
-    "shortlink"
+    "shortlink",
+    "autoLinkPreview"
   )
 VALUES
   (
@@ -3073,7 +3086,8 @@ VALUES
     $4,
     $5,
     $6,
-    CAST($7::text AS "public"."ShortLinkPreference")
+    CAST($7::text AS "public"."ShortLinkPreference"),
+    $8
   )
 RETURNING
   "public"."Organization"."id",
@@ -3087,8 +3101,9 @@ RETURNING
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
--- params: ["<uuid(4)>","example","<now()>","<now()>",false,false,"ASK"]
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
+-- params: ["<uuid(4)>","example","<now()>","<now()>",false,false,"ASK",false]
 ```
 
 **update**: Update a row
@@ -3119,7 +3134,8 @@ RETURNING
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
 ```
 
@@ -3148,7 +3164,8 @@ RETURNING
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 -- params: ["example"]
 ```
 
@@ -3290,7 +3307,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -3560,6 +3578,7 @@ SELECT
   "public"."Post"."lastMessageId",
   "public"."Post"."intervalInDays",
   "public"."Post"."error",
+  "public"."Post"."note",
   "public"."Post"."createdAt",
   "public"."Post"."updatedAt",
   "public"."Post"."deletedAt"
@@ -3729,6 +3748,7 @@ RETURNING
 | `sendSuccessEmails`     | `Boolean`                    | NOT NULL                        | `true`       |             |
 | `sendFailureEmails`     | `Boolean`                    | NOT NULL                        | `true`       |             |
 | `sendStreakEmails`      | `Boolean`                    | NOT NULL                        | `true`       |             |
+| `sendInfoEmails`        | `Boolean`                    | NOT NULL                        | `true`       |             |
 | `reviewAskCount`        | `Int`                        | NOT NULL                        | `0`          |             |
 | `reviewAskedAt`         | `DateTime`                   | NULL                            |              |             |
 | `reviewClickedAt`       | `DateTime`                   | NULL                            |              |             |
@@ -3795,6 +3815,7 @@ CREATE TABLE "User" (
     "sendSuccessEmails" BOOLEAN NOT NULL DEFAULT true,
     "sendFailureEmails" BOOLEAN NOT NULL DEFAULT true,
     "sendStreakEmails" BOOLEAN NOT NULL DEFAULT true,
+    "sendInfoEmails" BOOLEAN NOT NULL DEFAULT true,
     "reviewAskCount" INTEGER NOT NULL DEFAULT 0,
     "reviewAskedAt" TIMESTAMP(3),
     "reviewClickedAt" TIMESTAMP(3),
@@ -3862,6 +3883,7 @@ SELECT
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
   "public"."User"."sendStreakEmails",
+  "public"."User"."sendInfoEmails",
   "public"."User"."reviewAskCount",
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
@@ -3949,6 +3971,7 @@ SELECT
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
   "public"."User"."sendStreakEmails",
+  "public"."User"."sendInfoEmails",
   "public"."User"."reviewAskCount",
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
@@ -4158,6 +4181,7 @@ SELECT
   "public"."OAuthAuthorization"."codeChallenge",
   "public"."OAuthAuthorization"."codeChallengeMethod",
   "public"."OAuthAuthorization"."redirectUri",
+  "public"."OAuthAuthorization"."platform",
   "public"."OAuthAuthorization"."revokedAt",
   "public"."OAuthAuthorization"."createdAt",
   "public"."OAuthAuthorization"."updatedAt"
@@ -4205,6 +4229,7 @@ SELECT
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
   "public"."User"."sendStreakEmails",
+  "public"."User"."sendInfoEmails",
   "public"."User"."reviewAskCount",
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
@@ -4249,6 +4274,7 @@ INSERT INTO
     "sendSuccessEmails",
     "sendFailureEmails",
     "sendStreakEmails",
+    "sendInfoEmails",
     "reviewAskCount"
   )
 VALUES
@@ -4268,7 +4294,8 @@ VALUES
     $13,
     $14,
     $15,
-    $16
+    $16,
+    $17
   )
 RETURNING
   "public"."User"."id",
@@ -4298,13 +4325,14 @@ RETURNING
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
   "public"."User"."sendStreakEmails",
+  "public"."User"."sendInfoEmails",
   "public"."User"."reviewAskCount",
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
   "public"."User"."reviewOptOutAt",
   "public"."User"."reviewBannerClosedAt",
   "public"."User"."sessionsValidAfter"
--- params: ["<uuid(4)>","example","LOCAL",false,"0","1","<now()>","<now()>","<now()>",true,false,"<now()>",true,true,true,"0"]
+-- params: ["<uuid(4)>","example","LOCAL",false,"0","1","<now()>","<now()>","<now()>",true,false,"<now()>",true,true,true,true,"0"]
 ```
 
 **update**: Update a row
@@ -4351,6 +4379,7 @@ RETURNING
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
   "public"."User"."sendStreakEmails",
+  "public"."User"."sendInfoEmails",
   "public"."User"."reviewAskCount",
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
@@ -4401,6 +4430,7 @@ RETURNING
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
   "public"."User"."sendStreakEmails",
+  "public"."User"."sendInfoEmails",
   "public"."User"."reviewAskCount",
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
@@ -4533,7 +4563,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -4777,7 +4808,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -4814,6 +4846,7 @@ SELECT
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
   "public"."User"."sendStreakEmails",
+  "public"."User"."sendInfoEmails",
   "public"."User"."reviewAskCount",
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
@@ -5085,7 +5118,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -5700,6 +5734,7 @@ SELECT
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
   "public"."User"."sendStreakEmails",
+  "public"."User"."sendInfoEmails",
   "public"."User"."reviewAskCount",
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
@@ -6187,7 +6222,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -6252,6 +6288,7 @@ SELECT
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
   "public"."User"."sendStreakEmails",
+  "public"."User"."sendInfoEmails",
   "public"."User"."reviewAskCount",
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
@@ -6670,6 +6707,7 @@ SELECT
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
   "public"."User"."sendStreakEmails",
+  "public"."User"."sendInfoEmails",
   "public"."User"."reviewAskCount",
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
@@ -7192,7 +7230,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -7485,7 +7524,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -8143,7 +8183,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -8436,7 +8477,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -8858,7 +8900,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -8933,6 +8976,7 @@ SELECT
   "public"."Post"."lastMessageId",
   "public"."Post"."intervalInDays",
   "public"."Post"."error",
+  "public"."Post"."note",
   "public"."Post"."createdAt",
   "public"."Post"."updatedAt",
   "public"."Post"."deletedAt"
@@ -9291,7 +9335,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -9604,7 +9649,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -9639,6 +9685,7 @@ SELECT
   "public"."Post"."lastMessageId",
   "public"."Post"."intervalInDays",
   "public"."Post"."error",
+  "public"."Post"."note",
   "public"."Post"."createdAt",
   "public"."Post"."updatedAt",
   "public"."Post"."deletedAt"
@@ -9678,6 +9725,7 @@ SELECT
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
   "public"."User"."sendStreakEmails",
+  "public"."User"."sendInfoEmails",
   "public"."User"."reviewAskCount",
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
@@ -9913,6 +9961,7 @@ RETURNING
 | `lastMessageId`              | `String`                                                       | NULL → [Messages.id](#model-Messages)             |              |             |
 | `intervalInDays`             | `Int`                                                          | NULL                                              |              |             |
 | `error`                      | `String`                                                       | NULL                                              |              |             |
+| `note`                       | `String`                                                       | NULL                                              |              |             |
 | `createdAt`                  | `DateTime`                                                     | NOT NULL                                          | `now()`      |             |
 | `updatedAt`                  | `DateTime`                                                     | NOT NULL                                          | `@updatedAt` |             |
 | `deletedAt`                  | `DateTime`                                                     | NULL                                              |              |             |
@@ -9981,6 +10030,7 @@ CREATE TABLE "Post" (
     "lastMessageId" TEXT,
     "intervalInDays" INTEGER,
     "error" TEXT,
+    "note" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "deletedAt" TIMESTAMP(3),
@@ -10067,6 +10117,7 @@ SELECT
   "public"."Post"."lastMessageId",
   "public"."Post"."intervalInDays",
   "public"."Post"."error",
+  "public"."Post"."note",
   "public"."Post"."createdAt",
   "public"."Post"."updatedAt",
   "public"."Post"."deletedAt"
@@ -10149,6 +10200,7 @@ SELECT
   "public"."Post"."lastMessageId",
   "public"."Post"."intervalInDays",
   "public"."Post"."error",
+  "public"."Post"."note",
   "public"."Post"."createdAt",
   "public"."Post"."updatedAt",
   "public"."Post"."deletedAt"
@@ -10279,7 +10331,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -10314,6 +10367,7 @@ SELECT
   "public"."Post"."lastMessageId",
   "public"."Post"."intervalInDays",
   "public"."Post"."error",
+  "public"."Post"."note",
   "public"."Post"."createdAt",
   "public"."Post"."updatedAt",
   "public"."Post"."deletedAt"
@@ -10351,6 +10405,7 @@ SELECT
   "public"."Post"."lastMessageId",
   "public"."Post"."intervalInDays",
   "public"."Post"."error",
+  "public"."Post"."note",
   "public"."Post"."createdAt",
   "public"."Post"."updatedAt",
   "public"."Post"."deletedAt"
@@ -10391,7 +10446,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -10447,6 +10503,7 @@ SELECT
   "public"."Post"."lastMessageId",
   "public"."Post"."intervalInDays",
   "public"."Post"."error",
+  "public"."Post"."note",
   "public"."Post"."createdAt",
   "public"."Post"."updatedAt",
   "public"."Post"."deletedAt"
@@ -10535,6 +10592,7 @@ RETURNING
   "public"."Post"."lastMessageId",
   "public"."Post"."intervalInDays",
   "public"."Post"."error",
+  "public"."Post"."note",
   "public"."Post"."createdAt",
   "public"."Post"."updatedAt",
   "public"."Post"."deletedAt"
@@ -10583,6 +10641,7 @@ RETURNING
   "public"."Post"."lastMessageId",
   "public"."Post"."intervalInDays",
   "public"."Post"."error",
+  "public"."Post"."note",
   "public"."Post"."createdAt",
   "public"."Post"."updatedAt",
   "public"."Post"."deletedAt"
@@ -10628,6 +10687,7 @@ RETURNING
   "public"."Post"."lastMessageId",
   "public"."Post"."intervalInDays",
   "public"."Post"."error",
+  "public"."Post"."note",
   "public"."Post"."createdAt",
   "public"."Post"."updatedAt",
   "public"."Post"."deletedAt"
@@ -10771,7 +10831,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -11071,6 +11132,7 @@ SELECT
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
   "public"."User"."sendStreakEmails",
+  "public"."User"."sendInfoEmails",
   "public"."User"."reviewAskCount",
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
@@ -11097,7 +11159,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -11134,6 +11197,7 @@ SELECT
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
   "public"."User"."sendStreakEmails",
+  "public"."User"."sendInfoEmails",
   "public"."User"."reviewAskCount",
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
@@ -11442,6 +11506,7 @@ SELECT
   "public"."Post"."lastMessageId",
   "public"."Post"."intervalInDays",
   "public"."Post"."error",
+  "public"."Post"."note",
   "public"."Post"."createdAt",
   "public"."Post"."updatedAt",
   "public"."Post"."deletedAt"
@@ -11481,6 +11546,7 @@ SELECT
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
   "public"."User"."sendStreakEmails",
+  "public"."User"."sendInfoEmails",
   "public"."User"."reviewAskCount",
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
@@ -11810,6 +11876,7 @@ SELECT
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
   "public"."User"."sendStreakEmails",
+  "public"."User"."sendInfoEmails",
   "public"."User"."reviewAskCount",
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
@@ -11867,6 +11934,7 @@ SELECT
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
   "public"."User"."sendStreakEmails",
+  "public"."User"."sendInfoEmails",
   "public"."User"."reviewAskCount",
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
@@ -11924,6 +11992,7 @@ SELECT
   "public"."Post"."lastMessageId",
   "public"."Post"."intervalInDays",
   "public"."Post"."error",
+  "public"."Post"."note",
   "public"."Post"."createdAt",
   "public"."Post"."updatedAt",
   "public"."Post"."deletedAt"
@@ -12503,6 +12572,7 @@ SELECT
   "public"."Post"."lastMessageId",
   "public"."Post"."intervalInDays",
   "public"."Post"."error",
+  "public"."Post"."note",
   "public"."Post"."createdAt",
   "public"."Post"."updatedAt",
   "public"."Post"."deletedAt"
@@ -12787,7 +12857,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -13058,7 +13129,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -13450,7 +13522,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -14640,7 +14713,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -14924,7 +14998,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -15236,7 +15311,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -15498,7 +15574,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -15779,7 +15856,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -15814,6 +15892,7 @@ SELECT
   "public"."Post"."lastMessageId",
   "public"."Post"."intervalInDays",
   "public"."Post"."error",
+  "public"."Post"."note",
   "public"."Post"."createdAt",
   "public"."Post"."updatedAt",
   "public"."Post"."deletedAt"
@@ -27337,7 +27416,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -27381,6 +27461,7 @@ SELECT
   "public"."OAuthAuthorization"."codeChallenge",
   "public"."OAuthAuthorization"."codeChallengeMethod",
   "public"."OAuthAuthorization"."redirectUri",
+  "public"."OAuthAuthorization"."platform",
   "public"."OAuthAuthorization"."revokedAt",
   "public"."OAuthAuthorization"."createdAt",
   "public"."OAuthAuthorization"."updatedAt"
@@ -27576,6 +27657,7 @@ RETURNING
 | `codeChallenge`       | `String`   | NULL                                              |              |             |
 | `codeChallengeMethod` | `String`   | NULL                                              |              |             |
 | `redirectUri`         | `String`   | NULL                                              |              |             |
+| `platform`            | `String`   | NULL                                              |              |             |
 | `revokedAt`           | `DateTime` | NULL                                              |              |             |
 | `createdAt`           | `DateTime` | NOT NULL                                          | `now()`      |             |
 | `updatedAt`           | `DateTime` | NOT NULL                                          | `@updatedAt` |             |
@@ -27610,6 +27692,7 @@ CREATE TABLE "OAuthAuthorization" (
     "codeChallenge" TEXT,
     "codeChallengeMethod" TEXT,
     "redirectUri" TEXT,
+    "platform" TEXT,
     "revokedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
@@ -27659,6 +27742,7 @@ SELECT
   "public"."OAuthAuthorization"."codeChallenge",
   "public"."OAuthAuthorization"."codeChallengeMethod",
   "public"."OAuthAuthorization"."redirectUri",
+  "public"."OAuthAuthorization"."platform",
   "public"."OAuthAuthorization"."revokedAt",
   "public"."OAuthAuthorization"."createdAt",
   "public"."OAuthAuthorization"."updatedAt"
@@ -27714,6 +27798,7 @@ SELECT
   "public"."OAuthAuthorization"."codeChallenge",
   "public"."OAuthAuthorization"."codeChallengeMethod",
   "public"."OAuthAuthorization"."redirectUri",
+  "public"."OAuthAuthorization"."platform",
   "public"."OAuthAuthorization"."revokedAt",
   "public"."OAuthAuthorization"."createdAt",
   "public"."OAuthAuthorization"."updatedAt"
@@ -27776,6 +27861,7 @@ SELECT
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
   "public"."User"."sendStreakEmails",
+  "public"."User"."sendInfoEmails",
   "public"."User"."reviewAskCount",
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
@@ -27802,7 +27888,8 @@ SELECT
   "public"."Organization"."deletedAt",
   "public"."Organization"."allowTrial",
   "public"."Organization"."isTrailing",
-  "public"."Organization"."shortlink"::text
+  "public"."Organization"."shortlink"::text,
+  "public"."Organization"."autoLinkPreview"
 FROM
   "public"."Organization"
 WHERE
@@ -27830,6 +27917,7 @@ SELECT
   "public"."OAuthAuthorization"."codeChallenge",
   "public"."OAuthAuthorization"."codeChallengeMethod",
   "public"."OAuthAuthorization"."redirectUri",
+  "public"."OAuthAuthorization"."platform",
   "public"."OAuthAuthorization"."revokedAt",
   "public"."OAuthAuthorization"."createdAt",
   "public"."OAuthAuthorization"."updatedAt"
@@ -27878,6 +27966,7 @@ RETURNING
   "public"."OAuthAuthorization"."codeChallenge",
   "public"."OAuthAuthorization"."codeChallengeMethod",
   "public"."OAuthAuthorization"."redirectUri",
+  "public"."OAuthAuthorization"."platform",
   "public"."OAuthAuthorization"."revokedAt",
   "public"."OAuthAuthorization"."createdAt",
   "public"."OAuthAuthorization"."updatedAt"
@@ -27914,6 +28003,7 @@ RETURNING
   "public"."OAuthAuthorization"."codeChallenge",
   "public"."OAuthAuthorization"."codeChallengeMethod",
   "public"."OAuthAuthorization"."redirectUri",
+  "public"."OAuthAuthorization"."platform",
   "public"."OAuthAuthorization"."revokedAt",
   "public"."OAuthAuthorization"."createdAt",
   "public"."OAuthAuthorization"."updatedAt"
@@ -27944,6 +28034,7 @@ RETURNING
   "public"."OAuthAuthorization"."codeChallenge",
   "public"."OAuthAuthorization"."codeChallengeMethod",
   "public"."OAuthAuthorization"."redirectUri",
+  "public"."OAuthAuthorization"."platform",
   "public"."OAuthAuthorization"."revokedAt",
   "public"."OAuthAuthorization"."createdAt",
   "public"."OAuthAuthorization"."updatedAt"

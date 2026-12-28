@@ -77,7 +77,13 @@ public partial class User
 
     public virtual ICollection<GatewayGuardrail> GatewayGuardrailsCreated { get; set; } = new List<GatewayGuardrail>();
 
-    public virtual ICollection<GatewayModelAccessPolicy> GatewayModelAccessPoliciesCreated { get; set; } = new List<GatewayModelAccessPolicy>();
+    public virtual ICollection<GatewayPolicy> GatewayPoliciesCreated { get; set; } = new List<GatewayPolicy>();
+
+    public virtual ICollection<GatewayVirtualModel> GatewayVirtualModelsCreated { get; set; } = new List<GatewayVirtualModel>();
+
+    public virtual ICollection<GatewayMcpServer> GatewayMcpServersCreated { get; set; } = new List<GatewayMcpServer>();
+
+    public virtual ICollection<GatewayMcpUserCredential> GatewayMcpUserCredentials { get; set; } = new List<GatewayMcpUserCredential>();
 
     public virtual ICollection<AnnotationQueueAssignment> AnnotationQueueAssignment { get; set; } = new List<AnnotationQueueAssignment>();
 
@@ -109,7 +115,13 @@ public partial class User
 
     public virtual ICollection<GatewaySpendLimit> GatewaySpendLimits { get; set; } = new List<GatewaySpendLimit>();
 
+    public virtual ICollection<HaloAutomation> HaloAutomations { get; set; } = new List<HaloAutomation>();
+
+    public virtual ICollection<HaloAutomationRun> ManuallyTriggeredHaloAutomationRuns { get; set; } = new List<HaloAutomationRun>();
+
     public virtual ICollection<GatewayGuardrailAssignment> GatewayGuardrailAssignments { get; set; } = new List<GatewayGuardrailAssignment>();
 
-    public virtual ICollection<GatewayModelAccessPolicyAssignment> GatewayModelAccessPolicyAssignments { get; set; } = new List<GatewayModelAccessPolicyAssignment>();
+    public virtual ICollection<GatewayPolicyAssignment> GatewayPolicyAssignments { get; set; } = new List<GatewayPolicyAssignment>();
+
+    public virtual ICollection<Report> Reports { get; set; } = new List<Report>();
 }

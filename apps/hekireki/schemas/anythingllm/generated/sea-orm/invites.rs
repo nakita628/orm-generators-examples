@@ -18,6 +18,8 @@ pub struct Model {
     pub claimed_by: Option<i32>,
     #[sea_orm(column_name = "workspaceIds", column_type = "Text")]
     pub workspace_ids: Option<String>,
+    #[sea_orm(column_type = "Text")]
+    pub role: Option<String>,
     #[sea_orm(column_name = "createdAt", default_expr = "Expr::current_timestamp()")]
     pub created_at: PrismaDateTime,
     #[sea_orm(column_name = "createdBy")]

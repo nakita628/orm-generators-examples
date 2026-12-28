@@ -31,12 +31,14 @@ class Organization extends Model
         'allowTrial',
         'isTrailing',
         'shortlink',
+        'autoLinkPreview',
     ];
 
     protected $attributes = [
         'allowTrial' => false,
         'isTrailing' => false,
         'shortlink' => 'ASK',
+        'autoLinkPreview' => false,
     ];
 
     protected $casts = [
@@ -45,6 +47,7 @@ class Organization extends Model
         'allowTrial' => 'boolean',
         'isTrailing' => 'boolean',
         'shortlink' => ShortLinkPreference::class,
+        'autoLinkPreview' => 'boolean',
     ];
 
     public function subscription(): HasOne

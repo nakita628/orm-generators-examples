@@ -29,6 +29,11 @@ pub struct Model {
     pub custodian_id: Option<String>,
     #[sea_orm(column_name = "bookingAssetId", column_type = "Text")]
     pub booking_asset_id: Option<String>,
+    #[sea_orm(
+        column_name = "removedFromBookingAt",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub removed_from_booking_at: Option<DateTime>,
     #[sea_orm(column_name = "locationId", column_type = "Text")]
     pub location_id: Option<String>,
     #[sea_orm(column_name = "stockChange")]

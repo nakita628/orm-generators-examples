@@ -5,7 +5,7 @@ using System;
 namespace LangWatch.Models;
 
 /// <summary>
-/// The digest's one settings row. `armed` is the weekly send's master switch; it starts off.
+/// The digest's one settings row. `armed` is unread, kept until a later drop (digest ADR-006).
 /// </summary>
 public partial class DigestSettings
 {

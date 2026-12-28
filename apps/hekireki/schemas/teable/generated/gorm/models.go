@@ -407,7 +407,8 @@ func (m *TableQueryObservationShard) BeforeCreate(tx *gorm.DB) error {
 type SchemaOperation struct {
 	ID               string         `gorm:"column:id;primaryKey" json:"id"`
 	Type             string         `gorm:"column:type;not null" json:"type"`
-	Status           string         `gorm:"column:status;index:schema_operation_status_next_run_at_idx,priority:1;index:schema_operation_resource_status_idx,priority:3;index:schema_operation_base_status_idx,priority:2;index:schema_operation_table_status_idx,priority:2;not null" json:"status"`
+	WorkerLane       *string        `gorm:"column:worker_lane;index:schema_operation_worker_lane_status_next_run_at_idx,priority:1;default:'production';not null" json:"worker_lane"`
+	Status           string         `gorm:"column:status;index:schema_operation_status_next_run_at_idx,priority:1;index:schema_operation_worker_lane_status_next_run_at_idx,priority:2;index:schema_operation_resource_status_idx,priority:3;index:schema_operation_base_status_idx,priority:2;index:schema_operation_table_status_idx,priority:2;not null" json:"status"`
 	Phase            string         `gorm:"column:phase;not null" json:"phase"`
 	ResourceType     string         `gorm:"column:resource_type;index:schema_operation_resource_status_idx,priority:1;not null" json:"resource_type"`
 	ResourceID       string         `gorm:"column:resource_id;index:schema_operation_resource_status_idx,priority:2;not null" json:"resource_id"`
@@ -418,7 +419,7 @@ type SchemaOperation struct {
 	Result           datatypes.JSON `gorm:"column:result" json:"result"`
 	Attempts         int            `gorm:"column:attempts;size:32;default:0;not null" json:"attempts"`
 	MaxAttempts      *int           `gorm:"column:max_attempts;size:32;default:8;not null" json:"max_attempts"`
-	NextRunAt        DateTime       `gorm:"column:next_run_at;index:schema_operation_status_next_run_at_idx,priority:2;type:timestamptz(6);default:CURRENT_TIMESTAMP;not null" json:"next_run_at"`
+	NextRunAt        DateTime       `gorm:"column:next_run_at;index:schema_operation_status_next_run_at_idx,priority:2;index:schema_operation_worker_lane_status_next_run_at_idx,priority:3;type:timestamptz(6);default:CURRENT_TIMESTAMP;not null" json:"next_run_at"`
 	LockedAt         *DateTime      `gorm:"column:locked_at;type:timestamptz(6)" json:"locked_at"`
 	LockedBy         *string        `gorm:"column:locked_by" json:"locked_by"`
 	LastError        *string        `gorm:"column:last_error" json:"last_error"`
@@ -450,6 +451,35 @@ func (*SchemaOperation) BeforeUpdate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if !tx.Statement.Changed("LastModifiedTime") {
 		tx.Statement.SetColumn("LastModifiedTime", &DateTime{Time: now})
+	}
+	return nil
+}
+
+// Durable ownership evidence for one in-flight v1 provisioning attempt.
+// A stale row is the only proof the reconciler accepts that the writer which
+// left a resource `pending` is gone; a `pending` resource without one has an
+// unknown owner and is never converged automatically.
+type ProvisionAttempt struct {
+	ResourceType  string   `gorm:"column:resource_type;primaryKey" json:"resource_type"`
+	ResourceID    string   `gorm:"column:resource_id;primaryKey" json:"resource_id"`
+	BaseID        *string  `gorm:"column:base_id" json:"base_id"`
+	AttemptID     string   `gorm:"column:attempt_id;not null" json:"attempt_id"`
+	Owner         string   `gorm:"column:owner;not null" json:"owner"`
+	StartedTime   DateTime `gorm:"column:started_time;index:provision_attempt_started_time_idx;type:timestamptz(6);default:CURRENT_TIMESTAMP;not null" json:"started_time"`
+	HeartbeatTime DateTime `gorm:"column:heartbeat_time;type:timestamptz(6);default:CURRENT_TIMESTAMP;not null" json:"heartbeat_time"`
+}
+
+func (ProvisionAttempt) TableName() string {
+	return "provision_attempt"
+}
+
+func (m *ProvisionAttempt) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.StartedTime.IsZero() {
+		m.StartedTime = DateTime{Time: now}
+	}
+	if m.HeartbeatTime.IsZero() {
+		m.HeartbeatTime = DateTime{Time: now}
 	}
 	return nil
 }
@@ -1586,12 +1616,13 @@ func (m *Trash) BeforeCreate(tx *gorm.DB) error {
 }
 
 type TableTrash struct {
-	ID           string   `gorm:"column:id;primaryKey" json:"id"`
-	TableID      string   `gorm:"column:table_id;index:table_trash_table_id_idx;not null" json:"table_id"`
-	ResourceType string   `gorm:"column:resource_type;not null" json:"resource_type"`
-	Snapshot     string   `gorm:"column:snapshot;not null" json:"snapshot"`
-	CreatedTime  DateTime `gorm:"column:created_time;type:timestamp(3);default:CURRENT_TIMESTAMP;not null" json:"created_time"`
-	CreatedBy    string   `gorm:"column:created_by;not null" json:"created_by"`
+	ID           string              `gorm:"column:id;primaryKey" json:"id"`
+	TableID      string              `gorm:"column:table_id;index:table_trash_table_id_idx;not null" json:"table_id"`
+	ResourceType string              `gorm:"column:resource_type;not null" json:"resource_type"`
+	Snapshot     string              `gorm:"column:snapshot;not null" json:"snapshot"`
+	CreatedTime  DateTime            `gorm:"column:created_time;type:timestamp(3);default:CURRENT_TIMESTAMP;not null" json:"created_time"`
+	CreatedBy    string              `gorm:"column:created_by;not null" json:"created_by"`
+	Members      []RecordTrashMember `gorm:"foreignKey:OperationID;constraint:record_trash_member_operation_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (TableTrash) TableName() string {
@@ -1603,6 +1634,65 @@ func (m *TableTrash) BeforeCreate(tx *gorm.DB) error {
 	if m.ID == "" {
 		m.ID = cuid.New()
 	}
+	if m.CreatedTime.IsZero() {
+		m.CreatedTime = DateTime{Time: now}
+	}
+	return nil
+}
+
+type RecordTrashMember struct {
+	OperationID string      `gorm:"column:operation_id;primaryKey" json:"operation_id"`
+	RecordID    string      `gorm:"column:record_id;primaryKey;index:record_trash_member_table_id_record_id_idx,priority:2" json:"record_id"`
+	TableID     string      `gorm:"column:table_id;index:record_trash_member_table_id_record_id_idx,priority:1;not null" json:"table_id"`
+	CreatedTime DateTime    `gorm:"column:created_time;type:timestamp(3);default:CURRENT_TIMESTAMP;not null" json:"created_time"`
+	Operation   *TableTrash `gorm:"foreignKey:OperationID;belongsTo"`
+}
+
+func (RecordTrashMember) TableName() string {
+	return "record_trash_member"
+}
+
+func (m *RecordTrashMember) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedTime.IsZero() {
+		m.CreatedTime = DateTime{Time: now}
+	}
+	return nil
+}
+
+type RecordTrashAction struct {
+	TableID    string         `gorm:"column:table_id;primaryKey;index:record_trash_action_table_id_state_sequence_idx,priority:1" json:"table_id"`
+	ID         string         `gorm:"column:id;primaryKey" json:"id"`
+	Sequence   int64          `gorm:"column:sequence;autoIncrement;index:record_trash_action_table_id_state_sequence_idx,priority:3;not null" json:"sequence"`
+	Kind       string         `gorm:"column:kind;not null" json:"kind"`
+	ActorID    string         `gorm:"column:actor_id;not null" json:"actor_id"`
+	WindowID   *string        `gorm:"column:window_id" json:"window_id"`
+	State      string         `gorm:"column:state;index:record_trash_action_table_id_state_sequence_idx,priority:2;not null" json:"state"`
+	Fence      *string        `gorm:"column:fence" json:"fence"`
+	LeaseUntil *DateTime      `gorm:"column:lease_until;type:timestamp(3)" json:"lease_until"`
+	FinishedAt *DateTime      `gorm:"column:finished_at;type:timestamp(3)" json:"finished_at"`
+	Result     datatypes.JSON `gorm:"column:result" json:"result"`
+}
+
+func (RecordTrashAction) TableName() string {
+	return "record_trash_action"
+}
+
+type RecordTrashReceipt struct {
+	TableID     string   `gorm:"column:table_id;primaryKey" json:"table_id"`
+	ActionID    string   `gorm:"column:action_id;primaryKey" json:"action_id"`
+	RecordID    string   `gorm:"column:record_id;primaryKey;index:record_trash_receipt_record_id_idx,type:hash" json:"record_id"`
+	DeletionID  string   `gorm:"column:deletion_id;primaryKey" json:"deletion_id"`
+	Outcome     string   `gorm:"column:outcome;not null" json:"outcome"`
+	CreatedTime DateTime `gorm:"column:created_time;type:timestamp(3);default:CURRENT_TIMESTAMP;not null" json:"created_time"`
+}
+
+func (RecordTrashReceipt) TableName() string {
+	return "record_trash_receipt"
+}
+
+func (m *RecordTrashReceipt) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if m.CreatedTime.IsZero() {
 		m.CreatedTime = DateTime{Time: now}
 	}

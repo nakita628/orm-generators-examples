@@ -50,6 +50,7 @@ object PrismaSchema {
             OidcLoginGroupTable,
             ReprocessingJobsTable,
             ReprocessingWorkersTable,
+            DomainClaimTable,
             FunctionsServerTable,
             RateLimitCounterTable,
         )

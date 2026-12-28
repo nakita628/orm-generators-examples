@@ -13,6 +13,7 @@ class LiteLLMGuardrailsTableEntity(
     companion object : EntityClass<String, LiteLLMGuardrailsTableEntity>(LiteLLMGuardrailsTableTable)
 
     var guardrailName by LiteLLMGuardrailsTableTable.guardrailName
+    var activatedMountedClass by LiteLLMGuardrailsTableTable.activatedMountedClass
     var litellmParams by LiteLLMGuardrailsTableTable.litellmParams
     var guardrailInfo by LiteLLMGuardrailsTableTable.guardrailInfo
     var teamId by LiteLLMGuardrailsTableTable.teamId

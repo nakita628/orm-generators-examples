@@ -34,6 +34,7 @@ object PrismaSchema {
             OrderTable,
             PlatformTable,
             PropertyTable,
+            ScratchpadTable,
             SettingsTable,
             SymbolProfileTable,
             SubscriptionTable,

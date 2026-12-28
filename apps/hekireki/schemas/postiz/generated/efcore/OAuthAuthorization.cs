@@ -26,6 +26,8 @@ public partial class OAuthAuthorization
 
     public string? RedirectUri { get; set; }
 
+    public string? Platform { get; set; }
+
     public DateTime? RevokedAt { get; set; }
 
     public DateTime CreatedAt { get; set; }

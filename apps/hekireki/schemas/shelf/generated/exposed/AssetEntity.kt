@@ -22,6 +22,11 @@ class AssetEntity(
     var availableToBook by AssetTable.availableToBook
     var sequentialId by AssetTable.sequentialId
     var archivedAt by AssetTable.archivedAt
+    var outOfServiceAt by AssetTable.outOfServiceAt
+    var outOfServiceReason by AssetTable.outOfServiceReason
+    var outOfServiceUntil by AssetTable.outOfServiceUntil
+    var outOfServiceById by AssetTable.outOfServiceById
+    var outOfServiceBy by UserEntity optionalReferencedOn AssetTable.outOfServiceById
     var type by AssetTable.type
     var assetModelId by AssetTable.assetModelId
     var assetModel by AssetModelEntity optionalReferencedOn AssetTable.assetModelId

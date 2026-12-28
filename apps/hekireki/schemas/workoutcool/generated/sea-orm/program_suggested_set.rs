@@ -3,7 +3,7 @@ use super::workout_set_unit::WorkoutSetUnit;
 use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "program_suggested_sets")]
 pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
@@ -15,7 +15,7 @@ pub struct Model {
     pub set_index: i32,
     pub types: Vec<WorkoutSetType>,
     #[sea_orm(column_name = "valuesInt")]
-    pub values_int: Vec<i32>,
+    pub values_int: Vec<f64>,
     #[sea_orm(column_name = "valuesSec")]
     pub values_sec: Vec<i32>,
     pub units: Vec<WorkoutSetUnit>,

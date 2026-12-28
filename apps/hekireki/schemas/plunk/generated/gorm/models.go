@@ -4,6 +4,7 @@ import (
 	"database/sql/driver"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -24,6 +25,9 @@ type User struct {
 	Memberships      []Membership      `gorm:"foreignKey:UserID;constraint:memberships_userId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 	MfaFactors       []MfaFactor       `gorm:"foreignKey:UserID;constraint:mfa_factors_userId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	MfaRecoveryCodes []MfaRecoveryCode `gorm:"foreignKey:UserID;constraint:mfa_recovery_codes_userId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	APIKeysCreated   []APIKey          `gorm:"foreignKey:CreatedByID;constraint:api_keys_createdById_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	APIKeysRevoked   []APIKey          `gorm:"foreignKey:RevokedByID;constraint:api_keys_revokedById_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	McpConnections   []McpConnection   `gorm:"foreignKey:UserID;constraint:mcp_connections_userId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (User) TableName() string {
@@ -53,18 +57,23 @@ func (*User) BeforeUpdate(tx *gorm.DB) error {
 }
 
 // A second factor a user signs in with. Kept off the User row because UserService caches whole
-// users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be
-// added later as another type with their own columns.
+// users in Redis, and secrets must not be copied there. One row per factor: at most one
+// authenticator app, and any number of passkeys.
 type MfaFactor struct {
-	ID           string    `gorm:"column:id;primaryKey" json:"id"`
-	UserID       string    `gorm:"column:userId;index:mfa_factors_userId_idx;not null" json:"userId"`
-	Type         string    `gorm:"column:type;not null" json:"type"`
-	Secret       *string   `gorm:"column:secret" json:"secret"`
-	LastUsedStep *int      `gorm:"column:lastUsedStep;size:32" json:"lastUsedStep"`
-	VerifiedAt   *DateTime `gorm:"column:verifiedAt;type:timestamp(3)" json:"verifiedAt"`
-	LastUsedAt   *DateTime `gorm:"column:lastUsedAt;type:timestamp(3)" json:"lastUsedAt"`
-	CreatedAt    DateTime  `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	User         *User     `gorm:"belongsTo"`
+	ID           string             `gorm:"column:id;primaryKey" json:"id"`
+	UserID       string             `gorm:"column:userId;index:mfa_factors_userId_idx;not null" json:"userId"`
+	Type         string             `gorm:"column:type;not null" json:"type"`
+	Secret       *string            `gorm:"column:secret" json:"secret"`
+	LastUsedStep *int               `gorm:"column:lastUsedStep;size:32" json:"lastUsedStep"`
+	CredentialID *string            `gorm:"column:credentialId;uniqueIndex:mfa_factors_credentialId_key" json:"credentialId"`
+	PublicKey    []byte             `gorm:"column:publicKey" json:"publicKey"`
+	Counter      *int64             `gorm:"column:counter" json:"counter"`
+	Transports   ScalarList[string] `gorm:"column:transports;type:text[]" json:"transports"`
+	Name         *string            `gorm:"column:name" json:"name"`
+	VerifiedAt   *DateTime          `gorm:"column:verifiedAt;type:timestamp(3)" json:"verifiedAt"`
+	LastUsedAt   *DateTime          `gorm:"column:lastUsedAt;type:timestamp(3)" json:"lastUsedAt"`
+	CreatedAt    DateTime           `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	User         *User              `gorm:"belongsTo"`
 }
 
 func (MfaFactor) TableName() string {
@@ -110,41 +119,42 @@ func (m *MfaRecoveryCode) BeforeCreate(tx *gorm.DB) error {
 }
 
 type Project struct {
-	ID                            string           `gorm:"column:id;primaryKey" json:"id"`
-	Name                          string           `gorm:"column:name;not null" json:"name"`
-	Public                        string           `gorm:"column:public;uniqueIndex:projects_public_key;not null" json:"public"`
-	Secret                        string           `gorm:"column:secret;uniqueIndex:projects_secret_key;not null" json:"secret"`
-	Disabled                      bool             `gorm:"column:disabled;default:false;not null" json:"disabled"`
-	DisabledReason                *string          `gorm:"column:disabledReason" json:"disabledReason"`
-	Customer                      *string          `gorm:"column:customer;uniqueIndex:projects_customer_key" json:"customer"`
-	Subscription                  *string          `gorm:"column:subscription;uniqueIndex:projects_subscription_key" json:"subscription"`
-	CardVerification              *string          `gorm:"column:cardVerification;index:projects_cardVerification_cardVerificationAt_idx,priority:1" json:"cardVerification"`
-	CardVerificationIntent        *string          `gorm:"column:cardVerificationIntent" json:"cardVerificationIntent"`
-	CardVerificationAt            *DateTime        `gorm:"column:cardVerificationAt;index:projects_cardVerification_cardVerificationAt_idx,priority:2;type:timestamp(3)" json:"cardVerificationAt"`
-	CardVerificationSession       *string          `gorm:"column:cardVerificationSession" json:"cardVerificationSession"`
-	CardVerificationPaymentMethod *string          `gorm:"column:cardVerificationPaymentMethod" json:"cardVerificationPaymentMethod"`
-	CardVerificationFingerprint   *string          `gorm:"column:cardVerificationFingerprint" json:"cardVerificationFingerprint"`
-	CardVerificationAttempts      int              `gorm:"column:cardVerificationAttempts;size:32;default:0;not null" json:"cardVerificationAttempts"`
-	BillingLimitWorkflows         *int             `gorm:"column:billingLimitWorkflows;size:32" json:"billingLimitWorkflows"`
-	BillingLimitCampaigns         *int             `gorm:"column:billingLimitCampaigns;size:32" json:"billingLimitCampaigns"`
-	BillingLimitTransactional     *int             `gorm:"column:billingLimitTransactional;size:32" json:"billingLimitTransactional"`
-	BillingLimitInbound           *int             `gorm:"column:billingLimitInbound;size:32" json:"billingLimitInbound"`
-	Tracking                      string           `gorm:"column:tracking;default:'ENABLED';not null" json:"tracking"`
-	Language                      *string          `gorm:"column:language;default:'en';not null" json:"language"`
-	CreatedAt                     DateTime         `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	UpdatedAt                     DateTime         `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
-	Members                       []Membership     `gorm:"foreignKey:ProjectID;constraint:memberships_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Contacts                      []Contact        `gorm:"foreignKey:ProjectID;constraint:contacts_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Templates                     []Template       `gorm:"foreignKey:ProjectID;constraint:templates_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Segments                      []Segment        `gorm:"foreignKey:ProjectID;constraint:segments_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Workflows                     []Workflow       `gorm:"foreignKey:ProjectID;constraint:workflows_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Campaigns                     []Campaign       `gorm:"foreignKey:ProjectID;constraint:campaigns_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Emails                        []Email          `gorm:"foreignKey:ProjectID;constraint:emails_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Events                        []Event          `gorm:"foreignKey:ProjectID;constraint:events_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Domains                       []Domain         `gorm:"foreignKey:ProjectID;constraint:domains_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	APIRequests                   []APIRequest     `gorm:"foreignKey:ProjectID;constraint:api_requests_projectId_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	IdempotencyKeys               []IdempotencyKey `gorm:"foreignKey:ProjectID;constraint:idempotency_keys_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	ThrottleClaims                []ThrottleClaim  `gorm:"foreignKey:ProjectID;constraint:throttle_claims_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ID                            string                 `gorm:"column:id;primaryKey" json:"id"`
+	Name                          string                 `gorm:"column:name;not null" json:"name"`
+	Public                        string                 `gorm:"column:public;uniqueIndex:projects_public_key;not null" json:"public"`
+	Disabled                      bool                   `gorm:"column:disabled;default:false;not null" json:"disabled"`
+	DisabledReason                *string                `gorm:"column:disabledReason" json:"disabledReason"`
+	Customer                      *string                `gorm:"column:customer;uniqueIndex:projects_customer_key" json:"customer"`
+	Subscription                  *string                `gorm:"column:subscription;uniqueIndex:projects_subscription_key" json:"subscription"`
+	CardVerification              *string                `gorm:"column:cardVerification;index:projects_cardVerification_cardVerificationAt_idx,priority:1" json:"cardVerification"`
+	CardVerificationIntent        *string                `gorm:"column:cardVerificationIntent" json:"cardVerificationIntent"`
+	CardVerificationAt            *DateTime              `gorm:"column:cardVerificationAt;index:projects_cardVerification_cardVerificationAt_idx,priority:2;type:timestamp(3)" json:"cardVerificationAt"`
+	CardVerificationSession       *string                `gorm:"column:cardVerificationSession" json:"cardVerificationSession"`
+	CardVerificationPaymentMethod *string                `gorm:"column:cardVerificationPaymentMethod" json:"cardVerificationPaymentMethod"`
+	CardVerificationFingerprint   *string                `gorm:"column:cardVerificationFingerprint" json:"cardVerificationFingerprint"`
+	CardVerificationAttempts      int                    `gorm:"column:cardVerificationAttempts;size:32;default:0;not null" json:"cardVerificationAttempts"`
+	BillingLimitWorkflows         *int                   `gorm:"column:billingLimitWorkflows;size:32" json:"billingLimitWorkflows"`
+	BillingLimitCampaigns         *int                   `gorm:"column:billingLimitCampaigns;size:32" json:"billingLimitCampaigns"`
+	BillingLimitTransactional     *int                   `gorm:"column:billingLimitTransactional;size:32" json:"billingLimitTransactional"`
+	BillingLimitInbound           *int                   `gorm:"column:billingLimitInbound;size:32" json:"billingLimitInbound"`
+	Tracking                      string                 `gorm:"column:tracking;default:'ENABLED';not null" json:"tracking"`
+	Language                      *string                `gorm:"column:language;default:'en';not null" json:"language"`
+	CreatedAt                     DateTime               `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt                     DateTime               `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+	Members                       []Membership           `gorm:"foreignKey:ProjectID;constraint:memberships_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Contacts                      []Contact              `gorm:"foreignKey:ProjectID;constraint:contacts_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Templates                     []Template             `gorm:"foreignKey:ProjectID;constraint:templates_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Segments                      []Segment              `gorm:"foreignKey:ProjectID;constraint:segments_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Workflows                     []Workflow             `gorm:"foreignKey:ProjectID;constraint:workflows_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Campaigns                     []Campaign             `gorm:"foreignKey:ProjectID;constraint:campaigns_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Emails                        []Email                `gorm:"foreignKey:ProjectID;constraint:emails_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Events                        []Event                `gorm:"foreignKey:ProjectID;constraint:events_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Domains                       []Domain               `gorm:"foreignKey:ProjectID;constraint:domains_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	APIRequests                   []APIRequest           `gorm:"foreignKey:ProjectID;constraint:api_requests_projectId_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	APIKeys                       []APIKey               `gorm:"foreignKey:ProjectID;constraint:api_keys_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	McpConnections                []McpConnectionProject `gorm:"foreignKey:ProjectID;constraint:mcp_connection_projects_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	IdempotencyKeys               []IdempotencyKey       `gorm:"foreignKey:ProjectID;constraint:idempotency_keys_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ThrottleClaims                []ThrottleClaim        `gorm:"foreignKey:ProjectID;constraint:throttle_claims_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (Project) TableName() string {
@@ -215,6 +225,7 @@ type Domain struct {
 	CreatedAt  DateTime       `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
 	UpdatedAt  DateTime       `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
 	Project    *Project       `gorm:"belongsTo"`
+	APIKeys    []APIKeyDomain `gorm:"foreignKey:DomainID;constraint:api_key_domains_domainId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (Domain) TableName() string {
@@ -303,6 +314,7 @@ type Template struct {
 	FromName      *string        `gorm:"column:fromName" json:"fromName"`
 	ReplyTo       *string        `gorm:"column:replyTo" json:"replyTo"`
 	Type          string         `gorm:"column:type;index:templates_projectId_type_idx,priority:2;default:'MARKETING';not null" json:"type"`
+	Tracking      *bool          `gorm:"column:tracking" json:"tracking"`
 	ProjectID     string         `gorm:"column:projectId;index:templates_projectId_idx;index:templates_projectId_type_idx,priority:1;not null" json:"projectId"`
 	CreatedAt     DateTime       `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
 	UpdatedAt     DateTime       `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
@@ -427,26 +439,31 @@ type Campaign struct {
 	FromName          *string        `gorm:"column:fromName" json:"fromName"`
 	ReplyTo           *string        `gorm:"column:replyTo" json:"replyTo"`
 	Type              string         `gorm:"column:type;default:'MARKETING';not null" json:"type"`
+	Tracking          *bool          `gorm:"column:tracking" json:"tracking"`
 	AudienceType      string         `gorm:"column:audienceType;default:'ALL';not null" json:"audienceType"`
 	AudienceCondition datatypes.JSON `gorm:"column:audienceCondition;index:campaigns_audienceCondition_idx,type:gin,expression:\"audienceCondition\" jsonb_ops" json:"audienceCondition"`
 	SegmentID         *string        `gorm:"column:segmentId;index:campaigns_segmentId_idx" json:"segmentId"`
 	ScheduledFor      *DateTime      `gorm:"column:scheduledFor;index:campaigns_scheduledFor_idx;type:timestamp(3)" json:"scheduledFor"`
-	TotalRecipients   int            `gorm:"column:totalRecipients;size:32;default:0;not null" json:"totalRecipients"`
-	SentCount         int            `gorm:"column:sentCount;size:32;default:0;not null" json:"sentCount"`
-	DeliveredCount    int            `gorm:"column:deliveredCount;size:32;default:0;not null" json:"deliveredCount"`
-	OpenedCount       int            `gorm:"column:openedCount;size:32;default:0;not null" json:"openedCount"`
-	ClickedCount      int            `gorm:"column:clickedCount;size:32;default:0;not null" json:"clickedCount"`
-	BouncedCount      int            `gorm:"column:bouncedCount;size:32;default:0;not null" json:"bouncedCount"`
-	ComplainedCount   int            `gorm:"column:complainedCount;size:32;default:0;not null" json:"complainedCount"`
-	UnsubscribedCount int            `gorm:"column:unsubscribedCount;size:32;default:0;not null" json:"unsubscribedCount"`
-	Archived          bool           `gorm:"column:archived;index:campaigns_projectId_archived_createdAt_idx,priority:2;default:false;not null" json:"archived"`
-	ProjectID         string         `gorm:"column:projectId;index:campaigns_projectId_status_idx,priority:1;index:campaigns_projectId_archived_createdAt_idx,priority:1;not null" json:"projectId"`
-	SentAt            *DateTime      `gorm:"column:sentAt;type:timestamp(3)" json:"sentAt"`
-	CreatedAt         DateTime       `gorm:"column:createdAt;index:campaigns_projectId_archived_createdAt_idx,priority:3;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	UpdatedAt         DateTime       `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
-	Segment           *Segment       `gorm:"belongsTo"`
-	Project           *Project       `gorm:"belongsTo"`
-	Emails            []Email        `gorm:"foreignKey:CampaignID;constraint:emails_campaignId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	// The API key that sent or scheduled the campaign; null when sent from the dashboard. No foreign
+	// key: key rows are never deleted. Campaign emails carry no key of their own.
+	SentByAPIKeyID    *string   `gorm:"column:sentByApiKeyId" json:"sentByApiKeyId"`
+	TotalRecipients   int       `gorm:"column:totalRecipients;size:32;default:0;not null" json:"totalRecipients"`
+	SentCount         int       `gorm:"column:sentCount;size:32;default:0;not null" json:"sentCount"`
+	DeliveredCount    int       `gorm:"column:deliveredCount;size:32;default:0;not null" json:"deliveredCount"`
+	OpenedCount       int       `gorm:"column:openedCount;size:32;default:0;not null" json:"openedCount"`
+	ClickedCount      int       `gorm:"column:clickedCount;size:32;default:0;not null" json:"clickedCount"`
+	BouncedCount      int       `gorm:"column:bouncedCount;size:32;default:0;not null" json:"bouncedCount"`
+	ComplainedCount   int       `gorm:"column:complainedCount;size:32;default:0;not null" json:"complainedCount"`
+	UnsubscribedCount int       `gorm:"column:unsubscribedCount;size:32;default:0;not null" json:"unsubscribedCount"`
+	UntrackedCount    int       `gorm:"column:untrackedCount;size:32;default:0;not null" json:"untrackedCount"`
+	Archived          bool      `gorm:"column:archived;index:campaigns_projectId_archived_createdAt_idx,priority:2;default:false;not null" json:"archived"`
+	ProjectID         string    `gorm:"column:projectId;index:campaigns_projectId_status_idx,priority:1;index:campaigns_projectId_archived_createdAt_idx,priority:1;not null" json:"projectId"`
+	SentAt            *DateTime `gorm:"column:sentAt;type:timestamp(3)" json:"sentAt"`
+	CreatedAt         DateTime  `gorm:"column:createdAt;index:campaigns_projectId_archived_createdAt_idx,priority:3;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt         DateTime  `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+	Segment           *Segment  `gorm:"belongsTo"`
+	Project           *Project  `gorm:"belongsTo"`
+	Emails            []Email   `gorm:"foreignKey:CampaignID;constraint:emails_campaignId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (Campaign) TableName() string {
@@ -711,7 +728,14 @@ type Email struct {
 	CampaignID              *string        `gorm:"column:campaignId;index:emails_campaignId_idx;index:emails_campaignId_status_idx,priority:1" json:"campaignId"`
 	WorkflowExecutionID     *string        `gorm:"column:workflowExecutionId;index:emails_workflowExecutionId_idx" json:"workflowExecutionId"`
 	WorkflowStepExecutionID *string        `gorm:"column:workflowStepExecutionId;index:emails_workflowStepExecutionId_idx" json:"workflowStepExecutionId"`
-	Status                  string         `gorm:"column:status;index:emails_campaignId_status_idx,priority:2;index:emails_status_idx;default:'PENDING';not null" json:"status"`
+	// The `tracking` field of the `POST /v1/send` call that created this email. Null leaves the
+	// decision to the template (or campaign), then the project's TrackingMode.
+	TrackingOverride *bool `gorm:"column:trackingOverride" json:"trackingOverride"`
+	// Whether this email went out with open and click tracking, stamped when SES accepts it, so
+	// later setting changes do not rewrite history. Null until it is sent, and for emails sent
+	// before this was recorded; reports count those as tracked.
+	Tracked *bool  `gorm:"column:tracked" json:"tracked"`
+	Status  string `gorm:"column:status;index:emails_campaignId_status_idx,priority:2;index:emails_status_idx;default:'PENDING';not null" json:"status"`
 	// When a transactional email sent with `delivery.at` is due. Only meaningful while the
 	// status is SCHEDULED; the delayed queue job is the timer and the scheduled-email sweep
 	// re-queues any row still SCHEDULED past this time. The partial index on SCHEDULED rows
@@ -738,8 +762,11 @@ type Email struct {
 	// and reputation metrics, so Plunk's security rates exclude it from both the numerator
 	// and the denominator. The events themselves are untouched: the webhook fires, the
 	// activity feed shows the bounce, the contact is still suppressed.
-	Simulated             bool                   `gorm:"column:simulated;default:false;not null" json:"simulated"`
-	Error                 *string                `gorm:"column:error" json:"error"`
+	Simulated bool    `gorm:"column:simulated;default:false;not null" json:"simulated"`
+	Error     *string `gorm:"column:error" json:"error"`
+	// The API key behind a transactional send (`/v1/send` or SMTP). No foreign key: key rows are
+	// never deleted. Not indexed yet.
+	APIKeyID              *string                `gorm:"column:apiKeyId" json:"apiKeyId"`
 	ProjectID             string                 `gorm:"column:projectId;index:emails_projectId_contactId_idx,priority:1;index:emails_projectId_sourceType_createdAt_idx,priority:1;not null" json:"projectId"`
 	CreatedAt             DateTime               `gorm:"column:createdAt;index:emails_createdAt_idx;index:emails_projectId_sourceType_createdAt_idx,priority:3;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
 	UpdatedAt             DateTime               `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
@@ -883,23 +910,171 @@ func (*ThrottleClaim) BeforeUpdate(tx *gorm.DB) error {
 	return nil
 }
 
+// A secret API key. Only the sha256 of the key is stored; the key itself is shown once. Rows are
+// never deleted: revoked keys keep who revoked them and why, and requests and emails point here.
+type APIKey struct {
+	ID        string `gorm:"column:id;primaryKey" json:"id"`
+	ProjectID string `gorm:"column:projectId;index:api_keys_projectId_revokedAt_idx,priority:1;not null" json:"projectId"`
+	Name      string `gorm:"column:name;not null" json:"name"`
+	Hash      string `gorm:"column:hash;uniqueIndex:api_keys_hash_key;not null" json:"hash"`
+	LastFour  string `gorm:"column:lastFour;not null" json:"lastFour"`
+	Format    string `gorm:"column:format;not null" json:"format"`
+	// fullAccess ignores `permissions` and includes future resources. Otherwise `permissions` maps
+	// resource -> "read" | "write"; a missing resource means no access.
+	FullAccess  *bool          `gorm:"column:fullAccess;default:true;not null" json:"fullAccess"`
+	Permissions datatypes.JSON `gorm:"column:permissions;default:'{}';not null" json:"permissions"`
+	// A separate flag so deleting the last allowed domain blocks the key instead of opening it up
+	DomainRestricted bool      `gorm:"column:domainRestricted;default:false;not null" json:"domainRestricted"`
+	ExpiresAt        *DateTime `gorm:"column:expiresAt;index:api_keys_expiresAt_idx;type:timestamp(3)" json:"expiresAt"`
+	ExpiryWarnedAt   *DateTime `gorm:"column:expiryWarnedAt;type:timestamp(3)" json:"expiryWarnedAt"`
+	CreatedAt        DateTime  `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	CreatedByID      *string   `gorm:"column:createdById" json:"createdById"`
+	CreatedByEmail   *string   `gorm:"column:createdByEmail" json:"createdByEmail"`
+	LastUsedAt       *DateTime `gorm:"column:lastUsedAt;type:timestamp(3)" json:"lastUsedAt"`
+	RevokedAt        *DateTime `gorm:"column:revokedAt;index:api_keys_projectId_revokedAt_idx,priority:2;type:timestamp(3)" json:"revokedAt"`
+	RevokedByID      *string   `gorm:"column:revokedById" json:"revokedById"`
+	RevokedByEmail   *string   `gorm:"column:revokedByEmail" json:"revokedByEmail"`
+	RevokeReason     *string   `gorm:"column:revokeReason" json:"revokeReason"`
+	// Set on the old key when it is rolled
+	ReplacedByID *string        `gorm:"column:replacedById;uniqueIndex:api_keys_replacedById_key" json:"replacedById"`
+	UpdatedAt    DateTime       `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+	Project      *Project       `gorm:"belongsTo"`
+	CreatedBy    *User          `gorm:"foreignKey:CreatedByID;belongsTo"`
+	RevokedBy    *User          `gorm:"foreignKey:RevokedByID;belongsTo"`
+	ReplacedBy   *APIKey        `gorm:"foreignKey:ReplacedByID;belongsTo"`
+	Domains      []APIKeyDomain `gorm:"foreignKey:APIKeyID;constraint:api_key_domains_apiKeyId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	// A 1:1 onto APIKey itself: GORM would read *APIKey as belongs-to on the same key, so this is a slice of at most one.
+	Replaces []APIKey `gorm:"foreignKey:ReplacedByID;constraint:api_keys_replacedById_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+}
+
+func (APIKey) TableName() string {
+	return "api_keys"
+}
+
+func (m *APIKey) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = uuid.NewString()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*APIKey) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+type APIKeyDomain struct {
+	APIKeyID string  `gorm:"column:apiKeyId;primaryKey" json:"apiKeyId"`
+	DomainID string  `gorm:"column:domainId;primaryKey;index:api_key_domains_domainId_idx" json:"domainId"`
+	APIKey   *APIKey `gorm:"belongsTo"`
+	Domain   *Domain `gorm:"belongsTo"`
+}
+
+func (APIKeyDomain) TableName() string {
+	return "api_key_domains"
+}
+
+// What the OAuth server behind the hosted MCP endpoint stores: clients, grants, codes and tokens.
+// `id` is "<model>:<sha256 of the token or id>", so a copy of this table contains no usable token.
+type OauthRecord struct {
+	ID         string         `gorm:"column:id;primaryKey" json:"id"`
+	Model      string         `gorm:"column:model;not null" json:"model"`
+	Payload    datatypes.JSON `gorm:"column:payload;not null" json:"payload"`
+	GrantID    *string        `gorm:"column:grantId;index:oauth_records_grantId_idx" json:"grantId"`
+	ExpiresAt  *DateTime      `gorm:"column:expiresAt;index:oauth_records_expiresAt_idx;type:timestamp(3)" json:"expiresAt"`
+	ConsumedAt *DateTime      `gorm:"column:consumedAt;type:timestamp(3)" json:"consumedAt"`
+	CreatedAt  DateTime       `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+}
+
+func (OauthRecord) TableName() string {
+	return "oauth_records"
+}
+
+func (m *OauthRecord) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+// An AI app a user signed in to Plunk from, and what they allowed it to do. Their own role in each
+// project still applies on top, and is checked on every request.
+type McpConnection struct {
+	ID         string `gorm:"column:id;primaryKey" json:"id"`
+	GrantID    string `gorm:"column:grantId;uniqueIndex:mcp_connections_grantId_key;not null" json:"grantId"`
+	UserID     string `gorm:"column:userId;index:mcp_connections_userId_revokedAt_idx,priority:1;not null" json:"userId"`
+	ClientID   string `gorm:"column:clientId;index:mcp_connections_clientId_idx;not null" json:"clientId"`
+	ClientName string `gorm:"column:clientName;not null" json:"clientName"`
+	// allProjects includes projects the user joins or creates later. Otherwise only `projects`.
+	AllProjects       bool                   `gorm:"column:allProjects;default:false;not null" json:"allProjects"`
+	ReadOnly          bool                   `gorm:"column:readOnly;default:false;not null" json:"readOnly"`
+	CanCreateProjects bool                   `gorm:"column:canCreateProjects;default:false;not null" json:"canCreateProjects"`
+	CreatedAt         DateTime               `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	LastUsedAt        *DateTime              `gorm:"column:lastUsedAt;type:timestamp(3)" json:"lastUsedAt"`
+	RevokedAt         *DateTime              `gorm:"column:revokedAt;index:mcp_connections_userId_revokedAt_idx,priority:2;type:timestamp(3)" json:"revokedAt"`
+	User              *User                  `gorm:"belongsTo"`
+	Projects          []McpConnectionProject `gorm:"foreignKey:ConnectionID;constraint:mcp_connection_projects_connectionId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+}
+
+func (McpConnection) TableName() string {
+	return "mcp_connections"
+}
+
+func (m *McpConnection) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = uuid.NewString()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+type McpConnectionProject struct {
+	ConnectionID string         `gorm:"column:connectionId;primaryKey" json:"connectionId"`
+	ProjectID    string         `gorm:"column:projectId;primaryKey;index:mcp_connection_projects_projectId_idx" json:"projectId"`
+	Connection   *McpConnection `gorm:"foreignKey:ConnectionID;belongsTo"`
+	Project      *Project       `gorm:"belongsTo"`
+}
+
+func (McpConnectionProject) TableName() string {
+	return "mcp_connection_projects"
+}
+
 type APIRequest struct {
-	ID           string   `gorm:"column:id;primaryKey" json:"id"`
-	Method       string   `gorm:"column:method;not null" json:"method"`
-	Path         string   `gorm:"column:path;index:api_requests_path_createdAt_idx,priority:1;not null" json:"path"`
-	StatusCode   int      `gorm:"column:statusCode;index:api_requests_statusCode_createdAt_idx,priority:1;index:api_requests_projectId_statusCode_createdAt_idx,priority:2;size:32;not null" json:"statusCode"`
-	Duration     int      `gorm:"column:duration;size:32;not null" json:"duration"`
-	ProjectID    *string  `gorm:"column:projectId;index:api_requests_projectId_createdAt_idx,priority:1;index:api_requests_projectId_statusCode_createdAt_idx,priority:1" json:"projectId"`
-	UserID       *string  `gorm:"column:userId;index:api_requests_userId_createdAt_idx,priority:1" json:"userId"`
-	AuthType     *string  `gorm:"column:authType" json:"authType"`
-	IP           *string  `gorm:"column:ip" json:"ip"`
-	UserAgent    *string  `gorm:"column:userAgent" json:"userAgent"`
-	ErrorCode    *string  `gorm:"column:errorCode" json:"errorCode"`
-	ErrorMessage *string  `gorm:"column:errorMessage" json:"errorMessage"`
-	RequestSize  *int     `gorm:"column:requestSize;size:32" json:"requestSize"`
-	ResponseSize *int     `gorm:"column:responseSize;size:32" json:"responseSize"`
-	CreatedAt    DateTime `gorm:"column:createdAt;index:api_requests_projectId_createdAt_idx,priority:2,sort:desc;index:api_requests_userId_createdAt_idx,priority:2,sort:desc;index:api_requests_statusCode_createdAt_idx,priority:2,sort:desc;index:api_requests_path_createdAt_idx,priority:2,sort:desc;index:api_requests_createdAt_idx,sort:desc;index:api_requests_projectId_statusCode_createdAt_idx,priority:3,sort:desc;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	Project      *Project `gorm:"belongsTo"`
+	ID         string  `gorm:"column:id;primaryKey" json:"id"`
+	Method     string  `gorm:"column:method;not null" json:"method"`
+	Path       string  `gorm:"column:path;index:api_requests_path_createdAt_idx,priority:1;not null" json:"path"`
+	StatusCode int     `gorm:"column:statusCode;index:api_requests_statusCode_createdAt_idx,priority:1;index:api_requests_projectId_statusCode_createdAt_idx,priority:2;size:32;not null" json:"statusCode"`
+	Duration   int     `gorm:"column:duration;size:32;not null" json:"duration"`
+	ProjectID  *string `gorm:"column:projectId;index:api_requests_projectId_createdAt_idx,priority:1;index:api_requests_projectId_statusCode_createdAt_idx,priority:1" json:"projectId"`
+	UserID     *string `gorm:"column:userId;index:api_requests_userId_createdAt_idx,priority:1" json:"userId"`
+	AuthType   *string `gorm:"column:authType" json:"authType"`
+	// Secret key that made the request. No foreign key: key rows are never deleted. Its index
+	// (apiKeyId, createdAt DESC) is built by the background index builder.
+	APIKeyID *string `gorm:"column:apiKeyId" json:"apiKeyId"`
+	// AI app connection that made the request. No foreign key, like apiKeyId.
+	McpConnectionID *string  `gorm:"column:mcpConnectionId" json:"mcpConnectionId"`
+	IP              *string  `gorm:"column:ip" json:"ip"`
+	UserAgent       *string  `gorm:"column:userAgent" json:"userAgent"`
+	ErrorCode       *string  `gorm:"column:errorCode" json:"errorCode"`
+	ErrorMessage    *string  `gorm:"column:errorMessage" json:"errorMessage"`
+	RequestSize     *int     `gorm:"column:requestSize;size:32" json:"requestSize"`
+	ResponseSize    *int     `gorm:"column:responseSize;size:32" json:"responseSize"`
+	CreatedAt       DateTime `gorm:"column:createdAt;index:api_requests_projectId_createdAt_idx,priority:2,sort:desc;index:api_requests_userId_createdAt_idx,priority:2,sort:desc;index:api_requests_statusCode_createdAt_idx,priority:2,sort:desc;index:api_requests_path_createdAt_idx,priority:2,sort:desc;index:api_requests_createdAt_idx,sort:desc;index:api_requests_projectId_statusCode_createdAt_idx,priority:3,sort:desc;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	Project         *Project `gorm:"belongsTo"`
 }
 
 func (APIRequest) TableName() string {
@@ -961,4 +1136,129 @@ func readPrismaTime(src any) (time.Time, error) {
 		return time.Time{}, fmt.Errorf("a DateTime column held %q", value)
 	}
 	return time.Time{}, fmt.Errorf("a DateTime column held %T", src)
+}
+
+type ScalarList[T string | int | int64 | float64 | bool] []T
+
+func (list ScalarList[T]) Value() (driver.Value, error) {
+	items := make([]string, len(list))
+	for i, item := range list {
+		switch value := any(item).(type) {
+		case string:
+			items[i] = `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(value) + `"`
+		case int:
+			items[i] = strconv.FormatInt(int64(value), 10)
+		case int64:
+			items[i] = strconv.FormatInt(value, 10)
+		case float64:
+			items[i] = strings.NewReplacer("+Inf", "Infinity", "-Inf", "-Infinity").Replace(strconv.FormatFloat(value, 'g', -1, 64))
+		case bool:
+			items[i] = strconv.FormatBool(value)
+		}
+	}
+	return "{" + strings.Join(items, ",") + "}", nil
+}
+
+func (list *ScalarList[T]) Scan(src any) error {
+	var text string
+	switch value := src.(type) {
+	case nil:
+		*list = ScalarList[T]{}
+		return nil
+	case []byte:
+		text = string(value)
+	case string:
+		text = value
+	default:
+		return fmt.Errorf("an array column held %T", src)
+	}
+	items, err := arrayItems(text)
+	if err != nil {
+		return err
+	}
+	read := make(ScalarList[T], len(items))
+	for i, item := range items {
+		var value any
+		var parseErr error
+		switch any(read[i]).(type) {
+		case string:
+			value = item
+		case int:
+			value, parseErr = strconv.Atoi(item)
+		case int64:
+			value, parseErr = strconv.ParseInt(item, 10, 64)
+		case float64:
+			value, parseErr = strconv.ParseFloat(item, 64)
+		case bool:
+			switch item {
+			case "t", "true":
+				value = true
+			case "f", "false":
+				value = false
+			default:
+				parseErr = fmt.Errorf("%q is not a boolean", item)
+			}
+		}
+		if parseErr != nil {
+			return fmt.Errorf("an array column held %q: %w", text, parseErr)
+		}
+		read[i] = value.(T)
+	}
+	*list = read
+	return nil
+}
+
+// arrayItems splits the text form of a one-dimensional PostgreSQL array into its elements,
+// unquoted. A NULL element (an unquoted NULL) is an error: a Prisma list holds none, and the
+// string "NULL" is written quoted.
+func arrayItems(text string) ([]string, error) {
+	// An array whose lower bound is not 1 is printed with its bounds first: [0:1]={x,a}.
+	if strings.HasPrefix(text, "[") {
+		if eq := strings.Index(text, "="); eq >= 0 {
+			text = text[eq+1:]
+		}
+	}
+	if len(text) < 2 || text[0] != '{' || text[len(text)-1] != '}' {
+		return nil, fmt.Errorf("an array column held %q", text)
+	}
+	body := text[1 : len(text)-1]
+	items := []string{}
+	if body == "" {
+		return items, nil
+	}
+	var item strings.Builder
+	quoted, escaped, wasQuoted := false, false, false
+	end := func() error {
+		if !wasQuoted && item.String() == "NULL" {
+			return fmt.Errorf("an array column held a NULL element: %q", text)
+		}
+		items = append(items, item.String())
+		item.Reset()
+		wasQuoted = false
+		return nil
+	}
+	// Every delimiter is ASCII, so the text is walked byte by byte and any other byte kept as it is.
+	for i := 0; i < len(body); i++ {
+		r := body[i]
+		switch {
+		case escaped:
+			item.WriteByte(r)
+			escaped = false
+		case r == '\\':
+			escaped = true
+		case r == '"':
+			quoted = !quoted
+			wasQuoted = true
+		case r == ',' && !quoted:
+			if err := end(); err != nil {
+				return nil, err
+			}
+		default:
+			item.WriteByte(r)
+		}
+	}
+	if err := end(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

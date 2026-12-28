@@ -16,6 +16,7 @@ import {
   timestamp,
   unique,
   uniqueIndex,
+  uuid,
   varchar,
 } from 'drizzle-orm/pg-core'
 import { defineRelations, sql } from 'drizzle-orm'
@@ -624,6 +625,70 @@ export const liteLLMAgentsTable = pgTable(
   ],
 )
 
+export const liteLLMAgentRevision = pgTable(
+  'LiteLLM_AgentRevision',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    resource_type: text('resource_type').notNull().default('agent'),
+    resource_id: text('resource_id').notNull(),
+    team_id: text('team_id'),
+    team_created_at: timestamp('team_created_at', { withTimezone: true, precision: 3 }),
+    kind: text('kind').notNull(),
+    made_from: integer('made_from'),
+    version: integer('version'),
+    restored_from: integer('restored_from'),
+    status: text('status').notNull(),
+    created_by: text('created_by').notNull(),
+    created_at: timestamp('created_at', { withTimezone: true, precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    decided_by: text('decided_by'),
+    decided_at: timestamp('decided_at', { withTimezone: true, precision: 3 }),
+    note: varchar('note', { length: 2000 }),
+    config: text('config'),
+  },
+  (table) => [
+    index('LiteLLM_AgentRevision_kind_created_at_id_idx').on(
+      table.kind,
+      table.created_at,
+      table.id,
+    ),
+    index('LiteLLM_AgentRevision_kind_status_created_at_id_idx').on(
+      table.kind,
+      table.status,
+      table.created_at,
+      table.id,
+    ),
+    index('LiteLLM_AgentRevision_kind_created_by_created_at_id_idx').on(
+      table.kind,
+      table.created_by,
+      table.created_at,
+      table.id,
+    ),
+    index('LiteLLM_AgentRevision_kind_created_by_status_created_at_id_idx').on(
+      table.kind,
+      table.created_by,
+      table.status,
+      table.created_at,
+      table.id,
+    ),
+    index('LiteLLM_AgentRevision_kind_resource_id_created_at_id_idx').on(
+      table.kind,
+      table.resource_id,
+      table.created_at,
+      table.id,
+    ),
+    uniqueIndex('LiteLLM_AgentRevision_resource_type_resource_id_version_key').on(
+      table.resource_type,
+      table.resource_id,
+      table.version,
+    ),
+  ],
+)
+
 export const liteLLMAgentIdentity = pgTable(
   'LiteLLM_AgentIdentity',
   {
@@ -1034,6 +1099,54 @@ export const liteLLMUserTable = pgTable(
   ],
 )
 
+export const liteLLMRole = pgTable(
+  'LiteLLM_Role',
+  {
+    role_id: text('role_id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    permissions: text('permissions').array().default([]),
+    version: integer('version').notNull().default(1),
+    created_at: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    created_by: text('created_by').notNull(),
+    updated_at: timestamp('updated_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updated_by: text('updated_by').notNull(),
+  },
+  (table) => [uniqueIndex('LiteLLM_Role_name_key').on(table.name)],
+)
+
+export const liteLLMRoleAssignment = pgTable(
+  'LiteLLM_RoleAssignment',
+  {
+    user_id: text('user_id').notNull(),
+    role_id: text('role_id').notNull(),
+    assigned_by: text('assigned_by').notNull(),
+    created_at: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    primaryKey({ name: 'LiteLLM_RoleAssignment_pkey', columns: [table.user_id, table.role_id] }),
+    index('LiteLLM_RoleAssignment_role_id_idx').on(table.role_id),
+    foreignKey({
+      name: 'LiteLLM_RoleAssignment_user_id_fkey',
+      columns: [table.user_id],
+      foreignColumns: [liteLLMUserTable.user_id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
 export const liteLLMObjectPermissionTable = pgTable('LiteLLM_ObjectPermissionTable', {
   object_permission_id: text('object_permission_id')
     .primaryKey()
@@ -1293,6 +1406,7 @@ export const liteLLMVerificationToken = pgTable(
     budget_reset_at: timestamp('budget_reset_at', { precision: 3 }),
     allowed_cache_controls: text('allowed_cache_controls').array().default([]),
     allowed_routes: text('allowed_routes').array().default([]),
+    allowed_ips: text('allowed_ips').array().default([]),
     key_type: text('key_type'),
     policies: text('policies').array().default([]),
     access_group_ids: text('access_group_ids').array().default([]),
@@ -1328,6 +1442,8 @@ export const liteLLMVerificationToken = pgTable(
       table.budget_reset_at,
       table.expires,
     ),
+    index('LiteLLM_VerificationToken_key_alias_idx').on(table.key_alias),
+    index('LiteLLM_VerificationToken_project_id_idx').on(table.project_id),
     foreignKey({
       name: 'LiteLLM_VerificationToken_budget_id_fkey',
       columns: [table.budget_id],
@@ -1462,6 +1578,7 @@ export const liteLLMDeletedVerificationToken = pgTable(
     budget_reset_at: timestamp('budget_reset_at', { precision: 3 }),
     allowed_cache_controls: text('allowed_cache_controls').array().default([]),
     allowed_routes: text('allowed_routes').array().default([]),
+    allowed_ips: text('allowed_ips').array().default([]),
     key_type: text('key_type'),
     policies: text('policies').array().default([]),
     access_group_ids: text('access_group_ids').array().default([]),
@@ -1499,6 +1616,7 @@ export const liteLLMDeletedVerificationToken = pgTable(
     index('LiteLLM_DeletedVerificationToken_organization_id_idx').on(table.organization_id),
     index('LiteLLM_DeletedVerificationToken_key_alias_idx').on(table.key_alias),
     index('LiteLLM_DeletedVerificationToken_created_at_idx').on(table.created_at),
+    index('LiteLLM_DeletedVerificationToken_project_id_idx').on(table.project_id),
   ],
 )
 
@@ -1603,47 +1721,10 @@ export const liteLLMConfig = pgTable('LiteLLM_Config', {
     .default(sql`0`),
 })
 
-export const liteLLMBudgetScope = pgTable(
-  'LiteLLM_BudgetScope',
-  {
-    scope_id: text('scope_id')
-      .primaryKey()
-      .$defaultFn(() => crypto.randomUUID()),
-    budget_id: text('budget_id').notNull(),
-    anchor_type: text('anchor_type').notNull(),
-    anchor_id: text('anchor_id').notNull(),
-    match: jsonb('match').notNull(),
-    group_by: text('group_by').array().default([]),
-    created_at: timestamp('created_at', { precision: 3 })
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP`)
-      .$defaultFn(utcNow),
-    created_by: text('created_by').notNull(),
-    updated_at: timestamp('updated_at', { precision: 3 })
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP`)
-      .$defaultFn(utcNow)
-      .$onUpdate(utcNow),
-    updated_by: text('updated_by').notNull(),
-  },
-  (table) => [
-    index('LiteLLM_BudgetScope_anchor_type_anchor_id_idx').on(table.anchor_type, table.anchor_id),
-    index('LiteLLM_BudgetScope_budget_id_idx').on(table.budget_id),
-    foreignKey({
-      name: 'LiteLLM_BudgetScope_budget_id_fkey',
-      columns: [table.budget_id],
-      foreignColumns: [liteLLMBudgetTable.budget_id],
-    })
-      .onDelete('restrict')
-      .onUpdate('cascade'),
-  ],
-)
-
 export const liteLLMSpendLogs = pgTable(
   'LiteLLM_SpendLogs',
   {
     request_id: text('request_id').primaryKey(),
-    ai_tool: text('ai_tool'),
     call_type: text('call_type').notNull(),
     api_key: text('api_key').notNull().default(''),
     spend: doublePrecision('spend').notNull().default(0),
@@ -2403,8 +2484,6 @@ export const liteLLMDailyTeamSpend = pgTable(
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
     team_id: text('team_id'),
-    user_id: text('user_id').notNull().default(''),
-    ai_tool: text('ai_tool').notNull().default(''),
     date: text('date').notNull(),
     api_key: text('api_key').notNull(),
     model: text('model'),
@@ -2469,7 +2548,7 @@ export const liteLLMDailyTeamSpend = pgTable(
     index('LiteLLM_DailyTeamSpend_model_idx').on(table.model),
     index('LiteLLM_DailyTeamSpend_mcp_namespaced_tool_name_idx').on(table.mcp_namespaced_tool_name),
     index('LiteLLM_DailyTeamSpend_endpoint_idx').on(table.endpoint),
-    uniqueIndex('LiteLLM_DailyTeamSpend_dimensions_key').on(
+    uniqueIndex('LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key').on(
       table.team_id,
       table.date,
       table.api_key,
@@ -2477,8 +2556,6 @@ export const liteLLMDailyTeamSpend = pgTable(
       table.custom_llm_provider,
       table.mcp_namespaced_tool_name,
       table.endpoint,
-      table.user_id,
-      table.ai_tool,
     ),
   ],
 )
@@ -2574,6 +2651,16 @@ export const liteLLMProxyWorkerHeartbeat = pgTable('LiteLLM_ProxyWorkerHeartbeat
     .default(sql`CURRENT_TIMESTAMP`)
     .$defaultFn(utcNow),
   last_heartbeat_at: timestamp('last_heartbeat_at', { precision: 3 })
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`)
+    .$defaultFn(utcNow),
+  newest_migration: text('newest_migration'),
+  newest_migration_stable_since: timestamp('newest_migration_stable_since', { precision: 3 }),
+})
+
+export const liteLLMDestructiveMigration = pgTable('LiteLLM_DestructiveMigration', {
+  migration_name: text('migration_name').primaryKey(),
+  applied_at: timestamp('applied_at', { precision: 3 })
     .notNull()
     .default(sql`CURRENT_TIMESTAMP`)
     .$defaultFn(utcNow),
@@ -2770,6 +2857,7 @@ export const liteLLMGuardrailsTable = pgTable(
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
     guardrail_name: text('guardrail_name').notNull(),
+    activated_mounted_class: text('activated_mounted_class'),
     litellm_params: jsonb('litellm_params').notNull(),
     guardrail_info: jsonb('guardrail_info'),
     team_id: text('team_id'),
@@ -2807,6 +2895,10 @@ export const liteLLMDailyGuardrailMetrics = pgTable(
       .default(sql`0`),
     avg_score: doublePrecision('avg_score'),
     avg_latency_ms: doublePrecision('avg_latency_ms'),
+    total_latency_ms: doublePrecision('total_latency_ms').notNull().default(0),
+    latency_count: bigint('latency_count', { mode: 'bigint' })
+      .notNull()
+      .default(sql`0`),
     created_at: timestamp('created_at', { precision: 3 })
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`)
@@ -3557,6 +3649,11 @@ export const liteLLMClaudeCodePluginUpload = pgTable(
 export const liteLLMMemoryTable = pgTable(
   'LiteLLM_MemoryTable',
   {
+    vector_key: text('vector_key'),
+    embedding_model: text('embedding_model'),
+    embedding: doublePrecision('embedding').array().default([]),
+    scope: text('scope'),
+    scope_id: text('scope_id'),
     memory_id: text('memory_id')
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
@@ -3579,8 +3676,146 @@ export const liteLLMMemoryTable = pgTable(
   },
   (table) => [
     uniqueIndex('LiteLLM_MemoryTable_key_key').on(table.key),
+    index('LiteLLM_MemoryTable_scope_scope_id_updated_at_idx').on(
+      table.scope,
+      table.scope_id,
+      table.updated_at,
+    ),
     index('LiteLLM_MemoryTable_user_id_idx').on(table.user_id),
     index('LiteLLM_MemoryTable_team_id_idx').on(table.team_id),
+  ],
+)
+
+export const liteLLMArtifactTable = pgTable(
+  'LiteLLM_ArtifactTable',
+  {
+    artifact_id: text('artifact_id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    user_id: text('user_id').notNull(),
+    team_id: text('team_id'),
+    title: text('title').notNull(),
+    visibility: text('visibility').notNull().default('private'),
+    format: text('format').notNull().default('html'),
+    storage_url: text('storage_url'),
+    created_at: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updated_at: timestamp('updated_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow)
+      .$onUpdate(utcNow),
+  },
+  (table) => [
+    index('LiteLLM_ArtifactTable_user_id_idx').on(table.user_id),
+    index('LiteLLM_ArtifactTable_team_id_idx').on(table.team_id),
+    foreignKey({
+      name: 'LiteLLM_ArtifactTable_user_id_fkey',
+      columns: [table.user_id],
+      foreignColumns: [liteLLMUserTable.user_id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'LiteLLM_ArtifactTable_team_id_fkey',
+      columns: [table.team_id],
+      foreignColumns: [liteLLMTeamTable.team_id],
+    })
+      .onDelete('set null')
+      .onUpdate('cascade'),
+  ],
+)
+
+export const liteLLMArtifactPageTable = pgTable(
+  'LiteLLM_ArtifactPageTable',
+  { artifact_id: text('artifact_id').primaryKey(), content: text('html').notNull() },
+  (table) => [
+    foreignKey({
+      name: 'LiteLLM_ArtifactPageTable_artifact_id_fkey',
+      columns: [table.artifact_id],
+      foreignColumns: [liteLLMArtifactTable.artifact_id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+export const liteLLMArtifactShareTable = pgTable(
+  'LiteLLM_ArtifactShareTable',
+  { artifact_id: text('artifact_id').notNull(), user_id: text('user_id').notNull() },
+  (table) => [
+    primaryKey({
+      name: 'LiteLLM_ArtifactShareTable_pkey',
+      columns: [table.artifact_id, table.user_id],
+    }),
+    index('LiteLLM_ArtifactShareTable_user_id_idx').on(table.user_id),
+    foreignKey({
+      name: 'LiteLLM_ArtifactShareTable_artifact_id_fkey',
+      columns: [table.artifact_id],
+      foreignColumns: [liteLLMArtifactTable.artifact_id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'LiteLLM_ArtifactShareTable_user_id_fkey',
+      columns: [table.user_id],
+      foreignColumns: [liteLLMUserTable.user_id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+export const liteLLMArtifactCommentTable = pgTable(
+  'LiteLLM_ArtifactCommentTable',
+  {
+    artifact_id: text('artifact_id').notNull(),
+    comment_id: text('comment_id')
+      .notNull()
+      .$defaultFn(() => crypto.randomUUID()),
+    user_id: text('user_id'),
+    parent_id: text('parent_id'),
+    body: text('body'),
+    content_hash: text('content_hash'),
+    quote_start: integer('quote_start'),
+    quote_end: integer('quote_end'),
+    quote: text('quote'),
+    resolved: boolean('resolved').notNull().default(false),
+    created_at: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    primaryKey({
+      name: 'LiteLLM_ArtifactCommentTable_pkey',
+      columns: [table.artifact_id, table.comment_id],
+    }),
+    index('artifact_comment_thread_idx').on(table.artifact_id, table.parent_id, table.created_at),
+    index('LiteLLM_ArtifactCommentTable_user_id_idx').on(table.user_id),
+    foreignKey({
+      name: 'LiteLLM_ArtifactCommentTable_artifact_id_fkey',
+      columns: [table.artifact_id],
+      foreignColumns: [liteLLMArtifactTable.artifact_id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'LiteLLM_ArtifactCommentTable_user_id_fkey',
+      columns: [table.user_id],
+      foreignColumns: [liteLLMUserTable.user_id],
+    })
+      .onDelete('set null')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'LiteLLM_ArtifactCommentTable_artifact_id_parent_id_fkey',
+      columns: [table.artifact_id, table.parent_id],
+      foreignColumns: [table.artifact_id, table.comment_id],
+    })
+      .onDelete('no action')
+      .onUpdate('no action'),
   ],
 )
 
@@ -4204,6 +4439,37 @@ export const liteLLMSpendLogDelivery = pgTable(
   ],
 )
 
+export const liteLLMOrganizationBudgetEmail = pgTable(
+  'LiteLLM_OrganizationBudgetEmail',
+  {
+    organization_id: text('organization_id').notNull(),
+    period: text('period').notNull(),
+    percentage: text('percentage').notNull(),
+    budget_reset_at: timestamp('budget_reset_at', { precision: 3 }),
+    spend: doublePrecision('spend').notNull(),
+    max_budget: doublePrecision('max_budget').notNull(),
+    pending: text('pending').array(),
+    next_attempt_at: timestamp('next_attempt_at', { precision: 3 })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    attempt: integer('attempt').notNull().default(0),
+  },
+  (table) => [
+    primaryKey({
+      name: 'LiteLLM_OrganizationBudgetEmail_pkey',
+      columns: [table.organization_id, table.period, table.percentage],
+    }),
+    index('organization_budget_email_due_idx').on(table.next_attempt_at, table.budget_reset_at),
+    foreignKey({
+      name: 'LiteLLM_OrganizationBudgetEmail_organization_id_fkey',
+      columns: [table.organization_id],
+      foreignColumns: [liteLLMOrganizationTable.organization_id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
 export const liteLLMSubscriptionAccountTable = pgTable(
   'LiteLLM_SubscriptionAccountTable',
   {
@@ -4287,6 +4553,120 @@ export const liteLLMPerformanceAlertState = pgTable('LiteLLM_PerformanceAlertSta
     .$onUpdate(utcNow),
 })
 
+export const liteLLMChatUIConversation = pgTable(
+  'LiteLLM_ChatUIConversation',
+  {
+    id: text('id').primaryKey(),
+    owner: text('owner').notNull(),
+    title: text('title').notNull(),
+    default_model: text('default_model'),
+    a2a_agent_id: text('a2a_agent_id'),
+    pinned: boolean('pinned').notNull().default(false),
+    archived: boolean('archived').notNull().default(false),
+    revision: integer('revision').notNull().default(0),
+    a2a_context_id: text('a2a_context_id'),
+    a2a_task_id: text('a2a_task_id'),
+    active: jsonb('active'),
+    created_at: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updated_at: timestamp('updated_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow)
+      .$onUpdate(utcNow),
+  },
+  (table) => [index('LiteLLM_ChatUIConversation_owner_id_idx').on(table.owner, table.id)],
+)
+
+export const liteLLMChatUIMessage = pgTable(
+  'LiteLLM_ChatUIMessage',
+  {
+    conversation_id: text('conversation_id').notNull(),
+    seq: integer('seq').notNull(),
+    id: text('id').notNull(),
+    role: text('role').notNull(),
+    parts: jsonb('parts').notNull(),
+    model: jsonb('model'),
+    a2a_agent_id: text('a2a_agent_id'),
+    status: text('status').notNull(),
+    created_at: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    primaryKey({ name: 'LiteLLM_ChatUIMessage_pkey', columns: [table.conversation_id, table.seq] }),
+    foreignKey({
+      name: 'LiteLLM_ChatUIMessage_conversation_id_fkey',
+      columns: [table.conversation_id],
+      foreignColumns: [liteLLMChatUIConversation.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+export const liteLLMResourceDiscoverySource = pgTable('LiteLLM_ResourceDiscoverySource', {
+  source_id: uuid('source_id').primaryKey(),
+  name: text('name').notNull(),
+  credential_name: text('credential_name').notNull(),
+  scope: text('scope').notNull(),
+  provider: text('provider').notNull(),
+  resource_type: text('resource_type').notNull(),
+  account: text('account'),
+  project: text('project'),
+  region: text('region'),
+  project_number: text('project_number'),
+  revision: bigint('revision', { mode: 'bigint' })
+    .notNull()
+    .default(sql`1`),
+  inventory_revision: bigint('inventory_revision', { mode: 'bigint' })
+    .notNull()
+    .default(sql`0`),
+  interval_seconds: integer('interval_seconds').notNull(),
+  crashes: integer('crashes').notNull().default(0),
+  failures: integer('failures').notNull().default(0),
+  state: text('state').notNull().default('active'),
+  due: timestamp('due', { withTimezone: true, precision: 6 }).notNull(),
+  retry_after: timestamp('retry_after', { withTimezone: true, precision: 6 }),
+  scan_id: uuid('scan_id'),
+  expires: timestamp('expires', { withTimezone: true, precision: 6 }),
+  attempted: timestamp('attempted', { withTimezone: true, precision: 6 }),
+  successful_finish: timestamp('successful_finish', { withTimezone: true, precision: 6 }),
+  result: text('result'),
+  error: text('error'),
+})
+
+export const liteLLMResourceDiscoveryInventory = pgTable(
+  'LiteLLM_ResourceDiscoveryInventory',
+  {
+    source_id: uuid('source_id').notNull(),
+    resource_type: text('resource_type').notNull(),
+    external_id: text('external_id').notNull(),
+    name: text('name').notNull(),
+    version: text('version'),
+    first_seen: timestamp('first_seen', { withTimezone: true, precision: 6 }).notNull(),
+    last_seen: timestamp('last_seen', { withTimezone: true, precision: 6 }).notNull(),
+    missing_since: timestamp('missing_since', { withTimezone: true, precision: 6 }),
+  },
+  (table) => [
+    primaryKey({
+      name: 'LiteLLM_ResourceDiscoveryInventory_pkey',
+      columns: [table.source_id, table.resource_type, table.external_id],
+    }),
+    index('discovery_missing').on(table.source_id, table.resource_type, table.missing_since),
+    foreignKey({
+      name: 'LiteLLM_ResourceDiscoveryInventory_source_id_fkey',
+      columns: [table.source_id],
+      foreignColumns: [liteLLMResourceDiscoverySource.source_id],
+    })
+      .onDelete('restrict')
+      .onUpdate('cascade'),
+  ],
+)
+
 export const relations = defineRelations(
   {
     liteLLMBudgetTable,
@@ -4302,6 +4682,7 @@ export const relations = defineRelations(
     liteLLMCredentialsTable,
     liteLLMProxyModelTable,
     liteLLMAgentsTable,
+    liteLLMAgentRevision,
     liteLLMAgentIdentity,
     liteLLMRetiredAgentIdentity,
     liteLLMRetiredAgent,
@@ -4312,6 +4693,8 @@ export const relations = defineRelations(
     liteLLMProjectTable,
     liteLLMDeletedTeamTable,
     liteLLMUserTable,
+    liteLLMRole,
+    liteLLMRoleAssignment,
     liteLLMObjectPermissionTable,
     liteLLMMCPServerTable,
     liteLLMMCPToolsetTable,
@@ -4328,7 +4711,6 @@ export const relations = defineRelations(
     liteLLMModelAccessGroupBudgetTable,
     liteLLMTagTable,
     liteLLMConfig,
-    liteLLMBudgetScope,
     liteLLMSpendLogs,
     liteLLMBudgetWindowSpend,
     liteLLMErrorLogs,
@@ -4347,6 +4729,7 @@ export const relations = defineRelations(
     liteLLMDailyTeamSpend,
     liteLLMDailyTagSpend,
     liteLLMProxyWorkerHeartbeat,
+    liteLLMDestructiveMigration,
     liteLLMCronJob,
     liteLLMScheduledJobRun,
     liteLLMManagedFileTable,
@@ -4384,6 +4767,10 @@ export const relations = defineRelations(
     liteLLMClaudeCodePluginDownload,
     liteLLMClaudeCodePluginUpload,
     liteLLMMemoryTable,
+    liteLLMArtifactTable,
+    liteLLMArtifactPageTable,
+    liteLLMArtifactShareTable,
+    liteLLMArtifactCommentTable,
     liteLLMAdaptiveRouterState,
     liteLLMAdaptiveRouterSession,
     liteLLMAutoRouterBaselineComparison,
@@ -4410,13 +4797,17 @@ export const relations = defineRelations(
     liteLLMLensTraceSignal,
     liteLLMTelemetryReport,
     liteLLMSpendLogDelivery,
+    liteLLMOrganizationBudgetEmail,
     liteLLMSubscriptionAccountTable,
     liteLLMAlert,
     liteLLMPerformanceAlertState,
+    liteLLMChatUIConversation,
+    liteLLMChatUIMessage,
+    liteLLMResourceDiscoverySource,
+    liteLLMResourceDiscoveryInventory,
   },
   (r) => ({
     liteLLMBudgetTable: {
-      scopes: r.many.liteLLMBudgetScope(),
       apps: r.many.liteLLMAppTable({ alias: 'AppBudget' }),
       app_groups: r.many.liteLLMAppGroupTable(),
       app_group_org_budgets: r.many.liteLLMAppGroupCustomerOrgTable(),
@@ -4642,6 +5033,7 @@ export const relations = defineRelations(
       }),
     },
     liteLLMOrganizationTable: {
+      threshold_emails: r.many.liteLLMOrganizationBudgetEmail(),
       litellm_budget_table: r.one.liteLLMBudgetTable({
         from: r.liteLLMOrganizationTable.budget_id,
         to: r.liteLLMBudgetTable.budget_id,
@@ -4675,6 +5067,7 @@ export const relations = defineRelations(
         to: r.liteLLMObjectPermissionTable.object_permission_id,
       }),
       projects: r.many.liteLLMProjectTable(),
+      artifacts: r.many.liteLLMArtifactTable(),
     },
     liteLLMProjectTable: {
       litellm_team_table: r.one.liteLLMTeamTable({
@@ -4701,9 +5094,19 @@ export const relations = defineRelations(
       invitations_created: r.many.liteLLMInvitationLink({ alias: 'CreatedBy' }),
       invitations_updated: r.many.liteLLMInvitationLink({ alias: 'UpdatedBy' }),
       invitations_user: r.many.liteLLMInvitationLink({ alias: 'UserId' }),
+      artifacts: r.many.liteLLMArtifactTable(),
+      artifact_shares: r.many.liteLLMArtifactShareTable(),
+      artifact_comments: r.many.liteLLMArtifactCommentTable(),
       object_permission: r.one.liteLLMObjectPermissionTable({
         from: r.liteLLMUserTable.object_permission_id,
         to: r.liteLLMObjectPermissionTable.object_permission_id,
+      }),
+    },
+    liteLLMRoleAssignment: {
+      user: r.one.liteLLMUserTable({
+        from: r.liteLLMRoleAssignment.user_id,
+        to: r.liteLLMUserTable.user_id,
+        optional: false,
       }),
     },
     liteLLMObjectPermissionTable: {
@@ -4761,13 +5164,6 @@ export const relations = defineRelations(
       litellm_budget_table: r.one.liteLLMBudgetTable({
         from: r.liteLLMTagTable.budget_id,
         to: r.liteLLMBudgetTable.budget_id,
-      }),
-    },
-    liteLLMBudgetScope: {
-      budget: r.one.liteLLMBudgetTable({
-        from: r.liteLLMBudgetScope.budget_id,
-        to: r.liteLLMBudgetTable.budget_id,
-        optional: false,
       }),
     },
     liteLLMTeamMembership: {
@@ -4841,6 +5237,56 @@ export const relations = defineRelations(
         optional: false,
       }),
     },
+    liteLLMArtifactTable: {
+      owner: r.one.liteLLMUserTable({
+        from: r.liteLLMArtifactTable.user_id,
+        to: r.liteLLMUserTable.user_id,
+        optional: false,
+      }),
+      team: r.one.liteLLMTeamTable({
+        from: r.liteLLMArtifactTable.team_id,
+        to: r.liteLLMTeamTable.team_id,
+      }),
+      shares: r.many.liteLLMArtifactShareTable(),
+      pages: r.many.liteLLMArtifactPageTable(),
+      comments: r.many.liteLLMArtifactCommentTable(),
+    },
+    liteLLMArtifactPageTable: {
+      artifact: r.one.liteLLMArtifactTable({
+        from: r.liteLLMArtifactPageTable.artifact_id,
+        to: r.liteLLMArtifactTable.artifact_id,
+        optional: false,
+      }),
+    },
+    liteLLMArtifactShareTable: {
+      artifact: r.one.liteLLMArtifactTable({
+        from: r.liteLLMArtifactShareTable.artifact_id,
+        to: r.liteLLMArtifactTable.artifact_id,
+        optional: false,
+      }),
+      user: r.one.liteLLMUserTable({
+        from: r.liteLLMArtifactShareTable.user_id,
+        to: r.liteLLMUserTable.user_id,
+        optional: false,
+      }),
+    },
+    liteLLMArtifactCommentTable: {
+      artifact: r.one.liteLLMArtifactTable({
+        from: r.liteLLMArtifactCommentTable.artifact_id,
+        to: r.liteLLMArtifactTable.artifact_id,
+        optional: false,
+      }),
+      author: r.one.liteLLMUserTable({
+        from: r.liteLLMArtifactCommentTable.user_id,
+        to: r.liteLLMUserTable.user_id,
+      }),
+      parent: r.one.liteLLMArtifactCommentTable({
+        from: [r.liteLLMArtifactCommentTable.artifact_id, r.liteLLMArtifactCommentTable.parent_id],
+        to: [r.liteLLMArtifactCommentTable.artifact_id, r.liteLLMArtifactCommentTable.comment_id],
+        alias: 'Replies',
+      }),
+      replies: r.many.liteLLMArtifactCommentTable({ alias: 'Replies' }),
+    },
     liteLLMWorkflowRun: {
       events: r.many.liteLLMWorkflowEvent(),
       messages: r.many.liteLLMWorkflowMessage(),
@@ -4864,6 +5310,29 @@ export const relations = defineRelations(
       lens: r.one.liteLLMLens({
         from: r.liteLLMLensReview.lens_id,
         to: r.liteLLMLens.id,
+        optional: false,
+      }),
+    },
+    liteLLMOrganizationBudgetEmail: {
+      organization: r.one.liteLLMOrganizationTable({
+        from: r.liteLLMOrganizationBudgetEmail.organization_id,
+        to: r.liteLLMOrganizationTable.organization_id,
+        optional: false,
+      }),
+    },
+    liteLLMChatUIConversation: { messages: r.many.liteLLMChatUIMessage() },
+    liteLLMChatUIMessage: {
+      conversation: r.one.liteLLMChatUIConversation({
+        from: r.liteLLMChatUIMessage.conversation_id,
+        to: r.liteLLMChatUIConversation.id,
+        optional: false,
+      }),
+    },
+    liteLLMResourceDiscoverySource: { inventory: r.many.liteLLMResourceDiscoveryInventory() },
+    liteLLMResourceDiscoveryInventory: {
+      source: r.one.liteLLMResourceDiscoverySource({
+        from: r.liteLLMResourceDiscoveryInventory.source_id,
+        to: r.liteLLMResourceDiscoverySource.source_id,
         optional: false,
       }),
     },

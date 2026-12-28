@@ -22,6 +22,7 @@ class GatewayGuardrail extends \Illuminate\Database\Eloquent\Model
         'type',
         'action',
         'scope',
+        'targets',
         'config',
         'encrypted_credentials',
         'external_id',
@@ -39,6 +40,7 @@ class GatewayGuardrail extends \Illuminate\Database\Eloquent\Model
         'type' => GatewayGuardrailType::class,
         'action' => GatewayGuardrailAction::class,
         'scope' => GatewayGuardrailScope::class,
+        'targets' => AsPrismaList::class . ':' . GatewayGuardrailTarget::class,
         'config' => 'array',
     ];
 

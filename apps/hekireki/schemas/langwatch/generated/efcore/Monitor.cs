@@ -50,9 +50,35 @@ public partial class Monitor
 
     public string? AutoPausedReason { get; set; }
 
+    public string? AutoPausedCause { get; set; }
+
     public string? EvaluatorLabel { get; set; }
 
     public string? CreatedById { get; set; }
 
     public string? UpdatedById { get; set; }
+
+    public string? Query { get; set; }
+
+    public string? EndRule { get; set; }
+
+    public string? Schedule { get; set; }
+
+    public double? DailyCapUsd { get; set; }
+
+    public DateTime? CappedUntil { get; set; }
+
+    public string? MatchPlan { get; set; }
+
+    public bool SystemCreated { get; set; } = false;
+
+    public DateTime? BatchStartsAt { get; set; }
+
+    public DateTime? EvaluatorSince { get; set; }
+
+    public DateTime? PiiEnabledAt { get; set; }
+
+    public DateTime? PiiPriceConfirmedAt { get; set; }
+
+    public bool PreconditionsAfterQuery { get; set; } = false;
 }

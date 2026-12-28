@@ -20,6 +20,7 @@ object AnnotationTable : IdTable<String>("\"Annotation\"") {
     val anchorKind = text("anchorKind").nullable()
     val anchorId = text("anchorId").nullable()
     val anchorPath = text("anchorPath").nullable()
+    val correction = jsonb<String>("correction", { it }, { it }).nullable()
     override val primaryKey = PrimaryKey(id, name = "\"Annotation_pkey\"")
 
     init {

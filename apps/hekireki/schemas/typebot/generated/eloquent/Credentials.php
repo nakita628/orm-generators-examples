@@ -20,6 +20,7 @@ class Credentials extends Model
 
     protected $fillable = [
         'id',
+        'refreshReservationId',
         'workspaceId',
         'data',
         'name',

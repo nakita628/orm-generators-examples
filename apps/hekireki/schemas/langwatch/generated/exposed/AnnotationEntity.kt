@@ -25,6 +25,7 @@ class AnnotationEntity(
     var anchorKind by AnnotationTable.anchorKind
     var anchorId by AnnotationTable.anchorId
     var anchorPath by AnnotationTable.anchorPath
+    var correction by AnnotationTable.correction
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

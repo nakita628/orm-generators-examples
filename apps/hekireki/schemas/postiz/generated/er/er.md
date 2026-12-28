@@ -77,6 +77,7 @@ erDiagram
         boolean allowTrial
         boolean isTrailing
         shortlinkpreference shortlink
+        boolean autoLinkPreview
     }
     Tags {
         string id PK
@@ -121,6 +122,7 @@ erDiagram
         boolean sendSuccessEmails
         boolean sendFailureEmails
         boolean sendStreakEmails
+        boolean sendInfoEmails
         int reviewAskCount
         datetime reviewAskedAt
         datetime reviewClickedAt
@@ -369,6 +371,7 @@ erDiagram
         string lastMessageId FK
         int intervalInDays
         string error
+        string note
         datetime createdAt
         datetime updatedAt
         datetime deletedAt
@@ -1250,6 +1253,7 @@ erDiagram
         string codeChallenge
         string codeChallengeMethod
         string redirectUri
+        string platform
         datetime revokedAt
         datetime createdAt
         datetime updatedAt

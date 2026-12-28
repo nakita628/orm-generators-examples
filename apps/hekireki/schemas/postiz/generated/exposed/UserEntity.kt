@@ -48,6 +48,7 @@ class UserEntity(
     var sendSuccessEmails by UserTable.sendSuccessEmails
     var sendFailureEmails by UserTable.sendFailureEmails
     var sendStreakEmails by UserTable.sendStreakEmails
+    var sendInfoEmails by UserTable.sendInfoEmails
     var reviewAskCount by UserTable.reviewAskCount
     var reviewAskedAt by UserTable.reviewAskedAt
     var reviewClickedAt by UserTable.reviewClickedAt

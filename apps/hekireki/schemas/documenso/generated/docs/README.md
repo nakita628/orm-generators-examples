@@ -165,7 +165,9 @@ CREATE TABLE "VerificationToken" (
 CREATE TABLE "Webhook" (
     "id" TEXT NOT NULL,
     "webhookUrl" TEXT NOT NULL,
+    "version" INTEGER NOT NULL DEFAULT 1,
     "eventTriggers" "WebhookTriggerEvents"[],
+    "events" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "secret" TEXT,
     "enabled" BOOLEAN NOT NULL DEFAULT true,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -180,7 +182,9 @@ CREATE TABLE "WebhookCall" (
     "id" TEXT NOT NULL,
     "status" "WebhookCallStatus" NOT NULL,
     "url" TEXT NOT NULL,
-    "event" "WebhookTriggerEvents" NOT NULL,
+    "event" "WebhookTriggerEvents",
+    "eventType" TEXT,
+    "eventId" TEXT,
     "requestBody" JSONB NOT NULL,
     "responseCode" INTEGER NOT NULL,
     "responseHeaders" JSONB,
@@ -425,6 +429,7 @@ CREATE TABLE "DocumentMeta" (
     "emailId" TEXT,
     "envelopeExpirationPeriod" JSONB,
     "reminderSettings" JSONB,
+    "allowDocumentRejection" BOOLEAN NOT NULL DEFAULT true,
 
     CONSTRAINT "DocumentMeta_pkey" PRIMARY KEY ("id")
 );
@@ -637,6 +642,7 @@ CREATE TABLE "OrganisationGlobalSettings" (
     "documentTimezone" TEXT,
     "documentDateFormat" TEXT NOT NULL DEFAULT 'yyyy-MM-dd hh:mm a',
     "delegateDocumentOwnership" BOOLEAN NOT NULL DEFAULT false,
+    "allowDocumentRejection" BOOLEAN NOT NULL DEFAULT true,
     "typedSignatureEnabled" BOOLEAN NOT NULL DEFAULT true,
     "uploadSignatureEnabled" BOOLEAN NOT NULL DEFAULT true,
     "drawSignatureEnabled" BOOLEAN NOT NULL DEFAULT true,
@@ -664,6 +670,7 @@ CREATE TABLE "TeamGlobalSettings" (
     "documentTimezone" TEXT,
     "documentDateFormat" TEXT,
     "delegateDocumentOwnership" BOOLEAN,
+    "allowDocumentRejection" BOOLEAN,
     "includeSenderDetails" BOOLEAN,
     "includeSigningCertificate" BOOLEAN,
     "includeAuditLog" BOOLEAN,
@@ -1747,7 +1754,9 @@ OFFSET
 SELECT
   "public"."Webhook"."id",
   "public"."Webhook"."webhookUrl",
+  "public"."Webhook"."version",
   "public"."Webhook"."eventTriggers"::text[],
+  "public"."Webhook"."events",
   "public"."Webhook"."secret",
   "public"."Webhook"."enabled",
   "public"."Webhook"."createdAt",
@@ -3461,17 +3470,19 @@ RETURNING
 
 ![Webhook and the models it relates to](tables/Webhook.svg)
 
-| Field           | Type                                                   | Constraints                       | Default              | Description |
-| --------------- | ------------------------------------------------------ | --------------------------------- | -------------------- | ----------- |
-| `id`            | `String`                                               | PK NOT NULL                       | `cuid(1)`            |             |
-| `webhookUrl`    | `String`                                               | NOT NULL                          |                      |             |
-| `eventTriggers` | [`WebhookTriggerEvents[]`](#enum-WebhookTriggerEvents) | NOT NULL                          |                      |             |
-| `secret`        | `String`                                               | NULL                              |                      |             |
-| `enabled`       | `Boolean`                                              | NOT NULL                          | `true`               |             |
-| `createdAt`     | `DateTime`                                             | NOT NULL                          | `now()`              |             |
-| `updatedAt`     | `DateTime`                                             | NOT NULL                          | `now()` `@updatedAt` |             |
-| `userId`        | `Int`                                                  | NOT NULL → [User.id](#model-User) |                      |             |
-| `teamId`        | `Int`                                                  | NOT NULL → [Team.id](#model-Team) |                      |             |
+| Field           | Type                                                   | Constraints                       | Default              | Description                                                                                       |
+| --------------- | ------------------------------------------------------ | --------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------- |
+| `id`            | `String`                                               | PK NOT NULL                       | `cuid(1)`            |                                                                                                   |
+| `webhookUrl`    | `String`                                               | NOT NULL                          |                      |                                                                                                   |
+| `version`       | `Int`                                                  | NOT NULL                          | `1`                  | 1 sends the legacy payload with the raw secret header. 2 sends signed Standard Webhooks requests. |
+| `eventTriggers` | [`WebhookTriggerEvents[]`](#enum-WebhookTriggerEvents) | NOT NULL                          |                      | Version 1 subscriptions.                                                                          |
+| `events`        | `String[]`                                             | NOT NULL                          | `[]`                 | Version 2 subscriptions, as dot-delimited event types such as `recipient.external_2fa_requested`. |
+| `secret`        | `String`                                               | NULL                              |                      |                                                                                                   |
+| `enabled`       | `Boolean`                                              | NOT NULL                          | `true`               |                                                                                                   |
+| `createdAt`     | `DateTime`                                             | NOT NULL                          | `now()`              |                                                                                                   |
+| `updatedAt`     | `DateTime`                                             | NOT NULL                          | `now()` `@updatedAt` |                                                                                                   |
+| `userId`        | `Int`                                                  | NOT NULL → [User.id](#model-User) |                      |                                                                                                   |
+| `teamId`        | `Int`                                                  | NOT NULL → [Team.id](#model-Team) |                      |                                                                                                   |
 
 #### References
 
@@ -3488,7 +3499,9 @@ RETURNING
 CREATE TABLE "Webhook" (
     "id" TEXT NOT NULL,
     "webhookUrl" TEXT NOT NULL,
+    "version" INTEGER NOT NULL DEFAULT 1,
     "eventTriggers" "WebhookTriggerEvents"[],
+    "events" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "secret" TEXT,
     "enabled" BOOLEAN NOT NULL DEFAULT true,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -3517,7 +3530,9 @@ await prisma.webhook.findMany();
 SELECT
   "public"."Webhook"."id",
   "public"."Webhook"."webhookUrl",
+  "public"."Webhook"."version",
   "public"."Webhook"."eventTriggers"::text[],
+  "public"."Webhook"."events",
   "public"."Webhook"."secret",
   "public"."Webhook"."enabled",
   "public"."Webhook"."createdAt",
@@ -3566,7 +3581,9 @@ await prisma.webhook.findMany({ include: { user: true, team: true, webhookCalls:
 SELECT
   "public"."Webhook"."id",
   "public"."Webhook"."webhookUrl",
+  "public"."Webhook"."version",
   "public"."Webhook"."eventTriggers"::text[],
+  "public"."Webhook"."events",
   "public"."Webhook"."secret",
   "public"."Webhook"."enabled",
   "public"."Webhook"."createdAt",
@@ -3628,6 +3645,8 @@ SELECT
   "public"."WebhookCall"."status"::text,
   "public"."WebhookCall"."url",
   "public"."WebhookCall"."event"::text,
+  "public"."WebhookCall"."eventType",
+  "public"."WebhookCall"."eventId",
   "public"."WebhookCall"."requestBody",
   "public"."WebhookCall"."responseCode",
   "public"."WebhookCall"."responseHeaders",
@@ -3653,7 +3672,9 @@ await prisma.webhook.findUnique({ where: { id: "example" } });
 SELECT
   "public"."Webhook"."id",
   "public"."Webhook"."webhookUrl",
+  "public"."Webhook"."version",
   "public"."Webhook"."eventTriggers"::text[],
+  "public"."Webhook"."events",
   "public"."Webhook"."secret",
   "public"."Webhook"."enabled",
   "public"."Webhook"."createdAt",
@@ -3687,7 +3708,9 @@ INSERT INTO
   "public"."Webhook" (
     "id",
     "webhookUrl",
+    "version",
     "eventTriggers",
+    "events",
     "enabled",
     "createdAt",
     "updatedAt",
@@ -3698,24 +3721,28 @@ VALUES
   (
     $1,
     $2,
-    CAST($3::text[] AS "public"."WebhookTriggerEvents" []),
-    $4,
+    $3,
+    CAST($4::text[] AS "public"."WebhookTriggerEvents" []),
     $5,
     $6,
     $7,
-    $8
+    $8,
+    $9,
+    $10
   )
 RETURNING
   "public"."Webhook"."id",
   "public"."Webhook"."webhookUrl",
+  "public"."Webhook"."version",
   "public"."Webhook"."eventTriggers"::text[],
+  "public"."Webhook"."events",
   "public"."Webhook"."secret",
   "public"."Webhook"."enabled",
   "public"."Webhook"."createdAt",
   "public"."Webhook"."updatedAt",
   "public"."Webhook"."userId",
   "public"."Webhook"."teamId"
--- params: ["<cuid(1)>","example",["DOCUMENT_CREATED"],true,"<now()>","<now()>","1","1"]
+-- params: ["<cuid(1)>","example","1",["DOCUMENT_CREATED"],[],true,"<now()>","<now()>","1","1"]
 ```
 
 **update**: Update a row
@@ -3737,7 +3764,9 @@ WHERE
 RETURNING
   "public"."Webhook"."id",
   "public"."Webhook"."webhookUrl",
+  "public"."Webhook"."version",
   "public"."Webhook"."eventTriggers"::text[],
+  "public"."Webhook"."events",
   "public"."Webhook"."secret",
   "public"."Webhook"."enabled",
   "public"."Webhook"."createdAt",
@@ -3763,7 +3792,9 @@ WHERE
 RETURNING
   "public"."Webhook"."id",
   "public"."Webhook"."webhookUrl",
+  "public"."Webhook"."version",
   "public"."Webhook"."eventTriggers"::text[],
+  "public"."Webhook"."events",
   "public"."Webhook"."secret",
   "public"."Webhook"."enabled",
   "public"."Webhook"."createdAt",
@@ -3781,18 +3812,20 @@ RETURNING
 
 ![WebhookCall and the models it relates to](tables/WebhookCall.svg)
 
-| Field             | Type                                                 | Constraints                             | Default   | Description |
-| ----------------- | ---------------------------------------------------- | --------------------------------------- | --------- | ----------- |
-| `id`              | `String`                                             | PK NOT NULL                             | `cuid(1)` |             |
-| `status`          | [`WebhookCallStatus`](#enum-WebhookCallStatus)       | NOT NULL                                |           |             |
-| `url`             | `String`                                             | NOT NULL                                |           |             |
-| `event`           | [`WebhookTriggerEvents`](#enum-WebhookTriggerEvents) | NOT NULL                                |           |             |
-| `requestBody`     | `Json`                                               | NOT NULL                                |           |             |
-| `responseCode`    | `Int`                                                | NOT NULL                                |           |             |
-| `responseHeaders` | `Json`                                               | NULL                                    |           |             |
-| `responseBody`    | `Json`                                               | NULL                                    |           |             |
-| `createdAt`       | `DateTime`                                           | NOT NULL                                | `now()`   |             |
-| `webhookId`       | `String`                                             | NOT NULL → [Webhook.id](#model-Webhook) |           |             |
+| Field             | Type                                                 | Constraints                             | Default   | Description                                                                   |
+| ----------------- | ---------------------------------------------------- | --------------------------------------- | --------- | ----------------------------------------------------------------------------- |
+| `id`              | `String`                                             | PK NOT NULL                             | `cuid(1)` |                                                                               |
+| `status`          | [`WebhookCallStatus`](#enum-WebhookCallStatus)       | NOT NULL                                |           |                                                                               |
+| `url`             | `String`                                             | NOT NULL                                |           |                                                                               |
+| `event`           | [`WebhookTriggerEvents`](#enum-WebhookTriggerEvents) | NULL                                    |           | Version 1 calls only.                                                         |
+| `eventType`       | `String`                                             | NULL                                    |           | Version 2 calls only, such as `recipient.external_2fa_requested`.             |
+| `eventId`         | `String`                                             | NULL                                    |           | Version 2 calls only. The `id` of the event, sent in the `webhook-id` header. |
+| `requestBody`     | `Json`                                               | NOT NULL                                |           |                                                                               |
+| `responseCode`    | `Int`                                                | NOT NULL                                |           |                                                                               |
+| `responseHeaders` | `Json`                                               | NULL                                    |           |                                                                               |
+| `responseBody`    | `Json`                                               | NULL                                    |           |                                                                               |
+| `createdAt`       | `DateTime`                                           | NOT NULL                                | `now()`   |                                                                               |
+| `webhookId`       | `String`                                             | NOT NULL → [Webhook.id](#model-Webhook) |           |                                                                               |
 
 #### References
 
@@ -3805,7 +3838,9 @@ CREATE TABLE "WebhookCall" (
     "id" TEXT NOT NULL,
     "status" "WebhookCallStatus" NOT NULL,
     "url" TEXT NOT NULL,
-    "event" "WebhookTriggerEvents" NOT NULL,
+    "event" "WebhookTriggerEvents",
+    "eventType" TEXT,
+    "eventId" TEXT,
     "requestBody" JSONB NOT NULL,
     "responseCode" INTEGER NOT NULL,
     "responseHeaders" JSONB,
@@ -3834,6 +3869,8 @@ SELECT
   "public"."WebhookCall"."status"::text,
   "public"."WebhookCall"."url",
   "public"."WebhookCall"."event"::text,
+  "public"."WebhookCall"."eventType",
+  "public"."WebhookCall"."eventId",
   "public"."WebhookCall"."requestBody",
   "public"."WebhookCall"."responseCode",
   "public"."WebhookCall"."responseHeaders",
@@ -3884,6 +3921,8 @@ SELECT
   "public"."WebhookCall"."status"::text,
   "public"."WebhookCall"."url",
   "public"."WebhookCall"."event"::text,
+  "public"."WebhookCall"."eventType",
+  "public"."WebhookCall"."eventId",
   "public"."WebhookCall"."requestBody",
   "public"."WebhookCall"."responseCode",
   "public"."WebhookCall"."responseHeaders",
@@ -3901,7 +3940,9 @@ OFFSET
 SELECT
   "public"."Webhook"."id",
   "public"."Webhook"."webhookUrl",
+  "public"."Webhook"."version",
   "public"."Webhook"."eventTriggers"::text[],
+  "public"."Webhook"."events",
   "public"."Webhook"."secret",
   "public"."Webhook"."enabled",
   "public"."Webhook"."createdAt",
@@ -3929,6 +3970,8 @@ SELECT
   "public"."WebhookCall"."status"::text,
   "public"."WebhookCall"."url",
   "public"."WebhookCall"."event"::text,
+  "public"."WebhookCall"."eventType",
+  "public"."WebhookCall"."eventId",
   "public"."WebhookCall"."requestBody",
   "public"."WebhookCall"."responseCode",
   "public"."WebhookCall"."responseHeaders",
@@ -3956,7 +3999,6 @@ await prisma.webhookCall.create({
   data: {
     status: "SUCCESS",
     url: "example",
-    event: "DOCUMENT_CREATED",
     requestBody: {},
     responseCode: 1,
     webhookId: "example",
@@ -3970,7 +4012,6 @@ INSERT INTO
     "id",
     "status",
     "url",
-    "event",
     "requestBody",
     "responseCode",
     "createdAt",
@@ -3981,24 +4022,25 @@ VALUES
     $1,
     CAST($2::text AS "public"."WebhookCallStatus"),
     $3,
-    CAST($4::text AS "public"."WebhookTriggerEvents"),
+    $4,
     $5,
     $6,
-    $7,
-    $8
+    $7
   )
 RETURNING
   "public"."WebhookCall"."id",
   "public"."WebhookCall"."status"::text,
   "public"."WebhookCall"."url",
   "public"."WebhookCall"."event"::text,
+  "public"."WebhookCall"."eventType",
+  "public"."WebhookCall"."eventId",
   "public"."WebhookCall"."requestBody",
   "public"."WebhookCall"."responseCode",
   "public"."WebhookCall"."responseHeaders",
   "public"."WebhookCall"."responseBody",
   "public"."WebhookCall"."createdAt",
   "public"."WebhookCall"."webhookId"
--- params: ["<cuid(1)>","SUCCESS","example","DOCUMENT_CREATED","{}","1","<now()>","example"]
+-- params: ["<cuid(1)>","SUCCESS","example","{}","1","<now()>","example"]
 ```
 
 **update**: Update a row
@@ -4021,6 +4063,8 @@ RETURNING
   "public"."WebhookCall"."status"::text,
   "public"."WebhookCall"."url",
   "public"."WebhookCall"."event"::text,
+  "public"."WebhookCall"."eventType",
+  "public"."WebhookCall"."eventId",
   "public"."WebhookCall"."requestBody",
   "public"."WebhookCall"."responseCode",
   "public"."WebhookCall"."responseHeaders",
@@ -4048,6 +4092,8 @@ RETURNING
   "public"."WebhookCall"."status"::text,
   "public"."WebhookCall"."url",
   "public"."WebhookCall"."event"::text,
+  "public"."WebhookCall"."eventType",
+  "public"."WebhookCall"."eventId",
   "public"."WebhookCall"."requestBody",
   "public"."WebhookCall"."responseCode",
   "public"."WebhookCall"."responseHeaders",
@@ -7345,7 +7391,8 @@ SELECT
   "public"."DocumentMeta"."emailReplyTo",
   "public"."DocumentMeta"."emailId",
   "public"."DocumentMeta"."envelopeExpirationPeriod",
-  "public"."DocumentMeta"."reminderSettings"
+  "public"."DocumentMeta"."reminderSettings",
+  "public"."DocumentMeta"."allowDocumentRejection"
 FROM
   "public"."DocumentMeta"
 WHERE
@@ -8442,6 +8489,7 @@ RETURNING
 | `emailId`                  | `String`                                                         | NULL        |                        |                                                                             |
 | `envelopeExpirationPeriod` | `Json`                                                           | NULL        |                        | [EnvelopeExpirationPeriod] @zod.custom.use(ZEnvelopeExpirationPeriodSchema) |
 | `reminderSettings`         | `Json`                                                           | NULL        |                        | [EnvelopeReminderSettings] @zod.custom.use(ZEnvelopeReminderSettingsSchema) |
+| `allowDocumentRejection`   | `Boolean`                                                        | NOT NULL    | `true`                 |                                                                             |
 
 #### Referenced by
 
@@ -8469,6 +8517,7 @@ CREATE TABLE "DocumentMeta" (
     "emailId" TEXT,
     "envelopeExpirationPeriod" JSONB,
     "reminderSettings" JSONB,
+    "allowDocumentRejection" BOOLEAN NOT NULL DEFAULT true,
 
     CONSTRAINT "DocumentMeta_pkey" PRIMARY KEY ("id")
 );
@@ -8502,7 +8551,8 @@ SELECT
   "public"."DocumentMeta"."emailReplyTo",
   "public"."DocumentMeta"."emailId",
   "public"."DocumentMeta"."envelopeExpirationPeriod",
-  "public"."DocumentMeta"."reminderSettings"
+  "public"."DocumentMeta"."reminderSettings",
+  "public"."DocumentMeta"."allowDocumentRejection"
 FROM
   "public"."DocumentMeta"
 WHERE
@@ -8560,7 +8610,8 @@ SELECT
   "public"."DocumentMeta"."emailReplyTo",
   "public"."DocumentMeta"."emailId",
   "public"."DocumentMeta"."envelopeExpirationPeriod",
-  "public"."DocumentMeta"."reminderSettings"
+  "public"."DocumentMeta"."reminderSettings",
+  "public"."DocumentMeta"."allowDocumentRejection"
 FROM
   "public"."DocumentMeta"
 WHERE
@@ -8630,7 +8681,8 @@ SELECT
   "public"."DocumentMeta"."emailReplyTo",
   "public"."DocumentMeta"."emailId",
   "public"."DocumentMeta"."envelopeExpirationPeriod",
-  "public"."DocumentMeta"."reminderSettings"
+  "public"."DocumentMeta"."reminderSettings",
+  "public"."DocumentMeta"."allowDocumentRejection"
 FROM
   "public"."DocumentMeta"
 WHERE
@@ -8663,7 +8715,8 @@ INSERT INTO
     "uploadSignatureEnabled",
     "drawSignatureEnabled",
     "language",
-    "distributionMethod"
+    "distributionMethod",
+    "allowDocumentRejection"
   )
 VALUES
   (
@@ -8678,7 +8731,8 @@ VALUES
     $9,
     CAST(
       $10::text AS "public"."DocumentDistributionMethod"
-    )
+    ),
+    $11
   )
 RETURNING
   "public"."DocumentMeta"."id",
@@ -8698,8 +8752,9 @@ RETURNING
   "public"."DocumentMeta"."emailReplyTo",
   "public"."DocumentMeta"."emailId",
   "public"."DocumentMeta"."envelopeExpirationPeriod",
-  "public"."DocumentMeta"."reminderSettings"
--- params: ["<cuid(1)>","Etc/UTC","yyyy-MM-dd hh:mm a","PARALLEL",false,true,true,true,"en","EMAIL"]
+  "public"."DocumentMeta"."reminderSettings",
+  "public"."DocumentMeta"."allowDocumentRejection"
+-- params: ["<cuid(1)>","Etc/UTC","yyyy-MM-dd hh:mm a","PARALLEL",false,true,true,true,"en","EMAIL",true]
 ```
 
 **update**: Update a row
@@ -8735,7 +8790,8 @@ RETURNING
   "public"."DocumentMeta"."emailReplyTo",
   "public"."DocumentMeta"."emailId",
   "public"."DocumentMeta"."envelopeExpirationPeriod",
-  "public"."DocumentMeta"."reminderSettings"
+  "public"."DocumentMeta"."reminderSettings",
+  "public"."DocumentMeta"."allowDocumentRejection"
 -- params: ["example","example"]
 ```
 
@@ -8770,7 +8826,8 @@ RETURNING
   "public"."DocumentMeta"."emailReplyTo",
   "public"."DocumentMeta"."emailId",
   "public"."DocumentMeta"."envelopeExpirationPeriod",
-  "public"."DocumentMeta"."reminderSettings"
+  "public"."DocumentMeta"."reminderSettings",
+  "public"."DocumentMeta"."allowDocumentRejection"
 -- params: ["example"]
 ```
 
@@ -12078,6 +12135,7 @@ SELECT
   "public"."OrganisationGlobalSettings"."documentTimezone",
   "public"."OrganisationGlobalSettings"."documentDateFormat",
   "public"."OrganisationGlobalSettings"."delegateDocumentOwnership",
+  "public"."OrganisationGlobalSettings"."allowDocumentRejection",
   "public"."OrganisationGlobalSettings"."typedSignatureEnabled",
   "public"."OrganisationGlobalSettings"."uploadSignatureEnabled",
   "public"."OrganisationGlobalSettings"."drawSignatureEnabled",
@@ -13581,6 +13639,7 @@ RETURNING
 | `documentTimezone`          | `String`                                         | NULL                                                    |                        |                                                                             |
 | `documentDateFormat`        | `String`                                         | NOT NULL                                                | `"yyyy-MM-dd hh:mm a"` |                                                                             |
 | `delegateDocumentOwnership` | `Boolean`                                        | NOT NULL                                                | `false`                |                                                                             |
+| `allowDocumentRejection`    | `Boolean`                                        | NOT NULL                                                | `true`                 |                                                                             |
 | `typedSignatureEnabled`     | `Boolean`                                        | NOT NULL                                                | `true`                 |                                                                             |
 | `uploadSignatureEnabled`    | `Boolean`                                        | NOT NULL                                                | `true`                 |                                                                             |
 | `drawSignatureEnabled`      | `Boolean`                                        | NOT NULL                                                | `true`                 |                                                                             |
@@ -13619,6 +13678,7 @@ CREATE TABLE "OrganisationGlobalSettings" (
     "documentTimezone" TEXT,
     "documentDateFormat" TEXT NOT NULL DEFAULT 'yyyy-MM-dd hh:mm a',
     "delegateDocumentOwnership" BOOLEAN NOT NULL DEFAULT false,
+    "allowDocumentRejection" BOOLEAN NOT NULL DEFAULT true,
     "typedSignatureEnabled" BOOLEAN NOT NULL DEFAULT true,
     "uploadSignatureEnabled" BOOLEAN NOT NULL DEFAULT true,
     "drawSignatureEnabled" BOOLEAN NOT NULL DEFAULT true,
@@ -13662,6 +13722,7 @@ SELECT
   "public"."OrganisationGlobalSettings"."documentTimezone",
   "public"."OrganisationGlobalSettings"."documentDateFormat",
   "public"."OrganisationGlobalSettings"."delegateDocumentOwnership",
+  "public"."OrganisationGlobalSettings"."allowDocumentRejection",
   "public"."OrganisationGlobalSettings"."typedSignatureEnabled",
   "public"."OrganisationGlobalSettings"."uploadSignatureEnabled",
   "public"."OrganisationGlobalSettings"."drawSignatureEnabled",
@@ -13727,6 +13788,7 @@ SELECT
   "public"."OrganisationGlobalSettings"."documentTimezone",
   "public"."OrganisationGlobalSettings"."documentDateFormat",
   "public"."OrganisationGlobalSettings"."delegateDocumentOwnership",
+  "public"."OrganisationGlobalSettings"."allowDocumentRejection",
   "public"."OrganisationGlobalSettings"."typedSignatureEnabled",
   "public"."OrganisationGlobalSettings"."uploadSignatureEnabled",
   "public"."OrganisationGlobalSettings"."drawSignatureEnabled",
@@ -13806,6 +13868,7 @@ SELECT
   "public"."OrganisationGlobalSettings"."documentTimezone",
   "public"."OrganisationGlobalSettings"."documentDateFormat",
   "public"."OrganisationGlobalSettings"."delegateDocumentOwnership",
+  "public"."OrganisationGlobalSettings"."allowDocumentRejection",
   "public"."OrganisationGlobalSettings"."typedSignatureEnabled",
   "public"."OrganisationGlobalSettings"."uploadSignatureEnabled",
   "public"."OrganisationGlobalSettings"."drawSignatureEnabled",
@@ -13855,6 +13918,7 @@ INSERT INTO
     "includeAuditLog",
     "documentDateFormat",
     "delegateDocumentOwnership",
+    "allowDocumentRejection",
     "typedSignatureEnabled",
     "uploadSignatureEnabled",
     "drawSignatureEnabled",
@@ -13885,7 +13949,8 @@ VALUES
     $15,
     $16,
     $17,
-    $18
+    $18,
+    $19
   )
 RETURNING
   "public"."OrganisationGlobalSettings"."id",
@@ -13897,6 +13962,7 @@ RETURNING
   "public"."OrganisationGlobalSettings"."documentTimezone",
   "public"."OrganisationGlobalSettings"."documentDateFormat",
   "public"."OrganisationGlobalSettings"."delegateDocumentOwnership",
+  "public"."OrganisationGlobalSettings"."allowDocumentRejection",
   "public"."OrganisationGlobalSettings"."typedSignatureEnabled",
   "public"."OrganisationGlobalSettings"."uploadSignatureEnabled",
   "public"."OrganisationGlobalSettings"."drawSignatureEnabled",
@@ -13913,7 +13979,7 @@ RETURNING
   "public"."OrganisationGlobalSettings"."envelopeExpirationPeriod",
   "public"."OrganisationGlobalSettings"."reminderSettings",
   "public"."OrganisationGlobalSettings"."aiFeaturesEnabled"
--- params: ["example","EVERYONE","en",true,true,false,"yyyy-MM-dd hh:mm a",false,true,true,true,"{}",false,"","","","",false]
+-- params: ["example","EVERYONE","en",true,true,false,"yyyy-MM-dd hh:mm a",false,true,true,true,true,"{}",false,"","","","",false]
 ```
 
 **update**: Update a row
@@ -13944,6 +14010,7 @@ RETURNING
   "public"."OrganisationGlobalSettings"."documentTimezone",
   "public"."OrganisationGlobalSettings"."documentDateFormat",
   "public"."OrganisationGlobalSettings"."delegateDocumentOwnership",
+  "public"."OrganisationGlobalSettings"."allowDocumentRejection",
   "public"."OrganisationGlobalSettings"."typedSignatureEnabled",
   "public"."OrganisationGlobalSettings"."uploadSignatureEnabled",
   "public"."OrganisationGlobalSettings"."drawSignatureEnabled",
@@ -13986,6 +14053,7 @@ RETURNING
   "public"."OrganisationGlobalSettings"."documentTimezone",
   "public"."OrganisationGlobalSettings"."documentDateFormat",
   "public"."OrganisationGlobalSettings"."delegateDocumentOwnership",
+  "public"."OrganisationGlobalSettings"."allowDocumentRejection",
   "public"."OrganisationGlobalSettings"."typedSignatureEnabled",
   "public"."OrganisationGlobalSettings"."uploadSignatureEnabled",
   "public"."OrganisationGlobalSettings"."drawSignatureEnabled",
@@ -14023,6 +14091,7 @@ RETURNING
 | `documentTimezone`          | `String`                                         | NULL                                                    |         |                                                                               |
 | `documentDateFormat`        | `String`                                         | NULL                                                    |         |                                                                               |
 | `delegateDocumentOwnership` | `Boolean`                                        | NULL                                                    |         |                                                                               |
+| `allowDocumentRejection`    | `Boolean`                                        | NULL                                                    |         |                                                                               |
 | `includeSenderDetails`      | `Boolean`                                        | NULL                                                    |         |                                                                               |
 | `includeSigningCertificate` | `Boolean`                                        | NULL                                                    |         |                                                                               |
 | `includeAuditLog`           | `Boolean`                                        | NULL                                                    |         |                                                                               |
@@ -14061,6 +14130,7 @@ CREATE TABLE "TeamGlobalSettings" (
     "documentTimezone" TEXT,
     "documentDateFormat" TEXT,
     "delegateDocumentOwnership" BOOLEAN,
+    "allowDocumentRejection" BOOLEAN,
     "includeSenderDetails" BOOLEAN,
     "includeSigningCertificate" BOOLEAN,
     "includeAuditLog" BOOLEAN,
@@ -14104,6 +14174,7 @@ SELECT
   "public"."TeamGlobalSettings"."documentTimezone",
   "public"."TeamGlobalSettings"."documentDateFormat",
   "public"."TeamGlobalSettings"."delegateDocumentOwnership",
+  "public"."TeamGlobalSettings"."allowDocumentRejection",
   "public"."TeamGlobalSettings"."includeSenderDetails",
   "public"."TeamGlobalSettings"."includeSigningCertificate",
   "public"."TeamGlobalSettings"."includeAuditLog",
@@ -14169,6 +14240,7 @@ SELECT
   "public"."TeamGlobalSettings"."documentTimezone",
   "public"."TeamGlobalSettings"."documentDateFormat",
   "public"."TeamGlobalSettings"."delegateDocumentOwnership",
+  "public"."TeamGlobalSettings"."allowDocumentRejection",
   "public"."TeamGlobalSettings"."includeSenderDetails",
   "public"."TeamGlobalSettings"."includeSigningCertificate",
   "public"."TeamGlobalSettings"."includeAuditLog",
@@ -14243,6 +14315,7 @@ SELECT
   "public"."TeamGlobalSettings"."documentTimezone",
   "public"."TeamGlobalSettings"."documentDateFormat",
   "public"."TeamGlobalSettings"."delegateDocumentOwnership",
+  "public"."TeamGlobalSettings"."allowDocumentRejection",
   "public"."TeamGlobalSettings"."includeSenderDetails",
   "public"."TeamGlobalSettings"."includeSigningCertificate",
   "public"."TeamGlobalSettings"."includeAuditLog",
@@ -14294,6 +14367,7 @@ RETURNING
   "public"."TeamGlobalSettings"."documentTimezone",
   "public"."TeamGlobalSettings"."documentDateFormat",
   "public"."TeamGlobalSettings"."delegateDocumentOwnership",
+  "public"."TeamGlobalSettings"."allowDocumentRejection",
   "public"."TeamGlobalSettings"."includeSenderDetails",
   "public"."TeamGlobalSettings"."includeSigningCertificate",
   "public"."TeamGlobalSettings"."includeAuditLog",
@@ -14341,6 +14415,7 @@ RETURNING
   "public"."TeamGlobalSettings"."documentTimezone",
   "public"."TeamGlobalSettings"."documentDateFormat",
   "public"."TeamGlobalSettings"."delegateDocumentOwnership",
+  "public"."TeamGlobalSettings"."allowDocumentRejection",
   "public"."TeamGlobalSettings"."includeSenderDetails",
   "public"."TeamGlobalSettings"."includeSigningCertificate",
   "public"."TeamGlobalSettings"."includeAuditLog",
@@ -14383,6 +14458,7 @@ RETURNING
   "public"."TeamGlobalSettings"."documentTimezone",
   "public"."TeamGlobalSettings"."documentDateFormat",
   "public"."TeamGlobalSettings"."delegateDocumentOwnership",
+  "public"."TeamGlobalSettings"."allowDocumentRejection",
   "public"."TeamGlobalSettings"."includeSenderDetails",
   "public"."TeamGlobalSettings"."includeSigningCertificate",
   "public"."TeamGlobalSettings"."includeAuditLog",
@@ -14690,7 +14766,9 @@ OFFSET
 SELECT
   "public"."Webhook"."id",
   "public"."Webhook"."webhookUrl",
+  "public"."Webhook"."version",
   "public"."Webhook"."eventTriggers"::text[],
+  "public"."Webhook"."events",
   "public"."Webhook"."secret",
   "public"."Webhook"."enabled",
   "public"."Webhook"."createdAt",
@@ -14746,6 +14824,7 @@ SELECT
   "public"."TeamGlobalSettings"."documentTimezone",
   "public"."TeamGlobalSettings"."documentDateFormat",
   "public"."TeamGlobalSettings"."delegateDocumentOwnership",
+  "public"."TeamGlobalSettings"."allowDocumentRejection",
   "public"."TeamGlobalSettings"."includeSenderDetails",
   "public"."TeamGlobalSettings"."includeSigningCertificate",
   "public"."TeamGlobalSettings"."includeAuditLog",
@@ -17146,6 +17225,7 @@ SELECT
   "public"."OrganisationGlobalSettings"."documentTimezone",
   "public"."OrganisationGlobalSettings"."documentDateFormat",
   "public"."OrganisationGlobalSettings"."delegateDocumentOwnership",
+  "public"."OrganisationGlobalSettings"."allowDocumentRejection",
   "public"."OrganisationGlobalSettings"."typedSignatureEnabled",
   "public"."OrganisationGlobalSettings"."uploadSignatureEnabled",
   "public"."OrganisationGlobalSettings"."drawSignatureEnabled",
@@ -17177,6 +17257,7 @@ SELECT
   "public"."TeamGlobalSettings"."documentTimezone",
   "public"."TeamGlobalSettings"."documentDateFormat",
   "public"."TeamGlobalSettings"."delegateDocumentOwnership",
+  "public"."TeamGlobalSettings"."allowDocumentRejection",
   "public"."TeamGlobalSettings"."includeSenderDetails",
   "public"."TeamGlobalSettings"."includeSigningCertificate",
   "public"."TeamGlobalSettings"."includeAuditLog",

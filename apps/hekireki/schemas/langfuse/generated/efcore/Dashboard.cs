@@ -33,5 +33,7 @@ public partial class Dashboard
 
     public string Filters { get; set; } = "[]";
 
+    public string? DefaultDateRange { get; set; }
+
     public virtual ICollection<Project> HomeDashboardProjects { get; set; } = new List<Project>();
 }

@@ -478,6 +478,7 @@ class ImpersonationAuditLogAction(models.TextChoices):
 class SupportAccessMode(models.TextChoices):
     ALLOW = "ALLOW"
     REQUIRES_REQUEST = "REQUIRES_REQUEST"
+    DISALLOW = "DISALLOW"
 
 
 class SupportAccessRequestStatus(models.TextChoices):
@@ -517,6 +518,20 @@ class ErrorGroupStatus(models.TextChoices):
 
 class DataStoreKind(models.TextChoices):
     CLICKHOUSE = "CLICKHOUSE"
+
+
+class RunQueuePlacementState(models.TextChoices):
+    PLACING = "PLACING"
+    STABLE = "STABLE"
+    MOVING = "MOVING"
+    RETIRED = "RETIRED"
+
+
+class RunQueuePlacementReason(models.TextChoices):
+    ENV_PIN = "ENV_PIN"
+    ORG_PIN = "ORG_PIN"
+    REBALANCE = "REBALANCE"
+    DEFAULT_RULE = "DEFAULT_RULE"
 
 
 class User(models.Model):
@@ -918,11 +933,17 @@ class OrgMemberInvite(models.Model):
 class RuntimeEnvironment(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     slug = models.TextField()
-    api_key = models.TextField(unique=True, db_column="apiKey")
+    api_key = models.TextField(null=True, unique=True, db_column="apiKey")
     root_api_key_hidden_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="rootApiKeyHiddenAt")
     """Non-null prevents the root API key from being returned to users."""
     root_key_injection_disabled_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="rootKeyInjectionDisabledAt")
     """Non-null disables automatic root key injection into new deployed attempts."""
+    public_jwt_verification_key = models.JSONField(null=True, db_column="publicJwtVerificationKey")
+    """Public ES256 JWK that verifies the environment's server-signed public JWTs."""
+    server_signing_secrets = models.JSONField(null=True, db_column="serverSigningSecrets")
+    """The matching private key and the waitpoint callback secret, encrypted with the environment
+    key. Created on first use together with `publicJwtVerificationKey`.
+    """
     pk_api_key = models.TextField(unique=True, db_column="pkApiKey")
     """@deprecated was for v2"""
     type = models.TextField(choices=RuntimeEnvironmentType.choices, default=RuntimeEnvironmentType.DEVELOPMENT, db_default=RuntimeEnvironmentType.DEVELOPMENT)
@@ -1909,6 +1930,8 @@ class Waitpoint(models.Model):
 
     id = models.TextField(primary_key=True, default=cuid_str)
     friendly_id = models.TextField(unique=True, db_column="friendlyId")
+    owner_run_id = models.TextField(null=True, db_column="ownerRunId")
+    """Only this run may wait on the token. Null for standalone and internal waitpoints."""
     type = models.TextField(choices=WaitpointType.choices)
     status = models.TextField(choices=WaitpointStatus.choices, default=WaitpointStatus.PENDING, db_default=WaitpointStatus.PENDING)
     completed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="completedAt")
@@ -2446,6 +2469,9 @@ class EnvironmentVariableValue(models.Model):
     """If true, the value is secret and cannot be revealed"""
     is_proxy_only = models.BooleanField(db_column="isProxyOnly", default=False, db_default=False)
     proxy_config = models.JSONField(null=True, db_column="proxyConfig")
+    available_in_runs = models.BooleanField(db_column="availableInRuns", default=True, db_default=True)
+    """Read through `effectiveAvailability`, which applies Agent Vault and Development."""
+    available_in_builds = models.BooleanField(db_column="availableInBuilds", default=True, db_default=True)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     version = models.IntegerField(default=1, db_default=1)
@@ -2562,6 +2588,8 @@ class WorkerDeployment(models.Model):
     """Encrypted build-time env vars for pre-bundled (fromBundle) deploys, as an
     EncryptedSecretValue envelope. Kept for the redeploy window, then cleared by a sweep.
     """
+    sync_skipped_env_vars = ArrayField(models.TextField(), db_column="syncSkippedEnvVars", default=list, db_default=[])
+    """Names a variable sync in this deploy did not write, because builds cannot read them"""
     status = models.TextField(choices=WorkerDeploymentStatus.choices, default=WorkerDeploymentStatus.PENDING, db_default=WorkerDeploymentStatus.PENDING)
     type = models.TextField(choices=WorkerDeploymentType.choices, default=WorkerDeploymentType.V1, db_default=WorkerDeploymentType.V1)
     project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="worker_deployment", db_column="projectId", db_index=False)
@@ -3504,6 +3532,34 @@ class OrganizationDataStore(models.Model):
         db_table = "OrganizationDataStore"
         indexes = [
             models.Index(fields=["kind"]),
+        ]
+
+
+class RunQueuePlacement(models.Model):
+    """Run-queue partition of each environment placed away from today's node (partition 0).
+    No row means partition 0, and so does a RETIRED row: routing ignores its `partition`.
+    A row is created by a unique insert and changed only by
+    compare-and-set on `epoch`.
+    No foreign keys: the row is written before its RuntimeEnvironment row exists, so the
+    environment is placed before its API key can reach any process. A row turns STABLE
+    only after its RuntimeEnvironment row exists. The re-apply job completes or rolls back
+    rows left in PLACING, including ones whose environment was never created.
+    """
+
+    environment_id = models.TextField(primary_key=True, db_column="environmentId", default=None)
+    organization_id = models.TextField(db_column="organizationId")
+    partition = models.IntegerField()
+    epoch = models.IntegerField(default=1, db_default=1)
+    state = models.TextField(choices=RunQueuePlacementState.choices)
+    reason = models.TextField(choices=RunQueuePlacementReason.choices)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "RunQueuePlacement"
+        indexes = [
+            models.Index(fields=["updated_at"]),
         ]
 
 

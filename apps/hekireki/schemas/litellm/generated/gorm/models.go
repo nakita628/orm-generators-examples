@@ -38,7 +38,6 @@ type LiteLLMBudgetTable struct {
 	CreatedBy                    string                               `gorm:"column:created_by;not null" json:"created_by"`
 	UpdatedAt                    DateTime                             `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
 	UpdatedBy                    string                               `gorm:"column:updated_by;not null" json:"updated_by"`
-	Scopes                       []LiteLLMBudgetScope                 `gorm:"foreignKey:BudgetID;references:BudgetID;constraint:LiteLLM_BudgetScope_budget_id_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 	Apps                         []LiteLLMAppTable                    `gorm:"foreignKey:BudgetID;references:BudgetID;constraint:LiteLLM_AppTable_budget_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	AppGroups                    []LiteLLMAppGroupTable               `gorm:"foreignKey:BudgetID;references:BudgetID;constraint:LiteLLM_AppGroupTable_budget_id_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 	AppGroupOrgBudgets           []LiteLLMAppGroupCustomerOrgTable    `gorm:"foreignKey:BudgetID;references:BudgetID;constraint:LiteLLM_AppGroupCustomerOrgTable_budget_id_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
@@ -537,6 +536,40 @@ func (*LiteLLMAgentsTable) BeforeUpdate(tx *gorm.DB) error {
 	return nil
 }
 
+type LiteLLMAgentRevision struct {
+	ID            string    `gorm:"column:id;primaryKey;index:LiteLLM_AgentRevision_kind_created_at_id_idx,priority:3;index:LiteLLM_AgentRevision_kind_status_created_at_id_idx,priority:4;index:LiteLLM_AgentRevision_kind_created_by_created_at_id_idx,priority:4;index:LiteLLM_AgentRevision_kind_created_by_status_created_at_id_idx,priority:5;index:LiteLLM_AgentRevision_kind_resource_id_created_at_id_idx,priority:4" json:"id"`
+	ResourceType  *string   `gorm:"column:resource_type;uniqueIndex:LiteLLM_AgentRevision_resource_type_resource_id_version_key,priority:1;default:'agent';not null" json:"resource_type"`
+	ResourceID    string    `gorm:"column:resource_id;uniqueIndex:LiteLLM_AgentRevision_resource_type_resource_id_version_key,priority:2;index:LiteLLM_AgentRevision_kind_resource_id_created_at_id_idx,priority:2;not null" json:"resource_id"`
+	TeamID        *string   `gorm:"column:team_id" json:"team_id"`
+	TeamCreatedAt *DateTime `gorm:"column:team_created_at;type:timestamptz(3)" json:"team_created_at"`
+	Kind          string    `gorm:"column:kind;index:LiteLLM_AgentRevision_kind_created_at_id_idx,priority:1;index:LiteLLM_AgentRevision_kind_status_created_at_id_idx,priority:1;index:LiteLLM_AgentRevision_kind_created_by_created_at_id_idx,priority:1;index:LiteLLM_AgentRevision_kind_created_by_status_created_at_id_idx,priority:1;index:LiteLLM_AgentRevision_kind_resource_id_created_at_id_idx,priority:1;not null" json:"kind"`
+	MadeFrom      *int      `gorm:"column:made_from;size:32" json:"made_from"`
+	Version       *int      `gorm:"column:version;uniqueIndex:LiteLLM_AgentRevision_resource_type_resource_id_version_key,priority:3;size:32" json:"version"`
+	RestoredFrom  *int      `gorm:"column:restored_from;size:32" json:"restored_from"`
+	Status        string    `gorm:"column:status;index:LiteLLM_AgentRevision_kind_status_created_at_id_idx,priority:2;index:LiteLLM_AgentRevision_kind_created_by_status_created_at_id_idx,priority:3;not null" json:"status"`
+	CreatedBy     string    `gorm:"column:created_by;index:LiteLLM_AgentRevision_kind_created_by_created_at_id_idx,priority:2;index:LiteLLM_AgentRevision_kind_created_by_status_created_at_id_idx,priority:2;not null" json:"created_by"`
+	CreatedAt     DateTime  `gorm:"column:created_at;index:LiteLLM_AgentRevision_kind_created_at_id_idx,priority:2;index:LiteLLM_AgentRevision_kind_status_created_at_id_idx,priority:3;index:LiteLLM_AgentRevision_kind_created_by_created_at_id_idx,priority:3;index:LiteLLM_AgentRevision_kind_created_by_status_created_at_id_idx,priority:4;index:LiteLLM_AgentRevision_kind_resource_id_created_at_id_idx,priority:3;type:timestamptz(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	DecidedBy     *string   `gorm:"column:decided_by" json:"decided_by"`
+	DecidedAt     *DateTime `gorm:"column:decided_at;type:timestamptz(3)" json:"decided_at"`
+	Note          *string   `gorm:"column:note;type:varchar(2000)" json:"note"`
+	Config        *string   `gorm:"column:config" json:"config"`
+}
+
+func (LiteLLMAgentRevision) TableName() string {
+	return "LiteLLM_AgentRevision"
+}
+
+func (m *LiteLLMAgentRevision) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = uuid.NewString()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
 type LiteLLMAgentIdentity struct {
 	AgentID             string              `gorm:"column:agent_id;primaryKey" json:"agent_id"`
 	Active              *bool               `gorm:"column:active;default:true;not null" json:"active"`
@@ -630,24 +663,25 @@ func (m *LiteLLMVerifiedSubject) BeforeCreate(tx *gorm.DB) error {
 }
 
 type LiteLLMOrganizationTable struct {
-	OrganizationID     string                          `gorm:"column:organization_id;primaryKey" json:"organization_id"`
-	OrganizationAlias  string                          `gorm:"column:organization_alias;not null" json:"organization_alias"`
-	BudgetID           string                          `gorm:"column:budget_id;not null" json:"budget_id"`
-	Metadata           datatypes.JSON                  `gorm:"column:metadata;default:'{}';not null" json:"metadata"`
-	Models             ScalarList[string]              `gorm:"column:models;type:text[]" json:"models"`
-	Spend              float64                         `gorm:"column:spend;type:double precision;default:0;not null" json:"spend"`
-	ModelSpend         datatypes.JSON                  `gorm:"column:model_spend;default:'{}';not null" json:"model_spend"`
-	ObjectPermissionID *string                         `gorm:"column:object_permission_id" json:"object_permission_id"`
-	CreatedAt          DateTime                        `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
-	CreatedBy          string                          `gorm:"column:created_by;not null" json:"created_by"`
-	UpdatedAt          DateTime                        `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
-	UpdatedBy          string                          `gorm:"column:updated_by;not null" json:"updated_by"`
-	LitellmBudgetTable *LiteLLMBudgetTable             `gorm:"foreignKey:BudgetID;references:BudgetID;belongsTo"`
-	ObjectPermission   *LiteLLMObjectPermissionTable   `gorm:"foreignKey:ObjectPermissionID;references:ObjectPermissionID;belongsTo"`
-	Teams              []LiteLLMTeamTable              `gorm:"foreignKey:OrganizationID;references:OrganizationID;constraint:LiteLLM_TeamTable_organization_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	Users              []LiteLLMUserTable              `gorm:"foreignKey:OrganizationID;references:OrganizationID;constraint:LiteLLM_UserTable_organization_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	Keys               []LiteLLMVerificationToken      `gorm:"foreignKey:OrganizationID;references:OrganizationID;constraint:LiteLLM_VerificationToken_organization_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	Members            []LiteLLMOrganizationMembership `gorm:"foreignKey:OrganizationID;references:OrganizationID;constraint:LiteLLM_OrganizationMembership_organization_id_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
+	OrganizationID     string                           `gorm:"column:organization_id;primaryKey" json:"organization_id"`
+	OrganizationAlias  string                           `gorm:"column:organization_alias;not null" json:"organization_alias"`
+	BudgetID           string                           `gorm:"column:budget_id;not null" json:"budget_id"`
+	Metadata           datatypes.JSON                   `gorm:"column:metadata;default:'{}';not null" json:"metadata"`
+	Models             ScalarList[string]               `gorm:"column:models;type:text[]" json:"models"`
+	Spend              float64                          `gorm:"column:spend;type:double precision;default:0;not null" json:"spend"`
+	ModelSpend         datatypes.JSON                   `gorm:"column:model_spend;default:'{}';not null" json:"model_spend"`
+	ObjectPermissionID *string                          `gorm:"column:object_permission_id" json:"object_permission_id"`
+	CreatedAt          DateTime                         `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	CreatedBy          string                           `gorm:"column:created_by;not null" json:"created_by"`
+	UpdatedAt          DateTime                         `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
+	UpdatedBy          string                           `gorm:"column:updated_by;not null" json:"updated_by"`
+	LitellmBudgetTable *LiteLLMBudgetTable              `gorm:"foreignKey:BudgetID;references:BudgetID;belongsTo"`
+	ObjectPermission   *LiteLLMObjectPermissionTable    `gorm:"foreignKey:ObjectPermissionID;references:ObjectPermissionID;belongsTo"`
+	ThresholdEmails    []LiteLLMOrganizationBudgetEmail `gorm:"foreignKey:OrganizationID;references:OrganizationID;constraint:LiteLLM_OrganizationBudgetEmail_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Teams              []LiteLLMTeamTable               `gorm:"foreignKey:OrganizationID;references:OrganizationID;constraint:LiteLLM_TeamTable_organization_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	Users              []LiteLLMUserTable               `gorm:"foreignKey:OrganizationID;references:OrganizationID;constraint:LiteLLM_UserTable_organization_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	Keys               []LiteLLMVerificationToken       `gorm:"foreignKey:OrganizationID;references:OrganizationID;constraint:LiteLLM_VerificationToken_organization_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	Members            []LiteLLMOrganizationMembership  `gorm:"foreignKey:OrganizationID;references:OrganizationID;constraint:LiteLLM_OrganizationMembership_organization_id_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 }
 
 func (LiteLLMOrganizationTable) TableName() string {
@@ -745,6 +779,7 @@ type LiteLLMTeamTable struct {
 	LitellmModelTable        *LiteLLMModelTable            `gorm:"foreignKey:ModelID;belongsTo"`
 	ObjectPermission         *LiteLLMObjectPermissionTable `gorm:"foreignKey:ObjectPermissionID;references:ObjectPermissionID;belongsTo"`
 	Projects                 []LiteLLMProjectTable         `gorm:"foreignKey:TeamID;references:TeamID;constraint:LiteLLM_ProjectTable_team_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	Artifacts                []LiteLLMArtifactTable        `gorm:"foreignKey:TeamID;references:TeamID;constraint:LiteLLM_ArtifactTable_team_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 }
 
 func (LiteLLMTeamTable) TableName() string {
@@ -913,6 +948,9 @@ type LiteLLMUserTable struct {
 	InvitationsCreated       []LiteLLMInvitationLink         `gorm:"foreignKey:CreatedBy;references:UserID;constraint:LiteLLM_InvitationLink_created_by_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 	InvitationsUpdated       []LiteLLMInvitationLink         `gorm:"foreignKey:UpdatedBy;references:UserID;constraint:LiteLLM_InvitationLink_updated_by_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 	InvitationsUser          []LiteLLMInvitationLink         `gorm:"foreignKey:UserID;references:UserID;constraint:LiteLLM_InvitationLink_user_id_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
+	Artifacts                []LiteLLMArtifactTable          `gorm:"foreignKey:UserID;references:UserID;constraint:LiteLLM_ArtifactTable_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ArtifactShares           []LiteLLMArtifactShareTable     `gorm:"foreignKey:UserID;references:UserID;constraint:LiteLLM_ArtifactShareTable_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ArtifactComments         []LiteLLMArtifactCommentTable   `gorm:"foreignKey:UserID;references:UserID;constraint:LiteLLM_ArtifactCommentTable_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 }
 
 func (LiteLLMUserTable) TableName() string {
@@ -934,6 +972,56 @@ func (*LiteLLMUserTable) BeforeUpdate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if !tx.Statement.Changed("UpdatedAt") {
 		tx.Statement.SetColumn("UpdatedAt", &DateTime{Time: now})
+	}
+	return nil
+}
+
+type LiteLLMRole struct {
+	RoleID      string             `gorm:"column:role_id;primaryKey" json:"role_id"`
+	Name        string             `gorm:"column:name;uniqueIndex:LiteLLM_Role_name_key;not null" json:"name"`
+	Description string             `gorm:"column:description;default:'';not null" json:"description"`
+	Permissions ScalarList[string] `gorm:"column:permissions;type:text[]" json:"permissions"`
+	Version     *int               `gorm:"column:version;size:32;default:1;not null" json:"version"`
+	CreatedAt   DateTime           `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	CreatedBy   string             `gorm:"column:created_by;not null" json:"created_by"`
+	UpdatedAt   DateTime           `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
+	UpdatedBy   string             `gorm:"column:updated_by;not null" json:"updated_by"`
+}
+
+func (LiteLLMRole) TableName() string {
+	return "LiteLLM_Role"
+}
+
+func (m *LiteLLMRole) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.RoleID == "" {
+		m.RoleID = uuid.NewString()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+type LiteLLMRoleAssignment struct {
+	UserID     string            `gorm:"column:user_id;primaryKey" json:"user_id"`
+	RoleID     string            `gorm:"column:role_id;primaryKey;index:LiteLLM_RoleAssignment_role_id_idx" json:"role_id"`
+	AssignedBy string            `gorm:"column:assigned_by;not null" json:"assigned_by"`
+	CreatedAt  DateTime          `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	User       *LiteLLMUserTable `gorm:"foreignKey:UserID;references:UserID;belongsTo"`
+}
+
+func (LiteLLMRoleAssignment) TableName() string {
+	return "LiteLLM_RoleAssignment"
+}
+
+func (m *LiteLLMRoleAssignment) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
 	}
 	return nil
 }
@@ -1270,7 +1358,7 @@ type LiteLLMVerificationToken struct {
 	KeyID                    *string                       `gorm:"column:key_id;uniqueIndex:LiteLLM_VerificationToken_key_id_key" json:"key_id"`
 	Token                    string                        `gorm:"column:token;primaryKey" json:"token"`
 	KeyName                  *string                       `gorm:"column:key_name" json:"key_name"`
-	KeyAlias                 *string                       `gorm:"column:key_alias" json:"key_alias"`
+	KeyAlias                 *string                       `gorm:"column:key_alias;index:LiteLLM_VerificationToken_key_alias_idx" json:"key_alias"`
 	SoftBudgetCooldown       bool                          `gorm:"column:soft_budget_cooldown;default:false;not null" json:"soft_budget_cooldown"`
 	Spend                    float64                       `gorm:"column:spend;type:double precision;default:0;not null" json:"spend"`
 	TotalSpend               float64                       `gorm:"column:total_spend;type:double precision;default:0;not null" json:"total_spend"`
@@ -1282,7 +1370,7 @@ type LiteLLMVerificationToken struct {
 	UserID                   *string                       `gorm:"column:user_id;index:LiteLLM_VerificationToken_user_id_team_id_idx,priority:1" json:"user_id"`
 	TeamID                   *string                       `gorm:"column:team_id;index:LiteLLM_VerificationToken_user_id_team_id_idx,priority:2;index:LiteLLM_VerificationToken_team_id_idx" json:"team_id"`
 	AgentID                  *string                       `gorm:"column:agent_id" json:"agent_id"`
-	ProjectID                *string                       `gorm:"column:project_id" json:"project_id"`
+	ProjectID                *string                       `gorm:"column:project_id;index:LiteLLM_VerificationToken_project_id_idx" json:"project_id"`
 	Permissions              datatypes.JSON                `gorm:"column:permissions;default:'{}';not null" json:"permissions"`
 	MaxParallelRequests      *int                          `gorm:"column:max_parallel_requests;size:32" json:"max_parallel_requests"`
 	Metadata                 datatypes.JSON                `gorm:"column:metadata;default:'{}';not null" json:"metadata"`
@@ -1295,6 +1383,7 @@ type LiteLLMVerificationToken struct {
 	BudgetResetAt            *DateTime                     `gorm:"column:budget_reset_at;index:LiteLLM_VerificationToken_budget_reset_at_expires_idx,priority:1;type:timestamp(3)" json:"budget_reset_at"`
 	AllowedCacheControls     ScalarList[string]            `gorm:"column:allowed_cache_controls;type:text[]" json:"allowed_cache_controls"`
 	AllowedRoutes            ScalarList[string]            `gorm:"column:allowed_routes;type:text[]" json:"allowed_routes"`
+	AllowedIps               ScalarList[string]            `gorm:"column:allowed_ips;type:text[]" json:"allowed_ips"`
 	KeyType                  *string                       `gorm:"column:key_type" json:"key_type"`
 	Policies                 ScalarList[string]            `gorm:"column:policies;type:text[]" json:"policies"`
 	AccessGroupIds           ScalarList[string]            `gorm:"column:access_group_ids;type:text[]" json:"access_group_ids"`
@@ -1430,7 +1519,7 @@ type LiteLLMDeletedVerificationToken struct {
 	UserID               *string            `gorm:"column:user_id;index:LiteLLM_DeletedVerificationToken_user_id_idx" json:"user_id"`
 	TeamID               *string            `gorm:"column:team_id;index:LiteLLM_DeletedVerificationToken_team_id_idx" json:"team_id"`
 	AgentID              *string            `gorm:"column:agent_id" json:"agent_id"`
-	ProjectID            *string            `gorm:"column:project_id" json:"project_id"`
+	ProjectID            *string            `gorm:"column:project_id;index:LiteLLM_DeletedVerificationToken_project_id_idx" json:"project_id"`
 	Permissions          datatypes.JSON     `gorm:"column:permissions;default:'{}';not null" json:"permissions"`
 	MaxParallelRequests  *int               `gorm:"column:max_parallel_requests;size:32" json:"max_parallel_requests"`
 	Metadata             datatypes.JSON     `gorm:"column:metadata;default:'{}';not null" json:"metadata"`
@@ -1443,6 +1532,7 @@ type LiteLLMDeletedVerificationToken struct {
 	BudgetResetAt        *DateTime          `gorm:"column:budget_reset_at;type:timestamp(3)" json:"budget_reset_at"`
 	AllowedCacheControls ScalarList[string] `gorm:"column:allowed_cache_controls;type:text[]" json:"allowed_cache_controls"`
 	AllowedRoutes        ScalarList[string] `gorm:"column:allowed_routes;type:text[]" json:"allowed_routes"`
+	AllowedIps           ScalarList[string] `gorm:"column:allowed_ips;type:text[]" json:"allowed_ips"`
 	KeyType              *string            `gorm:"column:key_type" json:"key_type"`
 	Policies             ScalarList[string] `gorm:"column:policies;type:text[]" json:"policies"`
 	AccessGroupIds       ScalarList[string] `gorm:"column:access_group_ids;type:text[]" json:"access_group_ids"`
@@ -1585,49 +1675,8 @@ func (LiteLLMConfig) TableName() string {
 	return "LiteLLM_Config"
 }
 
-type LiteLLMBudgetScope struct {
-	ScopeID    string              `gorm:"column:scope_id;primaryKey" json:"scope_id"`
-	BudgetID   string              `gorm:"column:budget_id;index:LiteLLM_BudgetScope_budget_id_idx;not null" json:"budget_id"`
-	AnchorType string              `gorm:"column:anchor_type;index:LiteLLM_BudgetScope_anchor_type_anchor_id_idx,priority:1;not null" json:"anchor_type"`
-	AnchorID   string              `gorm:"column:anchor_id;index:LiteLLM_BudgetScope_anchor_type_anchor_id_idx,priority:2;not null" json:"anchor_id"`
-	Match      datatypes.JSON      `gorm:"column:match;not null" json:"match"`
-	GroupBy    ScalarList[string]  `gorm:"column:group_by;type:text[]" json:"group_by"`
-	CreatedAt  DateTime            `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
-	CreatedBy  string              `gorm:"column:created_by;not null" json:"created_by"`
-	UpdatedAt  DateTime            `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
-	UpdatedBy  string              `gorm:"column:updated_by;not null" json:"updated_by"`
-	Budget     *LiteLLMBudgetTable `gorm:"foreignKey:BudgetID;references:BudgetID;belongsTo"`
-}
-
-func (LiteLLMBudgetScope) TableName() string {
-	return "LiteLLM_BudgetScope"
-}
-
-func (m *LiteLLMBudgetScope) BeforeCreate(tx *gorm.DB) error {
-	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
-	if m.ScopeID == "" {
-		m.ScopeID = uuid.NewString()
-	}
-	if m.CreatedAt.IsZero() {
-		m.CreatedAt = DateTime{Time: now}
-	}
-	if m.UpdatedAt.IsZero() {
-		m.UpdatedAt = DateTime{Time: now}
-	}
-	return nil
-}
-
-func (*LiteLLMBudgetScope) BeforeUpdate(tx *gorm.DB) error {
-	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
-	if !tx.Statement.Changed("UpdatedAt") {
-		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
-	}
-	return nil
-}
-
 type LiteLLMSpendLogs struct {
 	RequestID             string         `gorm:"column:request_id;primaryKey;index:LiteLLM_SpendLogs_startTime_request_id_idx,priority:2" json:"request_id"`
-	AiTool                *string        `gorm:"column:ai_tool" json:"ai_tool"`
 	CallType              string         `gorm:"column:call_type;not null" json:"call_type"`
 	APIKey                string         `gorm:"column:api_key;index:LiteLLM_SpendLogs_api_key_startTime_idx,priority:1;default:'';not null" json:"api_key"`
 	Spend                 float64        `gorm:"column:spend;type:double precision;default:0;not null" json:"spend"`
@@ -2226,16 +2275,14 @@ func (*LiteLLMDailyAgentSpend) BeforeUpdate(tx *gorm.DB) error {
 
 type LiteLLMDailyTeamSpend struct {
 	ID                                 string   `gorm:"column:id;primaryKey" json:"id"`
-	TeamID                             *string  `gorm:"column:team_id;uniqueIndex:LiteLLM_DailyTeamSpend_dimensions_key,priority:1;index:LiteLLM_DailyTeamSpend_team_id_date_idx,priority:1" json:"team_id"`
-	UserID                             string   `gorm:"column:user_id;uniqueIndex:LiteLLM_DailyTeamSpend_dimensions_key,priority:8;default:'';not null" json:"user_id"`
-	AiTool                             string   `gorm:"column:ai_tool;uniqueIndex:LiteLLM_DailyTeamSpend_dimensions_key,priority:9;default:'';not null" json:"ai_tool"`
-	Date                               string   `gorm:"column:date;uniqueIndex:LiteLLM_DailyTeamSpend_dimensions_key,priority:2;index:LiteLLM_DailyTeamSpend_date_idx;index:LiteLLM_DailyTeamSpend_team_id_date_idx,priority:2;not null" json:"date"`
-	APIKey                             string   `gorm:"column:api_key;uniqueIndex:LiteLLM_DailyTeamSpend_dimensions_key,priority:3;index:LiteLLM_DailyTeamSpend_api_key_idx;not null" json:"api_key"`
-	Model                              *string  `gorm:"column:model;uniqueIndex:LiteLLM_DailyTeamSpend_dimensions_key,priority:4;index:LiteLLM_DailyTeamSpend_model_idx" json:"model"`
+	TeamID                             *string  `gorm:"column:team_id;uniqueIndex:LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key,priority:1;index:LiteLLM_DailyTeamSpend_team_id_date_idx,priority:1" json:"team_id"`
+	Date                               string   `gorm:"column:date;uniqueIndex:LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key,priority:2;index:LiteLLM_DailyTeamSpend_date_idx;index:LiteLLM_DailyTeamSpend_team_id_date_idx,priority:2;not null" json:"date"`
+	APIKey                             string   `gorm:"column:api_key;uniqueIndex:LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key,priority:3;index:LiteLLM_DailyTeamSpend_api_key_idx;not null" json:"api_key"`
+	Model                              *string  `gorm:"column:model;uniqueIndex:LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key,priority:4;index:LiteLLM_DailyTeamSpend_model_idx" json:"model"`
 	ModelGroup                         *string  `gorm:"column:model_group" json:"model_group"`
-	CustomLlmProvider                  *string  `gorm:"column:custom_llm_provider;uniqueIndex:LiteLLM_DailyTeamSpend_dimensions_key,priority:5" json:"custom_llm_provider"`
-	McpNamespacedToolName              *string  `gorm:"column:mcp_namespaced_tool_name;uniqueIndex:LiteLLM_DailyTeamSpend_dimensions_key,priority:6;index:LiteLLM_DailyTeamSpend_mcp_namespaced_tool_name_idx" json:"mcp_namespaced_tool_name"`
-	Endpoint                           *string  `gorm:"column:endpoint;uniqueIndex:LiteLLM_DailyTeamSpend_dimensions_key,priority:7;index:LiteLLM_DailyTeamSpend_endpoint_idx" json:"endpoint"`
+	CustomLlmProvider                  *string  `gorm:"column:custom_llm_provider;uniqueIndex:LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key,priority:5" json:"custom_llm_provider"`
+	McpNamespacedToolName              *string  `gorm:"column:mcp_namespaced_tool_name;uniqueIndex:LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key,priority:6;index:LiteLLM_DailyTeamSpend_mcp_namespaced_tool_name_idx" json:"mcp_namespaced_tool_name"`
+	Endpoint                           *string  `gorm:"column:endpoint;uniqueIndex:LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key,priority:7;index:LiteLLM_DailyTeamSpend_endpoint_idx" json:"endpoint"`
 	PromptTokens                       int64    `gorm:"column:prompt_tokens;default:0;not null" json:"prompt_tokens"`
 	CompletionTokens                   int64    `gorm:"column:completion_tokens;default:0;not null" json:"completion_tokens"`
 	CacheReadInputTokens               int64    `gorm:"column:cache_read_input_tokens;default:0;not null" json:"cache_read_input_tokens"`
@@ -2343,10 +2390,12 @@ func (*LiteLLMDailyTagSpend) BeforeUpdate(tx *gorm.DB) error {
 }
 
 type LiteLLMProxyWorkerHeartbeat struct {
-	WorkerID        string   `gorm:"column:worker_id;primaryKey" json:"worker_id"`
-	Hostname        string   `gorm:"column:hostname;not null" json:"hostname"`
-	StartedAt       DateTime `gorm:"column:started_at;type:timestamp(3);default:CURRENT_TIMESTAMP;not null" json:"started_at"`
-	LastHeartbeatAt DateTime `gorm:"column:last_heartbeat_at;type:timestamp(3);default:CURRENT_TIMESTAMP;not null" json:"last_heartbeat_at"`
+	WorkerID                   string    `gorm:"column:worker_id;primaryKey" json:"worker_id"`
+	Hostname                   string    `gorm:"column:hostname;not null" json:"hostname"`
+	StartedAt                  DateTime  `gorm:"column:started_at;type:timestamp(3);default:CURRENT_TIMESTAMP;not null" json:"started_at"`
+	LastHeartbeatAt            DateTime  `gorm:"column:last_heartbeat_at;type:timestamp(3);default:CURRENT_TIMESTAMP;not null" json:"last_heartbeat_at"`
+	NewestMigration            *string   `gorm:"column:newest_migration" json:"newest_migration"`
+	NewestMigrationStableSince *DateTime `gorm:"column:newest_migration_stable_since;type:timestamp(3)" json:"newest_migration_stable_since"`
 }
 
 func (LiteLLMProxyWorkerHeartbeat) TableName() string {
@@ -2360,6 +2409,23 @@ func (m *LiteLLMProxyWorkerHeartbeat) BeforeCreate(tx *gorm.DB) error {
 	}
 	if m.LastHeartbeatAt.IsZero() {
 		m.LastHeartbeatAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+type LiteLLMDestructiveMigration struct {
+	MigrationName string   `gorm:"column:migration_name;primaryKey" json:"migration_name"`
+	AppliedAt     DateTime `gorm:"column:applied_at;type:timestamp(3);default:CURRENT_TIMESTAMP;not null" json:"applied_at"`
+}
+
+func (LiteLLMDestructiveMigration) TableName() string {
+	return "LiteLLM_DestructiveMigration"
+}
+
+func (m *LiteLLMDestructiveMigration) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.AppliedAt.IsZero() {
+		m.AppliedAt = DateTime{Time: now}
 	}
 	return nil
 }
@@ -2603,16 +2669,17 @@ func (*LiteLLMManagedVectorStoresTable) BeforeUpdate(tx *gorm.DB) error {
 }
 
 type LiteLLMGuardrailsTable struct {
-	GuardrailID   string         `gorm:"column:guardrail_id;primaryKey" json:"guardrail_id"`
-	GuardrailName string         `gorm:"column:guardrail_name;uniqueIndex:LiteLLM_GuardrailsTable_guardrail_name_key;not null" json:"guardrail_name"`
-	LitellmParams datatypes.JSON `gorm:"column:litellm_params;not null" json:"litellm_params"`
-	GuardrailInfo datatypes.JSON `gorm:"column:guardrail_info" json:"guardrail_info"`
-	TeamID        *string        `gorm:"column:team_id" json:"team_id"`
-	CreatedAt     DateTime       `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
-	UpdatedAt     DateTime       `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
-	Status        *string        `gorm:"column:status;index:LiteLLM_GuardrailsTable_status_idx;default:'active';not null" json:"status"`
-	SubmittedAt   *DateTime      `gorm:"column:submitted_at;type:timestamp(3)" json:"submitted_at"`
-	ReviewedAt    *DateTime      `gorm:"column:reviewed_at;type:timestamp(3)" json:"reviewed_at"`
+	GuardrailID           string         `gorm:"column:guardrail_id;primaryKey" json:"guardrail_id"`
+	GuardrailName         string         `gorm:"column:guardrail_name;uniqueIndex:LiteLLM_GuardrailsTable_guardrail_name_key;not null" json:"guardrail_name"`
+	ActivatedMountedClass *string        `gorm:"column:activated_mounted_class" json:"activated_mounted_class"`
+	LitellmParams         datatypes.JSON `gorm:"column:litellm_params;not null" json:"litellm_params"`
+	GuardrailInfo         datatypes.JSON `gorm:"column:guardrail_info" json:"guardrail_info"`
+	TeamID                *string        `gorm:"column:team_id" json:"team_id"`
+	CreatedAt             DateTime       `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt             DateTime       `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
+	Status                *string        `gorm:"column:status;index:LiteLLM_GuardrailsTable_status_idx;default:'active';not null" json:"status"`
+	SubmittedAt           *DateTime      `gorm:"column:submitted_at;type:timestamp(3)" json:"submitted_at"`
+	ReviewedAt            *DateTime      `gorm:"column:reviewed_at;type:timestamp(3)" json:"reviewed_at"`
 }
 
 func (LiteLLMGuardrailsTable) TableName() string {
@@ -2650,6 +2717,8 @@ type LiteLLMDailyGuardrailMetrics struct {
 	FlaggedCount      int64    `gorm:"column:flagged_count;default:0;not null" json:"flagged_count"`
 	AvgScore          *float64 `gorm:"column:avg_score;type:double precision" json:"avg_score"`
 	AvgLatencyMs      *float64 `gorm:"column:avg_latency_ms;type:double precision" json:"avg_latency_ms"`
+	TotalLatencyMs    float64  `gorm:"column:total_latency_ms;type:double precision;default:0;not null" json:"total_latency_ms"`
+	LatencyCount      int64    `gorm:"column:latency_count;default:0;not null" json:"latency_count"`
 	CreatedAt         DateTime `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
 	UpdatedAt         DateTime `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
 }
@@ -3578,16 +3647,21 @@ func (LiteLLMClaudeCodePluginUpload) TableName() string {
 }
 
 type LiteLLMMemoryTable struct {
-	MemoryID  string         `gorm:"column:memory_id;primaryKey" json:"memory_id"`
-	Key       string         `gorm:"column:key;uniqueIndex:LiteLLM_MemoryTable_key_key;not null" json:"key"`
-	Value     string         `gorm:"column:value;not null" json:"value"`
-	Metadata  datatypes.JSON `gorm:"column:metadata" json:"metadata"`
-	UserID    *string        `gorm:"column:user_id;index:LiteLLM_MemoryTable_user_id_idx" json:"user_id"`
-	TeamID    *string        `gorm:"column:team_id;index:LiteLLM_MemoryTable_team_id_idx" json:"team_id"`
-	CreatedAt DateTime       `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
-	CreatedBy *string        `gorm:"column:created_by" json:"created_by"`
-	UpdatedAt DateTime       `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
-	UpdatedBy *string        `gorm:"column:updated_by" json:"updated_by"`
+	VectorKey      *string             `gorm:"column:vector_key" json:"vector_key"`
+	EmbeddingModel *string             `gorm:"column:embedding_model" json:"embedding_model"`
+	Embedding      ScalarList[float64] `gorm:"column:embedding;type:double precision[]" json:"embedding"`
+	Scope          *string             `gorm:"column:scope;index:LiteLLM_MemoryTable_scope_scope_id_updated_at_idx,priority:1" json:"scope"`
+	ScopeID        *string             `gorm:"column:scope_id;index:LiteLLM_MemoryTable_scope_scope_id_updated_at_idx,priority:2" json:"scope_id"`
+	MemoryID       string              `gorm:"column:memory_id;primaryKey" json:"memory_id"`
+	Key            string              `gorm:"column:key;uniqueIndex:LiteLLM_MemoryTable_key_key;not null" json:"key"`
+	Value          string              `gorm:"column:value;not null" json:"value"`
+	Metadata       datatypes.JSON      `gorm:"column:metadata" json:"metadata"`
+	UserID         *string             `gorm:"column:user_id;index:LiteLLM_MemoryTable_user_id_idx" json:"user_id"`
+	TeamID         *string             `gorm:"column:team_id;index:LiteLLM_MemoryTable_team_id_idx" json:"team_id"`
+	CreatedAt      DateTime            `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	CreatedBy      *string             `gorm:"column:created_by" json:"created_by"`
+	UpdatedAt      DateTime            `gorm:"column:updated_at;index:LiteLLM_MemoryTable_scope_scope_id_updated_at_idx,priority:3;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
+	UpdatedBy      *string             `gorm:"column:updated_by" json:"updated_by"`
 }
 
 func (LiteLLMMemoryTable) TableName() string {
@@ -3612,6 +3686,103 @@ func (*LiteLLMMemoryTable) BeforeUpdate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if !tx.Statement.Changed("UpdatedAt") {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+type LiteLLMArtifactTable struct {
+	ArtifactID string                        `gorm:"column:artifact_id;primaryKey" json:"artifact_id"`
+	UserID     string                        `gorm:"column:user_id;index:LiteLLM_ArtifactTable_user_id_idx;not null" json:"user_id"`
+	TeamID     *string                       `gorm:"column:team_id;index:LiteLLM_ArtifactTable_team_id_idx" json:"team_id"`
+	Title      string                        `gorm:"column:title;not null" json:"title"`
+	Visibility *string                       `gorm:"column:visibility;default:'private';not null" json:"visibility"`
+	Format     *string                       `gorm:"column:format;default:'html';not null" json:"format"`
+	StorageURL *string                       `gorm:"column:storage_url" json:"storage_url"`
+	CreatedAt  DateTime                      `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt  DateTime                      `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
+	Owner      *LiteLLMUserTable             `gorm:"foreignKey:UserID;references:UserID;belongsTo"`
+	Team       *LiteLLMTeamTable             `gorm:"foreignKey:TeamID;references:TeamID;belongsTo"`
+	Shares     []LiteLLMArtifactShareTable   `gorm:"foreignKey:ArtifactID;references:ArtifactID;constraint:LiteLLM_ArtifactShareTable_artifact_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Pages      []LiteLLMArtifactPageTable    `gorm:"foreignKey:ArtifactID;references:ArtifactID;constraint:LiteLLM_ArtifactPageTable_artifact_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Comments   []LiteLLMArtifactCommentTable `gorm:"foreignKey:ArtifactID;references:ArtifactID;constraint:LiteLLM_ArtifactCommentTable_artifact_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+}
+
+func (LiteLLMArtifactTable) TableName() string {
+	return "LiteLLM_ArtifactTable"
+}
+
+func (m *LiteLLMArtifactTable) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ArtifactID == "" {
+		m.ArtifactID = uuid.NewString()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*LiteLLMArtifactTable) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+type LiteLLMArtifactPageTable struct {
+	ArtifactID string                `gorm:"column:artifact_id;primaryKey" json:"artifact_id"`
+	Content    string                `gorm:"column:html;not null" json:"html"`
+	Artifact   *LiteLLMArtifactTable `gorm:"foreignKey:ArtifactID;references:ArtifactID;belongsTo"`
+}
+
+func (LiteLLMArtifactPageTable) TableName() string {
+	return "LiteLLM_ArtifactPageTable"
+}
+
+type LiteLLMArtifactShareTable struct {
+	ArtifactID string                `gorm:"column:artifact_id;primaryKey" json:"artifact_id"`
+	UserID     string                `gorm:"column:user_id;primaryKey;index:LiteLLM_ArtifactShareTable_user_id_idx" json:"user_id"`
+	Artifact   *LiteLLMArtifactTable `gorm:"foreignKey:ArtifactID;references:ArtifactID;belongsTo"`
+	User       *LiteLLMUserTable     `gorm:"foreignKey:UserID;references:UserID;belongsTo"`
+}
+
+func (LiteLLMArtifactShareTable) TableName() string {
+	return "LiteLLM_ArtifactShareTable"
+}
+
+type LiteLLMArtifactCommentTable struct {
+	ArtifactID  string                        `gorm:"column:artifact_id;primaryKey;index:artifact_comment_thread_idx,priority:1" json:"artifact_id"`
+	CommentID   string                        `gorm:"column:comment_id;primaryKey" json:"comment_id"`
+	UserID      *string                       `gorm:"column:user_id;index:LiteLLM_ArtifactCommentTable_user_id_idx" json:"user_id"`
+	ParentID    *string                       `gorm:"column:parent_id;index:artifact_comment_thread_idx,priority:2" json:"parent_id"`
+	Body        *string                       `gorm:"column:body" json:"body"`
+	ContentHash *string                       `gorm:"column:content_hash" json:"content_hash"`
+	QuoteStart  *int                          `gorm:"column:quote_start;size:32" json:"quote_start"`
+	QuoteEnd    *int                          `gorm:"column:quote_end;size:32" json:"quote_end"`
+	Quote       *string                       `gorm:"column:quote" json:"quote"`
+	Resolved    bool                          `gorm:"column:resolved;default:false;not null" json:"resolved"`
+	CreatedAt   DateTime                      `gorm:"column:created_at;index:artifact_comment_thread_idx,priority:3;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	Artifact    *LiteLLMArtifactTable         `gorm:"foreignKey:ArtifactID;references:ArtifactID;belongsTo"`
+	Author      *LiteLLMUserTable             `gorm:"foreignKey:UserID;references:UserID;belongsTo"`
+	Parent      *LiteLLMArtifactCommentTable  `gorm:"foreignKey:ArtifactID,ParentID;references:ArtifactID,CommentID;belongsTo"`
+	Replies     []LiteLLMArtifactCommentTable `gorm:"foreignKey:ArtifactID,ParentID;references:ArtifactID,CommentID;constraint:LiteLLM_ArtifactCommentTable_artifact_id_parent_id_fkey,OnUpdate:NO ACTION,OnDelete:NO ACTION"`
+}
+
+func (LiteLLMArtifactCommentTable) TableName() string {
+	return "LiteLLM_ArtifactCommentTable"
+}
+
+func (m *LiteLLMArtifactCommentTable) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CommentID == "" {
+		m.CommentID = uuid.NewString()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
 	}
 	return nil
 }
@@ -4216,6 +4387,31 @@ func (m *LiteLLMSpendLogDelivery) BeforeCreate(tx *gorm.DB) error {
 	return nil
 }
 
+type LiteLLMOrganizationBudgetEmail struct {
+	OrganizationID string                    `gorm:"column:organization_id;primaryKey" json:"organization_id"`
+	Period         string                    `gorm:"column:period;primaryKey" json:"period"`
+	Percentage     string                    `gorm:"column:percentage;primaryKey" json:"percentage"`
+	BudgetResetAt  *DateTime                 `gorm:"column:budget_reset_at;index:organization_budget_email_due_idx,priority:2;type:timestamp(3)" json:"budget_reset_at"`
+	Spend          float64                   `gorm:"column:spend;type:double precision;not null" json:"spend"`
+	MaxBudget      float64                   `gorm:"column:max_budget;type:double precision;not null" json:"max_budget"`
+	Pending        ScalarList[string]        `gorm:"column:pending;type:text[]" json:"pending"`
+	NextAttemptAt  *DateTime                 `gorm:"column:next_attempt_at;index:organization_budget_email_due_idx,priority:1;type:timestamp(3);default:CURRENT_TIMESTAMP" json:"next_attempt_at"`
+	Attempt        int                       `gorm:"column:attempt;size:32;default:0;not null" json:"attempt"`
+	Organization   *LiteLLMOrganizationTable `gorm:"foreignKey:OrganizationID;references:OrganizationID;belongsTo"`
+}
+
+func (LiteLLMOrganizationBudgetEmail) TableName() string {
+	return "LiteLLM_OrganizationBudgetEmail"
+}
+
+func (m *LiteLLMOrganizationBudgetEmail) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.NextAttemptAt == nil {
+		m.NextAttemptAt = &DateTime{Time: now}
+	}
+	return nil
+}
+
 type LiteLLMSubscriptionAccountTable struct {
 	SubscriptionAccountID string   `gorm:"column:subscription_account_id;primaryKey" json:"subscription_account_id"`
 	CustomLlmProvider     string   `gorm:"column:custom_llm_provider;uniqueIndex:LiteLLM_SubscriptionAccountTable_provider_account_key,priority:1;not null" json:"custom_llm_provider"`
@@ -4330,6 +4526,119 @@ func (*LiteLLMPerformanceAlertState) BeforeUpdate(tx *gorm.DB) error {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
 	}
 	return nil
+}
+
+type LiteLLMChatUIConversation struct {
+	ID           string                 `gorm:"column:id;primaryKey;index:LiteLLM_ChatUIConversation_owner_id_idx,priority:2" json:"id"`
+	Owner        string                 `gorm:"column:owner;index:LiteLLM_ChatUIConversation_owner_id_idx,priority:1;not null" json:"owner"`
+	Title        string                 `gorm:"column:title;not null" json:"title"`
+	DefaultModel *string                `gorm:"column:default_model" json:"default_model"`
+	A2aAgentID   *string                `gorm:"column:a2a_agent_id" json:"a2a_agent_id"`
+	Pinned       bool                   `gorm:"column:pinned;default:false;not null" json:"pinned"`
+	Archived     bool                   `gorm:"column:archived;default:false;not null" json:"archived"`
+	Revision     int                    `gorm:"column:revision;size:32;default:0;not null" json:"revision"`
+	A2aContextID *string                `gorm:"column:a2a_context_id" json:"a2a_context_id"`
+	A2aTaskID    *string                `gorm:"column:a2a_task_id" json:"a2a_task_id"`
+	Active       datatypes.JSON         `gorm:"column:active" json:"active"`
+	CreatedAt    DateTime               `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt    DateTime               `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
+	Messages     []LiteLLMChatUIMessage `gorm:"foreignKey:ConversationID;constraint:LiteLLM_ChatUIMessage_conversation_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+}
+
+func (LiteLLMChatUIConversation) TableName() string {
+	return "LiteLLM_ChatUIConversation"
+}
+
+func (m *LiteLLMChatUIConversation) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*LiteLLMChatUIConversation) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+type LiteLLMChatUIMessage struct {
+	ConversationID string                     `gorm:"column:conversation_id;primaryKey" json:"conversation_id"`
+	Seq            int                        `gorm:"column:seq;primaryKey;size:32" json:"seq"`
+	ID             string                     `gorm:"column:id;not null" json:"id"`
+	Role           string                     `gorm:"column:role;not null" json:"role"`
+	Parts          datatypes.JSON             `gorm:"column:parts;not null" json:"parts"`
+	Model          datatypes.JSON             `gorm:"column:model" json:"model"`
+	A2aAgentID     *string                    `gorm:"column:a2a_agent_id" json:"a2a_agent_id"`
+	Status         string                     `gorm:"column:status;not null" json:"status"`
+	CreatedAt      DateTime                   `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	Conversation   *LiteLLMChatUIConversation `gorm:"foreignKey:ConversationID;belongsTo"`
+}
+
+func (LiteLLMChatUIMessage) TableName() string {
+	return "LiteLLM_ChatUIMessage"
+}
+
+func (m *LiteLLMChatUIMessage) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+type LiteLLMResourceDiscoverySource struct {
+	SourceID          string                              `gorm:"column:source_id;primaryKey;type:uuid" json:"source_id"`
+	Name              string                              `gorm:"column:name;not null" json:"name"`
+	CredentialName    string                              `gorm:"column:credential_name;not null" json:"credential_name"`
+	Scope             string                              `gorm:"column:scope;not null" json:"scope"`
+	Provider          string                              `gorm:"column:provider;not null" json:"provider"`
+	ResourceType      string                              `gorm:"column:resource_type;not null" json:"resource_type"`
+	Account           *string                             `gorm:"column:account" json:"account"`
+	Project           *string                             `gorm:"column:project" json:"project"`
+	Region            *string                             `gorm:"column:region" json:"region"`
+	ProjectNumber     *string                             `gorm:"column:project_number" json:"project_number"`
+	Revision          *int64                              `gorm:"column:revision;default:1;not null" json:"revision"`
+	InventoryRevision int64                               `gorm:"column:inventory_revision;default:0;not null" json:"inventory_revision"`
+	IntervalSeconds   int                                 `gorm:"column:interval_seconds;size:32;not null" json:"interval_seconds"`
+	Crashes           int                                 `gorm:"column:crashes;size:32;default:0;not null" json:"crashes"`
+	Failures          int                                 `gorm:"column:failures;size:32;default:0;not null" json:"failures"`
+	State             *string                             `gorm:"column:state;default:'active';not null" json:"state"`
+	Due               DateTime                            `gorm:"column:due;type:timestamptz(6);not null" json:"due"`
+	RetryAfter        *DateTime                           `gorm:"column:retry_after;type:timestamptz(6)" json:"retry_after"`
+	ScanID            *string                             `gorm:"column:scan_id;type:uuid" json:"scan_id"`
+	Expires           *DateTime                           `gorm:"column:expires;type:timestamptz(6)" json:"expires"`
+	Attempted         *DateTime                           `gorm:"column:attempted;type:timestamptz(6)" json:"attempted"`
+	SuccessfulFinish  *DateTime                           `gorm:"column:successful_finish;type:timestamptz(6)" json:"successful_finish"`
+	Result            *string                             `gorm:"column:result" json:"result"`
+	Error             *string                             `gorm:"column:error" json:"error"`
+	Inventory         []LiteLLMResourceDiscoveryInventory `gorm:"foreignKey:SourceID;references:SourceID;constraint:LiteLLM_ResourceDiscoveryInventory_source_id_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
+}
+
+func (LiteLLMResourceDiscoverySource) TableName() string {
+	return "LiteLLM_ResourceDiscoverySource"
+}
+
+type LiteLLMResourceDiscoveryInventory struct {
+	SourceID     string                          `gorm:"column:source_id;primaryKey;index:discovery_missing,priority:1;type:uuid" json:"source_id"`
+	ResourceType string                          `gorm:"column:resource_type;primaryKey;index:discovery_missing,priority:2" json:"resource_type"`
+	ExternalID   string                          `gorm:"column:external_id;primaryKey" json:"external_id"`
+	Name         string                          `gorm:"column:name;not null" json:"name"`
+	Version      *string                         `gorm:"column:version" json:"version"`
+	FirstSeen    DateTime                        `gorm:"column:first_seen;type:timestamptz(6);not null" json:"first_seen"`
+	LastSeen     DateTime                        `gorm:"column:last_seen;type:timestamptz(6);not null" json:"last_seen"`
+	MissingSince *DateTime                       `gorm:"column:missing_since;index:discovery_missing,priority:3;type:timestamptz(6)" json:"missing_since"`
+	Source       *LiteLLMResourceDiscoverySource `gorm:"foreignKey:SourceID;references:SourceID;belongsTo"`
+}
+
+func (LiteLLMResourceDiscoveryInventory) TableName() string {
+	return "LiteLLM_ResourceDiscoveryInventory"
 }
 
 type DateTime struct{ time.Time }

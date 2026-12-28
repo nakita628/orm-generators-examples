@@ -9,6 +9,7 @@ import java.util.UUID
 object LiteLLMGuardrailsTableTable : IdTable<String>("\"LiteLLM_GuardrailsTable\"") {
     override val id = text("guardrail_id").clientDefault { UUID.randomUUID().toString() }.entityId()
     val guardrailName = text("guardrail_name").uniqueIndex("\"LiteLLM_GuardrailsTable_guardrail_name_key\"")
+    val activatedMountedClass = text("activated_mounted_class").nullable()
     val litellmParams = jsonb<String>("litellm_params", { it }, { it })
     val guardrailInfo = jsonb<String>("guardrail_info", { it }, { it }).nullable()
     val teamId = text("team_id").nullable()

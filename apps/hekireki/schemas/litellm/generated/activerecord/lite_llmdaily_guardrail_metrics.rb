@@ -6,4 +6,6 @@ class LiteLLMDailyGuardrailMetrics < ApplicationRecord
   attribute :passed_count, default: 0
   attribute :blocked_count, default: 0
   attribute :flagged_count, default: 0
+  attribute :total_latency_ms, default: 0
+  attribute :latency_count, default: 0
 end

@@ -5,7 +5,8 @@ defmodule Langfuse.BlobStorageIntegration do
   @timestamps_opts [type: Langfuse.PrismaDateTime, autogenerate: {Langfuse.PrismaDateTime, :autogenerate, []}]
 
   @type t :: %__MODULE__{
-          project_id: String.t(),
+          id: String.t(),
+          scope: atom(),
           type: atom(),
           bucket_name: String.t(),
           prefix: String.t(),
@@ -24,7 +25,7 @@ defmodule Langfuse.BlobStorageIntegration do
           file_type: atom(),
           export_mode: atom(),
           export_start_date: DateTime.t() | nil,
-          export_source: atom(),
+          export_source: atom() | nil,
           export_field_groups: [String.t()],
           compressed: boolean(),
           export_tuning: map() | list() | String.t() | number() | boolean() | nil,
@@ -35,10 +36,13 @@ defmodule Langfuse.BlobStorageIntegration do
           last_failure_notification_sent_at: DateTime.t() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
-          project: Langfuse.Project.t() | nil
+          project: Langfuse.Project.t() | nil,
+          org: Langfuse.Organization.t() | nil
         }
 
   schema "blob_storage_integrations" do
+    field(:id, :string, primary_key: true, read_after_writes: true)
+    field(:scope, Ecto.Enum, values: [:PROJECT, :ORGANIZATION], default: :PROJECT)
     field(:type, Ecto.Enum, values: [:S3, :S3_COMPATIBLE, :AZURE_BLOB_STORAGE, :GOOGLE_CLOUD_STORAGE])
     field(:bucket_name, :string)
     field(:prefix, :string)
@@ -57,7 +61,7 @@ defmodule Langfuse.BlobStorageIntegration do
     field(:file_type, Ecto.Enum, values: [:JSON, :CSV, :JSONL, :PARQUET], default: :CSV)
     field(:export_mode, Ecto.Enum, values: [:FULL_HISTORY, :FROM_TODAY, :FROM_CUSTOM_DATE], default: :FULL_HISTORY)
     field(:export_start_date, Langfuse.PrismaDateTime)
-    field(:export_source, Ecto.Enum, values: [:TRACES_OBSERVATIONS, :TRACES_OBSERVATIONS_EVENTS, :EVENTS], default: :TRACES_OBSERVATIONS)
+    field(:export_source, Ecto.Enum, values: [:TRACES_OBSERVATIONS, :TRACES_OBSERVATIONS_EVENTS, :EVENTS])
     field(:export_field_groups, {:array, :string})
     field(:compressed, :boolean, default: true)
     field(:export_tuning, Langfuse.PrismaJson)
@@ -66,8 +70,8 @@ defmodule Langfuse.BlobStorageIntegration do
     field(:last_error, :string)
     field(:last_error_at, Langfuse.PrismaDateTime)
     field(:last_failure_notification_sent_at, Langfuse.PrismaDateTime)
-    field(:project_id, :string, primary_key: true)
-    belongs_to(:project, Langfuse.Project, foreign_key: :project_id, define_field: false, type: :string)
+    belongs_to(:project, Langfuse.Project, foreign_key: :project_id, type: :string)
+    belongs_to(:org, Langfuse.Organization, foreign_key: :org_id, type: :string)
     timestamps(inserted_at_source: :created_at)
   end
 end

@@ -7,9 +7,11 @@ defmodule Trigger.RuntimeEnvironment do
   @type t :: %__MODULE__{
           id: String.t(),
           slug: String.t(),
-          api_key: String.t(),
+          api_key: String.t() | nil,
           root_api_key_hidden_at: DateTime.t() | nil,
           root_key_injection_disabled_at: DateTime.t() | nil,
+          public_jwt_verification_key: map() | list() | String.t() | number() | boolean() | nil,
+          server_signing_secrets: map() | list() | String.t() | number() | boolean() | nil,
           pk_api_key: String.t(),
           type: atom(),
           is_branchable_environment: boolean(),
@@ -79,6 +81,11 @@ defmodule Trigger.RuntimeEnvironment do
     field(:root_api_key_hidden_at, Trigger.PrismaDateTime, source: :rootApiKeyHiddenAt)
     # Non-null disables automatic root key injection into new deployed attempts.
     field(:root_key_injection_disabled_at, Trigger.PrismaDateTime, source: :rootKeyInjectionDisabledAt)
+    # Public ES256 JWK that verifies the environment's server-signed public JWTs.
+    field(:public_jwt_verification_key, Trigger.PrismaJson, source: :publicJwtVerificationKey)
+    # The matching private key and the waitpoint callback secret, encrypted with the environment
+    # key. Created on first use together with `publicJwtVerificationKey`.
+    field(:server_signing_secrets, Trigger.PrismaJson, source: :serverSigningSecrets)
     # @deprecated was for v2
     field(:pk_api_key, :string, source: :pkApiKey)
     field(:type, Ecto.Enum, values: [:PRODUCTION, :STAGING, :DEVELOPMENT, :PREVIEW], default: :DEVELOPMENT)

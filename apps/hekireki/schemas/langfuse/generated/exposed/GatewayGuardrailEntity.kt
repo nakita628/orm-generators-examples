@@ -18,6 +18,7 @@ class GatewayGuardrailEntity(
     var type by GatewayGuardrailTable.type
     var action by GatewayGuardrailTable.action
     var scope by GatewayGuardrailTable.scope
+    var targets by GatewayGuardrailTable.targets
     var config by GatewayGuardrailTable.config
     var encryptedCredential by GatewayGuardrailTable.encryptedCredential
     var externalId by GatewayGuardrailTable.externalId

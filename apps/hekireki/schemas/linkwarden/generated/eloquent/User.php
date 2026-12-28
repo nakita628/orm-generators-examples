@@ -46,14 +46,13 @@ class User extends Model
         'archiveAsPDF',
         'archiveAsReadable',
         'archiveAsWaybackMachine',
+        'hideCookieBannersAndAds',
         'referredBy',
         'lastPickedAt',
         'acceptPromotionalEmails',
         'shareUsageAnalytics',
         'trialEndEmailSent',
         'sessionVersion',
-        'passwordRetries',
-        'passwordRetryAt',
     ];
 
     protected $attributes = [
@@ -72,11 +71,11 @@ class User extends Model
         'archiveAsPDF' => true,
         'archiveAsReadable' => true,
         'archiveAsWaybackMachine' => false,
+        'hideCookieBannersAndAds' => true,
         'acceptPromotionalEmails' => false,
         'shareUsageAnalytics' => true,
         'trialEndEmailSent' => false,
         'sessionVersion' => 0,
-        'passwordRetries' => 0,
     ];
 
     protected $casts = [
@@ -94,13 +93,12 @@ class User extends Model
         'archiveAsPDF' => 'boolean',
         'archiveAsReadable' => 'boolean',
         'archiveAsWaybackMachine' => 'boolean',
+        'hideCookieBannersAndAds' => 'boolean',
         'lastPickedAt' => 'datetime',
         'acceptPromotionalEmails' => 'boolean',
         'shareUsageAnalytics' => 'boolean',
         'trialEndEmailSent' => 'boolean',
         'sessionVersion' => 'integer',
-        'passwordRetries' => 'integer',
-        'passwordRetryAt' => 'datetime',
     ];
 
     public function save(array $options = [])
@@ -127,6 +125,11 @@ class User extends Model
     public function accounts(): HasMany
     {
         return $this->hasMany(Account::class, 'userId');
+    }
+
+    public function sessions(): HasMany
+    {
+        return $this->hasMany(Session::class, 'userId');
     }
 
     public function collections(): HasMany

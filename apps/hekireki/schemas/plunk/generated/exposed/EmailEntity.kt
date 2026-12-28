@@ -32,6 +32,19 @@ class EmailEntity(
     var workflowExecutionId by EmailTable.workflowExecutionId
     var workflowStepExecution by WorkflowStepExecutionEntity optionalReferencedOn EmailTable.workflowStepExecutionId
     var workflowStepExecutionId by EmailTable.workflowStepExecutionId
+
+    /**
+     * The `tracking` field of the `POST /v1/send` call that created this email. Null leaves the
+     * decision to the template (or campaign), then the project's TrackingMode.
+     */
+    var trackingOverride by EmailTable.trackingOverride
+
+    /**
+     * Whether this email went out with open and click tracking, stamped when SES accepts it, so
+     * later setting changes do not rewrite history. Null until it is sent, and for emails sent
+     * before this was recorded; reports count those as tracked.
+     */
+    var tracked by EmailTable.tracked
     var status by EmailTable.status
 
     /**
@@ -70,6 +83,12 @@ class EmailEntity(
      */
     var simulated by EmailTable.simulated
     var error by EmailTable.error
+
+    /**
+     * The API key behind a transactional send (`/v1/send` or SMTP). No foreign key: key rows are
+     * never deleted. Not indexed yet.
+     */
+    var apiKeyId by EmailTable.apiKeyId
     var project by ProjectEntity referencedOn EmailTable.projectId
     var projectId by EmailTable.projectId
     val events by EventEntity optionalReferrersOn EventTable.emailId

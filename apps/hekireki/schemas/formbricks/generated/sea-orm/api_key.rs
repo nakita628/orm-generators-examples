@@ -10,7 +10,8 @@ use serde::{Deserialize, Serialize};
 /// @property label - Optional descriptive name for the key
 /// @property hashedKey - Securely stored API key
 /// @property organization - The organization this key belongs to
-/// @property createdBy - User ID who created this key
+/// @property creator - User who created this key; null for keys migrated from the legacy table and
+/// once the creator's account is deleted (the key itself stays: it belongs to the organization)
 /// @property lastUsedAt - Timestamp of last usage
 /// @property apiKeyWorkspaces - Workspaces this key has access to
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
@@ -50,6 +51,15 @@ pub struct Model {
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
     #[sea_orm(
+        belongs_to = "super::user::Entity",
+        from = "Column::CreatedBy",
+        to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
+        fk_name = "ApiKey_createdBy_fkey"
+    )]
+    Creator,
+    #[sea_orm(
         belongs_to = "super::organization::Entity",
         from = "Column::OrganizationId",
         to = "super::organization::Column::Id",
@@ -60,6 +70,12 @@ pub enum Relation {
     Organization,
     #[sea_orm(has_many = "super::api_key_workspace::Entity")]
     ApiKeyWorkspaces,
+}
+
+impl Related<super::user::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Creator.def()
+    }
 }
 
 impl Related<super::organization::Entity> for Entity {

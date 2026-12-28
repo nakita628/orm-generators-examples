@@ -568,6 +568,7 @@ type Project struct {
 	Cohorts               []Cohort           `gorm:"foreignKey:ProjectID;constraint:cohorts_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	ExportWatermarks      []ExportWatermark  `gorm:"foreignKey:ProjectID;constraint:export_watermarks_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Integrations          []Integration      `gorm:"foreignKey:ProjectID;constraint:integrations_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ProfileDeletions      []ProfileDeletion  `gorm:"foreignKey:ProjectID;constraint:profile_deletions_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Conversations         []Conversation     `gorm:"foreignKey:ProjectID;constraint:conversations_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Share                 *ShareOverview     `gorm:"foreignKey:ProjectID;constraint:shares_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	GscConnection         *GscConnection     `gorm:"foreignKey:ProjectID;constraint:gsc_connections_projectId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
@@ -1233,6 +1234,48 @@ func (m *ExportWatermark) BeforeCreate(tx *gorm.DB) error {
 }
 
 func (*ExportWatermark) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+type ProfileDeletion struct {
+	ID            string             `gorm:"column:id;primaryKey;type:uuid;default:gen_random_uuid()" json:"id"`
+	ProjectID     string             `gorm:"column:projectId;index:profile_deletions_projectId_profileId_idx,priority:1;not null" json:"projectId"`
+	ProfileID     *string            `gorm:"column:profileId;index:profile_deletions_projectId_profileId_idx,priority:2" json:"profileId"`
+	Status        string             `gorm:"column:status;index:profile_deletions_status_requestedAt_idx,priority:1;default:'pending';not null" json:"status"`
+	RequestedAt   DateTime           `gorm:"column:requestedAt;index:profile_deletions_status_requestedAt_idx,priority:2;type:timestamp(3);default:CURRENT_TIMESTAMP;not null" json:"requestedAt"`
+	SessionIds    ScalarList[string] `gorm:"column:sessionIds;type:text[]" json:"sessionIds"`
+	Attempts      int                `gorm:"column:attempts;size:32;default:0;not null" json:"attempts"`
+	NextAttemptAt *DateTime          `gorm:"column:nextAttemptAt;type:timestamp(3)" json:"nextAttemptAt"`
+	HiddenAt      *DateTime          `gorm:"column:hiddenAt;type:timestamp(3)" json:"hiddenAt"`
+	CompletedAt   *DateTime          `gorm:"column:completedAt;type:timestamp(3)" json:"completedAt"`
+	CreatedAt     DateTime           `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt     DateTime           `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
+	Project       *Project           `gorm:"belongsTo"`
+}
+
+func (ProfileDeletion) TableName() string {
+	return "profile_deletions"
+}
+
+func (m *ProfileDeletion) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.RequestedAt.IsZero() {
+		m.RequestedAt = DateTime{Time: now}
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*ProfileDeletion) BeforeUpdate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if !tx.Statement.Changed("UpdatedAt") {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})

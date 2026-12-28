@@ -230,6 +230,29 @@ Table LiteLLM_AgentsTable {
   updated_by String [not null]
 }
 
+Table LiteLLM_AgentRevision {
+  id String [pk]
+  resource_type String [default: 'agent', not null]
+  resource_id String [not null]
+  team_id String
+  team_created_at DateTime
+  kind String [not null]
+  made_from Int
+  version Int
+  restored_from Int
+  status String [not null]
+  created_by String [not null]
+  created_at DateTime [default: `now()`, not null]
+  decided_by String
+  decided_at DateTime
+  note String
+  config String
+
+  indexes {
+    (resource_type, resource_id, version) [unique]
+  }
+}
+
 Table LiteLLM_AgentIdentity {
   agent_id String [pk]
   active Boolean [default: true, not null]
@@ -432,6 +455,29 @@ Table LiteLLM_UserTable {
   updated_at DateTime [default: `now()`]
 }
 
+Table LiteLLM_Role {
+  role_id String [pk]
+  name String [unique, not null]
+  description String [default: '', not null]
+  permissions String[] [not null]
+  version Int [default: 1, not null]
+  created_at DateTime [default: `now()`, not null]
+  created_by String [not null]
+  updated_at DateTime [default: `now()`, not null]
+  updated_by String [not null]
+}
+
+Table LiteLLM_RoleAssignment {
+  user_id String [not null]
+  role_id String [not null]
+  assigned_by String [not null]
+  created_at DateTime [default: `now()`, not null]
+
+  indexes {
+    (user_id, role_id) [pk]
+  }
+}
+
 Table LiteLLM_ObjectPermissionTable {
   object_permission_id String [pk]
   mcp_servers String[] [not null]
@@ -607,6 +653,7 @@ Table LiteLLM_VerificationToken {
   budget_reset_at DateTime
   allowed_cache_controls String[] [not null]
   allowed_routes String[] [not null]
+  allowed_ips String[] [not null]
   key_type String
   policies String[] [not null]
   access_group_ids String[] [not null]
@@ -685,6 +732,7 @@ Table LiteLLM_DeletedVerificationToken {
   budget_reset_at DateTime
   allowed_cache_controls String[] [not null]
   allowed_routes String[] [not null]
+  allowed_ips String[] [not null]
   key_type String
   policies String[] [not null]
   access_group_ids String[] [not null]
@@ -754,22 +802,8 @@ Table LiteLLM_Config {
   reload_revision BigInt [default: 0, not null]
 }
 
-Table LiteLLM_BudgetScope {
-  scope_id String [pk]
-  budget_id String [not null]
-  anchor_type String [not null]
-  anchor_id String [not null]
-  match Json [not null]
-  group_by String[] [not null]
-  created_at DateTime [default: `now()`, not null]
-  created_by String [not null]
-  updated_at DateTime [default: `now()`, not null]
-  updated_by String [not null]
-}
-
 Table LiteLLM_SpendLogs {
   request_id String [pk]
-  ai_tool String
   call_type String [not null]
   api_key String [default: '', not null]
   spend Float [default: 0, not null]
@@ -1120,8 +1154,6 @@ Table LiteLLM_DailyAgentSpend {
 Table LiteLLM_DailyTeamSpend {
   id String [pk]
   team_id String
-  user_id String [default: '', not null]
-  ai_tool String [default: '', not null]
   date String [not null]
   api_key String [not null]
   model String
@@ -1151,7 +1183,7 @@ Table LiteLLM_DailyTeamSpend {
   updated_at DateTime [not null]
 
   indexes {
-    (team_id, date, api_key, model, custom_llm_provider, mcp_namespaced_tool_name, endpoint, user_id, ai_tool) [unique]
+    (team_id, date, api_key, model, custom_llm_provider, mcp_namespaced_tool_name, endpoint) [unique]
   }
 }
 
@@ -1196,6 +1228,13 @@ Table LiteLLM_ProxyWorkerHeartbeat {
   hostname String [not null]
   started_at DateTime [default: `now()`, not null]
   last_heartbeat_at DateTime [default: `now()`, not null]
+  newest_migration String
+  newest_migration_stable_since DateTime
+}
+
+Table LiteLLM_DestructiveMigration {
+  migration_name String [pk]
+  applied_at DateTime [default: `now()`, not null]
 }
 
 Table LiteLLM_CronJob {
@@ -1293,6 +1332,7 @@ Table LiteLLM_ManagedVectorStoresTable {
 Table LiteLLM_GuardrailsTable {
   guardrail_id String [pk]
   guardrail_name String [unique, not null]
+  activated_mounted_class String
   litellm_params Json [not null]
   guardrail_info Json
   team_id String
@@ -1312,6 +1352,8 @@ Table LiteLLM_DailyGuardrailMetrics {
   flagged_count BigInt [default: 0, not null]
   avg_score Float
   avg_latency_ms Float
+  total_latency_ms Float [default: 0, not null]
+  latency_count BigInt [default: 0, not null]
   created_at DateTime [default: `now()`, not null]
   updated_at DateTime [not null]
 
@@ -1697,6 +1739,11 @@ Table LiteLLM_ClaudeCodePluginUpload {
 }
 
 Table LiteLLM_MemoryTable {
+  vector_key String
+  embedding_model String
+  embedding Float[] [not null]
+  scope String
+  scope_id String
   memory_id String [pk]
   key String [unique, not null]
   value String [not null]
@@ -1707,6 +1754,50 @@ Table LiteLLM_MemoryTable {
   created_by String
   updated_at DateTime [default: `now()`, not null]
   updated_by String
+}
+
+Table LiteLLM_ArtifactTable {
+  artifact_id String [pk]
+  user_id String [not null]
+  team_id String
+  title String [not null]
+  visibility String [default: 'private', not null]
+  format String [default: 'html', not null]
+  storage_url String
+  created_at DateTime [default: `now()`, not null]
+  updated_at DateTime [default: `now()`, not null]
+}
+
+Table LiteLLM_ArtifactPageTable {
+  artifact_id String [pk]
+  html String [not null]
+}
+
+Table LiteLLM_ArtifactShareTable {
+  artifact_id String [not null]
+  user_id String [not null]
+
+  indexes {
+    (artifact_id, user_id) [pk]
+  }
+}
+
+Table LiteLLM_ArtifactCommentTable {
+  artifact_id String [not null]
+  comment_id String [not null]
+  user_id String
+  parent_id String
+  body String
+  content_hash String
+  quote_start Int
+  quote_end Int
+  quote String
+  resolved Boolean [default: false, not null]
+  created_at DateTime [default: `now()`, not null]
+
+  indexes {
+    (artifact_id, comment_id) [pk]
+  }
 }
 
 Table LiteLLM_AdaptiveRouterState {
@@ -2084,6 +2175,22 @@ Table LiteLLM_SpendLogDelivery {
   created_at DateTime [default: `now()`, not null]
 }
 
+Table LiteLLM_OrganizationBudgetEmail {
+  organization_id String [not null]
+  period String [not null]
+  percentage String [not null]
+  budget_reset_at DateTime
+  spend Float [not null]
+  max_budget Float [not null]
+  pending String[] [not null]
+  next_attempt_at DateTime [default: `now()`]
+  attempt Int [default: 0, not null]
+
+  indexes {
+    (organization_id, period, percentage) [pk]
+  }
+}
+
 Table LiteLLM_SubscriptionAccountTable {
   subscription_account_id String [pk]
   custom_llm_provider String [not null]
@@ -2133,6 +2240,80 @@ Table LiteLLM_PerformanceAlertState {
   start_after String [default: '', not null]
   completed_at DateTime
   updated_at DateTime [default: `now()`, not null]
+}
+
+Table LiteLLM_ChatUIConversation {
+  id String [pk]
+  owner String [not null]
+  title String [not null]
+  default_model String
+  a2a_agent_id String
+  pinned Boolean [default: false, not null]
+  archived Boolean [default: false, not null]
+  revision Int [default: 0, not null]
+  a2a_context_id String
+  a2a_task_id String
+  active Json
+  created_at DateTime [default: `now()`, not null]
+  updated_at DateTime [default: `now()`, not null]
+}
+
+Table LiteLLM_ChatUIMessage {
+  conversation_id String [not null]
+  seq Int [not null]
+  id String [not null]
+  role String [not null]
+  parts Json [not null]
+  model Json
+  a2a_agent_id String
+  status String [not null]
+  created_at DateTime [default: `now()`, not null]
+
+  indexes {
+    (conversation_id, seq) [pk]
+  }
+}
+
+Table LiteLLM_ResourceDiscoverySource {
+  source_id String [pk]
+  name String [not null]
+  credential_name String [not null]
+  scope String [not null]
+  provider String [not null]
+  resource_type String [not null]
+  account String
+  project String
+  region String
+  project_number String
+  revision BigInt [default: 1, not null]
+  inventory_revision BigInt [default: 0, not null]
+  interval_seconds Int [not null]
+  crashes Int [default: 0, not null]
+  failures Int [default: 0, not null]
+  state String [default: 'active', not null]
+  due DateTime [not null]
+  retry_after DateTime
+  scan_id String
+  expires DateTime
+  attempted DateTime
+  successful_finish DateTime
+  result String
+  error String
+}
+
+Table LiteLLM_ResourceDiscoveryInventory {
+  source_id String [not null]
+  resource_type String [not null]
+  external_id String [not null]
+  name String [not null]
+  version String
+  first_seen DateTime [not null]
+  last_seen DateTime [not null]
+  missing_since DateTime
+
+  indexes {
+    (source_id, resource_type, external_id) [pk]
+  }
 }
 
 Ref LiteLLM_AppGroupTable_budget_id_fk: LiteLLM_AppGroupTable.budget_id > LiteLLM_BudgetTable.budget_id [delete: restrict]
@@ -2217,6 +2398,8 @@ Ref LiteLLM_UserTable_organization_id_fk: LiteLLM_UserTable.organization_id > Li
 
 Ref LiteLLM_UserTable_object_permission_id_fk: LiteLLM_UserTable.object_permission_id > LiteLLM_ObjectPermissionTable.object_permission_id
 
+Ref LiteLLM_RoleAssignment_user_id_fk: LiteLLM_RoleAssignment.user_id - LiteLLM_UserTable.user_id [delete: cascade]
+
 Ref LiteLLM_VerificationToken_budget_id_fk: LiteLLM_VerificationToken.budget_id > LiteLLM_BudgetTable.budget_id
 
 Ref LiteLLM_VerificationToken_organization_id_fk: LiteLLM_VerificationToken.organization_id > LiteLLM_OrganizationTable.organization_id
@@ -2234,8 +2417,6 @@ Ref LiteLLM_EndUserTable_object_permission_id_fk: LiteLLM_EndUserTable.object_pe
 Ref LiteLLM_ModelAccessGroupBudgetTable_budget_id_fk: LiteLLM_ModelAccessGroupBudgetTable.budget_id > LiteLLM_BudgetTable.budget_id
 
 Ref LiteLLM_TagTable_budget_id_fk: LiteLLM_TagTable.budget_id > LiteLLM_BudgetTable.budget_id
-
-Ref LiteLLM_BudgetScope_budget_id_fk: LiteLLM_BudgetScope.budget_id > LiteLLM_BudgetTable.budget_id
 
 Ref LiteLLM_TeamMembership_budget_id_fk: LiteLLM_TeamMembership.budget_id > LiteLLM_BudgetTable.budget_id
 
@@ -2257,8 +2438,30 @@ Ref LiteLLM_ClaudeCodePluginDownload_plugin_id_fk: LiteLLM_ClaudeCodePluginDownl
 
 Ref LiteLLM_ClaudeCodePluginUpload_plugin_name_fk: LiteLLM_ClaudeCodePluginUpload.plugin_name - LiteLLM_ClaudeCodePluginTable.name [delete: cascade, update: cascade]
 
+Ref LiteLLM_ArtifactTable_user_id_fk: LiteLLM_ArtifactTable.user_id > LiteLLM_UserTable.user_id [delete: cascade]
+
+Ref LiteLLM_ArtifactTable_team_id_fk: LiteLLM_ArtifactTable.team_id > LiteLLM_TeamTable.team_id [delete: set null]
+
+Ref LiteLLM_ArtifactPageTable_artifact_id_fk: LiteLLM_ArtifactPageTable.artifact_id > LiteLLM_ArtifactTable.artifact_id [delete: cascade]
+
+Ref LiteLLM_ArtifactShareTable_artifact_id_fk: LiteLLM_ArtifactShareTable.artifact_id > LiteLLM_ArtifactTable.artifact_id [delete: cascade]
+
+Ref LiteLLM_ArtifactShareTable_user_id_fk: LiteLLM_ArtifactShareTable.user_id > LiteLLM_UserTable.user_id [delete: cascade]
+
+Ref LiteLLM_ArtifactCommentTable_artifact_id_fk: LiteLLM_ArtifactCommentTable.artifact_id > LiteLLM_ArtifactTable.artifact_id [delete: cascade]
+
+Ref LiteLLM_ArtifactCommentTable_user_id_fk: LiteLLM_ArtifactCommentTable.user_id > LiteLLM_UserTable.user_id [delete: set null]
+
+Ref LiteLLM_ArtifactCommentTable_(artifact_id, parent_id)_fk: LiteLLM_ArtifactCommentTable.(artifact_id, parent_id) > LiteLLM_ArtifactCommentTable.(artifact_id, comment_id) [delete: no action, update: no action]
+
 Ref LiteLLM_WorkflowEvent_run_id_fk: LiteLLM_WorkflowEvent.run_id > LiteLLM_WorkflowRun.run_id
 
 Ref LiteLLM_WorkflowMessage_run_id_fk: LiteLLM_WorkflowMessage.run_id > LiteLLM_WorkflowRun.run_id
 
 Ref LiteLLM_LensReview_lens_id_fk: LiteLLM_LensReview.lens_id > LiteLLM_Lens.id [delete: cascade]
+
+Ref LiteLLM_OrganizationBudgetEmail_organization_id_fk: LiteLLM_OrganizationBudgetEmail.organization_id > LiteLLM_OrganizationTable.organization_id [delete: cascade]
+
+Ref LiteLLM_ChatUIMessage_conversation_id_fk: LiteLLM_ChatUIMessage.conversation_id > LiteLLM_ChatUIConversation.id [delete: cascade]
+
+Ref LiteLLM_ResourceDiscoveryInventory_source_id_fk: LiteLLM_ResourceDiscoveryInventory.source_id > LiteLLM_ResourceDiscoverySource.source_id [delete: restrict]

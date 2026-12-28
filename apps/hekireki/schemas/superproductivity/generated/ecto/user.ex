@@ -28,6 +28,7 @@ defmodule SuperProductivity.User do
           sync_state: SuperProductivity.UserSyncState.t() | nil,
           capture_key: SuperProductivity.CaptureKey.t() | nil,
           capture_connect_code: SuperProductivity.CaptureConnectCode.t() | nil,
+          install_owner: SuperProductivity.InstallOwner.t() | nil,
           operations: [SuperProductivity.Operation.t()],
           devices: [SuperProductivity.SyncDevice.t()],
           passkeys: [SuperProductivity.Passkey.t()],
@@ -35,7 +36,8 @@ defmodule SuperProductivity.User do
           capture_grants: [SuperProductivity.CaptureGrant.t()],
           capture_items: [SuperProductivity.CaptureItem.t()],
           capture_authorizations: [SuperProductivity.CaptureAuth.t()],
-          connect_requests: [SuperProductivity.ConnectRequest.t()]
+          connect_requests: [SuperProductivity.ConnectRequest.t()],
+          invites: [SuperProductivity.Invite.t()]
         }
 
   schema "users" do
@@ -60,6 +62,7 @@ defmodule SuperProductivity.User do
     has_one(:sync_state, SuperProductivity.UserSyncState, foreign_key: :user_id)
     has_one(:capture_key, SuperProductivity.CaptureKey, foreign_key: :user_id)
     has_one(:capture_connect_code, SuperProductivity.CaptureConnectCode, foreign_key: :user_id)
+    has_one(:install_owner, SuperProductivity.InstallOwner, foreign_key: :user_id)
     has_many(:operations, SuperProductivity.Operation, foreign_key: :user_id)
     has_many(:devices, SuperProductivity.SyncDevice, foreign_key: :user_id)
     has_many(:passkeys, SuperProductivity.Passkey, foreign_key: :user_id)
@@ -68,6 +71,7 @@ defmodule SuperProductivity.User do
     has_many(:capture_items, SuperProductivity.CaptureItem, foreign_key: :user_id)
     has_many(:capture_authorizations, SuperProductivity.CaptureAuth, foreign_key: :user_id)
     has_many(:connect_requests, SuperProductivity.ConnectRequest, foreign_key: :user_id)
+    has_many(:invites, SuperProductivity.Invite, foreign_key: :created_by)
     timestamps(inserted_at_source: :created_at, updated_at: false)
   end
 end

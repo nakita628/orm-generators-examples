@@ -43,6 +43,8 @@ pub struct Model {
     pub anchor_id: Option<String>,
     #[sea_orm(column_name = "anchorPath", column_type = "Text")]
     pub anchor_path: Option<String>,
+    #[sea_orm(column_type = "JsonBinary")]
+    pub correction: Option<Json>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

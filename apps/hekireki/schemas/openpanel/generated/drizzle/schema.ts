@@ -56,6 +56,12 @@ export const chartTypeEnum = pgEnum('ChartType', [
 
 export const metricEnum = pgEnum('Metric', ['sum', 'average', 'min', 'max', 'count'])
 
+export const profileDeletionStatusEnum = pgEnum('ProfileDeletionStatus', [
+  'pending',
+  'hidden',
+  'done',
+])
+
 export const importStatusEnum = pgEnum('ImportStatus', [
   'pending',
   'processing',
@@ -1260,6 +1266,47 @@ export const exportWatermarks = pgTable(
   ],
 )
 
+export const profileDeletions = pgTable(
+  'profile_deletions',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    projectId: text('projectId').notNull(),
+    profileId: text('profileId'),
+    status: profileDeletionStatusEnum('status').notNull().default('pending'),
+    requestedAt: timestamp('requestedAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    sessionIds: text('sessionIds').array().default([]),
+    attempts: integer('attempts').notNull().default(0),
+    nextAttemptAt: timestamp('nextAttemptAt', { precision: 3 }),
+    hiddenAt: timestamp('hiddenAt', { precision: 3 }),
+    completedAt: timestamp('completedAt', { precision: 3 }),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow)
+      .$onUpdate(utcNow),
+  },
+  (table) => [
+    index('profile_deletions_projectId_profileId_idx').on(table.projectId, table.profileId),
+    index('profile_deletions_status_requestedAt_idx').on(table.status, table.requestedAt),
+    foreignKey({
+      name: 'profile_deletions_projectId_fkey',
+      columns: [table.projectId],
+      foreignColumns: [projects.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
 export const resetPassword = pgTable(
   'reset_password',
   {
@@ -1535,6 +1582,7 @@ export const relations = defineRelations(
     notifications,
     integrations,
     exportWatermarks,
+    profileDeletions,
     resetPassword,
     imports,
     projectInsights,
@@ -1661,6 +1709,7 @@ export const relations = defineRelations(
       cohorts: r.many.cohorts(),
       exportWatermarks: r.many.exportWatermarks(),
       integrations: r.many.integrations(),
+      profileDeletions: r.many.profileDeletions(),
       conversations: r.many.conversations(),
     },
     cohorts: {
@@ -1810,6 +1859,13 @@ export const relations = defineRelations(
       integration: r.one.integrations({
         from: r.exportWatermarks.integrationId,
         to: r.integrations.id,
+        optional: false,
+      }),
+    },
+    profileDeletions: {
+      project: r.one.projects({
+        from: r.profileDeletions.projectId,
+        to: r.projects.id,
         optional: false,
       }),
     },

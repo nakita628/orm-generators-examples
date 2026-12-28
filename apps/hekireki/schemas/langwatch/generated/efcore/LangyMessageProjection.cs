@@ -19,6 +19,11 @@ public partial class LangyMessageProjection
 
     public string Parts { get; set; } = null!;
 
+    /// <summary>
+    /// Who sent the message; null for an answer, an import, or a row from before it was kept.
+    /// </summary>
+    public string? UserId { get; set; }
+
     public string SourceEventId { get; set; } = null!;
 
     public double OccurredAt { get; set; }

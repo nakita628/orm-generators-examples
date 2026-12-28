@@ -43,6 +43,20 @@ pub enum Relation {
     MfaFactors,
     #[sea_orm(has_many = "super::mfa_recovery_code::Entity")]
     MfaRecoveryCodes,
+    #[sea_orm(
+        has_many = "super::api_key::Entity",
+        from = "Column::Id",
+        to = "super::api_key::Column::CreatedById"
+    )]
+    ApiKeysCreated,
+    #[sea_orm(
+        has_many = "super::api_key::Entity",
+        from = "Column::Id",
+        to = "super::api_key::Column::RevokedById"
+    )]
+    ApiKeysRevoked,
+    #[sea_orm(has_many = "super::mcp_connection::Entity")]
+    McpConnections,
 }
 
 impl Related<super::membership::Entity> for Entity {
@@ -60,6 +74,18 @@ impl Related<super::mfa_factor::Entity> for Entity {
 impl Related<super::mfa_recovery_code::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::MfaRecoveryCodes.def()
+    }
+}
+
+impl Related<super::api_key::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ApiKeysCreated.def()
+    }
+}
+
+impl Related<super::mcp_connection::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::McpConnections.def()
     }
 }
 

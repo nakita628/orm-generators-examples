@@ -53,6 +53,12 @@ object BrandKitTable : IdTable<String>("\"BrandKit\"") {
             BrandKitLogoPlacement.TOP_LEFT,
         )
 
+    /**
+     * The kit's email style (ADR 0099), as `ZBrandKitEmailStyle` in apps/web: only the fields an owner set
+     * (logo, six colors, footer HTML). null or an absent field = follow the kit's survey style.
+     */
+    val email = jsonb<String>("email", { it }, { it }).nullable()
+
     /** All workspaces, or only the workspaces in `workspaces` (the `McpGrant` pattern). */
     val availability =
         pgEnum("availability", "\"BrandKitAvailability\"", BrandKitAvailability.entries, BrandKitAvailability::dbName).default(

@@ -42,6 +42,7 @@ object InAppAgentRunTable : CompositeIdTable("in_app_agent_runs") {
     init {
         addIdColumn(projectId)
         index("in_app_agent_runs_project_conversation_created_idx", false, projectId, conversationId, createdAt)
+        index("in_app_agent_runs_project_id_mcp_api_key_id_idx", false, projectId, mcpApiKeyId)
         foreignKey(
             conversationId to InAppAgentConversationTable.id1,
             projectId to InAppAgentConversationTable.projectId,

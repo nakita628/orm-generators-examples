@@ -12,6 +12,10 @@ public partial class ApiKeys
 
     public string? Secret { get; set; }
 
+    public string? Scope { get; set; }
+
+    public string? ScopeConfig { get; set; }
+
     public int? CreatedBy { get; set; }
 
     public DateTime CreatedAt { get; set; }

@@ -293,7 +293,9 @@ Table VerificationToken {
 Table Webhook {
   id String [pk]
   webhookUrl String [not null]
-  eventTriggers WebhookTriggerEvents[] [not null]
+  version Int [default: 1, not null, note: '1 sends the legacy payload with the raw secret header. 2 sends signed Standard Webhooks requests.']
+  eventTriggers WebhookTriggerEvents[] [not null, note: 'Version 1 subscriptions.']
+  events String[] [not null, note: 'Version 2 subscriptions, as dot-delimited event types such as `recipient.external_2fa_requested`.']
   secret String
   enabled Boolean [default: true, not null]
   createdAt DateTime [default: `now()`, not null]
@@ -306,7 +308,9 @@ Table WebhookCall {
   id String [pk]
   status WebhookCallStatus [not null]
   url String [not null]
-  event WebhookTriggerEvents [not null]
+  event WebhookTriggerEvents [note: 'Version 1 calls only.']
+  eventType String [note: 'Version 2 calls only, such as `recipient.external_2fa_requested`.']
+  eventId String [note: 'Version 2 calls only. The `id` of the event, sent in the `webhook-id` header.']
   requestBody Json [not null]
   responseCode Int [not null]
   responseHeaders Json
@@ -537,6 +541,7 @@ Table DocumentMeta {
   emailId String
   envelopeExpirationPeriod Json [note: '[EnvelopeExpirationPeriod] @zod.custom.use(ZEnvelopeExpirationPeriodSchema)']
   reminderSettings Json [note: '[EnvelopeReminderSettings] @zod.custom.use(ZEnvelopeReminderSettingsSchema)']
+  allowDocumentRejection Boolean [default: true, not null]
 
   Note: '@zod.import(["import { ZDocumentEmailSettingsSchema } from \'@documenso/lib/types/document-email\';", "import { ZEnvelopeExpirationPeriod as ZEnvelopeExpirationPeriodSchema } from \'@documenso/lib/constants/envelope-expiration\';", "import { ZEnvelopeReminderSettings as ZEnvelopeReminderSettingsSchema } from \'@documenso/lib/constants/envelope-reminder\';"])'
 }
@@ -769,6 +774,7 @@ Table OrganisationGlobalSettings {
   documentTimezone String
   documentDateFormat String [default: 'yyyy-MM-dd hh:mm a', not null]
   delegateDocumentOwnership Boolean [default: false, not null]
+  allowDocumentRejection Boolean [default: true, not null]
   typedSignatureEnabled Boolean [default: true, not null]
   uploadSignatureEnabled Boolean [default: true, not null]
   drawSignatureEnabled Boolean [default: true, not null]
@@ -796,6 +802,7 @@ Table TeamGlobalSettings {
   documentTimezone String
   documentDateFormat String
   delegateDocumentOwnership Boolean
+  allowDocumentRejection Boolean
   includeSenderDetails Boolean
   includeSigningCertificate Boolean
   includeAuditLog Boolean

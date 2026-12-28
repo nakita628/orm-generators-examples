@@ -6,6 +6,8 @@ class MonitorRecord < ApplicationRecord
   attribute :enabled, default: true
   attribute :sample, default: 1
   attribute :level, default: "trace"
+  attribute :systemCreated, default: false
+  attribute :preconditionsAfterQuery, default: false
   alias_attribute :created_at, :createdAt
   alias_attribute :updated_at, :updatedAt
 

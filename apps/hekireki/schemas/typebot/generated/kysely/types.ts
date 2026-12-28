@@ -104,6 +104,31 @@ export interface Workspace {
   lastActivityAt: Timestamp | null
 }
 
+export interface PendingFileDeletion {
+  id: string
+  workspaceId: string
+  typebotId: string
+  resultIds: unknown
+  deleteBot: boolean
+  exportVersion: string | null
+  stores: unknown
+  recheck: Generated<boolean>
+  nextAttemptAt: Generated<Timestamp>
+}
+
+export interface PendingWorkspaceCleanup {
+  workspaceId: string
+  requestedById: string | null
+  claimableCustomPlanId: string | null
+  checkoutExpiresAt: Timestamp
+  stripeIds: unknown
+  stripeIdToRecheck: string | null
+  stripeRecheckAt: Timestamp | null
+  hasFilesToDelete: boolean
+  workflowId: string | null
+  claimedUntil: Timestamp | null
+}
+
 export interface Space {
   id: string
   createdAt: Generated<Timestamp>
@@ -138,6 +163,7 @@ export interface CustomDomain {
 
 export interface Credentials {
   id: string
+  refreshReservationId: string | null
   createdAt: Generated<Timestamp>
   workspaceId: string
   data: string
@@ -148,6 +174,7 @@ export interface Credentials {
 
 export interface UserCredentials {
   id: string
+  refreshReservationId: string | null
   createdAt: Generated<Timestamp>
   userId: string
   data: string
@@ -191,6 +218,7 @@ export interface Typebot {
   publicId: string | null
   customDomain: string | null
   workspaceId: string
+  resultsExportVersion: string | null
   resultsTablePreferences: unknown
   isArchived: Generated<boolean>
   isClosed: Generated<boolean>
@@ -369,6 +397,8 @@ export interface DB {
   User: User
   ApiToken: ApiToken
   Workspace: Workspace
+  PendingFileDeletion: PendingFileDeletion
+  PendingWorkspaceCleanup: PendingWorkspaceCleanup
   Space: Space
   MemberInWorkspace: MemberInWorkspace
   WorkspaceInvitation: WorkspaceInvitation

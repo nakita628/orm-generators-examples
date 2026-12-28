@@ -1338,6 +1338,7 @@ export const rule = pgTable(
     emailAccountId: text('emailAccountId').notNull(),
     organizationRuleId: text('organizationRuleId'),
     organizationRuleMemberEnabled: boolean('organizationRuleMemberEnabled'),
+    organizationRuleAdminStopped: boolean('organizationRuleAdminStopped').notNull().default(false),
     conditionalOperator: logicalOperatorEnum('conditionalOperator').notNull().default('AND'),
     instructions: text('instructions'),
     groupId: text('groupId'),
@@ -2661,6 +2662,7 @@ export const chat = pgTable(
     updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
     deletedAt: timestamp('deletedAt', { precision: 3 }),
     name: text('name'),
+    teamsThreadId: text('teamsThreadId'),
     compactionCount: integer('compactionCount').notNull().default(0),
     lastSeenRulesRevision: integer('lastSeenRulesRevision'),
     activeStreamId: text('activeStreamId'),
@@ -2668,6 +2670,7 @@ export const chat = pgTable(
     emailAccountId: text('emailAccountId').notNull(),
   },
   (table) => [
+    uniqueIndex('Chat_teamsThreadId_key').on(table.teamsThreadId),
     index('Chat_emailAccountId_idx').on(table.emailAccountId),
     index('Chat_deletedAt_idx').on(table.deletedAt),
     foreignKey({

@@ -51,6 +51,7 @@ object ConsumptionLogTable : IdTable<String>("\"ConsumptionLog\"") {
             fkName = "\"ConsumptionLog_custodianId_fkey\"",
         )
     val bookingAssetId = text("bookingAssetId").nullable()
+    val removedFromBookingAt = pgTimestamp("removedFromBookingAt", 3).nullable()
     val locationId =
         optReference(
             "locationId",

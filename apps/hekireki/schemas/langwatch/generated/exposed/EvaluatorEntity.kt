@@ -17,8 +17,18 @@ class EvaluatorEntity(
     var slug by EvaluatorTable.slug
     var type by EvaluatorTable.type
     var config by EvaluatorTable.config
+
+    /** How the evaluator judges (evaluatorEngineSchema, ADR-234); null until a write records it. */
+    var engine by EvaluatorTable.engine
     var workflowId by EvaluatorTable.workflowId
+
+    /** The workflow version a workflow evaluator runs; null runs the published one. */
+    var workflowVersionId by EvaluatorTable.workflowVersionId
     var copiedFromEvaluatorId by EvaluatorTable.copiedFromEvaluatorId
+
+    /** The shipped template this evaluator was made from and its version (ADR-265); never re-synced. */
+    var templateId by EvaluatorTable.templateId
+    var templateVersion by EvaluatorTable.templateVersion
     var archivedAt by EvaluatorTable.archivedAt
     var createdAt by EvaluatorTable.createdAt
     var updatedAt by EvaluatorTable.updatedAt

@@ -8,6 +8,7 @@ defmodule InboxZero.Chat do
           id: String.t(),
           deleted_at: DateTime.t() | nil,
           name: String.t() | nil,
+          teams_thread_id: String.t() | nil,
           compaction_count: integer(),
           last_seen_rules_revision: integer() | nil,
           active_stream_id: String.t() | nil,
@@ -26,6 +27,7 @@ defmodule InboxZero.Chat do
     field(:id, :string, primary_key: true)
     field(:deleted_at, InboxZero.PrismaDateTime, source: :deletedAt)
     field(:name, :string)
+    field(:teams_thread_id, :string, source: :teamsThreadId)
     field(:compaction_count, :integer, default: 0, source: :compactionCount)
     field(:last_seen_rules_revision, :integer, source: :lastSeenRulesRevision)
     field(:active_stream_id, :string, source: :activeStreamId)

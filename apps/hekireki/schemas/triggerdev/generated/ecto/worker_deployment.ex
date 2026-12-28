@@ -22,6 +22,7 @@ defmodule Trigger.WorkerDeployment do
           external_build_data: map() | list() | String.t() | number() | boolean() | nil,
           build_server_metadata: map() | list() | String.t() | number() | boolean() | nil,
           build_env_vars: map() | list() | String.t() | number() | boolean() | nil,
+          sync_skipped_env_vars: [String.t()],
           status: atom(),
           type: atom(),
           triggered_via: String.t() | nil,
@@ -75,6 +76,8 @@ defmodule Trigger.WorkerDeployment do
     # Encrypted build-time env vars for pre-bundled (fromBundle) deploys, as an
     # EncryptedSecretValue envelope. Kept for the redeploy window, then cleared by a sweep.
     field(:build_env_vars, Trigger.PrismaJson, source: :buildEnvVars)
+    # Names a variable sync in this deploy did not write, because builds cannot read them
+    field(:sync_skipped_env_vars, {:array, :string}, source: :syncSkippedEnvVars)
     field(:status, Ecto.Enum, values: [:PENDING, :INSTALLING, :BUILDING, :DEPLOYING, :DEPLOYED, :FAILED, :CANCELED, :TIMED_OUT], default: :PENDING)
     field(:type, Ecto.Enum, values: [:MANAGED, :UNMANAGED, :V1], default: :V1)
     field(:triggered_via, :string, source: :triggeredVia)

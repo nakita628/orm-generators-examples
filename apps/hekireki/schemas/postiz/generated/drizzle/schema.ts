@@ -115,6 +115,7 @@ export const organization = pgTable(
     allowTrial: boolean('allowTrial').notNull().default(false),
     isTrailing: boolean('isTrailing').notNull().default(false),
     shortlink: shortLinkPreferenceEnum('shortlink').notNull().default('ASK'),
+    autoLinkPreview: boolean('autoLinkPreview').notNull().default(false),
   },
   (table) => [
     index('Organization_apiKey_idx').on(table.apiKey),
@@ -221,6 +222,7 @@ export const user = pgTable(
     sendSuccessEmails: boolean('sendSuccessEmails').notNull().default(true),
     sendFailureEmails: boolean('sendFailureEmails').notNull().default(true),
     sendStreakEmails: boolean('sendStreakEmails').notNull().default(true),
+    sendInfoEmails: boolean('sendInfoEmails').notNull().default(true),
     reviewAskCount: integer('reviewAskCount').notNull().default(0),
     reviewAskedAt: timestamp('reviewAskedAt', { precision: 3 }),
     reviewClickedAt: timestamp('reviewClickedAt', { precision: 3 }),
@@ -871,6 +873,7 @@ export const post = pgTable(
     lastMessageId: text('lastMessageId'),
     intervalInDays: integer('intervalInDays'),
     error: text('error'),
+    note: text('note'),
     createdAt: timestamp('createdAt', { precision: 3 })
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`)
@@ -2805,6 +2808,7 @@ export const oAuthAuthorization = pgTable(
     codeChallenge: text('codeChallenge'),
     codeChallengeMethod: text('codeChallengeMethod'),
     redirectUri: text('redirectUri'),
+    platform: text('platform'),
     revokedAt: timestamp('revokedAt', { precision: 3 }),
     createdAt: timestamp('createdAt', { precision: 3 })
       .notNull()

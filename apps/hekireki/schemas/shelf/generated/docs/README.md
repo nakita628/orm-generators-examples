@@ -58,6 +58,12 @@ CREATE TYPE "InviteStatuses" AS ENUM ('PENDING', 'ACCEPTED', 'REJECTED', 'INVALI
 
 CREATE TYPE "BookingStatus" AS ENUM ('DRAFT', 'RESERVED', 'ONGOING', 'OVERDUE', 'COMPLETE', 'ARCHIVED', 'CANCELLED');
 
+CREATE TYPE "BookingSourceAllocation" AS ENUM ('LEGACY', 'KIT', 'AUTO', 'MANUAL');
+
+CREATE TYPE "BookingSourceKind" AS ENUM ('LOCATION', 'UNPLACED', 'UNKNOWN', 'UNASSIGNED', 'KIT');
+
+CREATE TYPE "DispositionShareOrigin" AS ENUM ('SEEDED', 'RECORDED', 'OVERFLOW');
+
 CREATE TYPE "DevicePlatform" AS ENUM ('IOS', 'ANDROID');
 
 CREATE TYPE "KitStatus" AS ENUM ('AVAILABLE', 'IN_CUSTODY', 'CHECKED_OUT');
@@ -84,7 +90,7 @@ CREATE TYPE "RoleChangeSource" AS ENUM ('MANUAL', 'SSO');
 
 CREATE TYPE "ActivityEntity" AS ENUM ('ASSET', 'BOOKING', 'AUDIT', 'KIT', 'LOCATION', 'TEAM_MEMBER', 'CUSTODY', 'USER', 'ORGANIZATION');
 
-CREATE TYPE "ActivityAction" AS ENUM ('ASSET_CREATED', 'ASSET_NAME_CHANGED', 'ASSET_DESCRIPTION_CHANGED', 'ASSET_CATEGORY_CHANGED', 'ASSET_MODEL_CHANGED', 'ASSET_KIT_CHANGED', 'ASSET_LOCATION_CHANGED', 'ASSET_TAGS_CHANGED', 'ASSET_STATUS_CHANGED', 'ASSET_VALUATION_CHANGED', 'ASSET_QUANTITY_CHANGED', 'ASSET_MIN_QUANTITY_CHANGED', 'ASSET_CUSTOM_FIELD_CHANGED', 'ASSET_PREFERRED_BARCODE_CHANGED', 'ASSET_AVAILABLE_TO_BOOK_CHANGED', 'ASSET_ARCHIVED', 'ASSET_UNARCHIVED', 'ASSET_DELETED', 'ASSET_PROBLEM_REPORTED', 'ASSET_PROBLEM_RESOLVED', 'ASSET_PROBLEM_REOPENED', 'CUSTODY_ASSIGNED', 'CUSTODY_RELEASED', 'BOOKING_CREATED', 'BOOKING_STATUS_CHANGED', 'BOOKING_DATES_CHANGED', 'BOOKING_ASSETS_ADDED', 'BOOKING_ASSETS_REMOVED', 'BOOKING_CHECKED_OUT', 'BOOKING_CHECKED_IN', 'BOOKING_PARTIAL_CHECKIN', 'BOOKING_PARTIAL_CHECKOUT', 'BOOKING_CANCELLED', 'BOOKING_ARCHIVED', 'BOOKING_APPROVED', 'BOOKING_MODEL_REQUESTED', 'BOOKING_MODEL_REQUEST_CHANGED', 'BOOKING_MODEL_REQUEST_REMOVED', 'BOOKING_MODEL_REQUEST_FULFILLED', 'AUDIT_CREATED', 'AUDIT_STARTED', 'AUDIT_ASSETS_ADDED', 'AUDIT_ASSETS_REMOVED', 'AUDIT_ASSET_SCANNED', 'AUDIT_ASSET_SCAN_REMOVED', 'AUDIT_DUE_DATE_CHANGED', 'AUDIT_ASSIGNEE_ADDED', 'AUDIT_ASSIGNEE_REMOVED', 'AUDIT_UPDATED', 'AUDIT_COMPLETED', 'AUDIT_CANCELLED', 'AUDIT_ARCHIVED', 'LOCATION_CREATED', 'LOCATION_UPDATED', 'KIT_CREATED', 'KIT_UPDATED', 'ORGANIZATION_QR_ID_DISPLAY_PREFERENCE_CHANGED');
+CREATE TYPE "ActivityAction" AS ENUM ('ASSET_CREATED', 'ASSET_NAME_CHANGED', 'ASSET_DESCRIPTION_CHANGED', 'ASSET_CATEGORY_CHANGED', 'ASSET_MODEL_CHANGED', 'ASSET_KIT_CHANGED', 'ASSET_LOCATION_CHANGED', 'ASSET_TAGS_CHANGED', 'ASSET_STATUS_CHANGED', 'ASSET_VALUATION_CHANGED', 'ASSET_QUANTITY_CHANGED', 'ASSET_MIN_QUANTITY_CHANGED', 'ASSET_CUSTOM_FIELD_CHANGED', 'ASSET_PREFERRED_BARCODE_CHANGED', 'ASSET_AVAILABLE_TO_BOOK_CHANGED', 'ASSET_ARCHIVED', 'ASSET_UNARCHIVED', 'ASSET_OUT_OF_SERVICE', 'ASSET_BACK_IN_SERVICE', 'ASSET_DELETED', 'ASSET_PROBLEM_REPORTED', 'ASSET_PROBLEM_RESOLVED', 'ASSET_PROBLEM_REOPENED', 'CUSTODY_ASSIGNED', 'CUSTODY_RELEASED', 'BOOKING_CREATED', 'BOOKING_STATUS_CHANGED', 'BOOKING_DATES_CHANGED', 'BOOKING_ASSETS_ADDED', 'BOOKING_ASSETS_REMOVED', 'BOOKING_CHECKED_OUT', 'BOOKING_CHECKED_IN', 'BOOKING_PARTIAL_CHECKIN', 'BOOKING_PARTIAL_CHECKOUT', 'BOOKING_CANCELLED', 'BOOKING_ARCHIVED', 'BOOKING_ASSET_SOURCES_CHANGED', 'BOOKING_APPROVED', 'BOOKING_MODEL_REQUESTED', 'BOOKING_MODEL_REQUEST_CHANGED', 'BOOKING_MODEL_REQUEST_REMOVED', 'BOOKING_MODEL_REQUEST_FULFILLED', 'AUDIT_CREATED', 'AUDIT_STARTED', 'AUDIT_ASSETS_ADDED', 'AUDIT_ASSETS_REMOVED', 'AUDIT_ASSET_SCANNED', 'AUDIT_ASSET_SCAN_REMOVED', 'AUDIT_DUE_DATE_CHANGED', 'AUDIT_ASSIGNEE_ADDED', 'AUDIT_ASSIGNEE_REMOVED', 'AUDIT_UPDATED', 'AUDIT_COMPLETED', 'AUDIT_CANCELLED', 'AUDIT_ARCHIVED', 'LOCATION_CREATED', 'LOCATION_UPDATED', 'KIT_CREATED', 'KIT_UPDATED', 'ORGANIZATION_QR_ID_DISPLAY_PREFERENCE_CHANGED');
 
 CREATE TABLE "Image" (
     "id" TEXT NOT NULL,
@@ -179,6 +185,10 @@ CREATE TABLE "Asset" (
     "availableToBook" BOOLEAN NOT NULL DEFAULT true,
     "sequentialId" TEXT,
     "archivedAt" TIMESTAMPTZ(3),
+    "outOfServiceAt" TIMESTAMPTZ(3),
+    "outOfServiceReason" TEXT,
+    "outOfServiceUntil" DATE,
+    "outOfServiceById" TEXT,
     "type" "AssetType" NOT NULL DEFAULT 'INDIVIDUAL',
     "assetModelId" TEXT,
     "quantity" INTEGER,
@@ -678,6 +688,7 @@ CREATE TABLE "ConsumptionLog" (
     "bookingId" TEXT,
     "custodianId" TEXT,
     "bookingAssetId" TEXT,
+    "removedFromBookingAt" TIMESTAMP(3),
     "locationId" TEXT,
     "stockChange" INTEGER,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -699,8 +710,41 @@ CREATE TABLE "BookingAsset" (
     "checkedInById" TEXT,
     "checkedOutQuantity" INTEGER NOT NULL DEFAULT 0,
     "sourceLocationId" TEXT,
+    "sourceAllocation" "BookingSourceAllocation" NOT NULL DEFAULT 'LEGACY',
+    "sourcesConvertedAt" TIMESTAMPTZ(3),
 
     CONSTRAINT "BookingAsset_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "BookingAssetSource" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "bookingAssetId" TEXT NOT NULL,
+    "kind" "BookingSourceKind" NOT NULL,
+    "locationId" TEXT,
+    "quantity" INTEGER NOT NULL,
+    "outQuantity" INTEGER NOT NULL DEFAULT 0,
+    "releasedQuantity" INTEGER NOT NULL DEFAULT 0,
+    "dispatchedTotal" INTEGER NOT NULL DEFAULT 0,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "BookingAssetSource_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "BookingDispositionShare" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "consumptionLogId" TEXT NOT NULL,
+    "bookingId" TEXT NOT NULL,
+    "assetId" TEXT NOT NULL,
+    "bookingAssetId" TEXT,
+    "bookingAssetSourceId" TEXT,
+    "quantity" INTEGER NOT NULL,
+    "origin" "DispositionShareOrigin" NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "BookingDispositionShare_pkey" PRIMARY KEY ("id")
 );
 
 CREATE TABLE "Booking" (
@@ -1242,6 +1286,8 @@ CREATE INDEX "Asset_status_organizationId_idx" ON "Asset"("status", "organizatio
 
 CREATE INDEX "Asset_organizationId_archivedAt_idx" ON "Asset"("organizationId", "archivedAt");
 
+CREATE INDEX "Asset_organizationId_outOfServiceAt_idx" ON "Asset"("organizationId", "outOfServiceAt");
+
 CREATE INDEX "Asset_createdAt_organizationId_idx" ON "Asset"("createdAt", "organizationId");
 
 CREATE INDEX "Asset_organizationId_createdAt_id_idx" ON "Asset"("organizationId", "createdAt" DESC, "id");
@@ -1255,6 +1301,8 @@ CREATE INDEX "Asset_assetModelId_organizationId_idx" ON "Asset"("assetModelId", 
 CREATE INDEX "Asset_sequentialId_idx" ON "Asset"("sequentialId");
 
 CREATE INDEX "Asset_userId_idx" ON "Asset"("userId");
+
+CREATE INDEX "Asset_outOfServiceById_idx" ON "Asset"("outOfServiceById");
 
 CREATE UNIQUE INDEX "Asset_organizationId_sequentialId_key" ON "Asset"("organizationId", "sequentialId");
 
@@ -1455,6 +1503,22 @@ CREATE INDEX "BookingAsset_assetKitId_idx" ON "BookingAsset"("assetKitId");
 CREATE INDEX "BookingAsset_sourceKitId_idx" ON "BookingAsset"("sourceKitId");
 
 CREATE INDEX "BookingAsset_sourceLocationId_idx" ON "BookingAsset"("sourceLocationId");
+
+CREATE INDEX "BookingAssetSource_locationId_idx" ON "BookingAssetSource"("locationId");
+
+CREATE INDEX "BookingAssetSource_organizationId_locationId_idx" ON "BookingAssetSource"("organizationId", "locationId");
+
+CREATE INDEX "BookingDispositionShare_consumptionLogId_idx" ON "BookingDispositionShare"("consumptionLogId");
+
+CREATE INDEX "BookingDispositionShare_bookingAssetSourceId_idx" ON "BookingDispositionShare"("bookingAssetSourceId");
+
+CREATE INDEX "BookingDispositionShare_bookingAssetId_idx" ON "BookingDispositionShare"("bookingAssetId");
+
+CREATE INDEX "BookingDispositionShare_bookingId_assetId_idx" ON "BookingDispositionShare"("bookingId", "assetId");
+
+CREATE INDEX "BookingDispositionShare_assetId_idx" ON "BookingDispositionShare"("assetId");
+
+CREATE INDEX "BookingDispositionShare_organizationId_idx" ON "BookingDispositionShare"("organizationId");
 
 CREATE INDEX "Booking_creatorId_idx" ON "Booking"("creatorId");
 
@@ -1659,6 +1723,8 @@ ALTER TABLE "User" ADD CONSTRAINT "User_tierId_fkey" FOREIGN KEY ("tierId") REFE
 ALTER TABLE "UserContact" ADD CONSTRAINT "UserContact_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "UserBusinessIntel" ADD CONSTRAINT "UserBusinessIntel_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "Asset" ADD CONSTRAINT "Asset_outOfServiceById_fkey" FOREIGN KEY ("outOfServiceById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 ALTER TABLE "Asset" ADD CONSTRAINT "Asset_assetModelId_fkey" FOREIGN KEY ("assetModelId") REFERENCES "AssetModel"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
@@ -1981,75 +2047,77 @@ ALTER TABLE "_AssetReminderToTeamMember" ADD CONSTRAINT "_AssetReminderToTeamMem
 
 ## Contents
 
-| Model                                                               | Table                          | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| ------------------------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Image](#model-Image)                                               | `Image`                        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [User](#model-User)                                                 | `User`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [UserContact](#model-UserContact)                                   | `UserContact`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [UserBusinessIntel](#model-UserBusinessIntel)                       | `UserBusinessIntel`            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [Asset](#model-Asset)                                               | `Asset`                        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [AssetFilterPreset](#model-AssetFilterPreset)                       | `AssetFilterPreset`            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [AssetIndexSettings](#model-AssetIndexSettings)                     | `AssetIndexSettings`           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [PdfTemplate](#model-PdfTemplate)                                   | `PdfTemplate`                  | A saved layout for a generated PDF, kept per team workspace under a name: which columns, rows and header lines print, and in what order the rows come. A row is a layout, not a generated file; the person generating a PDF picks a template by name.                                                                                                                                                                                                                                                                                                                                                                   |
-| [Category](#model-Category)                                         | `Category`                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [AssetModel](#model-AssetModel)                                     | `AssetModel`                   | * * A template/grouping entity for assets. * Groups individual assets of the same type (e.g., "Dell Latitude 5550") * and provides default field values when creating new assets from the model.                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| [BookingModelRequest](#model-BookingModelRequest)                   | `BookingModelRequest`          | Book-by-Model: intent row attached to a booking for a quantity of assets of a given AssetModel, without yet picking specific assets. Concrete `BookingAsset` rows are only created at scan-to-assign time; when the last unit is assigned, the request row is deleted. `quantity` is the number of units still needing assignment (starts at the full requested total, decrements on scan). Keeping model requests separate from `BookingAsset` means the ~40 code paths that assume `BookingAsset.assetId` points to a real asset stay untouched — model-only bookings become concrete the moment they're checked out. |
-| [Tag](#model-Tag)                                                   | `Tag`                          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [Note](#model-Note)                                                 | `Note`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [BookingNote](#model-BookingNote)                                   | `BookingNote`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [LocationNote](#model-LocationNote)                                 | `LocationNote`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [Qr](#model-Qr)                                                     | `Qr`                           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [Barcode](#model-Barcode)                                           | `Barcode`                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [PrintBatch](#model-PrintBatch)                                     | `PrintBatch`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [ReportFound](#model-ReportFound)                                   | `ReportFound`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [ProblemReport](#model-ProblemReport)                               | `ProblemReport`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [Scan](#model-Scan)                                                 | `Scan`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [Location](#model-Location)                                         | `Location`                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [Role](#model-Role)                                                 | `Role`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [TeamMember](#model-TeamMember)                                     | `TeamMember`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [Custody](#model-Custody)                                           | `Custody`                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [Organization](#model-Organization)                                 | `Organization`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [UserOrganization](#model-UserOrganization)                         | `UserOrganization`             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [SsoDetails](#model-SsoDetails)                                     | `SsoDetails`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [ScimToken](#model-ScimToken)                                       | `ScimToken`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [UserScimExternalId](#model-UserScimExternalId)                     | `UserScimExternalId`           | * * Org-scoped SCIM external ID linking a Shelf user to an identity-provider * object within a specific organization. A single Shelf user can appear in * multiple organizations, each managed by a different identity provider, so the * external ID must be scoped to the (user, organization) pair.                                                                                                                                                                                                                                                                                                                  |
-| [Tier](#model-Tier)                                                 | `Tier`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [TierLimit](#model-TierLimit)                                       | `TierLimit`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [CustomTierLimit](#model-CustomTierLimit)                           | `CustomTierLimit`              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [CustomField](#model-CustomField)                                   | `CustomField`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [AssetCustomFieldValue](#model-AssetCustomFieldValue)               | `AssetCustomFieldValue`        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [AssetModelCustomFieldDefault](#model-AssetModelCustomFieldDefault) | `AssetModelCustomFieldDefault` | A custom field value an AssetModel gives the assets that join it. `value` has the exact shape of `AssetCustomFieldValue.value`, so filling an asset is a plain copy. Rows cascade away with their model or field.                                                                                                                                                                                                                                                                                                                                                                                                       |
-| [Invite](#model-Invite)                                             | `Invite`                       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [Announcement](#model-Announcement)                                 | `Announcement`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [ConsumptionLog](#model-ConsumptionLog)                             | `ConsumptionLog`               | * * Audit trail for all quantity changes on quantity-tracked assets. * Every event records who performed it, who received/returned items, * which booking it relates to, and the category of change. * Quantity is always positive — direction is determined by category.                                                                                                                                                                                                                                                                                                                                               |
-| [BookingAsset](#model-BookingAsset)                                 | `BookingAsset`                 | * * Explicit pivot table between Booking and Asset. * Replaces the implicit M2M (_AssetToBooking) via a rename migration in Phase 3.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| [Booking](#model-Booking)                                           | `Booking`                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [BookingSettings](#model-BookingSettings)                           | `BookingSettings`              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [PartialBookingCheckin](#model-PartialBookingCheckin)               | `PartialBookingCheckin`        | A progressive check-in SESSION, mirroring PartialBookingCheckout. `assetIds` lists only FULLY reconciled assets: INDIVIDUAL always, and QUANTITY_TRACKED only once its remaining units hit zero (partial returns live in `ConsumptionLog`). Completing a booking outright writes no row here, so the same warning applies — absence is not evidence of anything. `BookingAsset.checkedInAt` is the per-slice fact.                                                                                                                                                                                                      |
-| [PartialBookingCheckout](#model-PartialBookingCheckout)             | `PartialBookingCheckout`       | A progressive checkout SESSION: one scan batch, covering N assets via the positional `assetIds` / `quantities` / `bookingAssetIds` arrays. Records sessions and the units they claimed — NOT whether an asset is out. The all-at-once checkout (`checkoutBooking`, the Check out button) flips statuses and writes NO row here, so **absence proves nothing** and must never be read as "was not checked out". Reading it that way is what let a single later scan mark every button-checked-out asset on a booking as "never checked out". `BookingAsset.checkedOutAt` answers that question.                          |
-| [MobileAuthCode](#model-MobileAuthCode)                             | `MobileAuthCode`               | Native-app SSO web-delegated login — single-use session-handoff codes. @see apps/webapp/app/routes/_auth+/oauth.callback.mobile.tsx                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| [PushToken](#model-PushToken)                                       | `PushToken`                    | One Expo push token per installed companion app. A token identifies a device, not a person: when someone else signs in on the same phone, the row moves to them. Pushes go only to rows where `disabledAt` is null. @see apps/webapp/app/modules/push/service.server.ts                                                                                                                                                                                                                                                                                                                                                 |
-| [NotificationPreference](#model-NotificationPreference)             | `NotificationPreference`       | A person's push notification switches. A missing row means every switch is on, so no backfill is needed. The three category columns are named after `PushCategory` in apps/webapp/app/modules/push/types.ts.                                                                                                                                                                                                                                                                                                                                                                                                            |
-| [Kit](#model-Kit)                                                   | `Kit`                          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [KitCustody](#model-KitCustody)                                     | `KitCustody`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [AssetKit](#model-AssetKit)                                         | `AssetKit`                     | Pivot linking an `Asset` to the `Kit` it belongs to. `@@unique([assetId])` enforces "at most one kit per asset" today. The structure already allows multi-row-per-asset; if multi-kit allocation lands later, drop the `assetId` unique constraint and add a type-aware single-row trigger + sum-within-total CONSTRAINT TRIGGER (parallel to the Custody / BookingAsset pivots).                                                                                                                                                                                                                                       |
-| [AssetLocation](#model-AssetLocation)                               | `AssetLocation`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [AssetReminder](#model-AssetReminder)                               | `AssetReminder`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [WorkingHours](#model-WorkingHours)                                 | `WorkingHours`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [WorkingHoursOverride](#model-WorkingHoursOverride)                 | `WorkingHoursOverride`         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [Update](#model-Update)                                             | `Update`                       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [UserUpdateRead](#model-UserUpdateRead)                             | `UserUpdateRead`               |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [AuditNote](#model-AuditNote)                                       | `AuditNote`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [TeamMemberNote](#model-TeamMemberNote)                             | `TeamMemberNote`               |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [AuditSession](#model-AuditSession)                                 | `AuditSession`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [AssetImport](#model-AssetImport)                                   | `AssetImport`                  | One CSV content import. Holds the parsed rows from preview until the import completes, so the job imports exactly the file the user previewed. A partial unique index on (organizationId) WHERE status IN (QUEUED, RUNNING) allows one active import per workspace. Prisma cannot express it; it lives in migration 20261015120100_asset_import_one_active_per_workspace.                                                                                                                                                                                                                                               |
-| [LinkPreview](#model-LinkPreview)                                   | `LinkPreview`                  | What Shelf knows about one web link used in a workspace's custom fields, keyed by its `LinkKey` from @shelf/links. Two writers on disjoint columns: the link preview job (fetch columns) and people (customTitle).                                                                                                                                                                                                                                                                                                                                                                                                      |
-| [AuditAssignment](#model-AuditAssignment)                           | `AuditAssignment`              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [AuditAsset](#model-AuditAsset)                                     | `AuditAsset`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [AuditScan](#model-AuditScan)                                       | `AuditScan`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [AuditImage](#model-AuditImage)                                     | `AuditImage`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [RoleChangeLog](#model-RoleChangeLog)                               | `RoleChangeLog`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [ActivityEvent](#model-ActivityEvent)                               | `ActivityEvent`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Model                                                               | Table                          | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Image](#model-Image)                                               | `Image`                        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [User](#model-User)                                                 | `User`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [UserContact](#model-UserContact)                                   | `UserContact`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [UserBusinessIntel](#model-UserBusinessIntel)                       | `UserBusinessIntel`            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [Asset](#model-Asset)                                               | `Asset`                        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [AssetFilterPreset](#model-AssetFilterPreset)                       | `AssetFilterPreset`            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [AssetIndexSettings](#model-AssetIndexSettings)                     | `AssetIndexSettings`           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [PdfTemplate](#model-PdfTemplate)                                   | `PdfTemplate`                  | A saved layout for a generated PDF, kept per team workspace under a name: which columns, rows and header lines print, and in what order the rows come. A row is a layout, not a generated file; the person generating a PDF picks a template by name.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| [Category](#model-Category)                                         | `Category`                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [AssetModel](#model-AssetModel)                                     | `AssetModel`                   | * * A template/grouping entity for assets. * Groups individual assets of the same type (e.g., "Dell Latitude 5550") * and provides default field values when creating new assets from the model.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [BookingModelRequest](#model-BookingModelRequest)                   | `BookingModelRequest`          | Book-by-Model: intent row attached to a booking for a quantity of assets of a given AssetModel, without yet picking specific assets. Concrete `BookingAsset` rows are only created at scan-to-assign time; when the last unit is assigned, the request row is deleted. `quantity` is the number of units still needing assignment (starts at the full requested total, decrements on scan). Keeping model requests separate from `BookingAsset` means the ~40 code paths that assume `BookingAsset.assetId` points to a real asset stay untouched — model-only bookings become concrete the moment they're checked out.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| [Tag](#model-Tag)                                                   | `Tag`                          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [Note](#model-Note)                                                 | `Note`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [BookingNote](#model-BookingNote)                                   | `BookingNote`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [LocationNote](#model-LocationNote)                                 | `LocationNote`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [Qr](#model-Qr)                                                     | `Qr`                           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [Barcode](#model-Barcode)                                           | `Barcode`                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [PrintBatch](#model-PrintBatch)                                     | `PrintBatch`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [ReportFound](#model-ReportFound)                                   | `ReportFound`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [ProblemReport](#model-ProblemReport)                               | `ProblemReport`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [Scan](#model-Scan)                                                 | `Scan`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [Location](#model-Location)                                         | `Location`                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [Role](#model-Role)                                                 | `Role`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [TeamMember](#model-TeamMember)                                     | `TeamMember`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [Custody](#model-Custody)                                           | `Custody`                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [Organization](#model-Organization)                                 | `Organization`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [UserOrganization](#model-UserOrganization)                         | `UserOrganization`             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [SsoDetails](#model-SsoDetails)                                     | `SsoDetails`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [ScimToken](#model-ScimToken)                                       | `ScimToken`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [UserScimExternalId](#model-UserScimExternalId)                     | `UserScimExternalId`           | * * Org-scoped SCIM external ID linking a Shelf user to an identity-provider * object within a specific organization. A single Shelf user can appear in * multiple organizations, each managed by a different identity provider, so the * external ID must be scoped to the (user, organization) pair.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| [Tier](#model-Tier)                                                 | `Tier`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [TierLimit](#model-TierLimit)                                       | `TierLimit`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [CustomTierLimit](#model-CustomTierLimit)                           | `CustomTierLimit`              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [CustomField](#model-CustomField)                                   | `CustomField`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [AssetCustomFieldValue](#model-AssetCustomFieldValue)               | `AssetCustomFieldValue`        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [AssetModelCustomFieldDefault](#model-AssetModelCustomFieldDefault) | `AssetModelCustomFieldDefault` | A custom field value an AssetModel gives the assets that join it. `value` has the exact shape of `AssetCustomFieldValue.value`, so filling an asset is a plain copy. Rows cascade away with their model or field.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| [Invite](#model-Invite)                                             | `Invite`                       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [Announcement](#model-Announcement)                                 | `Announcement`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [ConsumptionLog](#model-ConsumptionLog)                             | `ConsumptionLog`               | * * Audit trail for all quantity changes on quantity-tracked assets. * Every event records who performed it, who received/returned items, * which booking it relates to, and the category of change. * Quantity is always positive — direction is determined by category.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| [BookingAsset](#model-BookingAsset)                                 | `BookingAsset`                 | * * Explicit pivot table between Booking and Asset. * Replaces the implicit M2M (_AssetToBooking) via a rename migration in Phase 3.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| [BookingAssetSource](#model-BookingAssetSource)                     | `BookingAssetSource`           | * * One source of a converted booking slice: how many of the slice's units are * planned from, out from and released from one source (a location, the * unplaced units, an unknown origin, no source yet, or the slice's kit). * Kind rules: `locationId` is set if and only if `kind` is LOCATION. Counters * are never negative and `outQuantity + releasedQuantity <= quantity`. * Derived values: pending = `quantity - releasedQuantity - outQuantity`, * history = `dispatchedTotal - outQuantity` = the shares on this row. * Every column is a plain scalar with no Prisma `@relation`, because one more * relation on `BookingAsset` (its grandparent `Booking` is a hub) or a * back-relation on `Location` / `Organization` pushes the extended client's * generics past TypeScript's recursion limit (TS2321). The migration SQL * creates the foreign keys (`bookingAssetId` CASCADE, `locationId` NO ACTION, * `organizationId` CASCADE), the CHECK constraints and the unique key * `BookingAssetSource_slice_kind_location_key` on * `(bookingAssetId, kind, locationId) NULLS NOT DISTINCT`, which Prisma * cannot express. The foreign keys and the unique key are registered in * `src/protected-indexes.ts`. Prisma does not model CHECK constraints and * its schema diffs leave them alone, so they are not registered. * * Deferred constraint triggers, in raw SQL only (migration * `20261112100100_booking_source_contract`), check the source contract at * commit for every writer of `BookingAsset`, `BookingAssetSource`, * `BookingDispositionShare` and `ConsumptionLog` (checks 1 to 10, listed at * the top of that migration): for example a converted slice's rows sum to * its quantity and its dispatches, and every disposition log of a converted * group is fully shared. A write that breaks one fails the whole * transaction. Read that migration before changing how any of those four * tables is written. |
+| [BookingDispositionShare](#model-BookingDispositionShare)           | `BookingDispositionShare`      | * * Quantity-level attribution of a disposition log in a converted * (booking, asset) group: `quantity` units of `consumptionLogId` count against * slice `bookingAssetId` and its source row `bookingAssetSourceId`. * Every disposition log of a converted group is fully shared (the shares sum * to the log's quantity). `bookingAssetId` NULL is an orphaned share: its * slice was removed, or at conversion the quantity fitted no slice. It counts * against nobody and is never redistributed. Several rows may carry the same * (log, slice, source) tuple, so there is deliberately no uniqueness on it. * Plain scalar columns with no Prisma `@relation`, for the same TS2321 reason * as `BookingAssetSource`. The migration SQL creates the foreign keys * (`consumptionLogId`, `bookingId`, `assetId`, `organizationId` CASCADE; * `bookingAssetId`, `bookingAssetSourceId` SET NULL) and the `quantity > 0` * CHECK; the foreign keys are registered in `src/protected-indexes.ts`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| [Booking](#model-Booking)                                           | `Booking`                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [BookingSettings](#model-BookingSettings)                           | `BookingSettings`              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [PartialBookingCheckin](#model-PartialBookingCheckin)               | `PartialBookingCheckin`        | A progressive check-in SESSION, mirroring PartialBookingCheckout. `assetIds` lists only FULLY reconciled assets: INDIVIDUAL always, and QUANTITY_TRACKED only once its remaining units hit zero (partial returns live in `ConsumptionLog`). Completing a booking outright writes no row here, so the same warning applies — absence is not evidence of anything. `BookingAsset.checkedInAt` is the per-slice fact.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| [PartialBookingCheckout](#model-PartialBookingCheckout)             | `PartialBookingCheckout`       | A progressive checkout SESSION: one scan batch, covering N assets via the positional `assetIds` / `quantities` / `bookingAssetIds` arrays. Records sessions and the units they claimed — NOT whether an asset is out. The all-at-once checkout (`checkoutBooking`, the Check out button) flips statuses and writes NO row here, so **absence proves nothing** and must never be read as "was not checked out". Reading it that way is what let a single later scan mark every button-checked-out asset on a booking as "never checked out". `BookingAsset.checkedOutAt` answers that question.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [MobileAuthCode](#model-MobileAuthCode)                             | `MobileAuthCode`               | Native-app SSO web-delegated login — single-use session-handoff codes. @see apps/webapp/app/routes/_auth+/oauth.callback.mobile.tsx                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| [PushToken](#model-PushToken)                                       | `PushToken`                    | One Expo push token per installed companion app. A token identifies a device, not a person: when someone else signs in on the same phone, the row moves to them. Pushes go only to rows where `disabledAt` is null. @see apps/webapp/app/modules/push/service.server.ts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| [NotificationPreference](#model-NotificationPreference)             | `NotificationPreference`       | A person's push notification switches. A missing row means every switch is on, so no backfill is needed. The three category columns are named after `PushCategory` in apps/webapp/app/modules/push/types.ts.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| [Kit](#model-Kit)                                                   | `Kit`                          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [KitCustody](#model-KitCustody)                                     | `KitCustody`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [AssetKit](#model-AssetKit)                                         | `AssetKit`                     | Pivot linking an `Asset` to the `Kit` it belongs to. `@@unique([assetId])` enforces "at most one kit per asset" today. The structure already allows multi-row-per-asset; if multi-kit allocation lands later, drop the `assetId` unique constraint and add a type-aware single-row trigger + sum-within-total CONSTRAINT TRIGGER (parallel to the Custody / BookingAsset pivots).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| [AssetLocation](#model-AssetLocation)                               | `AssetLocation`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [AssetReminder](#model-AssetReminder)                               | `AssetReminder`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [WorkingHours](#model-WorkingHours)                                 | `WorkingHours`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [WorkingHoursOverride](#model-WorkingHoursOverride)                 | `WorkingHoursOverride`         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [Update](#model-Update)                                             | `Update`                       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [UserUpdateRead](#model-UserUpdateRead)                             | `UserUpdateRead`               |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [AuditNote](#model-AuditNote)                                       | `AuditNote`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [TeamMemberNote](#model-TeamMemberNote)                             | `TeamMemberNote`               |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [AuditSession](#model-AuditSession)                                 | `AuditSession`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [AssetImport](#model-AssetImport)                                   | `AssetImport`                  | One CSV content import. Holds the parsed rows from preview until the import completes, so the job imports exactly the file the user previewed. A partial unique index on (organizationId) WHERE status IN (QUEUED, RUNNING) allows one active import per workspace. Prisma cannot express it; it lives in migration 20261015120100_asset_import_one_active_per_workspace.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| [LinkPreview](#model-LinkPreview)                                   | `LinkPreview`                  | What Shelf knows about one web link used in a workspace's custom fields, keyed by its `LinkKey` from @shelf/links. Two writers on disjoint columns: the link preview job (fetch columns) and people (customTitle).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| [AuditAssignment](#model-AuditAssignment)                           | `AuditAssignment`              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [AuditAsset](#model-AuditAsset)                                     | `AuditAsset`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [AuditScan](#model-AuditScan)                                       | `AuditScan`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [AuditImage](#model-AuditImage)                                     | `AuditImage`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [RoleChangeLog](#model-RoleChangeLog)                               | `RoleChangeLog`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [ActivityEvent](#model-ActivityEvent)                               | `ActivityEvent`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 | Enum                                                     | Name in the database      | Description                                                                                                                                                                                                                                                                                                                                                                         |
 | -------------------------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2078,6 +2146,9 @@ ALTER TABLE "_AssetReminderToTeamMember" ADD CONSTRAINT "_AssetReminderToTeamMem
 | [Currency](#enum-Currency)                               | `Currency`                |                                                                                                                                                                                                                                                                                                                                                                                     |
 | [InviteStatuses](#enum-InviteStatuses)                   | `InviteStatuses`          |                                                                                                                                                                                                                                                                                                                                                                                     |
 | [BookingStatus](#enum-BookingStatus)                     | `BookingStatus`           |                                                                                                                                                                                                                                                                                                                                                                                     |
+| [BookingSourceAllocation](#enum-BookingSourceAllocation) | `BookingSourceAllocation` | How a booking slice's units are attributed to source locations.                                                                                                                                                                                                                                                                                                                     |
+| [BookingSourceKind](#enum-BookingSourceKind)             | `BookingSourceKind`       | Where a `BookingAssetSource` row's units come from.                                                                                                                                                                                                                                                                                                                                 |
+| [DispositionShareOrigin](#enum-DispositionShareOrigin)   | `DispositionShareOrigin`  | How a `BookingDispositionShare` row was made. Audit only.                                                                                                                                                                                                                                                                                                                           |
 | [DevicePlatform](#enum-DevicePlatform)                   | `DevicePlatform`          | The operating system a companion-app push token was issued for.                                                                                                                                                                                                                                                                                                                     |
 | [KitStatus](#enum-KitStatus)                             | `KitStatus`               |                                                                                                                                                                                                                                                                                                                                                                                     |
 | [ReminderRecurrenceUnit](#enum-ReminderRecurrenceUnit)   | `ReminderRecurrenceUnit`  |                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -2536,6 +2607,7 @@ RETURNING
 - `id` ← [Image.userId](#model-Image) (one-to-many, on update Cascade)
 - `id` ← [UserContact.userId](#model-UserContact) (one-to-one, on delete Cascade, on update Cascade)
 - `id` ← [UserBusinessIntel.userId](#model-UserBusinessIntel) (one-to-one, on delete Cascade, on update Cascade)
+- `id` ← [Asset.outOfServiceById](#model-Asset) (one-to-many, on delete SetNull, on update Cascade)
 - `id` ← [Asset.userId](#model-Asset) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [AssetFilterPreset.ownerId](#model-AssetFilterPreset) (one-to-many, on delete Cascade)
 - `id` ← [AssetIndexSettings.userId](#model-AssetIndexSettings) (one-to-many, on delete Cascade, on update Cascade)
@@ -2737,6 +2809,7 @@ await prisma.user.findMany({
     bookings: true,
     custodies: true,
     approvedBookings: true,
+    outOfServiceAssets: true,
     createdKits: true,
     tier: true,
     assetReminders: true,
@@ -2854,6 +2927,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -3296,6 +3373,44 @@ FROM
   "public"."Booking"
 WHERE
   "public"."Booking"."approvedById" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."Asset"."id",
+  "public"."Asset"."title",
+  "public"."Asset"."description",
+  "public"."Asset"."mainImage",
+  "public"."Asset"."thumbnailImage",
+  "public"."Asset"."mainImageExpiration",
+  "public"."Asset"."status"::text,
+  "public"."Asset"."value",
+  "public"."Asset"."availableToBook",
+  "public"."Asset"."sequentialId",
+  "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
+  "public"."Asset"."type"::text,
+  "public"."Asset"."assetModelId",
+  "public"."Asset"."quantity",
+  "public"."Asset"."minQuantity",
+  "public"."Asset"."consumptionType"::text,
+  "public"."Asset"."unitOfMeasure",
+  "public"."Asset"."lowStockNotifiedAt",
+  "public"."Asset"."stockLedgerStartedAt",
+  "public"."Asset"."createdAt",
+  "public"."Asset"."updatedAt",
+  "public"."Asset"."userId",
+  "public"."Asset"."organizationId",
+  "public"."Asset"."categoryId",
+  "public"."Asset"."preferredBarcodeId"
+FROM
+  "public"."Asset"
+WHERE
+  "public"."Asset"."outOfServiceById" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -3785,6 +3900,7 @@ SELECT
   "public"."ConsumptionLog"."bookingId",
   "public"."ConsumptionLog"."custodianId",
   "public"."ConsumptionLog"."bookingAssetId",
+  "public"."ConsumptionLog"."removedFromBookingAt",
   "public"."ConsumptionLog"."locationId",
   "public"."ConsumptionLog"."stockChange",
   "public"."ConsumptionLog"."createdAt"
@@ -4730,6 +4846,10 @@ RETURNING
 | `availableToBook`      | `Boolean`                                  | NOT NULL                                          | `true`       |             |
 | `sequentialId`         | `String`                                   | NULL                                              |              |             |
 | `archivedAt`           | `DateTime` `@db.Timestamptz(3)`            | NULL                                              |              |             |
+| `outOfServiceAt`       | `DateTime` `@db.Timestamptz(3)`            | NULL                                              |              |             |
+| `outOfServiceReason`   | `String`                                   | NULL                                              |              |             |
+| `outOfServiceUntil`    | `DateTime` `@db.Date`                      | NULL                                              |              |             |
+| `outOfServiceById`     | `String`                                   | NULL → [User.id](#model-User)                     |              |             |
 | `type`                 | [`AssetType`](#enum-AssetType)             | NOT NULL                                          | `INDIVIDUAL` |             |
 | `assetModelId`         | `String`                                   | NULL → [AssetModel.id](#model-AssetModel)         |              |             |
 | `quantity`             | `Int`                                      | NULL                                              |              |             |
@@ -4752,6 +4872,7 @@ RETURNING
 - `@@index([organizationId, title, status, availableToBook], map: "Asset_organizationId_compound_idx")`
 - `@@index([status, organizationId], map: "Asset_status_organizationId_idx")`
 - `@@index([organizationId, archivedAt], map: "Asset_organizationId_archivedAt_idx")`
+- `@@index([organizationId, outOfServiceAt], map: "Asset_organizationId_outOfServiceAt_idx")`
 - `@@index([createdAt, organizationId], map: "Asset_createdAt_organizationId_idx")`
 - `@@index([organizationId, createdAt, id], map: "Asset_organizationId_createdAt_id_idx")`
 - `@@index([valuation, organizationId], map: "Asset_valuation_organizationId_idx")`
@@ -4759,10 +4880,12 @@ RETURNING
 - `@@index([assetModelId, organizationId], map: "Asset_assetModelId_organizationId_idx")`
 - `@@index([sequentialId], map: "Asset_sequentialId_idx")`
 - `@@index([userId])`
+- `@@index([outOfServiceById])`
 - `@@unique([organizationId, sequentialId], name: "asset_org_sequential_unique")`
 
 #### References
 
+- `outOfServiceById` → [User.id](#model-User) (many-to-one, on delete SetNull, on update Cascade)
 - `assetModelId` → [AssetModel.id](#model-AssetModel) (many-to-one)
 - `userId` → [User.id](#model-User) (many-to-one, on delete Cascade, on update Cascade)
 - `organizationId` → [Organization.id](#model-Organization) (many-to-one, on delete Cascade, on update Cascade)
@@ -4806,6 +4929,10 @@ CREATE TABLE "Asset" (
     "availableToBook" BOOLEAN NOT NULL DEFAULT true,
     "sequentialId" TEXT,
     "archivedAt" TIMESTAMPTZ(3),
+    "outOfServiceAt" TIMESTAMPTZ(3),
+    "outOfServiceReason" TEXT,
+    "outOfServiceUntil" DATE,
+    "outOfServiceById" TEXT,
     "type" "AssetType" NOT NULL DEFAULT 'INDIVIDUAL',
     "assetModelId" TEXT,
     "quantity" INTEGER,
@@ -4836,6 +4963,8 @@ CREATE INDEX "Asset_status_organizationId_idx" ON "Asset"("status", "organizatio
 
 CREATE INDEX "Asset_organizationId_archivedAt_idx" ON "Asset"("organizationId", "archivedAt");
 
+CREATE INDEX "Asset_organizationId_outOfServiceAt_idx" ON "Asset"("organizationId", "outOfServiceAt");
+
 CREATE INDEX "Asset_createdAt_organizationId_idx" ON "Asset"("createdAt", "organizationId");
 
 CREATE INDEX "Asset_organizationId_createdAt_id_idx" ON "Asset"("organizationId", "createdAt" DESC, "id");
@@ -4850,7 +4979,11 @@ CREATE INDEX "Asset_sequentialId_idx" ON "Asset"("sequentialId");
 
 CREATE INDEX "Asset_userId_idx" ON "Asset"("userId");
 
+CREATE INDEX "Asset_outOfServiceById_idx" ON "Asset"("outOfServiceById");
+
 CREATE UNIQUE INDEX "Asset_organizationId_sequentialId_key" ON "Asset"("organizationId", "sequentialId");
+
+ALTER TABLE "Asset" ADD CONSTRAINT "Asset_outOfServiceById_fkey" FOREIGN KEY ("outOfServiceById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 ALTER TABLE "Asset" ADD CONSTRAINT "Asset_assetModelId_fkey" FOREIGN KEY ("assetModelId") REFERENCES "AssetModel"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
@@ -4885,6 +5018,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -4936,6 +5073,7 @@ FROM
 ```ts
 await prisma.asset.findMany({
   include: {
+    outOfServiceBy: true,
     assetModel: true,
     user: true,
     organization: true,
@@ -4974,6 +5112,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -4995,6 +5137,41 @@ WHERE
 OFFSET
   $1
 -- params: ["0"]
+
+SELECT
+  "public"."User"."id",
+  "public"."User"."email",
+  "public"."User"."username",
+  "public"."User"."firstName",
+  "public"."User"."lastName",
+  "public"."User"."displayName",
+  "public"."User"."profilePicture",
+  "public"."User"."usedFreeTrial",
+  "public"."User"."onboarded",
+  "public"."User"."customerId",
+  "public"."User"."sso",
+  "public"."User"."createdWithInvite",
+  "public"."User"."skipSubscriptionCheck",
+  "public"."User"."hasUnpaidInvoice",
+  "public"."User"."warnForNoPaymentMethod",
+  "public"."User"."lastSelectedOrganizationId",
+  "public"."User"."createdAt",
+  "public"."User"."updatedAt",
+  "public"."User"."deletedAt",
+  "public"."User"."lastMobileActiveAt",
+  "public"."User"."dateFormat"::text,
+  "public"."User"."timeFormat"::text,
+  "public"."User"."weekStart"::text,
+  "public"."User"."timeZone",
+  "public"."User"."tierId"::text,
+  "public"."User"."referralSource"
+FROM
+  "public"."User"
+WHERE
+  "public"."User"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<outOfServiceById of the rows above>","0"]
 
 SELECT
   "public"."AssetModel"."id",
@@ -5260,7 +5437,9 @@ SELECT
   "public"."BookingAsset"."checkedInAt",
   "public"."BookingAsset"."checkedInById",
   "public"."BookingAsset"."checkedOutQuantity",
-  "public"."BookingAsset"."sourceLocationId"
+  "public"."BookingAsset"."sourceLocationId",
+  "public"."BookingAsset"."sourceAllocation"::text,
+  "public"."BookingAsset"."sourcesConvertedAt"
 FROM
   "public"."BookingAsset"
 WHERE
@@ -5279,6 +5458,7 @@ SELECT
   "public"."ConsumptionLog"."bookingId",
   "public"."ConsumptionLog"."custodianId",
   "public"."ConsumptionLog"."bookingAssetId",
+  "public"."ConsumptionLog"."removedFromBookingAt",
   "public"."ConsumptionLog"."locationId",
   "public"."ConsumptionLog"."stockChange",
   "public"."ConsumptionLog"."createdAt"
@@ -5450,6 +5630,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -5523,6 +5707,10 @@ RETURNING
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -5568,6 +5756,10 @@ RETURNING
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -5610,6 +5802,10 @@ RETURNING
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -6732,6 +6928,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -7221,6 +7421,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -7921,6 +8125,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -8358,6 +8566,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -9298,6 +9510,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -9742,6 +9958,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -9776,6 +9996,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -10358,6 +10582,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -10681,6 +10909,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -11227,6 +11459,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -11828,6 +12064,7 @@ SELECT
   "public"."ConsumptionLog"."bookingId",
   "public"."ConsumptionLog"."custodianId",
   "public"."ConsumptionLog"."bookingAssetId",
+  "public"."ConsumptionLog"."removedFromBookingAt",
   "public"."ConsumptionLog"."locationId",
   "public"."ConsumptionLog"."stockChange",
   "public"."ConsumptionLog"."createdAt"
@@ -12606,6 +12843,7 @@ SELECT
   "public"."ConsumptionLog"."bookingId",
   "public"."ConsumptionLog"."custodianId",
   "public"."ConsumptionLog"."bookingAssetId",
+  "public"."ConsumptionLog"."removedFromBookingAt",
   "public"."ConsumptionLog"."locationId",
   "public"."ConsumptionLog"."stockChange",
   "public"."ConsumptionLog"."createdAt"
@@ -12986,6 +13224,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -13514,6 +13756,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -17088,6 +17334,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -18149,20 +18399,21 @@ RETURNING
 
 ![ConsumptionLog and the models it relates to](tables/ConsumptionLog.svg)
 
-| Field            | Type                                               | Constraints                               | Default   | Description |
-| ---------------- | -------------------------------------------------- | ----------------------------------------- | --------- | ----------- |
-| `id`             | `String`                                           | PK NOT NULL                               | `cuid(1)` |             |
-| `assetId`        | `String`                                           | NOT NULL → [Asset.id](#model-Asset)       |           |             |
-| `category`       | [`ConsumptionCategory`](#enum-ConsumptionCategory) | NOT NULL                                  |           |             |
-| `quantity`       | `Int`                                              | NOT NULL                                  |           |             |
-| `note`           | `String`                                           | NULL                                      |           |             |
-| `userId`         | `String`                                           | NOT NULL → [User.id](#model-User)         |           |             |
-| `bookingId`      | `String`                                           | NULL → [Booking.id](#model-Booking)       |           |             |
-| `custodianId`    | `String`                                           | NULL → [TeamMember.id](#model-TeamMember) |           |             |
-| `bookingAssetId` | `String`                                           | NULL                                      |           |             |
-| `locationId`     | `String`                                           | NULL → [Location.id](#model-Location)     |           |             |
-| `stockChange`    | `Int`                                              | NULL                                      |           |             |
-| `createdAt`      | `DateTime`                                         | NOT NULL                                  | `now()`   |             |
+| Field                  | Type                                               | Constraints                               | Default   | Description |
+| ---------------------- | -------------------------------------------------- | ----------------------------------------- | --------- | ----------- |
+| `id`                   | `String`                                           | PK NOT NULL                               | `cuid(1)` |             |
+| `assetId`              | `String`                                           | NOT NULL → [Asset.id](#model-Asset)       |           |             |
+| `category`             | [`ConsumptionCategory`](#enum-ConsumptionCategory) | NOT NULL                                  |           |             |
+| `quantity`             | `Int`                                              | NOT NULL                                  |           |             |
+| `note`                 | `String`                                           | NULL                                      |           |             |
+| `userId`               | `String`                                           | NOT NULL → [User.id](#model-User)         |           |             |
+| `bookingId`            | `String`                                           | NULL → [Booking.id](#model-Booking)       |           |             |
+| `custodianId`          | `String`                                           | NULL → [TeamMember.id](#model-TeamMember) |           |             |
+| `bookingAssetId`       | `String`                                           | NULL                                      |           |             |
+| `removedFromBookingAt` | `DateTime`                                         | NULL                                      |           |             |
+| `locationId`           | `String`                                           | NULL → [Location.id](#model-Location)     |           |             |
+| `stockChange`          | `Int`                                              | NULL                                      |           |             |
+| `createdAt`            | `DateTime`                                         | NOT NULL                                  | `now()`   |             |
 
 #### Indexes
 
@@ -18194,6 +18445,7 @@ CREATE TABLE "ConsumptionLog" (
     "bookingId" TEXT,
     "custodianId" TEXT,
     "bookingAssetId" TEXT,
+    "removedFromBookingAt" TIMESTAMP(3),
     "locationId" TEXT,
     "stockChange" INTEGER,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -18244,6 +18496,7 @@ SELECT
   "public"."ConsumptionLog"."bookingId",
   "public"."ConsumptionLog"."custodianId",
   "public"."ConsumptionLog"."bookingAssetId",
+  "public"."ConsumptionLog"."removedFromBookingAt",
   "public"."ConsumptionLog"."locationId",
   "public"."ConsumptionLog"."stockChange",
   "public"."ConsumptionLog"."createdAt"
@@ -18298,6 +18551,7 @@ SELECT
   "public"."ConsumptionLog"."bookingId",
   "public"."ConsumptionLog"."custodianId",
   "public"."ConsumptionLog"."bookingAssetId",
+  "public"."ConsumptionLog"."removedFromBookingAt",
   "public"."ConsumptionLog"."locationId",
   "public"."ConsumptionLog"."stockChange",
   "public"."ConsumptionLog"."createdAt"
@@ -18321,6 +18575,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -18464,6 +18722,7 @@ SELECT
   "public"."ConsumptionLog"."bookingId",
   "public"."ConsumptionLog"."custodianId",
   "public"."ConsumptionLog"."bookingAssetId",
+  "public"."ConsumptionLog"."removedFromBookingAt",
   "public"."ConsumptionLog"."locationId",
   "public"."ConsumptionLog"."stockChange",
   "public"."ConsumptionLog"."createdAt"
@@ -18518,6 +18777,7 @@ RETURNING
   "public"."ConsumptionLog"."bookingId",
   "public"."ConsumptionLog"."custodianId",
   "public"."ConsumptionLog"."bookingAssetId",
+  "public"."ConsumptionLog"."removedFromBookingAt",
   "public"."ConsumptionLog"."locationId",
   "public"."ConsumptionLog"."stockChange",
   "public"."ConsumptionLog"."createdAt"
@@ -18549,6 +18809,7 @@ RETURNING
   "public"."ConsumptionLog"."bookingId",
   "public"."ConsumptionLog"."custodianId",
   "public"."ConsumptionLog"."bookingAssetId",
+  "public"."ConsumptionLog"."removedFromBookingAt",
   "public"."ConsumptionLog"."locationId",
   "public"."ConsumptionLog"."stockChange",
   "public"."ConsumptionLog"."createdAt"
@@ -18578,6 +18839,7 @@ RETURNING
   "public"."ConsumptionLog"."bookingId",
   "public"."ConsumptionLog"."custodianId",
   "public"."ConsumptionLog"."bookingAssetId",
+  "public"."ConsumptionLog"."removedFromBookingAt",
   "public"."ConsumptionLog"."locationId",
   "public"."ConsumptionLog"."stockChange",
   "public"."ConsumptionLog"."createdAt"
@@ -18596,21 +18858,23 @@ RETURNING
 
 ![BookingAsset and the models it relates to](tables/BookingAsset.svg)
 
-| Field                   | Type                            | Constraints                             | Default   | Description |
-| ----------------------- | ------------------------------- | --------------------------------------- | --------- | ----------- |
-| `id`                    | `String`                        | PK NOT NULL                             | `cuid(1)` |             |
-| `bookingId`             | `String`                        | NOT NULL → [Booking.id](#model-Booking) |           |             |
-| `assetId`               | `String`                        | NOT NULL → [Asset.id](#model-Asset)     |           |             |
-| `quantity`              | `Int`                           | NOT NULL                                | `1`       |             |
-| `bookingModelRequestId` | `String`                        | NULL                                    |           |             |
-| `assetKitId`            | `String`                        | NULL                                    |           |             |
-| `sourceKitId`           | `String`                        | NULL                                    |           |             |
-| `checkedOutAt`          | `DateTime` `@db.Timestamptz(3)` | NULL                                    |           |             |
-| `checkedOutById`        | `String`                        | NULL                                    |           |             |
-| `checkedInAt`           | `DateTime` `@db.Timestamptz(3)` | NULL                                    |           |             |
-| `checkedInById`         | `String`                        | NULL                                    |           |             |
-| `checkedOutQuantity`    | `Int`                           | NOT NULL                                | `0`       |             |
-| `sourceLocationId`      | `String`                        | NULL                                    |           |             |
+| Field                   | Type                                                       | Constraints                             | Default   | Description |
+| ----------------------- | ---------------------------------------------------------- | --------------------------------------- | --------- | ----------- |
+| `id`                    | `String`                                                   | PK NOT NULL                             | `cuid(1)` |             |
+| `bookingId`             | `String`                                                   | NOT NULL → [Booking.id](#model-Booking) |           |             |
+| `assetId`               | `String`                                                   | NOT NULL → [Asset.id](#model-Asset)     |           |             |
+| `quantity`              | `Int`                                                      | NOT NULL                                | `1`       |             |
+| `bookingModelRequestId` | `String`                                                   | NULL                                    |           |             |
+| `assetKitId`            | `String`                                                   | NULL                                    |           |             |
+| `sourceKitId`           | `String`                                                   | NULL                                    |           |             |
+| `checkedOutAt`          | `DateTime` `@db.Timestamptz(3)`                            | NULL                                    |           |             |
+| `checkedOutById`        | `String`                                                   | NULL                                    |           |             |
+| `checkedInAt`           | `DateTime` `@db.Timestamptz(3)`                            | NULL                                    |           |             |
+| `checkedInById`         | `String`                                                   | NULL                                    |           |             |
+| `checkedOutQuantity`    | `Int`                                                      | NOT NULL                                | `0`       |             |
+| `sourceLocationId`      | `String`                                                   | NULL                                    |           |             |
+| `sourceAllocation`      | [`BookingSourceAllocation`](#enum-BookingSourceAllocation) | NOT NULL                                | `LEGACY`  |             |
+| `sourcesConvertedAt`    | `DateTime` `@db.Timestamptz(3)`                            | NULL                                    |           |             |
 
 #### Indexes
 
@@ -18641,6 +18905,8 @@ CREATE TABLE "BookingAsset" (
     "checkedInById" TEXT,
     "checkedOutQuantity" INTEGER NOT NULL DEFAULT 0,
     "sourceLocationId" TEXT,
+    "sourceAllocation" "BookingSourceAllocation" NOT NULL DEFAULT 'LEGACY',
+    "sourcesConvertedAt" TIMESTAMPTZ(3),
 
     CONSTRAINT "BookingAsset_pkey" PRIMARY KEY ("id")
 );
@@ -18681,7 +18947,9 @@ SELECT
   "public"."BookingAsset"."checkedInAt",
   "public"."BookingAsset"."checkedInById",
   "public"."BookingAsset"."checkedOutQuantity",
-  "public"."BookingAsset"."sourceLocationId"
+  "public"."BookingAsset"."sourceLocationId",
+  "public"."BookingAsset"."sourceAllocation"::text,
+  "public"."BookingAsset"."sourcesConvertedAt"
 FROM
   "public"."BookingAsset"
 WHERE
@@ -18734,7 +19002,9 @@ SELECT
   "public"."BookingAsset"."checkedInAt",
   "public"."BookingAsset"."checkedInById",
   "public"."BookingAsset"."checkedOutQuantity",
-  "public"."BookingAsset"."sourceLocationId"
+  "public"."BookingAsset"."sourceLocationId",
+  "public"."BookingAsset"."sourceAllocation"::text,
+  "public"."BookingAsset"."sourcesConvertedAt"
 FROM
   "public"."BookingAsset"
 WHERE
@@ -18784,6 +19054,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -18827,7 +19101,9 @@ SELECT
   "public"."BookingAsset"."checkedInAt",
   "public"."BookingAsset"."checkedInById",
   "public"."BookingAsset"."checkedOutQuantity",
-  "public"."BookingAsset"."sourceLocationId"
+  "public"."BookingAsset"."sourceLocationId",
+  "public"."BookingAsset"."sourceAllocation"::text,
+  "public"."BookingAsset"."sourcesConvertedAt"
 FROM
   "public"."BookingAsset"
 WHERE
@@ -18855,10 +19131,18 @@ INSERT INTO
     "bookingId",
     "assetId",
     "quantity",
-    "checkedOutQuantity"
+    "checkedOutQuantity",
+    "sourceAllocation"
   )
 VALUES
-  ($1, $2, $3, $4, $5)
+  (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    CAST($6::text AS "public"."BookingSourceAllocation")
+  )
 RETURNING
   "public"."BookingAsset"."id",
   "public"."BookingAsset"."bookingId",
@@ -18872,8 +19156,10 @@ RETURNING
   "public"."BookingAsset"."checkedInAt",
   "public"."BookingAsset"."checkedInById",
   "public"."BookingAsset"."checkedOutQuantity",
-  "public"."BookingAsset"."sourceLocationId"
--- params: ["<cuid(1)>","example","example","1","0"]
+  "public"."BookingAsset"."sourceLocationId",
+  "public"."BookingAsset"."sourceAllocation"::text,
+  "public"."BookingAsset"."sourcesConvertedAt"
+-- params: ["<cuid(1)>","example","example","1","0","LEGACY"]
 ```
 
 **update**: Update a row
@@ -18904,7 +19190,9 @@ RETURNING
   "public"."BookingAsset"."checkedInAt",
   "public"."BookingAsset"."checkedInById",
   "public"."BookingAsset"."checkedOutQuantity",
-  "public"."BookingAsset"."sourceLocationId"
+  "public"."BookingAsset"."sourceLocationId",
+  "public"."BookingAsset"."sourceAllocation"::text,
+  "public"."BookingAsset"."sourcesConvertedAt"
 -- params: ["1","example"]
 ```
 
@@ -18934,7 +19222,557 @@ RETURNING
   "public"."BookingAsset"."checkedInAt",
   "public"."BookingAsset"."checkedInById",
   "public"."BookingAsset"."checkedOutQuantity",
-  "public"."BookingAsset"."sourceLocationId"
+  "public"."BookingAsset"."sourceLocationId",
+  "public"."BookingAsset"."sourceAllocation"::text,
+  "public"."BookingAsset"."sourcesConvertedAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-BookingAssetSource"></a>
+
+### BookingAssetSource
+
+-
+- One source of a converted booking slice: how many of the slice's units are
+- planned from, out from and released from one source (a location, the
+- unplaced units, an unknown origin, no source yet, or the slice's kit).
+- Kind rules: `locationId` is set if and only if `kind` is LOCATION. Counters
+- are never negative and `outQuantity + releasedQuantity <= quantity`.
+- Derived values: pending = `quantity - releasedQuantity - outQuantity`,
+- history = `dispatchedTotal - outQuantity` = the shares on this row.
+- Every column is a plain scalar with no Prisma `@relation`, because one more
+- relation on `BookingAsset` (its grandparent `Booking` is a hub) or a
+- back-relation on `Location` / `Organization` pushes the extended client's
+- generics past TypeScript's recursion limit (TS2321). The migration SQL
+- creates the foreign keys (`bookingAssetId` CASCADE, `locationId` NO ACTION,
+- `organizationId` CASCADE), the CHECK constraints and the unique key
+- `BookingAssetSource_slice_kind_location_key` on
+- `(bookingAssetId, kind, locationId) NULLS NOT DISTINCT`, which Prisma
+- cannot express. The foreign keys and the unique key are registered in
+- `src/protected-indexes.ts`. Prisma does not model CHECK constraints and
+- its schema diffs leave them alone, so they are not registered.
+-
+- Deferred constraint triggers, in raw SQL only (migration
+- `20261112100100_booking_source_contract`), check the source contract at
+- commit for every writer of `BookingAsset`, `BookingAssetSource`,
+- `BookingDispositionShare` and `ConsumptionLog` (checks 1 to 10, listed at
+- the top of that migration): for example a converted slice's rows sum to
+- its quantity and its dispatches, and every disposition log of a converted
+- group is fully shared. A write that breaks one fails the whole
+- transaction. Read that migration before changing how any of those four
+- tables is written.
+
+| Field              | Type                                           | Constraints | Default      | Description |
+| ------------------ | ---------------------------------------------- | ----------- | ------------ | ----------- |
+| `id`               | `String`                                       | PK NOT NULL | `cuid(1)`    |             |
+| `organizationId`   | `String`                                       | NOT NULL    |              |             |
+| `bookingAssetId`   | `String`                                       | NOT NULL    |              |             |
+| `kind`             | [`BookingSourceKind`](#enum-BookingSourceKind) | NOT NULL    |              |             |
+| `locationId`       | `String`                                       | NULL        |              |             |
+| `quantity`         | `Int`                                          | NOT NULL    |              |             |
+| `outQuantity`      | `Int`                                          | NOT NULL    | `0`          |             |
+| `releasedQuantity` | `Int`                                          | NOT NULL    | `0`          |             |
+| `dispatchedTotal`  | `Int`                                          | NOT NULL    | `0`          |             |
+| `createdAt`        | `DateTime`                                     | NOT NULL    | `now()`      |             |
+| `updatedAt`        | `DateTime`                                     | NOT NULL    | `@updatedAt` |             |
+
+#### Indexes
+
+- `@@index([locationId])`
+- `@@index([organizationId, locationId])`
+
+#### Definition
+
+```sql
+CREATE TABLE "BookingAssetSource" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "bookingAssetId" TEXT NOT NULL,
+    "kind" "BookingSourceKind" NOT NULL,
+    "locationId" TEXT,
+    "quantity" INTEGER NOT NULL,
+    "outQuantity" INTEGER NOT NULL DEFAULT 0,
+    "releasedQuantity" INTEGER NOT NULL DEFAULT 0,
+    "dispatchedTotal" INTEGER NOT NULL DEFAULT 0,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "BookingAssetSource_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "BookingAssetSource_locationId_idx" ON "BookingAssetSource"("locationId");
+
+CREATE INDEX "BookingAssetSource_organizationId_locationId_idx" ON "BookingAssetSource"("organizationId", "locationId");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.bookingAssetSource.findMany();
+```
+
+```sql
+SELECT
+  "public"."BookingAssetSource"."id",
+  "public"."BookingAssetSource"."organizationId",
+  "public"."BookingAssetSource"."bookingAssetId",
+  "public"."BookingAssetSource"."kind"::text,
+  "public"."BookingAssetSource"."locationId",
+  "public"."BookingAssetSource"."quantity",
+  "public"."BookingAssetSource"."outQuantity",
+  "public"."BookingAssetSource"."releasedQuantity",
+  "public"."BookingAssetSource"."dispatchedTotal",
+  "public"."BookingAssetSource"."createdAt",
+  "public"."BookingAssetSource"."updatedAt"
+FROM
+  "public"."BookingAssetSource"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.bookingAssetSource.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."BookingAssetSource"."id"
+    FROM
+      "public"."BookingAssetSource"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.bookingAssetSource.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."BookingAssetSource"."id",
+  "public"."BookingAssetSource"."organizationId",
+  "public"."BookingAssetSource"."bookingAssetId",
+  "public"."BookingAssetSource"."kind"::text,
+  "public"."BookingAssetSource"."locationId",
+  "public"."BookingAssetSource"."quantity",
+  "public"."BookingAssetSource"."outQuantity",
+  "public"."BookingAssetSource"."releasedQuantity",
+  "public"."BookingAssetSource"."dispatchedTotal",
+  "public"."BookingAssetSource"."createdAt",
+  "public"."BookingAssetSource"."updatedAt"
+FROM
+  "public"."BookingAssetSource"
+WHERE
+  (
+    "public"."BookingAssetSource"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.bookingAssetSource.create({
+  data: { organizationId: "example", bookingAssetId: "example", kind: "LOCATION", quantity: 1 },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."BookingAssetSource" (
+    "id",
+    "organizationId",
+    "bookingAssetId",
+    "kind",
+    "quantity",
+    "outQuantity",
+    "releasedQuantity",
+    "dispatchedTotal",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  (
+    $1,
+    $2,
+    $3,
+    CAST($4::text AS "public"."BookingSourceKind"),
+    $5,
+    $6,
+    $7,
+    $8,
+    $9,
+    $10
+  )
+RETURNING
+  "public"."BookingAssetSource"."id",
+  "public"."BookingAssetSource"."organizationId",
+  "public"."BookingAssetSource"."bookingAssetId",
+  "public"."BookingAssetSource"."kind"::text,
+  "public"."BookingAssetSource"."locationId",
+  "public"."BookingAssetSource"."quantity",
+  "public"."BookingAssetSource"."outQuantity",
+  "public"."BookingAssetSource"."releasedQuantity",
+  "public"."BookingAssetSource"."dispatchedTotal",
+  "public"."BookingAssetSource"."createdAt",
+  "public"."BookingAssetSource"."updatedAt"
+-- params: ["<cuid(1)>","example","example","LOCATION","1","0","0","0","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.bookingAssetSource.update({
+  where: { id: "example" },
+  data: { organizationId: "example" },
+});
+```
+
+```sql
+UPDATE "public"."BookingAssetSource"
+SET
+  "organizationId" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."BookingAssetSource"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."BookingAssetSource"."id",
+  "public"."BookingAssetSource"."organizationId",
+  "public"."BookingAssetSource"."bookingAssetId",
+  "public"."BookingAssetSource"."kind"::text,
+  "public"."BookingAssetSource"."locationId",
+  "public"."BookingAssetSource"."quantity",
+  "public"."BookingAssetSource"."outQuantity",
+  "public"."BookingAssetSource"."releasedQuantity",
+  "public"."BookingAssetSource"."dispatchedTotal",
+  "public"."BookingAssetSource"."createdAt",
+  "public"."BookingAssetSource"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.bookingAssetSource.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."BookingAssetSource"
+WHERE
+  (
+    "public"."BookingAssetSource"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."BookingAssetSource"."id",
+  "public"."BookingAssetSource"."organizationId",
+  "public"."BookingAssetSource"."bookingAssetId",
+  "public"."BookingAssetSource"."kind"::text,
+  "public"."BookingAssetSource"."locationId",
+  "public"."BookingAssetSource"."quantity",
+  "public"."BookingAssetSource"."outQuantity",
+  "public"."BookingAssetSource"."releasedQuantity",
+  "public"."BookingAssetSource"."dispatchedTotal",
+  "public"."BookingAssetSource"."createdAt",
+  "public"."BookingAssetSource"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-BookingDispositionShare"></a>
+
+### BookingDispositionShare
+
+-
+- Quantity-level attribution of a disposition log in a converted
+- (booking, asset) group: `quantity` units of `consumptionLogId` count against
+- slice `bookingAssetId` and its source row `bookingAssetSourceId`.
+- Every disposition log of a converted group is fully shared (the shares sum
+- to the log's quantity). `bookingAssetId` NULL is an orphaned share: its
+- slice was removed, or at conversion the quantity fitted no slice. It counts
+- against nobody and is never redistributed. Several rows may carry the same
+- (log, slice, source) tuple, so there is deliberately no uniqueness on it.
+- Plain scalar columns with no Prisma `@relation`, for the same TS2321 reason
+- as `BookingAssetSource`. The migration SQL creates the foreign keys
+- (`consumptionLogId`, `bookingId`, `assetId`, `organizationId` CASCADE;
+- `bookingAssetId`, `bookingAssetSourceId` SET NULL) and the `quantity > 0`
+- CHECK; the foreign keys are registered in `src/protected-indexes.ts`.
+
+| Field                  | Type                                                     | Constraints | Default   | Description |
+| ---------------------- | -------------------------------------------------------- | ----------- | --------- | ----------- |
+| `id`                   | `String`                                                 | PK NOT NULL | `cuid(1)` |             |
+| `organizationId`       | `String`                                                 | NOT NULL    |           |             |
+| `consumptionLogId`     | `String`                                                 | NOT NULL    |           |             |
+| `bookingId`            | `String`                                                 | NOT NULL    |           |             |
+| `assetId`              | `String`                                                 | NOT NULL    |           |             |
+| `bookingAssetId`       | `String`                                                 | NULL        |           |             |
+| `bookingAssetSourceId` | `String`                                                 | NULL        |           |             |
+| `quantity`             | `Int`                                                    | NOT NULL    |           |             |
+| `origin`               | [`DispositionShareOrigin`](#enum-DispositionShareOrigin) | NOT NULL    |           |             |
+| `createdAt`            | `DateTime`                                               | NOT NULL    | `now()`   |             |
+
+#### Indexes
+
+- `@@index([consumptionLogId])`
+- `@@index([bookingAssetSourceId])`
+- `@@index([bookingAssetId])`
+- `@@index([bookingId, assetId])`
+- `@@index([assetId])`
+- `@@index([organizationId])`
+
+#### Definition
+
+```sql
+CREATE TABLE "BookingDispositionShare" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "consumptionLogId" TEXT NOT NULL,
+    "bookingId" TEXT NOT NULL,
+    "assetId" TEXT NOT NULL,
+    "bookingAssetId" TEXT,
+    "bookingAssetSourceId" TEXT,
+    "quantity" INTEGER NOT NULL,
+    "origin" "DispositionShareOrigin" NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "BookingDispositionShare_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "BookingDispositionShare_consumptionLogId_idx" ON "BookingDispositionShare"("consumptionLogId");
+
+CREATE INDEX "BookingDispositionShare_bookingAssetSourceId_idx" ON "BookingDispositionShare"("bookingAssetSourceId");
+
+CREATE INDEX "BookingDispositionShare_bookingAssetId_idx" ON "BookingDispositionShare"("bookingAssetId");
+
+CREATE INDEX "BookingDispositionShare_bookingId_assetId_idx" ON "BookingDispositionShare"("bookingId", "assetId");
+
+CREATE INDEX "BookingDispositionShare_assetId_idx" ON "BookingDispositionShare"("assetId");
+
+CREATE INDEX "BookingDispositionShare_organizationId_idx" ON "BookingDispositionShare"("organizationId");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.bookingDispositionShare.findMany();
+```
+
+```sql
+SELECT
+  "public"."BookingDispositionShare"."id",
+  "public"."BookingDispositionShare"."organizationId",
+  "public"."BookingDispositionShare"."consumptionLogId",
+  "public"."BookingDispositionShare"."bookingId",
+  "public"."BookingDispositionShare"."assetId",
+  "public"."BookingDispositionShare"."bookingAssetId",
+  "public"."BookingDispositionShare"."bookingAssetSourceId",
+  "public"."BookingDispositionShare"."quantity",
+  "public"."BookingDispositionShare"."origin"::text,
+  "public"."BookingDispositionShare"."createdAt"
+FROM
+  "public"."BookingDispositionShare"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.bookingDispositionShare.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."BookingDispositionShare"."id"
+    FROM
+      "public"."BookingDispositionShare"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.bookingDispositionShare.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."BookingDispositionShare"."id",
+  "public"."BookingDispositionShare"."organizationId",
+  "public"."BookingDispositionShare"."consumptionLogId",
+  "public"."BookingDispositionShare"."bookingId",
+  "public"."BookingDispositionShare"."assetId",
+  "public"."BookingDispositionShare"."bookingAssetId",
+  "public"."BookingDispositionShare"."bookingAssetSourceId",
+  "public"."BookingDispositionShare"."quantity",
+  "public"."BookingDispositionShare"."origin"::text,
+  "public"."BookingDispositionShare"."createdAt"
+FROM
+  "public"."BookingDispositionShare"
+WHERE
+  (
+    "public"."BookingDispositionShare"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.bookingDispositionShare.create({
+  data: {
+    organizationId: "example",
+    consumptionLogId: "example",
+    bookingId: "example",
+    assetId: "example",
+    quantity: 1,
+    origin: "SEEDED",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."BookingDispositionShare" (
+    "id",
+    "organizationId",
+    "consumptionLogId",
+    "bookingId",
+    "assetId",
+    "quantity",
+    "origin",
+    "createdAt"
+  )
+VALUES
+  (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    CAST($7::text AS "public"."DispositionShareOrigin"),
+    $8
+  )
+RETURNING
+  "public"."BookingDispositionShare"."id",
+  "public"."BookingDispositionShare"."organizationId",
+  "public"."BookingDispositionShare"."consumptionLogId",
+  "public"."BookingDispositionShare"."bookingId",
+  "public"."BookingDispositionShare"."assetId",
+  "public"."BookingDispositionShare"."bookingAssetId",
+  "public"."BookingDispositionShare"."bookingAssetSourceId",
+  "public"."BookingDispositionShare"."quantity",
+  "public"."BookingDispositionShare"."origin"::text,
+  "public"."BookingDispositionShare"."createdAt"
+-- params: ["<cuid(1)>","example","example","example","example","1","SEEDED","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.bookingDispositionShare.update({
+  where: { id: "example" },
+  data: { organizationId: "example" },
+});
+```
+
+```sql
+UPDATE "public"."BookingDispositionShare"
+SET
+  "organizationId" = $1
+WHERE
+  (
+    "public"."BookingDispositionShare"."id" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."BookingDispositionShare"."id",
+  "public"."BookingDispositionShare"."organizationId",
+  "public"."BookingDispositionShare"."consumptionLogId",
+  "public"."BookingDispositionShare"."bookingId",
+  "public"."BookingDispositionShare"."assetId",
+  "public"."BookingDispositionShare"."bookingAssetId",
+  "public"."BookingDispositionShare"."bookingAssetSourceId",
+  "public"."BookingDispositionShare"."quantity",
+  "public"."BookingDispositionShare"."origin"::text,
+  "public"."BookingDispositionShare"."createdAt"
+-- params: ["example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.bookingDispositionShare.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."BookingDispositionShare"
+WHERE
+  (
+    "public"."BookingDispositionShare"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."BookingDispositionShare"."id",
+  "public"."BookingDispositionShare"."organizationId",
+  "public"."BookingDispositionShare"."consumptionLogId",
+  "public"."BookingDispositionShare"."bookingId",
+  "public"."BookingDispositionShare"."assetId",
+  "public"."BookingDispositionShare"."bookingAssetId",
+  "public"."BookingDispositionShare"."bookingAssetSourceId",
+  "public"."BookingDispositionShare"."quantity",
+  "public"."BookingDispositionShare"."origin"::text,
+  "public"."BookingDispositionShare"."createdAt"
 -- params: ["example"]
 ```
 
@@ -19304,7 +20142,9 @@ SELECT
   "public"."BookingAsset"."checkedInAt",
   "public"."BookingAsset"."checkedInById",
   "public"."BookingAsset"."checkedOutQuantity",
-  "public"."BookingAsset"."sourceLocationId"
+  "public"."BookingAsset"."sourceLocationId",
+  "public"."BookingAsset"."sourceAllocation"::text,
+  "public"."BookingAsset"."sourcesConvertedAt"
 FROM
   "public"."BookingAsset"
 WHERE
@@ -19323,6 +20163,7 @@ SELECT
   "public"."ConsumptionLog"."bookingId",
   "public"."ConsumptionLog"."custodianId",
   "public"."ConsumptionLog"."bookingAssetId",
+  "public"."ConsumptionLog"."removedFromBookingAt",
   "public"."ConsumptionLog"."locationId",
   "public"."ConsumptionLog"."stockChange",
   "public"."ConsumptionLog"."createdAt"
@@ -22612,6 +23453,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -22976,6 +23821,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -23409,6 +24258,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -27281,6 +28134,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -27748,6 +28605,10 @@ SELECT
   "public"."Asset"."availableToBook",
   "public"."Asset"."sequentialId",
   "public"."Asset"."archivedAt",
+  "public"."Asset"."outOfServiceAt",
+  "public"."Asset"."outOfServiceReason",
+  "public"."Asset"."outOfServiceUntil",
+  "public"."Asset"."outOfServiceById",
   "public"."Asset"."type"::text,
   "public"."Asset"."assetModelId",
   "public"."Asset"."quantity",
@@ -29652,6 +30513,57 @@ CREATE TYPE "InviteStatuses" AS ENUM ('PENDING', 'ACCEPTED', 'REJECTED', 'INVALI
 CREATE TYPE "BookingStatus" AS ENUM ('DRAFT', 'RESERVED', 'ONGOING', 'OVERDUE', 'COMPLETE', 'ARCHIVED', 'CANCELLED');
 ```
 
+<a id="enum-BookingSourceAllocation"></a>
+
+### BookingSourceAllocation
+
+How a booking slice's units are attributed to source locations.
+
+- `LEGACY`
+- `KIT`
+- `AUTO`
+- `MANUAL`
+
+#### Definition
+
+```sql
+CREATE TYPE "BookingSourceAllocation" AS ENUM ('LEGACY', 'KIT', 'AUTO', 'MANUAL');
+```
+
+<a id="enum-BookingSourceKind"></a>
+
+### BookingSourceKind
+
+Where a `BookingAssetSource` row's units come from.
+
+- `LOCATION`
+- `UNPLACED`
+- `UNKNOWN`
+- `UNASSIGNED`
+- `KIT`
+
+#### Definition
+
+```sql
+CREATE TYPE "BookingSourceKind" AS ENUM ('LOCATION', 'UNPLACED', 'UNKNOWN', 'UNASSIGNED', 'KIT');
+```
+
+<a id="enum-DispositionShareOrigin"></a>
+
+### DispositionShareOrigin
+
+How a `BookingDispositionShare` row was made. Audit only.
+
+- `SEEDED`
+- `RECORDED`
+- `OVERFLOW`
+
+#### Definition
+
+```sql
+CREATE TYPE "DispositionShareOrigin" AS ENUM ('SEEDED', 'RECORDED', 'OVERFLOW');
+```
+
 <a id="enum-DevicePlatform"></a>
 
 ### DevicePlatform
@@ -29883,6 +30795,8 @@ CREATE TYPE "ActivityEntity" AS ENUM ('ASSET', 'BOOKING', 'AUDIT', 'KIT', 'LOCAT
 - `ASSET_AVAILABLE_TO_BOOK_CHANGED`
 - `ASSET_ARCHIVED`
 - `ASSET_UNARCHIVED`
+- `ASSET_OUT_OF_SERVICE`
+- `ASSET_BACK_IN_SERVICE`
 - `ASSET_DELETED`
 - `ASSET_PROBLEM_REPORTED`
 - `ASSET_PROBLEM_RESOLVED`
@@ -29900,6 +30814,7 @@ CREATE TYPE "ActivityEntity" AS ENUM ('ASSET', 'BOOKING', 'AUDIT', 'KIT', 'LOCAT
 - `BOOKING_PARTIAL_CHECKOUT`
 - `BOOKING_CANCELLED`
 - `BOOKING_ARCHIVED`
+- `BOOKING_ASSET_SOURCES_CHANGED`
 - `BOOKING_APPROVED`
 - `BOOKING_MODEL_REQUESTED`
 - `BOOKING_MODEL_REQUEST_CHANGED`
@@ -29927,5 +30842,5 @@ CREATE TYPE "ActivityEntity" AS ENUM ('ASSET', 'BOOKING', 'AUDIT', 'KIT', 'LOCAT
 #### Definition
 
 ```sql
-CREATE TYPE "ActivityAction" AS ENUM ('ASSET_CREATED', 'ASSET_NAME_CHANGED', 'ASSET_DESCRIPTION_CHANGED', 'ASSET_CATEGORY_CHANGED', 'ASSET_MODEL_CHANGED', 'ASSET_KIT_CHANGED', 'ASSET_LOCATION_CHANGED', 'ASSET_TAGS_CHANGED', 'ASSET_STATUS_CHANGED', 'ASSET_VALUATION_CHANGED', 'ASSET_QUANTITY_CHANGED', 'ASSET_MIN_QUANTITY_CHANGED', 'ASSET_CUSTOM_FIELD_CHANGED', 'ASSET_PREFERRED_BARCODE_CHANGED', 'ASSET_AVAILABLE_TO_BOOK_CHANGED', 'ASSET_ARCHIVED', 'ASSET_UNARCHIVED', 'ASSET_DELETED', 'ASSET_PROBLEM_REPORTED', 'ASSET_PROBLEM_RESOLVED', 'ASSET_PROBLEM_REOPENED', 'CUSTODY_ASSIGNED', 'CUSTODY_RELEASED', 'BOOKING_CREATED', 'BOOKING_STATUS_CHANGED', 'BOOKING_DATES_CHANGED', 'BOOKING_ASSETS_ADDED', 'BOOKING_ASSETS_REMOVED', 'BOOKING_CHECKED_OUT', 'BOOKING_CHECKED_IN', 'BOOKING_PARTIAL_CHECKIN', 'BOOKING_PARTIAL_CHECKOUT', 'BOOKING_CANCELLED', 'BOOKING_ARCHIVED', 'BOOKING_APPROVED', 'BOOKING_MODEL_REQUESTED', 'BOOKING_MODEL_REQUEST_CHANGED', 'BOOKING_MODEL_REQUEST_REMOVED', 'BOOKING_MODEL_REQUEST_FULFILLED', 'AUDIT_CREATED', 'AUDIT_STARTED', 'AUDIT_ASSETS_ADDED', 'AUDIT_ASSETS_REMOVED', 'AUDIT_ASSET_SCANNED', 'AUDIT_ASSET_SCAN_REMOVED', 'AUDIT_DUE_DATE_CHANGED', 'AUDIT_ASSIGNEE_ADDED', 'AUDIT_ASSIGNEE_REMOVED', 'AUDIT_UPDATED', 'AUDIT_COMPLETED', 'AUDIT_CANCELLED', 'AUDIT_ARCHIVED', 'LOCATION_CREATED', 'LOCATION_UPDATED', 'KIT_CREATED', 'KIT_UPDATED', 'ORGANIZATION_QR_ID_DISPLAY_PREFERENCE_CHANGED');
+CREATE TYPE "ActivityAction" AS ENUM ('ASSET_CREATED', 'ASSET_NAME_CHANGED', 'ASSET_DESCRIPTION_CHANGED', 'ASSET_CATEGORY_CHANGED', 'ASSET_MODEL_CHANGED', 'ASSET_KIT_CHANGED', 'ASSET_LOCATION_CHANGED', 'ASSET_TAGS_CHANGED', 'ASSET_STATUS_CHANGED', 'ASSET_VALUATION_CHANGED', 'ASSET_QUANTITY_CHANGED', 'ASSET_MIN_QUANTITY_CHANGED', 'ASSET_CUSTOM_FIELD_CHANGED', 'ASSET_PREFERRED_BARCODE_CHANGED', 'ASSET_AVAILABLE_TO_BOOK_CHANGED', 'ASSET_ARCHIVED', 'ASSET_UNARCHIVED', 'ASSET_OUT_OF_SERVICE', 'ASSET_BACK_IN_SERVICE', 'ASSET_DELETED', 'ASSET_PROBLEM_REPORTED', 'ASSET_PROBLEM_RESOLVED', 'ASSET_PROBLEM_REOPENED', 'CUSTODY_ASSIGNED', 'CUSTODY_RELEASED', 'BOOKING_CREATED', 'BOOKING_STATUS_CHANGED', 'BOOKING_DATES_CHANGED', 'BOOKING_ASSETS_ADDED', 'BOOKING_ASSETS_REMOVED', 'BOOKING_CHECKED_OUT', 'BOOKING_CHECKED_IN', 'BOOKING_PARTIAL_CHECKIN', 'BOOKING_PARTIAL_CHECKOUT', 'BOOKING_CANCELLED', 'BOOKING_ARCHIVED', 'BOOKING_ASSET_SOURCES_CHANGED', 'BOOKING_APPROVED', 'BOOKING_MODEL_REQUESTED', 'BOOKING_MODEL_REQUEST_CHANGED', 'BOOKING_MODEL_REQUEST_REMOVED', 'BOOKING_MODEL_REQUEST_FULFILLED', 'AUDIT_CREATED', 'AUDIT_STARTED', 'AUDIT_ASSETS_ADDED', 'AUDIT_ASSETS_REMOVED', 'AUDIT_ASSET_SCANNED', 'AUDIT_ASSET_SCAN_REMOVED', 'AUDIT_DUE_DATE_CHANGED', 'AUDIT_ASSIGNEE_ADDED', 'AUDIT_ASSIGNEE_REMOVED', 'AUDIT_UPDATED', 'AUDIT_COMPLETED', 'AUDIT_CANCELLED', 'AUDIT_ARCHIVED', 'LOCATION_CREATED', 'LOCATION_UPDATED', 'KIT_CREATED', 'KIT_UPDATED', 'ORGANIZATION_QR_ID_DISPLAY_PREFERENCE_CHANGED');
 ```

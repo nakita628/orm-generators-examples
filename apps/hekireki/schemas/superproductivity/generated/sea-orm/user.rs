@@ -64,12 +64,16 @@ pub enum Relation {
     CaptureAuthorizations,
     #[sea_orm(has_many = "super::connect_request::Entity")]
     ConnectRequests,
+    #[sea_orm(has_many = "super::invite::Entity")]
+    Invites,
     #[sea_orm(has_one = "super::user_sync_state::Entity")]
     SyncState,
     #[sea_orm(has_one = "super::capture_key::Entity")]
     CaptureKey,
     #[sea_orm(has_one = "super::capture_connect_code::Entity")]
     CaptureConnectCode,
+    #[sea_orm(has_one = "super::install_owner::Entity")]
+    InstallOwner,
 }
 
 impl Related<super::operation::Entity> for Entity {
@@ -120,6 +124,12 @@ impl Related<super::connect_request::Entity> for Entity {
     }
 }
 
+impl Related<super::invite::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Invites.def()
+    }
+}
+
 impl Related<super::user_sync_state::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::SyncState.def()
@@ -135,6 +145,12 @@ impl Related<super::capture_key::Entity> for Entity {
 impl Related<super::capture_connect_code::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::CaptureConnectCode.def()
+    }
+}
+
+impl Related<super::install_owner::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::InstallOwner.def()
     }
 }
 

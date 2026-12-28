@@ -1,6 +1,7 @@
 use super::poll_closed_reason::PollClosedReason;
 use super::poll_kind::PollKind;
 use super::poll_status::PollStatus;
+use super::results_visibility::ResultsVisibility;
 use chrono::SubsecRound;
 use sea_orm::entity::prelude::*;
 use sea_orm::Set;
@@ -34,6 +35,10 @@ pub struct Model {
     pub conferencing: Option<Json>,
     #[sea_orm(column_type = "Text")]
     pub user_id: Option<String>,
+    /// Unverified address a guest gave when creating the poll. Whoever logs in
+    /// with it can add the poll to their account; never shown or emailed.
+    #[sea_orm(column_type = "Text")]
+    pub recovery_email: Option<String>,
     /// Zone the times were entered in. Null for date polls and legacy floating polls.
     #[sea_orm(column_type = "Text")]
     pub time_zone: Option<String>,
@@ -60,8 +65,13 @@ pub struct Model {
     pub scheduled_event_id: Option<String>,
     #[sea_orm(default_value = false)]
     pub hide_participants: bool,
+    /// Superseded by resultsVisibility and written alongside it until the code
+    /// that reads only this column is gone. Always true unless results are
+    /// always visible, so read the pair through getResultsVisibility.
     #[sea_orm(default_value = false)]
     pub hide_scores: bool,
+    #[sea_orm(default_value = "always")]
+    pub results_visibility: ResultsVisibility,
     #[sea_orm(default_value = true)]
     pub disable_comments: bool,
     #[sea_orm(default_value = false)]

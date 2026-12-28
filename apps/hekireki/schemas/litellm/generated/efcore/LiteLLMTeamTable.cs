@@ -76,4 +76,6 @@ public partial class LiteLLMTeamTable
     public virtual LiteLLMObjectPermissionTable? ObjectPermission { get; set; }
 
     public virtual ICollection<LiteLLMProjectTable> Projects { get; set; } = new List<LiteLLMProjectTable>();
+
+    public virtual ICollection<LiteLLMArtifactTable> Artifacts { get; set; } = new List<LiteLLMArtifactTable>();
 }

@@ -22,6 +22,8 @@ defmodule Langfuse.Organization do
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           gateway_config: Langfuse.GatewayConfig.t() | nil,
+          topic_config: Langfuse.TopicConfig.t() | nil,
+          blob_storage_integration: Langfuse.BlobStorageIntegration.t() | nil,
           organization_memberships: [Langfuse.OrganizationMembership.t()],
           projects: [Langfuse.Project.t()],
           membership_invitation: [Langfuse.MembershipInvitation.t()],
@@ -33,8 +35,11 @@ defmodule Langfuse.Organization do
           gateway_spend_limits: [Langfuse.GatewaySpendLimit.t()],
           gateway_guardrails: [Langfuse.GatewayGuardrail.t()],
           gateway_guardrail_assignments: [Langfuse.GatewayGuardrailAssignment.t()],
-          gateway_model_access_policies: [Langfuse.GatewayModelAccessPolicy.t()],
-          gateway_model_access_policy_assignments: [Langfuse.GatewayModelAccessPolicyAssignment.t()],
+          gateway_policies: [Langfuse.GatewayPolicy.t()],
+          gateway_policy_assignments: [Langfuse.GatewayPolicyAssignment.t()],
+          gateway_virtual_models: [Langfuse.GatewayVirtualModel.t()],
+          gateway_mcp_servers: [Langfuse.GatewayMcpServer.t()],
+          gateway_mcp_user_credentials: [Langfuse.GatewayMcpUserCredential.t()],
           organization_llm_api_keys: [Langfuse.LlmApiKeys.t()],
           models: [Langfuse.Model.t()],
           role_assignments: [Langfuse.RoleAssignment.t()],
@@ -57,6 +62,8 @@ defmodule Langfuse.Organization do
     field(:feature_flag_org_defaults, {:array, :string})
     field(:sfdc_org_id, :string)
     has_one(:gateway_config, Langfuse.GatewayConfig, foreign_key: :organization_id, references: :id)
+    has_one(:topic_config, Langfuse.TopicConfig, foreign_key: :organization_id, references: :id)
+    has_one(:blob_storage_integration, Langfuse.BlobStorageIntegration, foreign_key: :org_id, references: :id)
     has_many(:organization_memberships, Langfuse.OrganizationMembership, foreign_key: :org_id, references: :id)
     has_many(:projects, Langfuse.Project, foreign_key: :org_id, references: :id)
     has_many(:membership_invitation, Langfuse.MembershipInvitation, foreign_key: :org_id, references: :id)
@@ -68,8 +75,11 @@ defmodule Langfuse.Organization do
     has_many(:gateway_spend_limits, Langfuse.GatewaySpendLimit, foreign_key: :organization_id, references: :id)
     has_many(:gateway_guardrails, Langfuse.GatewayGuardrail, foreign_key: :organization_id, references: :id)
     has_many(:gateway_guardrail_assignments, Langfuse.GatewayGuardrailAssignment, foreign_key: :organization_id, references: :id)
-    has_many(:gateway_model_access_policies, Langfuse.GatewayModelAccessPolicy, foreign_key: :organization_id, references: :id)
-    has_many(:gateway_model_access_policy_assignments, Langfuse.GatewayModelAccessPolicyAssignment, foreign_key: :organization_id, references: :id)
+    has_many(:gateway_policies, Langfuse.GatewayPolicy, foreign_key: :organization_id, references: :id)
+    has_many(:gateway_policy_assignments, Langfuse.GatewayPolicyAssignment, foreign_key: :organization_id, references: :id)
+    has_many(:gateway_virtual_models, Langfuse.GatewayVirtualModel, foreign_key: :organization_id, references: :id)
+    has_many(:gateway_mcp_servers, Langfuse.GatewayMcpServer, foreign_key: :organization_id, references: :id)
+    has_many(:gateway_mcp_user_credentials, Langfuse.GatewayMcpUserCredential, foreign_key: :organization_id, references: :id)
     has_many(:organization_llm_api_keys, Langfuse.LlmApiKeys, foreign_key: :organization_id, references: :id)
     has_many(:models, Langfuse.Model, foreign_key: :organization_id, references: :id)
     has_many(:role_assignments, Langfuse.RoleAssignment, foreign_key: :org_id, references: :id)

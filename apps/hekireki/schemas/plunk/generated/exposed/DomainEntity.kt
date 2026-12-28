@@ -15,6 +15,7 @@ class DomainEntity(
     var domain by DomainTable.domain
     var verified by DomainTable.verified
     var dkimTokens by DomainTable.dkimTokens
+    val apiKeys by ApiKeyDomainEntity referrersOn ApiKeyDomainTable.domainId
     var project by ProjectEntity referencedOn DomainTable.projectId
     var projectId by DomainTable.projectId
     var createdAt by DomainTable.createdAt

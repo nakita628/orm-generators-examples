@@ -14,7 +14,14 @@ pub struct Model {
     pub status: WebhookCallStatus,
     #[sea_orm(column_type = "Text")]
     pub url: String,
-    pub event: WebhookTriggerEvents,
+    /// Version 1 calls only.
+    pub event: Option<WebhookTriggerEvents>,
+    /// Version 2 calls only, such as `recipient.external_2fa_requested`.
+    #[sea_orm(column_name = "eventType", column_type = "Text")]
+    pub event_type: Option<String>,
+    /// Version 2 calls only. The `id` of the event, sent in the `webhook-id` header.
+    #[sea_orm(column_name = "eventId", column_type = "Text")]
+    pub event_id: Option<String>,
     #[sea_orm(column_name = "requestBody", column_type = "JsonBinary")]
     pub request_body: Json,
     #[sea_orm(column_name = "responseCode")]

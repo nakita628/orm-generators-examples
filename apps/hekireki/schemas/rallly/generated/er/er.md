@@ -17,6 +17,8 @@ erDiagram
     spaces ||--o{ scheduled_events : "(id) - (spaceId)"
     event_types |o--o{ scheduled_events : "(id) - (eventTypeId)"
     sheet_slots |o--o| scheduled_events : "(id) - (sheetSlotId)"
+    scheduled_events ||--o| calendar_entries : "(id) - (scheduledEventId)"
+    users ||--o{ calendar_entries : "(id) - (userId)"
     scheduled_events ||--o{ rescheduled_event_dates : "(id) - (scheduledEventId)"
     scheduled_events ||--o{ scheduled_event_invites : "(id) - (scheduledEventId)"
     users |o--o{ scheduled_event_invites : "(id) - (inviteeId)"
@@ -83,6 +85,7 @@ erDiagram
         string apiAddonTier
         string apiPollRetainedTier
         datetime apiPollRetainedUntil
+        datetime syncedAt
     }
     payment_methods {
         string id PK
@@ -109,7 +112,7 @@ erDiagram
         string spaceId FK, UK
         string email UK
         string name
-        string source "How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations"
+        string source "How the contact came to exist (`manual`, `import`, `response`); typed by the feature, not a DB enum, so the vocabulary grows without migrations"
         string createdById FK "The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them"
         datetime createdAt
         datetime updatedAt
@@ -177,6 +180,26 @@ erDiagram
         int sequence
         string uid UK
         boolean hideAttendees
+        boolean registrationOpen "Whether anyone with the link can register. Closed unless a host opens it, so an event made by finalizing a poll never opens to strangers"
+    }
+    calendar_entries {
+        string id PK
+        string scheduledEventId FK, UK
+        string userId FK "Whose calendar it is in: the poll owner at booking, not whoever booked"
+        string provider
+        string providerAccountId "The account rather than the connection, so an account that is disconnected and connected again can still remove the event"
+        string providerCalendarId
+        string providerEventId "Chosen by Rallly before the request, so a repeated create cannot make a second event"
+        string timeZone "Anchors a floating time, fixed at booking so the event matches the meeting"
+        string url "Where the host opens it. Set once the provider confirmed the event"
+        calendarentrystatus status
+        string failureReason "Why it could not be created. Set means the guests got Rallly's invites"
+        boolean notifyGuests "Whether the provider tells the guests when the event is removed"
+        int attempts "Tries at removing it"
+        datetime nextAttemptAt
+        datetime claimedAt
+        datetime createdAt
+        datetime updatedAt
     }
     rescheduled_event_dates {
         string id PK
@@ -189,12 +212,14 @@ erDiagram
     scheduled_event_invites {
         string id PK
         string uid UK
+        string token UK "Per registration link: grants access to this registration without a session. App minted at creation, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet), never a DB default so a code path that forgets to mint is caught. Rows that predate minting were backfilled with gen_random_uuid() hex"
         string scheduledEventId FK, UK
         string inviteeName
         string inviteeEmail UK
         string inviteeId FK
         string inviteeTimeZone
         string inviteeLocale
+        boolean onGuestList "The host chose to invite this person when booking. An event has an invite for every participant with an email, including those the host left out, so only these may be named to other guests or added to a calendar event"
         scheduledeventinvitestatus status
         datetime createdAt
         datetime updatedAt
@@ -317,6 +342,7 @@ erDiagram
         string location
         json conferencing "What the organizer asked for: a provider to mint a link with at finalize (#quot;zoom#quot; | #quot;meet#quot; | #quot;teams#quot; | #quot;webex#quot;), or a link they pasted themselves."
         string userId FK
+        string recoveryEmail "Unverified address a guest gave when creating the poll. Whoever logs in with it can add the poll to their account; never shown or emailed."
         string timeZone "Zone the times were entered in. Null for date polls and legacy floating polls."
         string displayTimeZone "set: every viewer starts in this zone; null: each viewer's own zone."
         boolean floating "Legacy time polls whose options are wall times stored as UTC; temporary, dropped once none remain."
@@ -328,7 +354,8 @@ erDiagram
         string eventId UK
         string scheduledEventId FK
         boolean hideParticipants
-        boolean hideScores
+        boolean hideScores "Superseded by resultsVisibility and written alongside it until the code that reads only this column is gone. Always true unless results are always visible, so read the pair through getResultsVisibility."
+        resultsvisibility resultsVisibility
         boolean disableComments
         boolean requireParticipantEmail
         boolean allowTentativeVotes "Whether participants may cast the tentative #quot;if need be#quot; vote. Positive flag so a future vote-type expansion adds columns rather than inverting a negative. Turning it off only blocks new tentative votes; existing ones are kept and stay visible."

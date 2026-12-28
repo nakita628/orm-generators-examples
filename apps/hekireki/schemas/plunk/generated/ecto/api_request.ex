@@ -12,6 +12,8 @@ defmodule Plunk.ApiRequest do
           duration: integer(),
           user_id: String.t() | nil,
           auth_type: String.t() | nil,
+          api_key_id: String.t() | nil,
+          mcp_connection_id: String.t() | nil,
           ip: String.t() | nil,
           user_agent: String.t() | nil,
           error_code: String.t() | nil,
@@ -30,6 +32,11 @@ defmodule Plunk.ApiRequest do
     field(:duration, :integer)
     field(:user_id, :string, source: :userId)
     field(:auth_type, :string, source: :authType)
+    # Secret key that made the request. No foreign key: key rows are never deleted. Its index
+    # (apiKeyId, createdAt DESC) is built by the background index builder.
+    field(:api_key_id, :string, source: :apiKeyId)
+    # AI app connection that made the request. No foreign key, like apiKeyId.
+    field(:mcp_connection_id, :string, source: :mcpConnectionId)
     field(:ip, :string)
     field(:user_agent, :string, source: :userAgent)
     field(:error_code, :string, source: :errorCode)

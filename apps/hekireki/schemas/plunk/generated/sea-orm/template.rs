@@ -26,6 +26,7 @@ pub struct Model {
     pub reply_to: Option<String>,
     #[sea_orm(default_value = "MARKETING")]
     pub r#type: TemplateType,
+    pub tracking: Option<bool>,
     #[sea_orm(column_name = "projectId", column_type = "Text")]
     pub project_id: String,
     #[sea_orm(

@@ -56,6 +56,7 @@ class Subscription(Base):
     api_addon_tier: Mapped[Optional[str]]
     api_poll_retained_tier: Mapped[Optional[str]]
     api_poll_retained_until: Mapped[Optional[datetime]]
+    synced_at: Mapped[Optional[datetime]]
 
     __table_args__ = (
         Index("subscriptions_user_id_idx", "user_id"),
@@ -111,7 +112,7 @@ class Contact(Base):
     email: Mapped[str] = mapped_column(CITEXT)
     name: Mapped[str]
     source: Mapped[str]
-    """How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations"""
+    """How the contact came to exist (`manual`, `import`, `response`); typed by the feature, not a DB enum, so the vocabulary grows without migrations"""
     created_by_id: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", onupdate="CASCADE", name="contacts_created_by_id_fkey"))
     """The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them"""
     created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
@@ -251,6 +252,8 @@ class ScheduledEvent(Base):
     sequence: Mapped[int] = mapped_column(default=0, server_default=text("0"))
     uid: Mapped[str]
     hide_attendees: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    registration_open: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    """Whether anyone with the link can register. Closed unless a host opens it, so an event made by finalizing a poll never opens to strangers"""
 
     __table_args__ = (
         Index("scheduled_events_sheet_slot_id_key", "sheet_slot_id", unique=True),
@@ -268,6 +271,49 @@ class ScheduledEvent(Base):
     rescheduled_dates: Mapped[list["RescheduledEventDate"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="scheduled_event")
     invites: Mapped[list["ScheduledEventInvite"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="scheduled_event")
     polls: Mapped[list["Poll"]] = relationship(back_populates="scheduled_event")
+    calendar_entry: Mapped[Optional["CalendarEntry"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="scheduled_event")
+
+class CalendarEntry(Base):
+    """The copy of an event in its host's own calendar. The calendar provider
+    invites the guests from it.
+    """
+
+    __tablename__ = "calendar_entries"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    scheduled_event_id: Mapped[str] = mapped_column(ForeignKey("scheduled_events.id", ondelete="CASCADE", onupdate="CASCADE", name="calendar_entries_scheduled_event_id_fkey"))
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE", onupdate="CASCADE", name="calendar_entries_user_id_fkey"))
+    """Whose calendar it is in: the poll owner at booking, not whoever booked"""
+    provider: Mapped[str]
+    provider_account_id: Mapped[str]
+    """The account rather than the connection, so an account that is disconnected and connected again can still remove the event"""
+    provider_calendar_id: Mapped[str]
+    provider_event_id: Mapped[str]
+    """Chosen by Rallly before the request, so a repeated create cannot make a second event"""
+    time_zone: Mapped[Optional[str]]
+    """Anchors a floating time, fixed at booking so the event matches the meeting"""
+    url: Mapped[Optional[str]]
+    """Where the host opens it. Set once the provider confirmed the event"""
+    status: Mapped[str] = mapped_column(Enum("pending", "created", "failed", "removing", "removed", "remove_failed", name="calendar_entry_status"), default="pending", server_default=text("'pending'"))
+    failure_reason: Mapped[Optional[str]]
+    """Why it could not be created. Set means the guests got Rallly's invites"""
+    notify_guests: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
+    """Whether the provider tells the guests when the event is removed"""
+    attempts: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    """Tries at removing it"""
+    next_attempt_at: Mapped[Optional[datetime]]
+    claimed_at: Mapped[Optional[datetime]]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+
+    __table_args__ = (
+        Index("calendar_entries_scheduled_event_id_key", "scheduled_event_id", unique=True),
+        Index("calendar_entries_user_id_idx", "user_id"),
+        Index("calendar_entries_status_next_attempt_at_idx", "status", "next_attempt_at"),
+    )
+
+    scheduled_event: Mapped["ScheduledEvent"] = relationship(back_populates="calendar_entry")
+    user: Mapped["User"] = relationship(back_populates="calendar_entries")
 
 class RescheduledEventDate(Base):
     __tablename__ = "rescheduled_event_dates"
@@ -290,18 +336,23 @@ class ScheduledEventInvite(Base):
 
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
     uid: Mapped[str]
+    token: Mapped[str]
+    """Per registration link: grants access to this registration without a session. App minted at creation, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet), never a DB default so a code path that forgets to mint is caught. Rows that predate minting were backfilled with gen_random_uuid() hex"""
     scheduled_event_id: Mapped[str] = mapped_column(ForeignKey("scheduled_events.id", ondelete="CASCADE", onupdate="CASCADE", name="scheduled_event_invites_scheduled_event_id_fkey"))
     invitee_name: Mapped[str]
     invitee_email: Mapped[str] = mapped_column(CITEXT)
     invitee_id: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", onupdate="CASCADE", name="scheduled_event_invites_invitee_id_fkey"))
     invitee_time_zone: Mapped[Optional[str]]
     invitee_locale: Mapped[Optional[str]]
+    on_guest_list: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    """The host chose to invite this person when booking. An event has an invite for every participant with an email, including those the host left out, so only these may be named to other guests or added to a calendar event"""
     status: Mapped[str] = mapped_column(Enum("pending", "accepted", "declined", "tentative", name="scheduled_event_invite_status"), default="pending", server_default=text("'pending'"))
     created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 
     __table_args__ = (
         Index("scheduled_event_invites_uid_key", "uid", unique=True),
+        Index("scheduled_event_invites_token_key", "token", unique=True),
         Index("scheduled_event_invites_invitee_id_idx", "invitee_id"),
         Index("scheduled_event_invites_invitee_email_idx", "invitee_email"),
         Index("scheduled_event_invites_scheduled_event_id_invitee_email_key", "scheduled_event_id", "invitee_email", unique=True),
@@ -509,6 +560,10 @@ class Poll(Base):
     themselves.
     """
     user_id: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="CASCADE", onupdate="CASCADE", name="polls_user_id_fkey"))
+    recovery_email: Mapped[Optional[str]]
+    """Unverified address a guest gave when creating the poll. Whoever logs in
+    with it can add the poll to their account; never shown or emailed.
+    """
     time_zone: Mapped[Optional[str]]
     """Zone the times were entered in. Null for date polls and legacy floating polls."""
     display_time_zone: Mapped[Optional[str]]
@@ -526,6 +581,11 @@ class Poll(Base):
     scheduled_event_id: Mapped[Optional[str]] = mapped_column(ForeignKey("scheduled_events.id", ondelete="SET NULL", onupdate="CASCADE", name="polls_scheduled_event_id_fkey"))
     hide_participants: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     hide_scores: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    """Superseded by resultsVisibility and written alongside it until the code
+    that reads only this column is gone. Always true unless results are
+    always visible, so read the pair through getResultsVisibility.
+    """
+    results_visibility: Mapped[str] = mapped_column(Enum("always", "afterResponse", "never", name="results_visibility"), default="always", server_default=text("'always'"))
     disable_comments: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
     require_participant_email: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     allow_tentative_votes: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
@@ -994,6 +1054,7 @@ class User(Base):
     hosted_event_types: Mapped[list["EventType"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="host")
     hosted_sheets: Mapped[list["Sheet"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="host")
     calendar_connections: Mapped[list["CalendarConnection"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
+    calendar_entries: Mapped[list["CalendarEntry"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     conferencing_connections: Mapped[list["ConferencingConnection"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     credentials: Mapped[list["Credential"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     sessions: Mapped[list["Session"]] = relationship(foreign_keys="Session.user_id", cascade="all, delete", passive_deletes=True, back_populates="user")

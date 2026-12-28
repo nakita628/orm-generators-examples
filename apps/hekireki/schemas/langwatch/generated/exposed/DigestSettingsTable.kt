@@ -4,7 +4,7 @@ import org.jetbrains.exposed.v1.core.dao.id.IdTable
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
-/** The digest's one settings row. `armed` is the weekly send's master switch; it starts off. */
+/** The digest's one settings row. `armed` is unread, kept until a later drop (digest ADR-006). */
 object DigestSettingsTable : IdTable<String>("\"DigestSettings\"") {
     override val id = text("id").default("singleton").entityId()
     val armed = bool("armed").default(false)

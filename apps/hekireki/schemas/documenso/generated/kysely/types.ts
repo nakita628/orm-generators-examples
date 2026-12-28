@@ -195,7 +195,12 @@ export interface VerificationToken {
 export interface Webhook {
   id: string
   webhookUrl: string
+  /** 1 sends the legacy payload with the raw secret header. 2 sends signed Standard Webhooks requests. */
+  version: Generated<number>
+  /** Version 1 subscriptions. */
   eventTriggers: ColumnType<string, WebhookTriggerEvents[], WebhookTriggerEvents[]>
+  /** Version 2 subscriptions, as dot-delimited event types such as `recipient.external_2fa_requested`. */
+  events: Generated<string[]>
   secret: string | null
   enabled: Generated<boolean>
   createdAt: Generated<Timestamp>
@@ -208,7 +213,12 @@ export interface WebhookCall {
   id: string
   status: WebhookCallStatus
   url: string
-  event: WebhookTriggerEvents
+  /** Version 1 calls only. */
+  event: WebhookTriggerEvents | null
+  /** Version 2 calls only, such as `recipient.external_2fa_requested`. */
+  eventType: string | null
+  /** Version 2 calls only. The `id` of the event, sent in the `webhook-id` header. */
+  eventId: string | null
   requestBody: unknown
   responseCode: number
   responseHeaders: unknown
@@ -447,6 +457,7 @@ export interface DocumentMeta {
   envelopeExpirationPeriod: unknown
   /** [EnvelopeReminderSettings] @zod.custom.use(ZEnvelopeReminderSettingsSchema) */
   reminderSettings: unknown
+  allowDocumentRejection: Generated<boolean>
 }
 
 /** @zod.import(["import { ZEnvelopeAttachmentTypeSchema } from '@documenso/lib/types/envelope-attachment';"]) */
@@ -693,6 +704,7 @@ export interface OrganisationGlobalSettings {
   documentTimezone: string | null
   documentDateFormat: Generated<string>
   delegateDocumentOwnership: Generated<boolean>
+  allowDocumentRejection: Generated<boolean>
   typedSignatureEnabled: Generated<boolean>
   uploadSignatureEnabled: Generated<boolean>
   drawSignatureEnabled: Generated<boolean>
@@ -724,6 +736,7 @@ export interface TeamGlobalSettings {
   documentTimezone: string | null
   documentDateFormat: string | null
   delegateDocumentOwnership: boolean | null
+  allowDocumentRejection: boolean | null
   includeSenderDetails: boolean | null
   includeSigningCertificate: boolean | null
   includeAuditLog: boolean | null

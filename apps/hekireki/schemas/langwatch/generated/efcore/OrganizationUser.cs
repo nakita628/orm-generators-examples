@@ -82,4 +82,10 @@ public partial class OrganizationUser
     /// is waiting for one. Cleared when the membership is enabled.
     /// </summary>
     public DateTime? SeatPendingSince { get; set; }
+
+    /// <summary>
+    /// Set with seatPendingSince for a directory arrival the organization lands on a Lite Member
+    /// seat: they wait for a Lite seat, so a freed full seat never admits them.
+    /// </summary>
+    public bool SeatPendingLite { get; set; } = false;
 }

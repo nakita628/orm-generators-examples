@@ -14,6 +14,7 @@ class Evaluator < ApplicationRecord
 
   belongs_to :project, inverse_of: :evaluator
   belongs_to :created_by_user, class_name: "User", optional: true, inverse_of: :evaluators_created
+  has_one :facet_output_config, class_name: "FacetEvaluatorOutputConfig", inverse_of: :evaluator, dependent: :destroy
   has_many :versions, class_name: "EvaluatorVersion", inverse_of: :evaluator, dependent: :destroy
   has_many :assignments, class_name: "EvaluationRuleEvaluatorAssignment", inverse_of: :evaluator, dependent: :destroy
 end

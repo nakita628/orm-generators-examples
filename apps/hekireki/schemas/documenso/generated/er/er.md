@@ -147,7 +147,9 @@ erDiagram
     Webhook {
         string id PK
         string webhookUrl
-        webhooktriggerevents[] eventTriggers
+        int version "1 sends the legacy payload with the raw secret header. 2 sends signed Standard Webhooks requests."
+        webhooktriggerevents[] eventTriggers "Version 1 subscriptions."
+        string[] events "Version 2 subscriptions, as dot-delimited event types such as `recipient.external_2fa_requested`."
         string secret
         boolean enabled
         datetime createdAt
@@ -159,7 +161,9 @@ erDiagram
         string id PK
         webhookcallstatus status
         string url
-        webhooktriggerevents event
+        webhooktriggerevents event "Version 1 calls only."
+        string eventType "Version 2 calls only, such as `recipient.external_2fa_requested`."
+        string eventId "Version 2 calls only. The `id` of the event, sent in the `webhook-id` header."
         json requestBody
         int responseCode
         json responseHeaders
@@ -362,6 +366,7 @@ erDiagram
         string emailId
         json envelopeExpirationPeriod "[EnvelopeExpirationPeriod] @zod.custom.use(ZEnvelopeExpirationPeriodSchema)"
         json reminderSettings "[EnvelopeReminderSettings] @zod.custom.use(ZEnvelopeReminderSettingsSchema)"
+        boolean allowDocumentRejection
     }
     EnvelopeAttachment {
         string id PK
@@ -526,6 +531,7 @@ erDiagram
         string documentTimezone
         string documentDateFormat
         boolean delegateDocumentOwnership
+        boolean allowDocumentRejection
         boolean typedSignatureEnabled
         boolean uploadSignatureEnabled
         boolean drawSignatureEnabled
@@ -550,6 +556,7 @@ erDiagram
         string documentTimezone
         string documentDateFormat
         boolean delegateDocumentOwnership
+        boolean allowDocumentRejection
         boolean includeSenderDetails
         boolean includeSigningCertificate
         boolean includeAuditLog

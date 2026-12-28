@@ -1,4 +1,4 @@
-from sqlalchemy import ARRAY, BigInteger, Dialect, Enum, ForeignKey, Index, MetaData, String, Text, TypeDecorator, text
+from sqlalchemy import ARRAY, BigInteger, Dialect, Enum, ForeignKey, Index, MetaData, PrimaryKeyConstraint, Sequence, String, Text, TypeDecorator, text
 from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from typing import Any, Optional
@@ -295,6 +295,7 @@ class SchemaOperation(Base):
 
     id: Mapped[str] = mapped_column(primary_key=True)
     type: Mapped[str]
+    worker_lane: Mapped[str] = mapped_column(default="production", server_default=text("'production'"))
     status: Mapped[str]
     phase: Mapped[str]
     resource_type: Mapped[str]
@@ -318,9 +319,31 @@ class SchemaOperation(Base):
     __table_args__ = (
         Index("schema_operation_idempotency_key_key", "idempotency_key", unique=True),
         Index("schema_operation_status_next_run_at_idx", "status", "next_run_at"),
+        Index("schema_operation_worker_lane_status_next_run_at_idx", "worker_lane", "status", "next_run_at"),
         Index("schema_operation_resource_status_idx", "resource_type", "resource_id", "status"),
         Index("schema_operation_base_status_idx", "base_id", "status"),
         Index("schema_operation_table_status_idx", "table_id", "status"),
+    )
+
+class ProvisionAttempt(Base):
+    """Durable ownership evidence for one in-flight v1 provisioning attempt.
+    A stale row is the only proof the reconciler accepts that the writer which
+    left a resource `pending` is gone; a `pending` resource without one has an
+    unknown owner and is never converged automatically.
+    """
+
+    __tablename__ = "provision_attempt"
+
+    resource_type: Mapped[str] = mapped_column(primary_key=True)
+    resource_id: Mapped[str] = mapped_column(primary_key=True)
+    base_id: Mapped[Optional[str]]
+    attempt_id: Mapped[str]
+    owner: Mapped[str]
+    started_time: Mapped[datetime] = mapped_column(UtcDateTimeTz(precision=6), default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    heartbeat_time: Mapped[datetime] = mapped_column(UtcDateTimeTz(precision=6), default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("provision_attempt_started_time_idx", "started_time"),
     )
 
 class Field(Base):
@@ -1123,6 +1146,56 @@ class TableTrash(Base):
 
     __table_args__ = (
         Index("table_trash_table_id_idx", "table_id"),
+    )
+
+    members: Mapped[list["RecordTrashMember"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="operation")
+
+class RecordTrashMember(Base):
+    __tablename__ = "record_trash_member"
+
+    operation_id: Mapped[str] = mapped_column(ForeignKey("table_trash.id", ondelete="CASCADE", onupdate="CASCADE", name="record_trash_member_operation_id_fkey"), primary_key=True)
+    record_id: Mapped[str] = mapped_column(primary_key=True)
+    table_id: Mapped[str]
+    created_time: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("record_trash_member_table_id_record_id_idx", "table_id", "record_id"),
+    )
+
+    operation: Mapped["TableTrash"] = relationship(back_populates="members")
+
+class RecordTrashAction(Base):
+    __tablename__ = "record_trash_action"
+
+    table_id: Mapped[str] = mapped_column(primary_key=True)
+    id: Mapped[str] = mapped_column(primary_key=True)
+    sequence: Mapped[int] = mapped_column(BigInteger, server_default=Sequence("record_trash_action_sequence_seq", metadata=Base.metadata).next_value())
+    kind: Mapped[str]
+    actor_id: Mapped[str]
+    window_id: Mapped[Optional[str]]
+    state: Mapped[str]
+    fence: Mapped[Optional[str]]
+    lease_until: Mapped[Optional[datetime]]
+    finished_at: Mapped[Optional[datetime]]
+    result: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
+
+    __table_args__ = (
+        Index("record_trash_action_table_id_state_sequence_idx", "table_id", "state", "sequence"),
+    )
+
+class RecordTrashReceipt(Base):
+    __tablename__ = "record_trash_receipt"
+
+    table_id: Mapped[str] = mapped_column(primary_key=True)
+    action_id: Mapped[str] = mapped_column(primary_key=True)
+    deletion_id: Mapped[str] = mapped_column(primary_key=True)
+    record_id: Mapped[str] = mapped_column(primary_key=True)
+    outcome: Mapped[str]
+    created_time: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        PrimaryKeyConstraint("table_id", "action_id", "record_id", "deletion_id"),
+        Index("record_trash_receipt_record_id_idx", "record_id", postgresql_using="hash"),
     )
 
 class RecordTrash(Base):

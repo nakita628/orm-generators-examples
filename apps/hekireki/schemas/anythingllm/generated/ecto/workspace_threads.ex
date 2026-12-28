@@ -12,7 +12,8 @@ defmodule AnythingLLM.WorkspaceThreads do
           inserted_at: DateTime.t(),
           workspace: AnythingLLM.Workspaces.t() | nil,
           user: AnythingLLM.Users.t() | nil,
-          workspace_parsed_files: [AnythingLLM.WorkspaceParsedFiles.t()]
+          workspace_parsed_files: [AnythingLLM.WorkspaceParsedFiles.t()],
+          workspace_chat_summaries: [AnythingLLM.WorkspaceChatSummaries.t()]
         }
 
   schema "workspace_threads" do
@@ -22,6 +23,7 @@ defmodule AnythingLLM.WorkspaceThreads do
     belongs_to(:workspace, AnythingLLM.Workspaces, foreign_key: :workspace_id)
     belongs_to(:user, AnythingLLM.Users, foreign_key: :user_id)
     has_many(:workspace_parsed_files, AnythingLLM.WorkspaceParsedFiles, foreign_key: :thread_id)
+    has_many(:workspace_chat_summaries, AnythingLLM.WorkspaceChatSummaries, foreign_key: :thread_id)
     timestamps(inserted_at_source: :createdAt, updated_at: false)
   end
 end

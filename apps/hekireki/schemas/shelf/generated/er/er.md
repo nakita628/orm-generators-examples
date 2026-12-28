@@ -6,6 +6,7 @@ erDiagram
     Tier ||--o{ User : "(id) - (tierId)"
     User ||--o| UserContact : "(id) - (userId)"
     User ||--o| UserBusinessIntel : "(id) - (userId)"
+    User |o--o{ Asset : "(id) - (outOfServiceById)"
     AssetModel |o--o{ Asset : "(id) - (assetModelId)"
     User ||--o{ Asset : "(id) - (userId)"
     Organization ||--o{ Asset : "(id) - (organizationId)"
@@ -238,6 +239,10 @@ erDiagram
         boolean availableToBook
         string sequentialId UK
         datetime archivedAt
+        datetime outOfServiceAt
+        string outOfServiceReason
+        datetime outOfServiceUntil
+        string outOfServiceById FK
         assettype type
         string assetModelId FK
         int quantity
@@ -635,6 +640,7 @@ erDiagram
         string bookingId FK
         string custodianId FK
         string bookingAssetId
+        datetime removedFromBookingAt
         string locationId FK
         int stockChange
         datetime createdAt
@@ -653,6 +659,33 @@ erDiagram
         string checkedInById
         int checkedOutQuantity
         string sourceLocationId
+        bookingsourceallocation sourceAllocation
+        datetime sourcesConvertedAt
+    }
+    BookingAssetSource {
+        string id PK
+        string organizationId
+        string bookingAssetId
+        bookingsourcekind kind
+        string locationId
+        int quantity
+        int outQuantity
+        int releasedQuantity
+        int dispatchedTotal
+        datetime createdAt
+        datetime updatedAt
+    }
+    BookingDispositionShare {
+        string id PK
+        string organizationId
+        string consumptionLogId
+        string bookingId
+        string assetId
+        string bookingAssetId
+        string bookingAssetSourceId
+        int quantity
+        dispositionshareorigin origin
+        datetime createdAt
     }
     Booking {
         string id PK

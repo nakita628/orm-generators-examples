@@ -41,6 +41,8 @@ public partial class TeableContext : DbContext
 
     public virtual DbSet<SchemaOperation> SchemaOperations { get; set; }
 
+    public virtual DbSet<ProvisionAttempt> ProvisionAttempts { get; set; }
+
     public virtual DbSet<Field> Fields { get; set; }
 
     public virtual DbSet<DomainEventOutbox> DomainEventOutboxes { get; set; }
@@ -112,6 +114,12 @@ public partial class TeableContext : DbContext
     public virtual DbSet<Trash> Trashes { get; set; }
 
     public virtual DbSet<TableTrash> TableTrashes { get; set; }
+
+    public virtual DbSet<RecordTrashMember> RecordTrashMembers { get; set; }
+
+    public virtual DbSet<RecordTrashAction> RecordTrashActions { get; set; }
+
+    public virtual DbSet<RecordTrashReceipt> RecordTrashReceipts { get; set; }
 
     public virtual DbSet<RecordTrash> RecordTrashes { get; set; }
 
@@ -695,6 +703,8 @@ public partial class TeableContext : DbContext
 
             entity.HasIndex(e => new { e.Status, e.NextRunAt }, "schema_operation_status_next_run_at_idx");
 
+            entity.HasIndex(e => new { e.WorkerLane, e.Status, e.NextRunAt }, "schema_operation_worker_lane_status_next_run_at_idx");
+
             entity.HasIndex(e => new { e.ResourceType, e.ResourceId, e.Status }, "schema_operation_resource_status_idx");
 
             entity.HasIndex(e => new { e.BaseId, e.Status }, "schema_operation_base_status_idx");
@@ -703,6 +713,10 @@ public partial class TeableContext : DbContext
 
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.Type).HasColumnName("type");
+            entity.Property(e => e.WorkerLane)
+                .ValueGeneratedNever()
+                .HasDefaultValue("production")
+                .HasColumnName("worker_lane");
             entity.Property(e => e.Status).HasColumnName("status");
             entity.Property(e => e.Phase).HasColumnName("phase");
             entity.Property(e => e.ResourceType).HasColumnName("resource_type");
@@ -748,6 +762,33 @@ public partial class TeableContext : DbContext
                 .HasConversion<UtcConverter>()
                 .HasColumnName("last_modified_time");
             entity.Property(e => e.LastModifiedBy).HasColumnName("last_modified_by");
+        });
+
+        modelBuilder.Entity<ProvisionAttempt>(entity =>
+        {
+            entity.HasKey(e => new { e.ResourceType, e.ResourceId }).HasName("provision_attempt_pkey");
+
+            entity.ToTable("provision_attempt");
+
+            entity.HasIndex(e => e.StartedTime, "provision_attempt_started_time_idx");
+
+            entity.Property(e => e.ResourceType).HasColumnName("resource_type");
+            entity.Property(e => e.ResourceId).HasColumnName("resource_id");
+            entity.Property(e => e.BaseId).HasColumnName("base_id");
+            entity.Property(e => e.AttemptId).HasColumnName("attempt_id");
+            entity.Property(e => e.Owner).HasColumnName("owner");
+            entity.Property(e => e.StartedTime)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasPrecision(6)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcConverter>()
+                .HasColumnName("started_time");
+            entity.Property(e => e.HeartbeatTime)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasPrecision(6)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcConverter>()
+                .HasColumnName("heartbeat_time");
         });
 
         modelBuilder.Entity<Field>(entity =>
@@ -2202,6 +2243,83 @@ public partial class TeableContext : DbContext
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("created_time");
             entity.Property(e => e.CreatedBy).HasColumnName("created_by");
+        });
+
+        modelBuilder.Entity<RecordTrashMember>(entity =>
+        {
+            entity.HasKey(e => new { e.OperationId, e.RecordId }).HasName("record_trash_member_pkey");
+
+            entity.ToTable("record_trash_member");
+
+            entity.HasIndex(e => new { e.TableId, e.RecordId }, "record_trash_member_table_id_record_id_idx");
+
+            entity.Property(e => e.OperationId).HasColumnName("operation_id");
+            entity.Property(e => e.RecordId).HasColumnName("record_id");
+            entity.Property(e => e.TableId).HasColumnName("table_id");
+            entity.Property(e => e.CreatedTime)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_time");
+
+            entity.HasOne(d => d.Operation).WithMany(p => p.Members)
+                .HasForeignKey(d => d.OperationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("record_trash_member_operation_id_fkey");
+        });
+
+        modelBuilder.Entity<RecordTrashAction>(entity =>
+        {
+            entity.HasKey(e => new { e.TableId, e.Id }).HasName("record_trash_action_pkey");
+
+            entity.ToTable("record_trash_action");
+
+            entity.HasIndex(e => new { e.TableId, e.State, e.Sequence }, "record_trash_action_table_id_state_sequence_idx");
+
+            entity.Property(e => e.TableId).HasColumnName("table_id");
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.Sequence)
+                .ValueGeneratedOnAdd()
+                .UseSerialColumn()
+                .HasColumnName("sequence");
+            entity.Property(e => e.Kind).HasColumnName("kind");
+            entity.Property(e => e.ActorId).HasColumnName("actor_id");
+            entity.Property(e => e.WindowId).HasColumnName("window_id");
+            entity.Property(e => e.State).HasColumnName("state");
+            entity.Property(e => e.Fence).HasColumnName("fence");
+            entity.Property(e => e.LeaseUntil)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("lease_until");
+            entity.Property(e => e.FinishedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("finished_at");
+            entity.Property(e => e.Result)
+                .HasColumnType("jsonb")
+                .HasColumnName("result");
+        });
+
+        modelBuilder.Entity<RecordTrashReceipt>(entity =>
+        {
+            entity.HasKey(e => new { e.TableId, e.ActionId, e.RecordId, e.DeletionId }).HasName("record_trash_receipt_pkey");
+
+            entity.ToTable("record_trash_receipt");
+
+            entity.HasIndex(e => e.RecordId, "record_trash_receipt_record_id_idx").HasMethod("hash");
+
+            entity.Property(e => e.TableId).HasColumnName("table_id");
+            entity.Property(e => e.ActionId).HasColumnName("action_id");
+            entity.Property(e => e.DeletionId).HasColumnName("deletion_id");
+            entity.Property(e => e.RecordId).HasColumnName("record_id");
+            entity.Property(e => e.Outcome).HasColumnName("outcome");
+            entity.Property(e => e.CreatedTime)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_time");
         });
 
         modelBuilder.Entity<RecordTrash>(entity =>

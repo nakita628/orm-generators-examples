@@ -66,59 +66,65 @@ func (m *Session) BeforeCreate(_ *gorm.DB) error {
 }
 
 type User struct {
-	ID                                  string                               `gorm:"column:id;primaryKey" json:"id"`
-	Name                                *string                              `gorm:"column:name" json:"name"`
-	Email                               *string                              `gorm:"column:email;uniqueIndex:users_email_key" json:"email"`
-	EmailVerified                       *DateTime                            `gorm:"column:email_verified;type:timestamp(3)" json:"email_verified"`
-	Password                            *string                              `gorm:"column:password" json:"password"`
-	SessionsExpiredAt                   *DateTime                            `gorm:"column:sessions_expired_at;type:timestamp(3)" json:"sessions_expired_at"`
-	Image                               *string                              `gorm:"column:image" json:"image"`
-	Admin                               bool                                 `gorm:"column:admin;default:false;not null" json:"admin"`
-	V4BetaEnabled                       bool                                 `gorm:"column:v4_beta_enabled;default:false;not null" json:"v4_beta_enabled"`
-	SupportAccess                       datatypes.JSON                       `gorm:"column:support_access" json:"support_access"`
-	CreatedAt                           DateTime                             `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
-	UpdatedAt                           DateTime                             `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
-	FeatureFlags                        ScalarList[string]                   `gorm:"column:feature_flags;type:text[]" json:"feature_flags"`
-	Accounts                            []Account                            `gorm:"foreignKey:UserID;constraint:Account_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Sessions                            []Session                            `gorm:"foreignKey:UserID;constraint:Session_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	OrganizationMemberships             []OrganizationMembership             `gorm:"foreignKey:UserID;constraint:organization_memberships_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	ProjectMemberships                  []ProjectMembership                  `gorm:"foreignKey:UserID;constraint:project_memberships_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Invitations                         []MembershipInvitation               `gorm:"foreignKey:InvitedByUserID;constraint:membership_invitations_invited_by_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	AnnotatedLockedItem                 []AnnotationQueueItem                `gorm:"foreignKey:LockedByUserID;constraint:annotation_queue_items_locked_by_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	AnnotatedCompletedItem              []AnnotationQueueItem                `gorm:"foreignKey:AnnotatorUserID;constraint:annotation_queue_items_annotator_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	DashboardWidgetsCreated             []DashboardWidget                    `gorm:"foreignKey:CreatedBy;constraint:dashboard_widgets_created_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	DashboardWidgetsUpdated             []DashboardWidget                    `gorm:"foreignKey:UpdatedBy;constraint:dashboard_widgets_updated_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	DashboardCreated                    []Dashboard                          `gorm:"foreignKey:CreatedBy;constraint:dashboards_created_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	DashboardUpdated                    []Dashboard                          `gorm:"foreignKey:UpdatedBy;constraint:dashboards_updated_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	TableViewPresetCreated              []TableViewPreset                    `gorm:"foreignKey:CreatedBy;constraint:table_view_presets_created_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	TableViewPresetUpdated              []TableViewPreset                    `gorm:"foreignKey:UpdatedBy;constraint:table_view_presets_updated_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	SessionViewsCreated                 []SessionView                        `gorm:"foreignKey:CreatedBy;constraint:session_views_created_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	SessionViewPinOverrides             []SessionViewPinOverride             `gorm:"foreignKey:UserID;constraint:session_view_pin_overrides_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	MonitorsCreated                     []Monitor                            `gorm:"foreignKey:CreatedBy;constraint:monitors_created_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	MonitorsUpdated                     []Monitor                            `gorm:"foreignKey:UpdatedBy;constraint:monitors_updated_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	TopicConfigsCreated                 []TopicConfig                        `gorm:"foreignKey:CreatedBy;constraint:topic_configs_created_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	TopicConfigsUpdated                 []TopicConfig                        `gorm:"foreignKey:UpdatedBy;constraint:topic_configs_updated_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	TracingReadinessCreated             []TracingReadinessSettings           `gorm:"foreignKey:CreatedBy;constraint:tracing_readiness_settings_created_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	TracingReadinessUpdated             []TracingReadinessSettings           `gorm:"foreignKey:UpdatedBy;constraint:tracing_readiness_settings_updated_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	GatewayGuardrailsCreated            []GatewayGuardrail                   `gorm:"foreignKey:CreatedBy;constraint:gateway_guardrails_created_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	GatewayModelAccessPoliciesCreated   []GatewayModelAccessPolicy           `gorm:"foreignKey:CreatedBy;constraint:gateway_model_access_policies_created_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	AnnotationQueueAssignment           []AnnotationQueueAssignment          `gorm:"foreignKey:UserID;constraint:annotation_queue_assignments_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Surveys                             []Survey                             `gorm:"foreignKey:UserID;constraint:surveys_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	CommentReactions                    []CommentReaction                    `gorm:"foreignKey:UserID;constraint:comment_reactions_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	NotificationPreferences             []NotificationPreference             `gorm:"foreignKey:UserID;constraint:notification_preferences_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	DefaultViews                        []DefaultView                        `gorm:"foreignKey:UserID;constraint:default_views_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	InAppAgentConversations             []InAppAgentConversation             `gorm:"foreignKey:CreatedByUserID;constraint:in_app_agent_conversations_created_by_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	InAppAgentRuns                      []InAppAgentRun                      `gorm:"foreignKey:TriggeredByUserID;constraint:in_app_agent_runs_triggered_by_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	APIKeysCreated                      []APIKey                             `gorm:"foreignKey:CreatedByUserID;constraint:api_keys_created_by_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	APIKeys                             []APIKey                             `gorm:"foreignKey:UserID;constraint:api_keys_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	RoleAssignments                     []RoleAssignment                     `gorm:"foreignKey:UserID;constraint:role_assignments_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	EvaluatorsCreated                   []Evaluator                          `gorm:"foreignKey:CreatedByUserID;constraint:evaluators_created_by_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	EvaluatorVersionsCreated            []EvaluatorVersion                   `gorm:"foreignKey:CreatedByUserID;constraint:evaluator_versions_created_by_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	EvaluationRulesCreated              []EvaluationRule                     `gorm:"foreignKey:CreatedByUserID;constraint:evaluation_rules_created_by_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	GatewaySpendLimitsOwned             []GatewaySpendLimit                  `gorm:"foreignKey:OwnerUserID;constraint:gateway_spend_limits_owner_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	GatewaySpendLimits                  []GatewaySpendLimit                  `gorm:"foreignKey:UserID;constraint:gateway_spend_limits_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	GatewayGuardrailAssignments         []GatewayGuardrailAssignment         `gorm:"foreignKey:UserID;constraint:gateway_guardrail_assignments_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	GatewayModelAccessPolicyAssignments []GatewayModelAccessPolicyAssignment `gorm:"foreignKey:UserID;constraint:gateway_model_access_policy_assignments_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ID                                  string                       `gorm:"column:id;primaryKey" json:"id"`
+	Name                                *string                      `gorm:"column:name" json:"name"`
+	Email                               *string                      `gorm:"column:email;uniqueIndex:users_email_key" json:"email"`
+	EmailVerified                       *DateTime                    `gorm:"column:email_verified;type:timestamp(3)" json:"email_verified"`
+	Password                            *string                      `gorm:"column:password" json:"password"`
+	SessionsExpiredAt                   *DateTime                    `gorm:"column:sessions_expired_at;type:timestamp(3)" json:"sessions_expired_at"`
+	Image                               *string                      `gorm:"column:image" json:"image"`
+	Admin                               bool                         `gorm:"column:admin;default:false;not null" json:"admin"`
+	V4BetaEnabled                       bool                         `gorm:"column:v4_beta_enabled;default:false;not null" json:"v4_beta_enabled"`
+	SupportAccess                       datatypes.JSON               `gorm:"column:support_access" json:"support_access"`
+	CreatedAt                           DateTime                     `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt                           DateTime                     `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
+	FeatureFlags                        ScalarList[string]           `gorm:"column:feature_flags;type:text[]" json:"feature_flags"`
+	Accounts                            []Account                    `gorm:"foreignKey:UserID;constraint:Account_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Sessions                            []Session                    `gorm:"foreignKey:UserID;constraint:Session_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	OrganizationMemberships             []OrganizationMembership     `gorm:"foreignKey:UserID;constraint:organization_memberships_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ProjectMemberships                  []ProjectMembership          `gorm:"foreignKey:UserID;constraint:project_memberships_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Invitations                         []MembershipInvitation       `gorm:"foreignKey:InvitedByUserID;constraint:membership_invitations_invited_by_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	AnnotatedLockedItem                 []AnnotationQueueItem        `gorm:"foreignKey:LockedByUserID;constraint:annotation_queue_items_locked_by_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	AnnotatedCompletedItem              []AnnotationQueueItem        `gorm:"foreignKey:AnnotatorUserID;constraint:annotation_queue_items_annotator_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	DashboardWidgetsCreated             []DashboardWidget            `gorm:"foreignKey:CreatedBy;constraint:dashboard_widgets_created_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	DashboardWidgetsUpdated             []DashboardWidget            `gorm:"foreignKey:UpdatedBy;constraint:dashboard_widgets_updated_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	DashboardCreated                    []Dashboard                  `gorm:"foreignKey:CreatedBy;constraint:dashboards_created_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	DashboardUpdated                    []Dashboard                  `gorm:"foreignKey:UpdatedBy;constraint:dashboards_updated_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	TableViewPresetCreated              []TableViewPreset            `gorm:"foreignKey:CreatedBy;constraint:table_view_presets_created_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	TableViewPresetUpdated              []TableViewPreset            `gorm:"foreignKey:UpdatedBy;constraint:table_view_presets_updated_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	SessionViewsCreated                 []SessionView                `gorm:"foreignKey:CreatedBy;constraint:session_views_created_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	SessionViewPinOverrides             []SessionViewPinOverride     `gorm:"foreignKey:UserID;constraint:session_view_pin_overrides_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	MonitorsCreated                     []Monitor                    `gorm:"foreignKey:CreatedBy;constraint:monitors_created_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	MonitorsUpdated                     []Monitor                    `gorm:"foreignKey:UpdatedBy;constraint:monitors_updated_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	TopicConfigsCreated                 []TopicConfig                `gorm:"foreignKey:CreatedBy;constraint:topic_configs_created_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	TopicConfigsUpdated                 []TopicConfig                `gorm:"foreignKey:UpdatedBy;constraint:topic_configs_updated_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	TracingReadinessCreated             []TracingReadinessSettings   `gorm:"foreignKey:CreatedBy;constraint:tracing_readiness_settings_created_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	TracingReadinessUpdated             []TracingReadinessSettings   `gorm:"foreignKey:UpdatedBy;constraint:tracing_readiness_settings_updated_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	GatewayGuardrailsCreated            []GatewayGuardrail           `gorm:"foreignKey:CreatedBy;constraint:gateway_guardrails_created_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	GatewayPoliciesCreated              []GatewayPolicy              `gorm:"foreignKey:CreatedBy;constraint:gateway_policies_created_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	GatewayVirtualModelsCreated         []GatewayVirtualModel        `gorm:"foreignKey:CreatedBy;constraint:gateway_virtual_models_created_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	GatewayMcpServersCreated            []GatewayMcpServer           `gorm:"foreignKey:CreatedBy;constraint:gateway_mcp_servers_created_by_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	GatewayMcpUserCredentials           []GatewayMcpUserCredential   `gorm:"foreignKey:UserID;constraint:gateway_mcp_user_credentials_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	AnnotationQueueAssignment           []AnnotationQueueAssignment  `gorm:"foreignKey:UserID;constraint:annotation_queue_assignments_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Surveys                             []Survey                     `gorm:"foreignKey:UserID;constraint:surveys_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	CommentReactions                    []CommentReaction            `gorm:"foreignKey:UserID;constraint:comment_reactions_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	NotificationPreferences             []NotificationPreference     `gorm:"foreignKey:UserID;constraint:notification_preferences_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	DefaultViews                        []DefaultView                `gorm:"foreignKey:UserID;constraint:default_views_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	InAppAgentConversations             []InAppAgentConversation     `gorm:"foreignKey:CreatedByUserID;constraint:in_app_agent_conversations_created_by_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	InAppAgentRuns                      []InAppAgentRun              `gorm:"foreignKey:TriggeredByUserID;constraint:in_app_agent_runs_triggered_by_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	APIKeysCreated                      []APIKey                     `gorm:"foreignKey:CreatedByUserID;constraint:api_keys_created_by_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	APIKeys                             []APIKey                     `gorm:"foreignKey:UserID;constraint:api_keys_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	RoleAssignments                     []RoleAssignment             `gorm:"foreignKey:UserID;constraint:role_assignments_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	EvaluatorsCreated                   []Evaluator                  `gorm:"foreignKey:CreatedByUserID;constraint:evaluators_created_by_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	EvaluatorVersionsCreated            []EvaluatorVersion           `gorm:"foreignKey:CreatedByUserID;constraint:evaluator_versions_created_by_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	EvaluationRulesCreated              []EvaluationRule             `gorm:"foreignKey:CreatedByUserID;constraint:evaluation_rules_created_by_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	GatewaySpendLimitsOwned             []GatewaySpendLimit          `gorm:"foreignKey:OwnerUserID;constraint:gateway_spend_limits_owner_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	GatewaySpendLimits                  []GatewaySpendLimit          `gorm:"foreignKey:UserID;constraint:gateway_spend_limits_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	HaloAutomations                     []HaloAutomation             `gorm:"foreignKey:CreatedByUserID;constraint:halo_automations_created_by_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	ManuallyTriggeredHaloAutomationRuns []HaloAutomationRun          `gorm:"foreignKey:ManuallyTriggeredByUserID;constraint:halo_automation_runs_manually_triggered_by_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	GatewayGuardrailAssignments         []GatewayGuardrailAssignment `gorm:"foreignKey:UserID;constraint:gateway_guardrail_assignments_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	GatewayPolicyAssignments            []GatewayPolicyAssignment    `gorm:"foreignKey:UserID;constraint:gateway_policy_assignments_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Reports                             []Report                     `gorm:"foreignKey:OwnerID;constraint:reports_owner_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 }
 
 func (User) TableName() string {
@@ -158,40 +164,45 @@ func (VerificationToken) TableName() string {
 }
 
 type Organization struct {
-	ID                                  string                               `gorm:"column:id;primaryKey" json:"id"`
-	Name                                string                               `gorm:"column:name;not null" json:"name"`
-	CreatedAt                           DateTime                             `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
-	UpdatedAt                           DateTime                             `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
-	CloudConfig                         datatypes.JSON                       `gorm:"column:cloud_config" json:"cloud_config"`
-	Metadata                            datatypes.JSON                       `gorm:"column:metadata" json:"metadata"`
-	CloudBillingCycleAnchor             *DateTime                            `gorm:"column:cloud_billing_cycle_anchor;type:timestamp(3);default:CURRENT_TIMESTAMP" json:"cloud_billing_cycle_anchor"`
-	CloudBillingCycleUpdatedAt          *DateTime                            `gorm:"column:cloud_billing_cycle_updated_at;type:timestamp(3)" json:"cloud_billing_cycle_updated_at"`
-	CloudCurrentCycleUsage              *int                                 `gorm:"column:cloud_current_cycle_usage;size:32" json:"cloud_current_cycle_usage"`
-	CloudFreeTierUsageThresholdState    *string                              `gorm:"column:cloud_free_tier_usage_threshold_state" json:"cloud_free_tier_usage_threshold_state"`
-	AiFeaturesEnabled                   bool                                 `gorm:"column:ai_features_enabled;default:false;not null" json:"ai_features_enabled"`
-	AiTelemetryEnabled                  *bool                                `gorm:"column:ai_telemetry_enabled;default:true;not null" json:"ai_telemetry_enabled"`
-	AccessAuditLogEnabled               bool                                 `gorm:"column:access_audit_log_enabled;default:false;not null" json:"access_audit_log_enabled"`
-	PublicSharingDisabled               bool                                 `gorm:"column:public_sharing_disabled;default:false;not null" json:"public_sharing_disabled"`
-	FeatureFlagOrgDefaults              ScalarList[string]                   `gorm:"column:feature_flag_org_defaults;type:text[]" json:"feature_flag_org_defaults"`
-	SfdcOrgID                           *string                              `gorm:"column:sfdc_org_id" json:"sfdc_org_id"`
-	OrganizationMemberships             []OrganizationMembership             `gorm:"foreignKey:OrgID;constraint:organization_memberships_org_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Projects                            []Project                            `gorm:"foreignKey:OrgID;constraint:projects_org_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	MembershipInvitation                []MembershipInvitation               `gorm:"foreignKey:OrgID;constraint:membership_invitations_org_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	APIKey                              []APIKey                             `gorm:"foreignKey:OrgID;constraint:api_keys_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Surveys                             []Survey                             `gorm:"foreignKey:OrgID;constraint:surveys_org_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	CloudSpendAlerts                    []CloudSpendAlert                    `gorm:"foreignKey:OrgID;constraint:cloud_spend_alerts_org_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	VerifiedDomains                     []VerifiedDomain                     `gorm:"foreignKey:OrganizationID;constraint:verified_domains_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	GatewayAiConnections                []GatewayAiConnection                `gorm:"foreignKey:OrganizationID;constraint:gateway_ai_connections_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	GatewaySpendLimits                  []GatewaySpendLimit                  `gorm:"foreignKey:OrganizationID;constraint:gateway_spend_limits_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	GatewayGuardrails                   []GatewayGuardrail                   `gorm:"foreignKey:OrganizationID;constraint:gateway_guardrails_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	GatewayGuardrailAssignments         []GatewayGuardrailAssignment         `gorm:"foreignKey:OrganizationID;constraint:gateway_guardrail_assignments_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	GatewayModelAccessPolicies          []GatewayModelAccessPolicy           `gorm:"foreignKey:OrganizationID;constraint:gateway_model_access_policies_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	GatewayModelAccessPolicyAssignments []GatewayModelAccessPolicyAssignment `gorm:"foreignKey:OrganizationID;constraint:gateway_model_access_policy_assignments_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	OrganizationLlmAPIKeys              []LlmAPIKeys                         `gorm:"foreignKey:OrganizationID;constraint:llm_api_keys_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Models                              []Model                              `gorm:"foreignKey:OrganizationID;constraint:models_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	RoleAssignments                     []RoleAssignment                     `gorm:"foreignKey:OrgID;constraint:role_assignments_org_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Groups                              []Group                              `gorm:"foreignKey:OrgID;constraint:groups_org_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	GatewayConfig                       *GatewayConfig                       `gorm:"foreignKey:OrganizationID;constraint:gateway_configs_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ID                               string                       `gorm:"column:id;primaryKey" json:"id"`
+	Name                             string                       `gorm:"column:name;not null" json:"name"`
+	CreatedAt                        DateTime                     `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt                        DateTime                     `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
+	CloudConfig                      datatypes.JSON               `gorm:"column:cloud_config" json:"cloud_config"`
+	Metadata                         datatypes.JSON               `gorm:"column:metadata" json:"metadata"`
+	CloudBillingCycleAnchor          *DateTime                    `gorm:"column:cloud_billing_cycle_anchor;type:timestamp(3);default:CURRENT_TIMESTAMP" json:"cloud_billing_cycle_anchor"`
+	CloudBillingCycleUpdatedAt       *DateTime                    `gorm:"column:cloud_billing_cycle_updated_at;type:timestamp(3)" json:"cloud_billing_cycle_updated_at"`
+	CloudCurrentCycleUsage           *int                         `gorm:"column:cloud_current_cycle_usage;size:32" json:"cloud_current_cycle_usage"`
+	CloudFreeTierUsageThresholdState *string                      `gorm:"column:cloud_free_tier_usage_threshold_state" json:"cloud_free_tier_usage_threshold_state"`
+	AiFeaturesEnabled                bool                         `gorm:"column:ai_features_enabled;default:false;not null" json:"ai_features_enabled"`
+	AiTelemetryEnabled               *bool                        `gorm:"column:ai_telemetry_enabled;default:true;not null" json:"ai_telemetry_enabled"`
+	AccessAuditLogEnabled            bool                         `gorm:"column:access_audit_log_enabled;default:false;not null" json:"access_audit_log_enabled"`
+	PublicSharingDisabled            bool                         `gorm:"column:public_sharing_disabled;default:false;not null" json:"public_sharing_disabled"`
+	FeatureFlagOrgDefaults           ScalarList[string]           `gorm:"column:feature_flag_org_defaults;type:text[]" json:"feature_flag_org_defaults"`
+	SfdcOrgID                        *string                      `gorm:"column:sfdc_org_id" json:"sfdc_org_id"`
+	OrganizationMemberships          []OrganizationMembership     `gorm:"foreignKey:OrgID;constraint:organization_memberships_org_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Projects                         []Project                    `gorm:"foreignKey:OrgID;constraint:projects_org_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	MembershipInvitation             []MembershipInvitation       `gorm:"foreignKey:OrgID;constraint:membership_invitations_org_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	APIKey                           []APIKey                     `gorm:"foreignKey:OrgID;constraint:api_keys_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Surveys                          []Survey                     `gorm:"foreignKey:OrgID;constraint:surveys_org_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	CloudSpendAlerts                 []CloudSpendAlert            `gorm:"foreignKey:OrgID;constraint:cloud_spend_alerts_org_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	VerifiedDomains                  []VerifiedDomain             `gorm:"foreignKey:OrganizationID;constraint:verified_domains_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	GatewayAiConnections             []GatewayAiConnection        `gorm:"foreignKey:OrganizationID;constraint:gateway_ai_connections_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	GatewaySpendLimits               []GatewaySpendLimit          `gorm:"foreignKey:OrganizationID;constraint:gateway_spend_limits_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	GatewayGuardrails                []GatewayGuardrail           `gorm:"foreignKey:OrganizationID;constraint:gateway_guardrails_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	GatewayGuardrailAssignments      []GatewayGuardrailAssignment `gorm:"foreignKey:OrganizationID;constraint:gateway_guardrail_assignments_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	GatewayPolicies                  []GatewayPolicy              `gorm:"foreignKey:OrganizationID;constraint:gateway_policies_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	GatewayPolicyAssignments         []GatewayPolicyAssignment    `gorm:"foreignKey:OrganizationID;constraint:gateway_policy_assignments_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	GatewayVirtualModels             []GatewayVirtualModel        `gorm:"foreignKey:OrganizationID;constraint:gateway_virtual_models_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	GatewayMcpServers                []GatewayMcpServer           `gorm:"foreignKey:OrganizationID;constraint:gateway_mcp_servers_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	GatewayMcpUserCredentials        []GatewayMcpUserCredential   `gorm:"foreignKey:OrganizationID;constraint:gateway_mcp_user_credentials_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	OrganizationLlmAPIKeys           []LlmAPIKeys                 `gorm:"foreignKey:OrganizationID;constraint:llm_api_keys_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Models                           []Model                      `gorm:"foreignKey:OrganizationID;constraint:models_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	RoleAssignments                  []RoleAssignment             `gorm:"foreignKey:OrgID;constraint:role_assignments_org_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Groups                           []Group                      `gorm:"foreignKey:OrgID;constraint:groups_org_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	GatewayConfig                    *GatewayConfig               `gorm:"foreignKey:OrganizationID;constraint:gateway_configs_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	TopicConfig                      *TopicConfig                 `gorm:"foreignKey:OrganizationID;constraint:topic_configs_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	BlobStorageIntegration           *BlobStorageIntegration      `gorm:"foreignKey:OrgID;constraint:blob_storage_integrations_org_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (Organization) TableName() string {
@@ -236,6 +247,7 @@ type Project struct {
 	HomeDashboardID                   *string                             `gorm:"column:home_dashboard_id" json:"home_dashboard_id"`
 	HomeDashboard                     *Dashboard                          `gorm:"foreignKey:HomeDashboardID;belongsTo"`
 	Organization                      *Organization                       `gorm:"foreignKey:OrgID;belongsTo"`
+	Reports                           []Report                            `gorm:"foreignKey:ProjectID;constraint:reports_project_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	ProjectMembers                    []ProjectMembership                 `gorm:"foreignKey:ProjectID;constraint:project_memberships_project_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	APIKeys                           []APIKey                            `gorm:"foreignKey:ProjectID;constraint:api_keys_project_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	RoleAssignments                   []RoleAssignment                    `gorm:"foreignKey:ProjectID;constraint:role_assignments_project_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
@@ -253,6 +265,7 @@ type Project struct {
 	Evaluator                         []Evaluator                         `gorm:"foreignKey:ProjectID;constraint:evaluators_project_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	EvaluationRule                    []EvaluationRule                    `gorm:"foreignKey:ProjectID;constraint:evaluation_rules_project_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	EvaluationRuleEvaluatorAssignment []EvaluationRuleEvaluatorAssignment `gorm:"foreignKey:ProjectID;constraint:evaluation_rule_evaluator_assignments_project_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	FacetEvaluatorOutputConfigs       []FacetEvaluatorOutputConfig        `gorm:"foreignKey:ProjectID;constraint:facet_evaluator_output_configs_project_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	LlmAPIKeys                        []LlmAPIKeys                        `gorm:"foreignKey:ProjectID;constraint:llm_api_keys_project_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	PosthogIntegration                []PosthogIntegration                `gorm:"foreignKey:ProjectID;constraint:posthog_integrations_project_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	MixpanelIntegration               []MixpanelIntegration               `gorm:"foreignKey:ProjectID;constraint:mixpanel_integrations_project_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
@@ -289,6 +302,7 @@ type Project struct {
 	InAppAgentConversation            []InAppAgentConversation            `gorm:"foreignKey:ProjectID;constraint:in_app_agent_conversations_project_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	InAppAgentEvent                   []InAppAgentEvent                   `gorm:"foreignKey:ProjectID;constraint:in_app_agent_events_project_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	InAppAgentRun                     []InAppAgentRun                     `gorm:"foreignKey:ProjectID;constraint:in_app_agent_runs_project_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	HaloAutomations                   []HaloAutomation                    `gorm:"foreignKey:ProjectID;constraint:halo_automations_project_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	InAppAgentPendingToolApproval     []InAppAgentPendingToolApproval     `gorm:"foreignKey:ProjectID;constraint:in_app_agent_pending_tool_approvals_project_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	TopicClusteringRuns               []TopicClusteringRun                `gorm:"foreignKey:ProjectID;constraint:topic_clustering_runs_project_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	GatewayConfigs                    []GatewayConfig                     `gorm:"foreignKey:DefaultIngestionProjectID;constraint:gateway_configs_default_ingestion_project_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
@@ -325,33 +339,33 @@ func (*Project) BeforeUpdate(tx *gorm.DB) error {
 }
 
 type APIKey struct {
-	ID                                  string                               `gorm:"column:id;primaryKey;uniqueIndex:api_keys_id_key" json:"id"`
-	CreatedAt                           DateTime                             `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
-	Note                                *string                              `gorm:"column:note" json:"note"`
-	PublicKey                           string                               `gorm:"column:public_key;uniqueIndex:api_keys_public_key_key;index:api_keys_public_key_idx;not null" json:"public_key"`
-	HashedSecretKey                     string                               `gorm:"column:hashed_secret_key;uniqueIndex:api_keys_hashed_secret_key_key;index:api_keys_hashed_secret_key_idx;not null" json:"hashed_secret_key"`
-	FastHashedSecretKey                 *string                              `gorm:"column:fast_hashed_secret_key;uniqueIndex:api_keys_fast_hashed_secret_key_key;index:api_keys_fast_hashed_secret_key_idx" json:"fast_hashed_secret_key"`
-	DisplaySecretKey                    string                               `gorm:"column:display_secret_key;not null" json:"display_secret_key"`
-	LastUsedAt                          *DateTime                            `gorm:"column:last_used_at;type:timestamp(3)" json:"last_used_at"`
-	ExpiresAt                           *DateTime                            `gorm:"column:expires_at;type:timestamp(3)" json:"expires_at"`
-	IsInAppAgentKey                     bool                                 `gorm:"column:is_in_app_agent_key;default:false;not null" json:"is_in_app_agent_key"`
-	ProjectID                           *string                              `gorm:"column:project_id;index:api_keys_project_id_idx" json:"project_id"`
-	OrgID                               *string                              `gorm:"column:organization_id;index:api_keys_organization_id_idx;index:api_keys_user_id_organization_id_idx,priority:2" json:"organization_id"`
-	Scope                               string                               `gorm:"column:scope;default:'PROJECT';not null" json:"scope"`
-	CreatedByUserID                     *string                              `gorm:"column:created_by_user_id" json:"created_by_user_id"`
-	UserID                              *string                              `gorm:"column:user_id;index:api_keys_user_id_organization_id_idx,priority:1" json:"user_id"`
-	CreatedByAPIKeyID                   *string                              `gorm:"column:created_by_api_key_id;index:api_keys_created_by_api_key_id_idx" json:"created_by_api_key_id"`
-	Project                             *Project                             `gorm:"belongsTo"`
-	Organization                        *Organization                        `gorm:"foreignKey:OrgID;belongsTo"`
-	CreatedByUser                       *User                                `gorm:"foreignKey:CreatedByUserID;belongsTo"`
-	User                                *User                                `gorm:"foreignKey:UserID;belongsTo"`
-	CreatedByAPIKey                     *APIKey                              `gorm:"foreignKey:CreatedByAPIKeyID;belongsTo"`
-	APIKeysCreated                      []APIKey                             `gorm:"foreignKey:CreatedByAPIKeyID;constraint:api_keys_created_by_api_key_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	GatewaySpendLimits                  []GatewaySpendLimit                  `gorm:"foreignKey:APIKeyID;constraint:gateway_spend_limits_api_key_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	GatewayGuardrailAssignments         []GatewayGuardrailAssignment         `gorm:"foreignKey:APIKeyID;constraint:gateway_guardrail_assignments_api_key_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	GatewayModelAccessPolicyAssignments []GatewayModelAccessPolicyAssignment `gorm:"foreignKey:APIKeyID;constraint:gateway_model_access_policy_assignments_api_key_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	RoleAssignments                     []RoleAssignment                     `gorm:"foreignKey:APIKeyID;constraint:role_assignments_api_key_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	GatewayAssociation                  *GatewayAPIKeyAssociation            `gorm:"foreignKey:APIKeyID;constraint:gateway_api_key_associations_api_key_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ID                          string                       `gorm:"column:id;primaryKey;uniqueIndex:api_keys_id_key" json:"id"`
+	CreatedAt                   DateTime                     `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	Note                        *string                      `gorm:"column:note" json:"note"`
+	PublicKey                   string                       `gorm:"column:public_key;uniqueIndex:api_keys_public_key_key;index:api_keys_public_key_idx;not null" json:"public_key"`
+	HashedSecretKey             string                       `gorm:"column:hashed_secret_key;uniqueIndex:api_keys_hashed_secret_key_key;index:api_keys_hashed_secret_key_idx;not null" json:"hashed_secret_key"`
+	FastHashedSecretKey         *string                      `gorm:"column:fast_hashed_secret_key;uniqueIndex:api_keys_fast_hashed_secret_key_key;index:api_keys_fast_hashed_secret_key_idx" json:"fast_hashed_secret_key"`
+	DisplaySecretKey            string                       `gorm:"column:display_secret_key;not null" json:"display_secret_key"`
+	LastUsedAt                  *DateTime                    `gorm:"column:last_used_at;type:timestamp(3)" json:"last_used_at"`
+	ExpiresAt                   *DateTime                    `gorm:"column:expires_at;type:timestamp(3)" json:"expires_at"`
+	IsInAppAgentKey             bool                         `gorm:"column:is_in_app_agent_key;default:false;not null" json:"is_in_app_agent_key"`
+	ProjectID                   *string                      `gorm:"column:project_id;index:api_keys_project_id_idx" json:"project_id"`
+	OrgID                       *string                      `gorm:"column:organization_id;index:api_keys_organization_id_idx;index:api_keys_user_id_organization_id_idx,priority:2" json:"organization_id"`
+	Scope                       string                       `gorm:"column:scope;default:'PROJECT';not null" json:"scope"`
+	CreatedByUserID             *string                      `gorm:"column:created_by_user_id" json:"created_by_user_id"`
+	UserID                      *string                      `gorm:"column:user_id;index:api_keys_user_id_organization_id_idx,priority:1" json:"user_id"`
+	CreatedByAPIKeyID           *string                      `gorm:"column:created_by_api_key_id;index:api_keys_created_by_api_key_id_idx" json:"created_by_api_key_id"`
+	Project                     *Project                     `gorm:"belongsTo"`
+	Organization                *Organization                `gorm:"foreignKey:OrgID;belongsTo"`
+	CreatedByUser               *User                        `gorm:"foreignKey:CreatedByUserID;belongsTo"`
+	User                        *User                        `gorm:"foreignKey:UserID;belongsTo"`
+	CreatedByAPIKey             *APIKey                      `gorm:"foreignKey:CreatedByAPIKeyID;belongsTo"`
+	APIKeysCreated              []APIKey                     `gorm:"foreignKey:CreatedByAPIKeyID;constraint:api_keys_created_by_api_key_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	GatewaySpendLimits          []GatewaySpendLimit          `gorm:"foreignKey:APIKeyID;constraint:gateway_spend_limits_api_key_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	GatewayGuardrailAssignments []GatewayGuardrailAssignment `gorm:"foreignKey:APIKeyID;constraint:gateway_guardrail_assignments_api_key_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	GatewayPolicyAssignments    []GatewayPolicyAssignment    `gorm:"foreignKey:APIKeyID;constraint:gateway_policy_assignments_api_key_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	RoleAssignments             []RoleAssignment             `gorm:"foreignKey:APIKeyID;constraint:role_assignments_api_key_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	GatewayAssociation          *GatewayAPIKeyAssociation    `gorm:"foreignKey:APIKeyID;constraint:gateway_api_key_associations_api_key_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (APIKey) TableName() string {
@@ -591,6 +605,7 @@ type GatewayGuardrail struct {
 	Type                string                       `gorm:"column:type;default:'REGEX';not null" json:"type"`
 	Action              string                       `gorm:"column:action;not null" json:"action"`
 	Scope               string                       `gorm:"column:scope;default:'LAST_TURN';not null" json:"scope"`
+	Targets             ScalarList[string]           `gorm:"column:targets;type:text[]" json:"targets"`
 	Config              datatypes.JSON               `gorm:"column:config;type:jsonb;default:'{}';not null" json:"config"`
 	EncryptedCredential *string                      `gorm:"column:encrypted_credentials" json:"encrypted_credentials"`
 	ExternalID          *string                      `gorm:"column:external_id" json:"external_id"`
@@ -660,27 +675,25 @@ func (m *GatewayGuardrailAssignment) BeforeCreate(tx *gorm.DB) error {
 	return nil
 }
 
-type GatewayModelAccessPolicy struct {
-	ID                string                               `gorm:"column:id;primaryKey" json:"id"`
-	OrganizationID    string                               `gorm:"column:organization_id;uniqueIndex:gateway_model_access_policies_organization_id_name_key,priority:1;index:gateway_model_access_policies_organization_id_idx;not null" json:"organization_id"`
-	Name              string                               `gorm:"column:name;uniqueIndex:gateway_model_access_policies_organization_id_name_key,priority:2;not null" json:"name"`
-	AllowedModels     datatypes.JSON                       `gorm:"column:allowed_models;type:jsonb;default:'[]';not null" json:"allowed_models"`
-	OnlyPricedModels  bool                                 `gorm:"column:only_priced_models;default:false;not null" json:"only_priced_models"`
-	AllowFastMode     *bool                                `gorm:"column:allow_fast_mode;default:true;not null" json:"allow_fast_mode"`
-	MaxReasoningLevel *string                              `gorm:"column:max_reasoning_level" json:"max_reasoning_level"`
-	CreatedBy         *string                              `gorm:"column:created_by" json:"created_by"`
-	CreatedAt         DateTime                             `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
-	UpdatedAt         DateTime                             `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
-	Organization      *Organization                        `gorm:"belongsTo"`
-	CreatedByUser     *User                                `gorm:"foreignKey:CreatedBy;belongsTo"`
-	Assignments       []GatewayModelAccessPolicyAssignment `gorm:"foreignKey:PolicyID;constraint:gateway_model_access_policy_assignments_policy_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+type GatewayPolicy struct {
+	ID             string                    `gorm:"column:id;primaryKey;uniqueIndex:gateway_policies_id_type_key,priority:1" json:"id"`
+	OrganizationID string                    `gorm:"column:organization_id;uniqueIndex:gateway_policies_organization_id_type_name_key,priority:1;not null" json:"organization_id"`
+	Type           string                    `gorm:"column:type;uniqueIndex:gateway_policies_id_type_key,priority:2;uniqueIndex:gateway_policies_organization_id_type_name_key,priority:2;not null" json:"type"`
+	Name           string                    `gorm:"column:name;uniqueIndex:gateway_policies_organization_id_type_name_key,priority:3;not null" json:"name"`
+	Config         datatypes.JSON            `gorm:"column:config;type:jsonb;default:'{}';not null" json:"config"`
+	CreatedBy      *string                   `gorm:"column:created_by" json:"created_by"`
+	CreatedAt      DateTime                  `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt      DateTime                  `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
+	Organization   *Organization             `gorm:"belongsTo"`
+	CreatedByUser  *User                     `gorm:"foreignKey:CreatedBy;belongsTo"`
+	Assignments    []GatewayPolicyAssignment `gorm:"foreignKey:PolicyID,PolicyType;references:ID,Type;constraint:gateway_policy_assignments_policy_id_policy_type_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
-func (GatewayModelAccessPolicy) TableName() string {
-	return "gateway_model_access_policies"
+func (GatewayPolicy) TableName() string {
+	return "gateway_policies"
 }
 
-func (m *GatewayModelAccessPolicy) BeforeCreate(tx *gorm.DB) error {
+func (m *GatewayPolicy) BeforeCreate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if m.ID == "" {
 		m.ID = cuid.New()
@@ -694,7 +707,7 @@ func (m *GatewayModelAccessPolicy) BeforeCreate(tx *gorm.DB) error {
 	return nil
 }
 
-func (*GatewayModelAccessPolicy) BeforeUpdate(tx *gorm.DB) error {
+func (*GatewayPolicy) BeforeUpdate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if !tx.Statement.Changed("UpdatedAt") {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
@@ -702,27 +715,251 @@ func (*GatewayModelAccessPolicy) BeforeUpdate(tx *gorm.DB) error {
 	return nil
 }
 
-type GatewayModelAccessPolicyAssignment struct {
-	ID             string                    `gorm:"column:id;primaryKey" json:"id"`
-	PolicyID       string                    `gorm:"column:policy_id;index:gateway_model_access_policy_assignments_org_policy_idx,priority:2;not null" json:"policy_id"`
-	OrganizationID string                    `gorm:"column:organization_id;index:gateway_model_access_policy_assignments_org_policy_idx,priority:1;not null" json:"organization_id"`
-	Scope          string                    `gorm:"column:scope;not null" json:"scope"`
-	APIKeyID       *string                   `gorm:"column:api_key_id" json:"api_key_id"`
-	UserID         *string                   `gorm:"column:user_id" json:"user_id"`
-	GroupID        *string                   `gorm:"column:group_id" json:"group_id"`
-	CreatedAt      DateTime                  `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
-	Policy         *GatewayModelAccessPolicy `gorm:"foreignKey:PolicyID;belongsTo"`
-	Organization   *Organization             `gorm:"belongsTo"`
-	APIKey         *APIKey                   `gorm:"belongsTo"`
-	User           *User                     `gorm:"belongsTo"`
-	Group          *Group                    `gorm:"belongsTo"`
+type GatewayPolicyAssignment struct {
+	ID             string         `gorm:"column:id;primaryKey" json:"id"`
+	PolicyID       string         `gorm:"column:policy_id;not null" json:"policy_id"`
+	PolicyType     string         `gorm:"column:policy_type;not null" json:"policy_type"`
+	OrganizationID string         `gorm:"column:organization_id;index:gateway_policy_assignments_organization_id_idx;not null" json:"organization_id"`
+	Scope          string         `gorm:"column:scope;not null" json:"scope"`
+	APIKeyID       *string        `gorm:"column:api_key_id;index:gateway_policy_assignments_api_key_id_idx" json:"api_key_id"`
+	UserID         *string        `gorm:"column:user_id;index:gateway_policy_assignments_user_id_idx" json:"user_id"`
+	GroupID        *string        `gorm:"column:group_id;index:gateway_policy_assignments_group_id_idx" json:"group_id"`
+	CreatedAt      DateTime       `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	Policy         *GatewayPolicy `gorm:"foreignKey:PolicyID,PolicyType;references:ID,Type;belongsTo"`
+	Organization   *Organization  `gorm:"belongsTo"`
+	APIKey         *APIKey        `gorm:"belongsTo"`
+	User           *User          `gorm:"belongsTo"`
+	Group          *Group         `gorm:"belongsTo"`
 }
 
-func (GatewayModelAccessPolicyAssignment) TableName() string {
-	return "gateway_model_access_policy_assignments"
+func (GatewayPolicyAssignment) TableName() string {
+	return "gateway_policy_assignments"
 }
 
-func (m *GatewayModelAccessPolicyAssignment) BeforeCreate(tx *gorm.DB) error {
+func (m *GatewayPolicyAssignment) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+type GatewayVirtualModel struct {
+	ID             string         `gorm:"column:id;primaryKey" json:"id"`
+	OrganizationID string         `gorm:"column:organization_id;uniqueIndex:gateway_virtual_models_organization_id_slug_key,priority:1;index:gateway_virtual_models_organization_id_idx;not null" json:"organization_id"`
+	Slug           string         `gorm:"column:slug;uniqueIndex:gateway_virtual_models_organization_id_slug_key,priority:2;not null" json:"slug"`
+	Steps          datatypes.JSON `gorm:"column:steps;type:jsonb;default:'[]';not null" json:"steps"`
+	CreatedBy      *string        `gorm:"column:created_by" json:"created_by"`
+	CreatedAt      DateTime       `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt      DateTime       `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
+	Organization   *Organization  `gorm:"belongsTo"`
+	CreatedByUser  *User          `gorm:"foreignKey:CreatedBy;belongsTo"`
+}
+
+func (GatewayVirtualModel) TableName() string {
+	return "gateway_virtual_models"
+}
+
+func (m *GatewayVirtualModel) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*GatewayVirtualModel) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+type GatewayMcpServer struct {
+	ID                   string                     `gorm:"column:id;primaryKey;index:gateway_mcp_servers_org_created_at_id_idx,priority:3" json:"id"`
+	OrganizationID       string                     `gorm:"column:organization_id;uniqueIndex:gateway_mcp_servers_organization_id_name_key,priority:1;index:gateway_mcp_servers_org_created_at_id_idx,priority:1;not null" json:"organization_id"`
+	Type                 string                     `gorm:"column:type;default:'REMOTE';not null" json:"type"`
+	Name                 string                     `gorm:"column:name;uniqueIndex:gateway_mcp_servers_organization_id_name_key,priority:2;not null" json:"name"`
+	URL                  *string                    `gorm:"column:url" json:"url"`
+	AuthType             string                     `gorm:"column:auth_type;default:'NONE';not null" json:"auth_type"`
+	AuthHeaderName       *string                    `gorm:"column:auth_header_name" json:"auth_header_name"`
+	AuthHeaderPrefix     *string                    `gorm:"column:auth_header_prefix" json:"auth_header_prefix"`
+	OauthConfig          datatypes.JSON             `gorm:"column:oauth_config" json:"oauth_config"`
+	EncryptedCredential  *string                    `gorm:"column:encrypted_credential" json:"encrypted_credential"`
+	DisabledCapabilities ScalarList[string]         `gorm:"column:disabled_capabilities;type:text[]" json:"disabled_capabilities"`
+	Instructions         *string                    `gorm:"column:instructions" json:"instructions"`
+	VirtualSources       datatypes.JSON             `gorm:"column:virtual_sources;type:jsonb" json:"virtual_sources"`
+	CreatedBy            *string                    `gorm:"column:created_by" json:"created_by"`
+	CreatedAt            DateTime                   `gorm:"column:created_at;index:gateway_mcp_servers_org_created_at_id_idx,priority:2;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt            DateTime                   `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
+	Organization         *Organization              `gorm:"belongsTo"`
+	CreatedByUser        *User                      `gorm:"foreignKey:CreatedBy;belongsTo"`
+	UserCredentials      []GatewayMcpUserCredential `gorm:"foreignKey:ServerID;constraint:gateway_mcp_user_credentials_server_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+}
+
+func (GatewayMcpServer) TableName() string {
+	return "gateway_mcp_servers"
+}
+
+func (m *GatewayMcpServer) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*GatewayMcpServer) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+type GatewayMcpUserCredential struct {
+	ID                  string            `gorm:"column:id;primaryKey" json:"id"`
+	OrganizationID      string            `gorm:"column:organization_id;uniqueIndex:gateway_mcp_user_credentials_org_server_user_key,priority:1;index:gateway_mcp_user_credentials_org_user_idx,priority:1;not null" json:"organization_id"`
+	ServerID            string            `gorm:"column:server_id;uniqueIndex:gateway_mcp_user_credentials_org_server_user_key,priority:2;index:gateway_mcp_user_credentials_server_idx;not null" json:"server_id"`
+	UserID              string            `gorm:"column:user_id;uniqueIndex:gateway_mcp_user_credentials_org_server_user_key,priority:3;index:gateway_mcp_user_credentials_org_user_idx,priority:2;not null" json:"user_id"`
+	EncryptedCredential string            `gorm:"column:encrypted_credential;not null" json:"encrypted_credential"`
+	DisplaySecretKey    *string           `gorm:"column:display_secret_key" json:"display_secret_key"`
+	ExpiresAt           *DateTime         `gorm:"column:expires_at;type:timestamp(3)" json:"expires_at"`
+	CreatedAt           DateTime          `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt           DateTime          `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
+	Organization        *Organization     `gorm:"belongsTo"`
+	Server              *GatewayMcpServer `gorm:"foreignKey:ServerID;belongsTo"`
+	User                *User             `gorm:"belongsTo"`
+}
+
+func (GatewayMcpUserCredential) TableName() string {
+	return "gateway_mcp_user_credentials"
+}
+
+func (m *GatewayMcpUserCredential) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*GatewayMcpUserCredential) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+type HaloAutomation struct {
+	ID              string                  `gorm:"column:id;primaryKey" json:"id"`
+	ProjectID       string                  `gorm:"column:project_id;index:halo_automations_project_id_created_by_user_id_deleted_at_idx,priority:1;not null" json:"project_id"`
+	CreatedByUserID *string                 `gorm:"column:created_by_user_id;index:halo_automations_project_id_created_by_user_id_deleted_at_idx,priority:2" json:"created_by_user_id"`
+	Name            string                  `gorm:"column:name;not null" json:"name"`
+	Instruction     string                  `gorm:"column:instruction;not null" json:"instruction"`
+	ScheduleCursor  DateTime                `gorm:"column:schedule_cursor;type:timestamp(3);not null" json:"schedule_cursor"`
+	PausedAt        *DateTime               `gorm:"column:paused_at;type:timestamp(3)" json:"paused_at"`
+	DeletedAt       *DateTime               `gorm:"column:deleted_at;index:halo_automations_project_id_created_by_user_id_deleted_at_idx,priority:3;type:timestamp(3)" json:"deleted_at"`
+	CreatedAt       DateTime                `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt       DateTime                `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
+	Project         *Project                `gorm:"belongsTo"`
+	Creator         *User                   `gorm:"foreignKey:CreatedByUserID;belongsTo"`
+	Triggers        []HaloAutomationTrigger `gorm:"foreignKey:AutomationID;constraint:halo_automation_triggers_automation_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Runs            []HaloAutomationRun     `gorm:"foreignKey:AutomationID;constraint:halo_automation_runs_automation_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+}
+
+func (HaloAutomation) TableName() string {
+	return "halo_automations"
+}
+
+func (m *HaloAutomation) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*HaloAutomation) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+type HaloAutomationTrigger struct {
+	ID           string          `gorm:"column:id;primaryKey" json:"id"`
+	AutomationID string          `gorm:"column:automation_id;uniqueIndex:halo_automation_triggers_automation_id_type_position_key,priority:1;not null" json:"automation_id"`
+	Type         string          `gorm:"column:type;uniqueIndex:halo_automation_triggers_automation_id_type_position_key,priority:2;not null" json:"type"`
+	Position     int             `gorm:"column:position;uniqueIndex:halo_automation_triggers_automation_id_type_position_key,priority:3;size:32;not null" json:"position"`
+	Cron         string          `gorm:"column:cron;not null" json:"cron"`
+	TimeZone     string          `gorm:"column:time_zone;not null" json:"time_zone"`
+	Automation   *HaloAutomation `gorm:"foreignKey:AutomationID;belongsTo"`
+}
+
+func (HaloAutomationTrigger) TableName() string {
+	return "halo_automation_triggers"
+}
+
+func (m *HaloAutomationTrigger) BeforeCreate(_ *gorm.DB) error {
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	return nil
+}
+
+type HaloAutomationRun struct {
+	ID                        string          `gorm:"column:id;primaryKey;index:halo_automation_runs_automation_id_created_at_id_idx,priority:3" json:"id"`
+	AutomationID              string          `gorm:"column:automation_id;uniqueIndex:halo_automation_runs_automation_id_occurrence_key_key,priority:1;index:halo_automation_runs_automation_id_created_at_id_idx,priority:1;not null" json:"automation_id"`
+	OccurrenceKey             *string         `gorm:"column:occurrence_key;uniqueIndex:halo_automation_runs_automation_id_occurrence_key_key,priority:2" json:"occurrence_key"`
+	ScheduledAt               *DateTime       `gorm:"column:scheduled_at;index:halo_automation_runs_status_scheduled_at_idx,priority:2;type:timestamp(3)" json:"scheduled_at"`
+	ManuallyTriggeredByUserID *string         `gorm:"column:manually_triggered_by_user_id" json:"manually_triggered_by_user_id"`
+	Instruction               string          `gorm:"column:instruction;not null" json:"instruction"`
+	Status                    string          `gorm:"column:status;index:halo_automation_runs_status_scheduled_at_idx,priority:1;not null" json:"status"`
+	Reason                    *string         `gorm:"column:reason" json:"reason"`
+	CreatedAt                 DateTime        `gorm:"column:created_at;index:halo_automation_runs_automation_id_created_at_id_idx,priority:2;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	AgentRunID                *string         `gorm:"column:agent_run_id;uniqueIndex:halo_automation_runs_agent_run_id_agent_run_project_id_key,priority:1" json:"agent_run_id"`
+	AgentRunProjectID         *string         `gorm:"column:agent_run_project_id;uniqueIndex:halo_automation_runs_agent_run_id_agent_run_project_id_key,priority:2" json:"agent_run_project_id"`
+	Automation                *HaloAutomation `gorm:"foreignKey:AutomationID;belongsTo"`
+	ManuallyTriggeredByUser   *User           `gorm:"foreignKey:ManuallyTriggeredByUserID;belongsTo"`
+	AgentRun                  *InAppAgentRun  `gorm:"foreignKey:AgentRunID,AgentRunProjectID;references:ID,ProjectID;belongsTo"`
+}
+
+func (HaloAutomationRun) TableName() string {
+	return "halo_automation_runs"
+}
+
+func (m *HaloAutomationRun) BeforeCreate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if m.ID == "" {
 		m.ID = cuid.New()
@@ -802,11 +1039,11 @@ func (m *InAppAgentEvent) BeforeCreate(tx *gorm.DB) error {
 
 type InAppAgentRun struct {
 	ID                string                  `gorm:"column:id;primaryKey" json:"id"`
-	ProjectID         string                  `gorm:"column:project_id;primaryKey;index:in_app_agent_runs_project_conversation_created_idx,priority:1" json:"project_id"`
+	ProjectID         string                  `gorm:"column:project_id;primaryKey;index:in_app_agent_runs_project_conversation_created_idx,priority:1;index:in_app_agent_runs_project_id_mcp_api_key_id_idx,priority:1" json:"project_id"`
 	ConversationID    string                  `gorm:"column:conversation_id;index:in_app_agent_runs_project_conversation_created_idx,priority:2;not null" json:"conversation_id"`
 	TriggeredByUserID *string                 `gorm:"column:triggered_by_user_id" json:"triggered_by_user_id"`
 	Model             *string                 `gorm:"column:model" json:"model"`
-	McpAPIKeyID       *string                 `gorm:"column:mcp_api_key_id" json:"mcp_api_key_id"`
+	McpAPIKeyID       *string                 `gorm:"column:mcp_api_key_id;index:in_app_agent_runs_project_id_mcp_api_key_id_idx,priority:2" json:"mcp_api_key_id"`
 	ErrorCode         *string                 `gorm:"column:error_code" json:"error_code"`
 	ErrorMessage      *string                 `gorm:"column:error_message" json:"error_message"`
 	FinishedAt        *DateTime               `gorm:"column:finished_at;type:timestamp(3)" json:"finished_at"`
@@ -821,6 +1058,7 @@ type InAppAgentRun struct {
 	Conversation      *InAppAgentConversation `gorm:"foreignKey:ConversationID,ProjectID;references:ID,ProjectID;belongsTo"`
 	TriggeredByUser   *User                   `gorm:"foreignKey:TriggeredByUserID;belongsTo"`
 	Events            []InAppAgentEvent       `gorm:"foreignKey:RunID,ProjectID;references:ID,ProjectID;constraint:in_app_agent_events_run_id_project_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	HaloAutomationRun *HaloAutomationRun      `gorm:"foreignKey:AgentRunID,AgentRunProjectID;references:ID,ProjectID;constraint:halo_automation_runs_agent_run_id_agent_run_project_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 }
 
 func (InAppAgentRun) TableName() string {
@@ -996,19 +1234,19 @@ func (*OrganizationMembership) BeforeUpdate(tx *gorm.DB) error {
 }
 
 type Group struct {
-	ID                                  string                               `gorm:"column:id;primaryKey" json:"id"`
-	OrgID                               string                               `gorm:"column:org_id;index:groups_org_id_display_name_idx,priority:1;not null" json:"org_id"`
-	DisplayName                         string                               `gorm:"column:display_name;index:groups_org_id_display_name_idx,priority:2;not null" json:"display_name"`
-	ExternalID                          *string                              `gorm:"column:external_id" json:"external_id"`
-	Source                              string                               `gorm:"column:source;not null" json:"source"`
-	CreatedAt                           DateTime                             `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
-	UpdatedAt                           DateTime                             `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
-	Organization                        *Organization                        `gorm:"foreignKey:OrgID;belongsTo"`
-	Members                             []GroupMembership                    `gorm:"foreignKey:GroupID;constraint:group_memberships_group_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	RoleAssignments                     []RoleAssignment                     `gorm:"foreignKey:GroupID;constraint:role_assignments_group_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	GatewaySpendLimits                  []GatewaySpendLimit                  `gorm:"foreignKey:GroupID;constraint:gateway_spend_limits_group_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	GatewayGuardrailAssignments         []GatewayGuardrailAssignment         `gorm:"foreignKey:GroupID;constraint:gateway_guardrail_assignments_group_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	GatewayModelAccessPolicyAssignments []GatewayModelAccessPolicyAssignment `gorm:"foreignKey:GroupID;constraint:gateway_model_access_policy_assignments_group_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ID                          string                       `gorm:"column:id;primaryKey" json:"id"`
+	OrgID                       string                       `gorm:"column:org_id;index:groups_org_id_display_name_idx,priority:1;not null" json:"org_id"`
+	DisplayName                 string                       `gorm:"column:display_name;index:groups_org_id_display_name_idx,priority:2;not null" json:"display_name"`
+	ExternalID                  *string                      `gorm:"column:external_id" json:"external_id"`
+	Source                      string                       `gorm:"column:source;not null" json:"source"`
+	CreatedAt                   DateTime                     `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt                   DateTime                     `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
+	Organization                *Organization                `gorm:"foreignKey:OrgID;belongsTo"`
+	Members                     []GroupMembership            `gorm:"foreignKey:GroupID;constraint:group_memberships_group_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	RoleAssignments             []RoleAssignment             `gorm:"foreignKey:GroupID;constraint:role_assignments_group_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	GatewaySpendLimits          []GatewaySpendLimit          `gorm:"foreignKey:GroupID;constraint:gateway_spend_limits_group_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	GatewayGuardrailAssignments []GatewayGuardrailAssignment `gorm:"foreignKey:GroupID;constraint:gateway_guardrail_assignments_group_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	GatewayPolicyAssignments    []GatewayPolicyAssignment    `gorm:"foreignKey:GroupID;constraint:gateway_policy_assignments_group_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (Group) TableName() string {
@@ -2047,22 +2285,23 @@ func (*EvalTemplate) BeforeUpdate(tx *gorm.DB) error {
 }
 
 type Evaluator struct {
-	ID              string                              `gorm:"column:id;primaryKey" json:"id"`
-	CreatedAt       DateTime                            `gorm:"column:created_at;index:evaluators_project_id_created_at_idx,priority:2,sort:desc;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
-	UpdatedAt       DateTime                            `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
-	ProjectID       string                              `gorm:"column:project_id;index:evaluators_project_id_created_at_idx,priority:1;not null" json:"project_id"`
-	Name            string                              `gorm:"column:name;not null" json:"name"`
-	Type            string                              `gorm:"column:type;not null" json:"type"`
-	IsBuiltIn       bool                                `gorm:"column:is_built_in;default:false;not null" json:"is_built_in"`
-	Description     *string                             `gorm:"column:description" json:"description"`
-	CreatedByUserID *string                             `gorm:"column:created_by_user_id" json:"created_by_user_id"`
-	BlockedAt       *DateTime                           `gorm:"column:blocked_at;type:timestamp(3)" json:"blocked_at"`
-	BlockReason     *string                             `gorm:"column:block_reason" json:"block_reason"`
-	BlockMessage    *string                             `gorm:"column:block_message" json:"block_message"`
-	Project         *Project                            `gorm:"belongsTo"`
-	CreatedByUser   *User                               `gorm:"foreignKey:CreatedByUserID;belongsTo"`
-	Versions        []EvaluatorVersion                  `gorm:"foreignKey:EvaluatorID;constraint:evaluator_versions_evaluator_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Assignments     []EvaluationRuleEvaluatorAssignment `gorm:"foreignKey:EvaluatorID;constraint:evaluation_rule_evaluator_assignments_evaluator_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ID                string                              `gorm:"column:id;primaryKey" json:"id"`
+	CreatedAt         DateTime                            `gorm:"column:created_at;index:evaluators_project_id_created_at_idx,priority:2,sort:desc;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt         DateTime                            `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
+	ProjectID         string                              `gorm:"column:project_id;index:evaluators_project_id_created_at_idx,priority:1;not null" json:"project_id"`
+	Name              string                              `gorm:"column:name;not null" json:"name"`
+	Type              string                              `gorm:"column:type;not null" json:"type"`
+	IsBuiltIn         bool                                `gorm:"column:is_built_in;default:false;not null" json:"is_built_in"`
+	Description       *string                             `gorm:"column:description" json:"description"`
+	CreatedByUserID   *string                             `gorm:"column:created_by_user_id" json:"created_by_user_id"`
+	BlockedAt         *DateTime                           `gorm:"column:blocked_at;type:timestamp(3)" json:"blocked_at"`
+	BlockReason       *string                             `gorm:"column:block_reason" json:"block_reason"`
+	BlockMessage      *string                             `gorm:"column:block_message" json:"block_message"`
+	Project           *Project                            `gorm:"belongsTo"`
+	CreatedByUser     *User                               `gorm:"foreignKey:CreatedByUserID;belongsTo"`
+	Versions          []EvaluatorVersion                  `gorm:"foreignKey:EvaluatorID;constraint:evaluator_versions_evaluator_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Assignments       []EvaluationRuleEvaluatorAssignment `gorm:"foreignKey:EvaluatorID;constraint:evaluation_rule_evaluator_assignments_evaluator_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	FacetOutputConfig *FacetEvaluatorOutputConfig         `gorm:"foreignKey:EvaluatorID;constraint:facet_evaluator_output_configs_evaluator_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (Evaluator) TableName() string {
@@ -2084,6 +2323,40 @@ func (m *Evaluator) BeforeCreate(tx *gorm.DB) error {
 }
 
 func (*Evaluator) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+type FacetEvaluatorOutputConfig struct {
+	EvaluatorID string         `gorm:"column:evaluator_id;primaryKey" json:"evaluator_id"`
+	ProjectID   string         `gorm:"column:project_id;index:facet_evaluator_output_configs_project_id_idx;not null" json:"project_id"`
+	Clustering  datatypes.JSON `gorm:"column:clustering;type:jsonb;default:'{}';not null" json:"clustering"`
+	Display     datatypes.JSON `gorm:"column:display;type:jsonb;default:'{}';not null" json:"display"`
+	CreatedAt   DateTime       `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt   DateTime       `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
+	Evaluator   *Evaluator     `gorm:"belongsTo"`
+	Project     *Project       `gorm:"belongsTo"`
+}
+
+func (FacetEvaluatorOutputConfig) TableName() string {
+	return "facet_evaluator_output_configs"
+}
+
+func (m *FacetEvaluatorOutputConfig) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*FacetEvaluatorOutputConfig) BeforeUpdate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if !tx.Statement.Changed("UpdatedAt") {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
@@ -2229,6 +2502,7 @@ type TracingReadinessSettings struct {
 	CreatedBy     *string  `gorm:"column:created_by" json:"created_by"`
 	UpdatedBy     *string  `gorm:"column:updated_by" json:"updated_by"`
 	TraceIdleMs   *int     `gorm:"column:trace_idle_ms;size:32" json:"trace_idle_ms"`
+	SessionIdleMs *int     `gorm:"column:session_idle_ms;size:32" json:"session_idle_ms"`
 	Project       *Project `gorm:"belongsTo"`
 	CreatedByUser *User    `gorm:"foreignKey:CreatedBy;belongsTo"`
 	UpdatedByUser *User    `gorm:"foreignKey:UpdatedBy;belongsTo"`
@@ -2384,29 +2658,34 @@ func (*DefaultLlmModel) BeforeUpdate(tx *gorm.DB) error {
 }
 
 type TopicConfig struct {
-	ID                    string      `gorm:"column:id;primaryKey" json:"id"`
-	CreatedAt             DateTime    `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
-	UpdatedAt             DateTime    `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
-	CreatedBy             *string     `gorm:"column:created_by" json:"created_by"`
-	UpdatedBy             *string     `gorm:"column:updated_by" json:"updated_by"`
-	ProjectID             string      `gorm:"column:project_id;uniqueIndex:topic_configs_project_id_key;not null" json:"project_id"`
-	Enabled               bool        `gorm:"column:enabled;default:false;not null" json:"enabled"`
-	BlockedAt             *DateTime   `gorm:"column:blocked_at;type:timestamp(3)" json:"blocked_at"`
-	BlockReason           *string     `gorm:"column:block_reason" json:"block_reason"`
-	BlockMessage          *string     `gorm:"column:block_message" json:"block_message"`
-	SummaryLlmAPIKeyID    *string     `gorm:"column:summary_llm_api_key_id;index:topic_configs_summary_llm_api_key_id_idx" json:"summary_llm_api_key_id"`
-	SummaryModel          *string     `gorm:"column:summary_model" json:"summary_model"`
-	EmbeddingLlmAPIKeyID  *string     `gorm:"column:embedding_llm_api_key_id;index:topic_configs_embedding_llm_api_key_id_idx" json:"embedding_llm_api_key_id"`
-	EmbeddingModel        *string     `gorm:"column:embedding_model" json:"embedding_model"`
-	EmbeddingDimensions   *int        `gorm:"column:embedding_dimensions;size:32;default:1024;not null" json:"embedding_dimensions"`
-	ClusteringLlmAPIKeyID *string     `gorm:"column:clustering_llm_api_key_id;index:topic_configs_clustering_llm_api_key_id_idx" json:"clustering_llm_api_key_id"`
-	ClusteringModel       *string     `gorm:"column:clustering_model" json:"clustering_model"`
-	CreatedByUser         *User       `gorm:"foreignKey:CreatedBy;belongsTo"`
-	UpdatedByUser         *User       `gorm:"foreignKey:UpdatedBy;belongsTo"`
-	Project               *Project    `gorm:"belongsTo"`
-	SummaryLlmAPIKey      *LlmAPIKeys `gorm:"foreignKey:SummaryLlmAPIKeyID;belongsTo"`
-	EmbeddingLlmAPIKey    *LlmAPIKeys `gorm:"foreignKey:EmbeddingLlmAPIKeyID;belongsTo"`
-	ClusteringLlmAPIKey   *LlmAPIKeys `gorm:"foreignKey:ClusteringLlmAPIKeyID;belongsTo"`
+	ID                    string         `gorm:"column:id;primaryKey" json:"id"`
+	CreatedAt             DateTime       `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt             DateTime       `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
+	CreatedBy             *string        `gorm:"column:created_by" json:"created_by"`
+	UpdatedBy             *string        `gorm:"column:updated_by" json:"updated_by"`
+	ProjectID             *string        `gorm:"column:project_id;uniqueIndex:topic_configs_project_id_key" json:"project_id"`
+	OrganizationID        *string        `gorm:"column:organization_id;uniqueIndex:topic_configs_organization_id_key" json:"organization_id"`
+	MaxSamplingRate       *float64       `gorm:"column:max_sampling_rate;type:double precision" json:"max_sampling_rate"`
+	Enabled               bool           `gorm:"column:enabled;default:false;not null" json:"enabled"`
+	BlockedAt             *DateTime      `gorm:"column:blocked_at;type:timestamp(3)" json:"blocked_at"`
+	BlockReason           *string        `gorm:"column:block_reason" json:"block_reason"`
+	BlockMessage          *string        `gorm:"column:block_message" json:"block_message"`
+	SummaryLlmAPIKeyID    *string        `gorm:"column:summary_llm_api_key_id;index:topic_configs_summary_llm_api_key_id_idx" json:"summary_llm_api_key_id"`
+	SummaryModel          *string        `gorm:"column:summary_model" json:"summary_model"`
+	SummaryModelParams    datatypes.JSON `gorm:"column:summary_model_params;type:jsonb" json:"summary_model_params"`
+	EmbeddingLlmAPIKeyID  *string        `gorm:"column:embedding_llm_api_key_id;index:topic_configs_embedding_llm_api_key_id_idx" json:"embedding_llm_api_key_id"`
+	EmbeddingModel        *string        `gorm:"column:embedding_model" json:"embedding_model"`
+	EmbeddingDimensions   *int           `gorm:"column:embedding_dimensions;size:32;default:1024;not null" json:"embedding_dimensions"`
+	ClusteringLlmAPIKeyID *string        `gorm:"column:clustering_llm_api_key_id;index:topic_configs_clustering_llm_api_key_id_idx" json:"clustering_llm_api_key_id"`
+	ClusteringModel       *string        `gorm:"column:clustering_model" json:"clustering_model"`
+	ClusteringModelParams datatypes.JSON `gorm:"column:clustering_model_params;type:jsonb" json:"clustering_model_params"`
+	CreatedByUser         *User          `gorm:"foreignKey:CreatedBy;belongsTo"`
+	UpdatedByUser         *User          `gorm:"foreignKey:UpdatedBy;belongsTo"`
+	Project               *Project       `gorm:"belongsTo"`
+	Organization          *Organization  `gorm:"belongsTo"`
+	SummaryLlmAPIKey      *LlmAPIKeys    `gorm:"foreignKey:SummaryLlmAPIKeyID;belongsTo"`
+	EmbeddingLlmAPIKey    *LlmAPIKeys    `gorm:"foreignKey:EmbeddingLlmAPIKeyID;belongsTo"`
+	ClusteringLlmAPIKey   *LlmAPIKeys    `gorm:"foreignKey:ClusteringLlmAPIKeyID;belongsTo"`
 }
 
 func (TopicConfig) TableName() string {
@@ -2545,6 +2824,8 @@ type MixpanelIntegration struct {
 	CreatedAt                     DateTime  `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
 	ExportSource                  string    `gorm:"column:export_source;default:'TRACES_OBSERVATIONS';not null" json:"export_source"`
 	Backfill                      *bool     `gorm:"column:backfill;default:true;not null" json:"backfill"`
+	LastError                     *string   `gorm:"column:last_error" json:"last_error"`
+	LastErrorAt                   *DateTime `gorm:"column:last_error_at;type:timestamp(3)" json:"last_error_at"`
 	Project                       *Project  `gorm:"belongsTo"`
 }
 
@@ -2561,7 +2842,10 @@ func (m *MixpanelIntegration) BeforeCreate(tx *gorm.DB) error {
 }
 
 type BlobStorageIntegration struct {
-	ProjectID                     string             `gorm:"column:project_id;primaryKey" json:"project_id"`
+	ID                            string             `gorm:"column:id;primaryKey;default:(gen_random_uuid())::text" json:"id"`
+	Scope                         string             `gorm:"column:scope;default:'PROJECT';not null" json:"scope"`
+	ProjectID                     *string            `gorm:"column:project_id;uniqueIndex:blob_storage_integrations_project_id_key" json:"project_id"`
+	OrgID                         *string            `gorm:"column:org_id;uniqueIndex:blob_storage_integrations_org_id_key" json:"org_id"`
 	Type                          string             `gorm:"column:type;not null" json:"type"`
 	BucketName                    string             `gorm:"column:bucket_name;not null" json:"bucket_name"`
 	Prefix                        string             `gorm:"column:prefix;not null" json:"prefix"`
@@ -2580,7 +2864,7 @@ type BlobStorageIntegration struct {
 	FileType                      string             `gorm:"column:file_type;default:'CSV';not null" json:"file_type"`
 	ExportMode                    string             `gorm:"column:export_mode;default:'FULL_HISTORY';not null" json:"export_mode"`
 	ExportStartDate               *DateTime          `gorm:"column:export_start_date;type:timestamp(3)" json:"export_start_date"`
-	ExportSource                  string             `gorm:"column:export_source;default:'TRACES_OBSERVATIONS';not null" json:"export_source"`
+	ExportSource                  *string            `gorm:"column:export_source" json:"export_source"`
 	ExportFieldGroups             ScalarList[string] `gorm:"column:export_field_groups;type:text[]" json:"export_field_groups"`
 	Compressed                    *bool              `gorm:"column:compressed;default:true;not null" json:"compressed"`
 	ExportTuning                  datatypes.JSON     `gorm:"column:export_tuning" json:"export_tuning"`
@@ -2592,6 +2876,7 @@ type BlobStorageIntegration struct {
 	CreatedAt                     DateTime           `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
 	UpdatedAt                     DateTime           `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
 	Project                       *Project           `gorm:"belongsTo"`
+	Org                           *Organization      `gorm:"foreignKey:OrgID;belongsTo"`
 }
 
 func (BlobStorageIntegration) TableName() string {
@@ -3061,6 +3346,7 @@ type Dashboard struct {
 	Description           string         `gorm:"column:description;not null" json:"description"`
 	Definition            datatypes.JSON `gorm:"column:definition;not null" json:"definition"`
 	Filters               datatypes.JSON `gorm:"column:filters;default:'[]';not null" json:"filters"`
+	DefaultDateRange      *string        `gorm:"column:default_date_range" json:"default_date_range"`
 	CreatedByUser         *User          `gorm:"foreignKey:CreatedBy;belongsTo"`
 	UpdatedByUser         *User          `gorm:"foreignKey:UpdatedBy;belongsTo"`
 	Project               *Project       `gorm:"belongsTo"`
@@ -3465,6 +3751,7 @@ type Monitor struct {
 	SeverityChangedAt *DateTime          `gorm:"column:severity_changed_at;type:timestamp(3)" json:"severity_changed_at"`
 	NoData            datatypes.JSON     `gorm:"column:no_data;not null" json:"no_data"`
 	Renotify          datatypes.JSON     `gorm:"column:renotify;not null" json:"renotify"`
+	NotifyOnRecovery  *bool              `gorm:"column:notify_on_recovery;default:true;not null" json:"notify_on_recovery"`
 	Status            string             `gorm:"column:status;default:'ACTIVE';not null" json:"status"`
 	SchedulerBatchID  int64              `gorm:"column:scheduler_batch_id;index:monitors_scheduler_batch_id_idx;index:monitors_scheduler_tick_idx,priority:2;not null" json:"scheduler_batch_id"`
 	NextRunAt         *DateTime          `gorm:"column:next_run_at;index:monitors_scheduler_tick_idx,priority:1;type:timestamp(3)" json:"next_run_at"`
@@ -3715,6 +4002,76 @@ func (*EncryptionKey) BeforeUpdate(tx *gorm.DB) error {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
 	}
 	return nil
+}
+
+type Report struct {
+	ID         string          `gorm:"column:id;primaryKey" json:"id"`
+	ProjectID  string          `gorm:"column:project_id;index:reports_project_id_owner_id_idx,priority:1;not null" json:"project_id"`
+	OwnerID    *string         `gorm:"column:owner_id;index:reports_project_id_owner_id_idx,priority:2" json:"owner_id"`
+	Visibility string          `gorm:"column:visibility;default:'PRIVATE';not null" json:"visibility"`
+	Title      string          `gorm:"column:title;not null" json:"title"`
+	CreatedAt  DateTime        `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt  DateTime        `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
+	Project    *Project        `gorm:"belongsTo"`
+	Owner      *User           `gorm:"foreignKey:OwnerID;belongsTo"`
+	Versions   []ReportVersion `gorm:"foreignKey:ReportID;constraint:report_versions_report_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+}
+
+func (Report) TableName() string {
+	return "reports"
+}
+
+func (m *Report) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*Report) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+type ReportVersion struct {
+	ReportID  string                  `gorm:"column:report_id;primaryKey" json:"report_id"`
+	Version   int                     `gorm:"column:version;primaryKey;size:32" json:"version"`
+	AuthorID  *string                 `gorm:"column:author_id" json:"author_id"`
+	EditedAt  *DateTime               `gorm:"column:edited_at;type:timestamp(3)" json:"edited_at"`
+	Layout    datatypes.JSON          `gorm:"column:layout;default:'{\"kind\":\"default\"}';not null" json:"layout"`
+	Report    *Report                 `gorm:"belongsTo"`
+	Documents []ReportVersionDocument `gorm:"foreignKey:ReportID,Version;references:ReportID,Version;constraint:report_version_documents_report_id_report_version_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+}
+
+func (ReportVersion) TableName() string {
+	return "report_versions"
+}
+
+type ReportVersionDocument struct {
+	ReportID   string         `gorm:"column:report_id;primaryKey;index:report_version_documents_report_id_document_id_report_versi_idx,priority:1" json:"report_id"`
+	Version    int            `gorm:"column:report_version;primaryKey;index:report_version_documents_report_id_document_id_report_versi_idx,priority:3,sort:desc;size:32" json:"report_version"`
+	DocumentID string         `gorm:"column:document_id;primaryKey;index:report_version_documents_report_id_document_id_report_versi_idx,priority:2" json:"document_id"`
+	Title      string         `gorm:"column:title;not null" json:"title"`
+	Properties datatypes.JSON `gorm:"column:properties;default:'{}';not null" json:"properties"`
+	Blocks     datatypes.JSON `gorm:"column:blocks;type:jsonb;not null" json:"blocks"`
+	// Tombstone: if this is the latest row at or before the requested revision,
+	// omit the document rather than falling back to an older row.
+	Deleted       bool           `gorm:"column:deleted;default:false;not null" json:"deleted"`
+	ReportVersion *ReportVersion `gorm:"foreignKey:ReportID,Version;references:ReportID,Version;belongsTo"`
+}
+
+func (ReportVersionDocument) TableName() string {
+	return "report_version_documents"
 }
 
 type DateTime struct{ time.Time }

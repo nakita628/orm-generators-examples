@@ -119,6 +119,8 @@ pub enum Relation {
     Response,
     #[sea_orm(has_many = "super::workflow_run_log::Entity")]
     Logs,
+    #[sea_orm(has_many = "super::workflow_schedule::Entity")]
+    LastRunOfSchedules,
 }
 
 impl Related<super::workflow::Entity> for Entity {
@@ -148,6 +150,12 @@ impl Related<super::response::Entity> for Entity {
 impl Related<super::workflow_run_log::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Logs.def()
+    }
+}
+
+impl Related<super::workflow_schedule::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::LastRunOfSchedules.def()
     }
 }
 

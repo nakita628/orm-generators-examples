@@ -7,6 +7,8 @@ namespace LiteLLM.Models;
 
 public partial class LiteLLMOrganizationTable
 {
+    public virtual ICollection<LiteLLMOrganizationBudgetEmail> ThresholdEmails { get; set; } = new List<LiteLLMOrganizationBudgetEmail>();
+
     public string OrganizationId { get; set; } = null!;
 
     public string OrganizationAlias { get; set; } = null!;

@@ -51,7 +51,10 @@ class User < ApplicationRecord
                               dependent: :destroy
   has_many :surveys, foreign_key: "createdBy", inverse_of: :creator, dependent: :nullify
   has_many :owned_surveys, class_name: "Survey", foreign_key: "ownerId", inverse_of: :owner, dependent: :nullify
+  has_many :survey_collaborations, class_name: "SurveyUserCollaborator", foreign_key: "userId", inverse_of: :user,
+                                   dependent: :destroy
   has_many :charts, foreign_key: "createdBy", inverse_of: :creator, dependent: :nullify
+  has_many :api_keys_created, class_name: "ApiKey", foreign_key: "createdBy", inverse_of: :creator, dependent: :nullify
   has_many :dashboards, foreign_key: "createdBy", inverse_of: :creator, dependent: :nullify
   has_many :creatives, foreign_key: "createdBy", inverse_of: :creator, dependent: :nullify
   has_many :feedback_sources, foreign_key: "created_by", inverse_of: :creator, dependent: :nullify

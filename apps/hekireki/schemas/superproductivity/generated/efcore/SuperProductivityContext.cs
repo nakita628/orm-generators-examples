@@ -44,6 +44,10 @@ public partial class SuperProductivityContext : DbContext
 
     public virtual DbSet<ConnectRequest> ConnectRequests { get; set; }
 
+    public virtual DbSet<Invite> Invites { get; set; }
+
+    public virtual DbSet<InstallOwner> InstallOwners { get; set; }
+
     public static void MapEnums(NpgsqlDbContextOptionsBuilder npgsql)
     {
     }
@@ -455,6 +459,48 @@ public partial class SuperProductivityContext : DbContext
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("connect_requests_user_id_fkey");
+        });
+
+        modelBuilder.Entity<Invite>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("invites_pkey");
+
+            entity.ToTable("invites");
+
+            entity.HasIndex(e => e.TokenHash, "invites_token_hash_key").IsUnique();
+
+            entity.HasIndex(e => e.CreatedBy, "invites_created_by_idx");
+
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.TokenHash).HasColumnName("token_hash");
+            entity.Property(e => e.CreatedBy).HasColumnName("created_by");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
+
+            entity.HasOne(d => d.User).WithMany(p => p.Invites)
+                .HasForeignKey(d => d.CreatedBy)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("invites_created_by_fkey");
+        });
+
+        modelBuilder.Entity<InstallOwner>(entity =>
+        {
+            entity.HasKey(e => e.Singleton).HasName("install_owner_pkey");
+
+            entity.ToTable("install_owner");
+
+            entity.HasIndex(e => e.UserId, "install_owner_user_id_key").IsUnique();
+
+            entity.Property(e => e.Singleton)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("singleton");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+
+            entity.HasOne(d => d.User).WithOne(p => p.InstallOwner)
+                .HasForeignKey<InstallOwner>(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("install_owner_user_id_fkey");
         });
 
         OnModelCreatingPartial(modelBuilder);

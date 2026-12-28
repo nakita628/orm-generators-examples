@@ -68,6 +68,16 @@ class Organization extends \Illuminate\Database\Eloquent\Model
         return $this->hasOne(GatewayConfig::class, 'organization_id');
     }
 
+    public function topicConfig(): HasOne
+    {
+        return $this->hasOne(TopicConfig::class, 'organization_id');
+    }
+
+    public function blobStorageIntegration(): HasOne
+    {
+        return $this->hasOne(BlobStorageIntegration::class, 'org_id');
+    }
+
     public function organizationMemberships(): HasMany
     {
         return $this->hasMany(OrganizationMembership::class, 'org_id');
@@ -123,14 +133,29 @@ class Organization extends \Illuminate\Database\Eloquent\Model
         return $this->hasMany(GatewayGuardrailAssignment::class, 'organization_id');
     }
 
-    public function gatewayModelAccessPolicies(): HasMany
+    public function gatewayPolicies(): HasMany
     {
-        return $this->hasMany(GatewayModelAccessPolicy::class, 'organization_id');
+        return $this->hasMany(GatewayPolicy::class, 'organization_id');
     }
 
-    public function gatewayModelAccessPolicyAssignments(): HasMany
+    public function gatewayPolicyAssignments(): HasMany
     {
-        return $this->hasMany(GatewayModelAccessPolicyAssignment::class, 'organization_id');
+        return $this->hasMany(GatewayPolicyAssignment::class, 'organization_id');
+    }
+
+    public function gatewayVirtualModels(): HasMany
+    {
+        return $this->hasMany(GatewayVirtualModel::class, 'organization_id');
+    }
+
+    public function gatewayMcpServers(): HasMany
+    {
+        return $this->hasMany(GatewayMcpServer::class, 'organization_id');
+    }
+
+    public function gatewayMcpUserCredentials(): HasMany
+    {
+        return $this->hasMany(GatewayMcpUserCredential::class, 'organization_id');
     }
 
     public function organizationLlmApiKeys(): HasMany

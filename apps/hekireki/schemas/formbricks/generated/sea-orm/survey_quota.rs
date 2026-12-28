@@ -40,6 +40,10 @@ pub struct Model {
     pub ending_card_id: Option<String>,
     #[sea_orm(column_name = "countPartialSubmissions", default_value = false)]
     pub count_partial_submissions: bool,
+    /// The quota's screened-in links whose response counts (`countPartialSubmissions`, or a finished response),
+    /// maintained on screening and setting changes. Enforcement still counts live links (ENG-3784).
+    #[sea_orm(column_name = "screenedInCount", default_value = 0)]
+    pub screened_in_count: i32,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

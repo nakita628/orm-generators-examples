@@ -16,7 +16,9 @@ defmodule LangWatch.EvaluatorVersion do
           name: String.t(),
           type: String.t(),
           config: map() | list() | String.t() | number() | boolean(),
+          engine: map() | list() | String.t() | number() | boolean() | nil,
           workflow_id: String.t() | nil,
+          workflow_version_id: String.t() | nil,
           commit_message: String.t() | nil,
           author_id: String.t() | nil,
           author_kind: String.t() | nil,
@@ -31,7 +33,11 @@ defmodule LangWatch.EvaluatorVersion do
     field(:name, :string)
     field(:type, :string)
     field(:config, LangWatch.PrismaJson)
+    # The engine this version snapshots (ADR-234); null for versions written before it.
+    field(:engine, LangWatch.PrismaJson)
     field(:workflow_id, :string, source: :workflowId)
+    # The workflow version this version runs; null runs the published one.
+    field(:workflow_version_id, :string, source: :workflowVersionId)
     field(:commit_message, :string, source: :commitMessage)
     field(:author_id, :string, source: :authorId)
     # "user", "api_key" or "system": who wrote the version when authorId is null.

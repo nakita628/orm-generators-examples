@@ -20,6 +20,21 @@ public partial class GatewayGuardrail
 
     public virtual Evaluator Evaluator { get; set; } = null!;
 
+    /// <summary>
+    /// The deploy label the evaluator runs at; null runs its latest version (ADR-285).
+    /// </summary>
+    public string? EvaluatorLabel { get; set; }
+
+    /// <summary>
+    /// Which part of the call each evaluator variable reads: { name: "input" | "output" }.
+    /// </summary>
+    public string? Variables { get; set; }
+
+    /// <summary>
+    /// Whether the evaluator's AS_GUARDRAIL monitor says what runs, as for every row before ADR-285.
+    /// </summary>
+    public bool UsesMonitor { get; set; } = true;
+
     public GatewayGuardrailDirection Direction { get; set; }
 
     public GatewayGuardrailFailureMode FailureMode { get; set; } = GatewayGuardrailFailureMode.FailClosed;

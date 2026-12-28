@@ -5,4 +5,5 @@ enum class SupportAccessMode(
 ) {
     ALLOW("ALLOW"),
     REQUIRES_REQUEST("REQUIRES_REQUEST"),
+    DISALLOW("DISALLOW"),
 }

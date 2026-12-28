@@ -25,12 +25,15 @@
 #   Anchors the 30-day seat hold (specs/licensing/seat-rotation.feature).
 # seatPendingSince:: Set when admission wrote this membership disabled because no seat was free: the person
 #   is waiting for one. Cleared when the membership is enabled.
+# seatPendingLite:: Set with seatPendingSince for a directory arrival the organization lands on a Lite Member
+#   seat: they wait for a Lite seat, so a freed full seat never admits them.
 class OrganizationUser < ApplicationRecord
   self.table_name = "OrganizationUser"
   self.primary_key = %w[userId organizationId]
 
   attribute :billingOnly, default: false
   attribute :roleVersion, default: 0
+  attribute :seatPendingLite, default: false
   alias_attribute :created_at, :createdAt
   alias_attribute :updated_at, :updatedAt
 

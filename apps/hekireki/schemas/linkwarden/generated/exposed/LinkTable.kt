@@ -50,5 +50,6 @@ object LinkTable : IdTable<Int>("\"Link\"") {
     init {
         index("\"Link_collectionId_idx\"", false, collectionId)
         index("\"Link_collectionId_collectionOrder_id_idx\"", false, collectionId, collectionOrder, id)
+        index("\"Link_createdById_idx\"", false, createdById)
     }
 }

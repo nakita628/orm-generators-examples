@@ -55,6 +55,12 @@ pub struct Model {
     /// EncryptedSecretValue envelope. Kept for the redeploy window, then cleared by a sweep.
     #[sea_orm(column_name = "buildEnvVars", column_type = "JsonBinary")]
     pub build_env_vars: Option<Json>,
+    /// Names a variable sync in this deploy did not write, because builds cannot read them
+    #[sea_orm(
+        column_name = "syncSkippedEnvVars",
+        column_type = "Array(RcOrArc::new(ColumnType::Text))"
+    )]
+    pub sync_skipped_env_vars: Vec<String>,
     #[sea_orm(default_value = "PENDING")]
     pub status: WorkerDeploymentStatus,
     #[sea_orm(default_value = "V1")]

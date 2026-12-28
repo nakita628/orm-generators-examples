@@ -29,4 +29,6 @@ class LiteLLMTeamTable < ApplicationRecord
   belongs_to :object_permission, class_name: "LiteLLMObjectPermissionTable", optional: true, inverse_of: :teams
   has_many :projects, class_name: "LiteLLMProjectTable", foreign_key: "team_id", inverse_of: :litellm_team_table,
                       dependent: :nullify
+  has_many :artifacts, class_name: "LiteLLMArtifactTable", foreign_key: "team_id", inverse_of: :team,
+                       dependent: :nullify
 end

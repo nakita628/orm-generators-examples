@@ -10,6 +10,8 @@ public partial class LiteLLMGuardrailsTable
 
     public string GuardrailName { get; set; } = null!;
 
+    public string? ActivatedMountedClass { get; set; }
+
     public string LitellmParams { get; set; } = null!;
 
     public string? GuardrailInfo { get; set; }

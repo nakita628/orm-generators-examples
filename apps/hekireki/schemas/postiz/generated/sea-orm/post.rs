@@ -60,6 +60,8 @@ pub struct Model {
     pub interval_in_days: Option<i32>,
     #[sea_orm(column_type = "Text")]
     pub error: Option<String>,
+    #[sea_orm(column_type = "Text")]
+    pub note: Option<String>,
     #[sea_orm(
         column_name = "createdAt",
         column_type = "custom(\"timestamp(3)\")",

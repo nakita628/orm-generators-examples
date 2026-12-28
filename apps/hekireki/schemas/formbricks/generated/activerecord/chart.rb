@@ -12,6 +12,7 @@
 #
 # query:: [ChartQuery] - Cube.js query configuration
 # config:: [ChartConfig] - Visualization configuration (colors, labels, formatting)
+# feedback_directory:: The SQL migration also makes this FK DEFERRABLE INITIALLY DEFERRED so both parent cascades finish before commit.
 class Chart < ApplicationRecord
   self.table_name = "Chart"
   self.inheritance_column = nil

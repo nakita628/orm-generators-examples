@@ -9,6 +9,8 @@ export interface api_keys {
   id: Generated<number>
   name: string | null
   secret: string | null
+  scope: string | null
+  scopeConfig: string | null
   createdBy: number | null
   createdAt: string
   lastUpdatedAt: string
@@ -33,8 +35,18 @@ export interface invites {
   status: Generated<string>
   claimedBy: number | null
   workspaceIds: string | null
+  role: string | null
   createdAt: string
   createdBy: number
+  lastUpdatedAt: string
+}
+
+export interface roles {
+  id: Generated<number>
+  name: string
+  label: string
+  permissions: Generated<string>
+  createdAt: string
   lastUpdatedAt: string
 }
 
@@ -91,7 +103,7 @@ export interface workspaces {
   vectorTag: string | null
   createdAt: string
   openAiTemp: number | null
-  openAiHistory: Generated<number>
+  messageHistoryOverflow: string | null
   lastUpdatedAt: string
   openAiPrompt: string | null
   similarityThreshold: Generated<number | null>
@@ -139,6 +151,20 @@ export interface workspace_chats {
   lastUpdatedAt: string
   feedbackScore: number | null
   memory_processed: number | null
+}
+
+export interface workspace_chat_summaries {
+  id: Generated<number>
+  workspace_id: number
+  thread_id: number | null
+  user_id: number | null
+  summary: string
+  last_chat_id: number
+  marker_chat_id: number | null
+  chat_count: Generated<number>
+  original_tokens: Generated<number>
+  summary_tokens: Generated<number>
+  created_at: string
 }
 
 export interface workspace_agent_invocations {
@@ -199,6 +225,7 @@ export interface embed_chats {
   connection_information: string | null
   embed_id: number
   usersId: number | null
+  feedbackScore: number | null
   createdAt: string
 }
 
@@ -371,6 +398,7 @@ export interface DB {
   api_keys: api_keys
   workspace_documents: workspace_documents
   invites: invites
+  roles: roles
   system_settings: system_settings
   users: users
   recovery_codes: recovery_codes
@@ -380,6 +408,7 @@ export interface DB {
   workspace_threads: workspace_threads
   workspace_suggested_messages: workspace_suggested_messages
   workspace_chats: workspace_chats
+  workspace_chat_summaries: workspace_chat_summaries
   workspace_agent_invocations: workspace_agent_invocations
   workspace_users: workspace_users
   cache_data: cache_data

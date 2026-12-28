@@ -759,6 +759,7 @@ class Rule(Base):
     email_account_id: Mapped[str] = mapped_column("emailAccountId", ForeignKey("EmailAccount.id", ondelete="CASCADE", onupdate="CASCADE", name="Rule_emailAccountId_fkey"))
     organization_rule_id: Mapped[Optional[str]] = mapped_column("organizationRuleId", ForeignKey("OrganizationRule.id", ondelete="CASCADE", onupdate="CASCADE", name="Rule_organizationRuleId_fkey"))
     organization_rule_member_enabled: Mapped[Optional[bool]] = mapped_column("organizationRuleMemberEnabled")
+    organization_rule_admin_stopped: Mapped[bool] = mapped_column("organizationRuleAdminStopped", default=False, server_default=text("false"))
     conditional_operator: Mapped[str] = mapped_column("conditionalOperator", Enum("AND", "OR", name="LogicalOperator"), default="AND", server_default=text("'AND'"))
     instructions: Mapped[Optional[str]]
     group_id: Mapped[Optional[str]] = mapped_column("groupId", ForeignKey("Group.id", ondelete="CASCADE", onupdate="CASCADE", name="Rule_groupId_fkey"))
@@ -1574,6 +1575,7 @@ class Chat(Base):
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
     deleted_at: Mapped[Optional[datetime]] = mapped_column("deletedAt")
     name: Mapped[Optional[str]]
+    teams_thread_id: Mapped[Optional[str]] = mapped_column("teamsThreadId")
     compaction_count: Mapped[int] = mapped_column("compactionCount", default=0, server_default=text("0"))
     last_seen_rules_revision: Mapped[Optional[int]] = mapped_column("lastSeenRulesRevision")
     active_stream_id: Mapped[Optional[str]] = mapped_column("activeStreamId")
@@ -1581,6 +1583,7 @@ class Chat(Base):
     email_account_id: Mapped[str] = mapped_column("emailAccountId", ForeignKey("EmailAccount.id", ondelete="CASCADE", onupdate="CASCADE", name="Chat_emailAccountId_fkey"))
 
     __table_args__ = (
+        Index("Chat_teamsThreadId_key", "teamsThreadId", unique=True),
         Index("Chat_emailAccountId_idx", "emailAccountId"),
         Index("Chat_deletedAt_idx", "deletedAt"),
     )

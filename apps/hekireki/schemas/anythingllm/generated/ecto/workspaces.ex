@@ -10,7 +10,7 @@ defmodule AnythingLLM.Workspaces do
           slug: String.t(),
           vector_tag: String.t() | nil,
           open_ai_temp: float() | nil,
-          open_ai_history: integer(),
+          message_history_overflow: String.t() | nil,
           last_updated_at: DateTime.t(),
           open_ai_prompt: String.t() | nil,
           similarity_threshold: float() | nil,
@@ -33,7 +33,8 @@ defmodule AnythingLLM.Workspaces do
           workspace_agent_invocations: [AnythingLLM.WorkspaceAgentInvocations.t()],
           prompt_history: [AnythingLLM.PromptHistory.t()],
           workspace_parsed_files: [AnythingLLM.WorkspaceParsedFiles.t()],
-          memories: [AnythingLLM.Memories.t()]
+          memories: [AnythingLLM.Memories.t()],
+          workspace_chat_summaries: [AnythingLLM.WorkspaceChatSummaries.t()]
         }
 
   schema "workspaces" do
@@ -41,7 +42,7 @@ defmodule AnythingLLM.Workspaces do
     field(:slug, :string)
     field(:vector_tag, :string, source: :vectorTag)
     field(:open_ai_temp, :float, source: :openAiTemp)
-    field(:open_ai_history, :integer, default: 20, source: :openAiHistory)
+    field(:message_history_overflow, :string, source: :messageHistoryOverflow)
     field(:last_updated_at, AnythingLLM.PrismaDateTime, autogenerate: true, source: :lastUpdatedAt)
     field(:open_ai_prompt, :string, source: :openAiPrompt)
     field(:similarity_threshold, :float, default: 0.25, source: :similarityThreshold)
@@ -64,6 +65,7 @@ defmodule AnythingLLM.Workspaces do
     has_many(:prompt_history, AnythingLLM.PromptHistory, foreign_key: :workspace_id)
     has_many(:workspace_parsed_files, AnythingLLM.WorkspaceParsedFiles, foreign_key: :workspace_id)
     has_many(:memories, AnythingLLM.Memories, foreign_key: :workspace_id)
+    has_many(:workspace_chat_summaries, AnythingLLM.WorkspaceChatSummaries, foreign_key: :workspace_id)
     timestamps(inserted_at_source: :createdAt, updated_at: false)
   end
 end

@@ -12,6 +12,7 @@ defmodule Trigger.Waitpoint do
   @type t :: %__MODULE__{
           id: String.t(),
           friendly_id: String.t(),
+          owner_run_id: String.t() | nil,
           type: atom(),
           status: atom(),
           completed_at: DateTime.t() | nil,
@@ -38,6 +39,8 @@ defmodule Trigger.Waitpoint do
   schema "Waitpoint" do
     field(:id, :string, primary_key: true)
     field(:friendly_id, :string, source: :friendlyId)
+    # Only this run may wait on the token. Null for standalone and internal waitpoints.
+    field(:owner_run_id, :string, source: :ownerRunId)
     field(:type, Ecto.Enum, values: [:RUN, :DATETIME, :MANUAL, :BATCH])
     field(:status, Ecto.Enum, values: [:PENDING, :COMPLETED], default: :PENDING)
     field(:completed_at, Trigger.PrismaDateTime, source: :completedAt)

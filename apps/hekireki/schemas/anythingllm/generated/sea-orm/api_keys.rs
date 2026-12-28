@@ -14,6 +14,10 @@ pub struct Model {
     #[sea_orm(unique)]
     #[sea_orm(column_type = "Text")]
     pub secret: Option<String>,
+    #[sea_orm(column_type = "Text")]
+    pub scope: Option<String>,
+    #[sea_orm(column_name = "scopeConfig", column_type = "Text")]
+    pub scope_config: Option<String>,
     #[sea_orm(column_name = "createdBy")]
     pub created_by: Option<i32>,
     #[sea_orm(column_name = "createdAt", default_expr = "Expr::current_timestamp()")]

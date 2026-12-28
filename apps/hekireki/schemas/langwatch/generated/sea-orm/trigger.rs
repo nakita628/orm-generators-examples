@@ -25,6 +25,14 @@ pub struct Model {
     pub filters: Json,
     #[sea_orm(column_name = "filterQuery", column_type = "Text")]
     pub filter_query: Option<String>,
+    #[sea_orm(column_type = "Text")]
+    pub query: Option<String>,
+    #[sea_orm(column_name = "matchPlan", column_type = "JsonBinary")]
+    pub match_plan: Option<Json>,
+    #[sea_orm(column_name = "monitorId", column_type = "Text")]
+    pub monitor_id: Option<String>,
+    #[sea_orm(column_name = "queryMigration", column_type = "JsonBinary")]
+    pub query_migration: Option<Json>,
     #[sea_orm(column_name = "lastRunAt", default_value = 0)]
     pub last_run_at: f64,
     #[sea_orm(
@@ -45,6 +53,13 @@ pub struct Model {
     pub paused_reason: Option<String>,
     #[sea_orm(column_name = "pausedAt", column_type = "custom(\"timestamptz(3)\")")]
     pub paused_at: Option<DateTimeWithTimeZone>,
+    #[sea_orm(
+        column_name = "queryRefusedAt",
+        column_type = "custom(\"timestamptz(3)\")"
+    )]
+    pub query_refused_at: Option<DateTimeWithTimeZone>,
+    #[sea_orm(column_name = "savedById", column_type = "Text")]
+    pub saved_by_id: Option<String>,
     #[sea_orm(column_type = "Text")]
     pub message: Option<String>,
     #[sea_orm(default_value = false)]

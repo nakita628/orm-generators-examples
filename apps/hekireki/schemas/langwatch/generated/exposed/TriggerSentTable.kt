@@ -12,6 +12,8 @@ object TriggerSentTable : IdTable<String>("\"TriggerSent\"") {
     val projectId = text("projectId")
     val resolvedAt = pgTimestamp("resolvedAt", 3).nullable()
     val openIncidentKey = text("openIncidentKey").nullable().uniqueIndex("\"TriggerSent_openIncidentKey_key\"")
+    val groupKey = text("groupKey").nullable()
+    val sendPendingAt = pgTimestamp("sendPendingAt", 3).nullable()
     val createdAt = pgTimestamp("createdAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val updatedAt = pgTimestamp("updatedAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     override val primaryKey = PrimaryKey(id, name = "\"TriggerSent_pkey\"")

@@ -93,6 +93,8 @@ pub enum Relation {
     FeedbackDirectoryWorkspace,
     #[sea_orm(has_many = "super::feedback_source_formbricks_mapping::Entity")]
     FormbricksMappings,
+    #[sea_orm(has_many = "super::feedback_source_survey_scope::Entity")]
+    SurveyScopes,
     #[sea_orm(has_many = "super::feedback_source_field_mapping::Entity")]
     FieldMappings,
 }
@@ -124,6 +126,12 @@ impl Related<super::feedback_directory_workspace::Entity> for Entity {
 impl Related<super::feedback_source_formbricks_mapping::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::FormbricksMappings.def()
+    }
+}
+
+impl Related<super::feedback_source_survey_scope::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::SurveyScopes.def()
     }
 }
 

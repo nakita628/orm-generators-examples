@@ -43,6 +43,7 @@ object SubscriptionTable : IdTable<String>("subscriptions") {
     val apiAddonTier = text("api_addon_tier").nullable()
     val apiPollRetainedTier = text("api_poll_retained_tier").nullable()
     val apiPollRetainedUntil = pgTimestamp("api_poll_retained_until", 3).nullable()
+    val syncedAt = pgTimestamp("synced_at", 3).nullable()
     override val primaryKey = PrimaryKey(id, name = "subscriptions_pkey")
 
     init {

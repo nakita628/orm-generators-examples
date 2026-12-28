@@ -51,6 +51,8 @@ pub struct Model {
     /// [EnvelopeReminderSettings] @zod.custom.use(ZEnvelopeReminderSettingsSchema)
     #[sea_orm(column_name = "reminderSettings", column_type = "JsonBinary")]
     pub reminder_settings: Option<Json>,
+    #[sea_orm(column_name = "allowDocumentRejection", default_value = true)]
+    pub allow_document_rejection: bool,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

@@ -12,8 +12,15 @@ pub struct Model {
     pub id: String,
     #[sea_orm(column_name = "webhookUrl", column_type = "Text")]
     pub webhook_url: String,
+    /// 1 sends the legacy payload with the raw secret header. 2 sends signed Standard Webhooks requests.
+    #[sea_orm(default_value = 1)]
+    pub version: i32,
+    /// Version 1 subscriptions.
     #[sea_orm(column_name = "eventTriggers")]
     pub event_triggers: Vec<WebhookTriggerEvents>,
+    /// Version 2 subscriptions, as dot-delimited event types such as `recipient.external_2fa_requested`.
+    #[sea_orm(column_type = "Array(RcOrArc::new(ColumnType::Text))")]
+    pub events: Vec<String>,
     #[sea_orm(column_type = "Text")]
     pub secret: Option<String>,
     #[sea_orm(default_value = true)]

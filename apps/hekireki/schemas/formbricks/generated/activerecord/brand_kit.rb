@@ -10,6 +10,8 @@
 # faviconUrl:: Favicon URL for link surveys (ENG-7667). The upgrade copies the organization's whitelabel favicon.
 # linkPreviewImageUrl:: Link preview (Open Graph) image URL (ENG-7667). A survey's own preview image wins over it.
 # logoPlacement:: Where link surveys show the logo (ENG-7668). Upgraded kits keep today's position, top left.
+# email:: The kit's email style (ADR 0099), as `ZBrandKitEmailStyle` in apps/web: only the fields an owner set
+#   (logo, six colors, footer HTML). null or an absent field = follow the kit's survey style.
 # availability:: All workspaces, or only the workspaces in `workspaces` (the `McpGrant` pattern).
 class BrandKit < ApplicationRecord
   self.table_name = "BrandKit"
@@ -30,6 +32,7 @@ class BrandKit < ApplicationRecord
   has_many :workspaces, class_name: "BrandKitWorkspace", foreign_key: "brandKitId", inverse_of: :brand_kit,
                         dependent: :destroy
   has_many :surveys, foreign_key: "brandKitId", inverse_of: :brand_kit, dependent: :restrict_with_error
+  has_many :creatives, foreign_key: "brandKitId", inverse_of: :brand_kit, dependent: :restrict_with_error
   has_many :default_for_workspaces, class_name: "Workspace", foreign_key: "defaultBrandKitId",
                                     inverse_of: :default_brand_kit, dependent: :restrict_with_error
   has_many :retained_files, class_name: "BrandKitRetainedFile", foreign_key: "brandKitId", inverse_of: :brand_kit,

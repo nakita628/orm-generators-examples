@@ -136,21 +136,58 @@ class AppMigrationStatus(models.TextChoices):
 class Account(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="accounts", db_column="userId", db_index=False)
-    type = models.TextField()
+    type = models.TextField(default="oauth", db_default="oauth")
     provider = models.TextField()
     provider_account_id = models.TextField(db_column="providerAccountId")
     refresh_token = models.TextField(null=True)
     access_token = models.TextField(null=True)
-    expires_at = models.IntegerField(null=True)
-    token_type = models.TextField(null=True)
     scope = models.TextField(null=True)
     id_token = models.TextField(null=True)
-    session_state = models.TextField(null=True)
+    access_token_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="accessTokenExpiresAt")
+    refresh_token_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="refreshTokenExpiresAt")
+    password = models.TextField(null=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
 
     class Meta:
         db_table = "Account"
         constraints = [
             models.UniqueConstraint(fields=["provider", "provider_account_id"], name="Account_provider_providerAccountId_key"),
+        ]
+
+
+class Session(models.Model):
+    id = models.TextField(primary_key=True, default=cuid_str)
+    token = models.TextField(unique=True)
+    user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="sessions", db_column="userId", db_index=False)
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
+    ip_address = models.TextField(null=True, db_column="ipAddress")
+    user_agent = models.TextField(null=True, db_column="userAgent")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "Session"
+        indexes = [
+            models.Index(fields=["user"]),
+        ]
+
+
+class Verification(models.Model):
+    id = models.TextField(primary_key=True, default=cuid_str)
+    identifier = models.TextField()
+    value = models.TextField()
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "Verification"
+        indexes = [
+            models.Index(fields=["identifier"]),
         ]
 
 
@@ -183,14 +220,13 @@ class User(models.Model):
     archive_as_pdf = models.BooleanField(db_column="archiveAsPDF", default=True, db_default=True)
     archive_as_readable = models.BooleanField(db_column="archiveAsReadable", default=True, db_default=True)
     archive_as_wayback_machine = models.BooleanField(db_column="archiveAsWaybackMachine", default=False, db_default=False)
+    hide_cookie_banners_and_ads = models.BooleanField(db_column="hideCookieBannersAndAds", default=True, db_default=True)
     referred_by = models.TextField(null=True, db_column="referredBy")
     last_picked_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastPickedAt")
     accept_promotional_emails = models.BooleanField(db_column="acceptPromotionalEmails", default=False, db_default=False)
     share_usage_analytics = models.BooleanField(db_column="shareUsageAnalytics", default=True, db_default=True)
     trial_end_email_sent = models.BooleanField(db_column="trialEndEmailSent", default=False, db_default=False)
     session_version = models.IntegerField(db_column="sessionVersion", default=0, db_default=0)
-    password_retries = models.IntegerField(db_column="passwordRetries", default=0, db_default=0)
-    password_retry_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="passwordRetryAt")
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
@@ -314,6 +350,7 @@ class Link(models.Model):
         indexes = [
             models.Index(fields=["collection"]),
             models.Index(fields=["collection", "collection_order", "id"]),
+            models.Index(fields=["created_by"]),
         ]
 
 

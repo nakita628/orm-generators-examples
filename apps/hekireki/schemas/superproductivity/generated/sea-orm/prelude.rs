@@ -4,6 +4,8 @@ pub use super::capture_grant::Entity as CaptureGrant;
 pub use super::capture_item::Entity as CaptureItem;
 pub use super::capture_key::Entity as CaptureKey;
 pub use super::connect_request::Entity as ConnectRequest;
+pub use super::install_owner::Entity as InstallOwner;
+pub use super::invite::Entity as Invite;
 pub use super::operation::Entity as Operation;
 pub use super::passkey::Entity as Passkey;
 pub use super::pending_passkey_registration::Entity as PendingPasskeyRegistration;

@@ -108,4 +108,9 @@ class LiteLLMTeamTable extends Model
     {
         return $this->hasMany(LiteLLMProjectTable::class, 'team_id');
     }
+
+    public function artifacts(): HasMany
+    {
+        return $this->hasMany(LiteLLMArtifactTable::class, 'team_id');
+    }
 }

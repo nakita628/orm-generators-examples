@@ -47,6 +47,10 @@ pub struct Model {
     /// 2026-10-28); dropped in a later migration, once no serving release reads it.
     #[sea_orm(column_name = "excludedOrigins", column_type = "JsonBinary")]
     pub excluded_origins: Option<Json>,
+    /// Where every widget reads (ADR-003, decision 5): a project, a member's coding agents,
+    /// Gateway or Governance, as JSON; null on a board whose Data from was never picked.
+    #[sea_orm(column_name = "dataFrom", column_type = "JsonBinary")]
+    pub data_from: Option<Json>,
     #[sea_orm(
         column_name = "createdAt",
         column_type = "custom(\"timestamp(3)\")",

@@ -1,6 +1,6 @@
 // Ghostfolio: Ghostfolio wealth management: users, accounts, orders, symbol profiles and market data.
 //
-// Imported from https://github.com/ghostfolio/ghostfolio/blob/f4c25ec23cc0487bb5ebde26864ab5a2ca59e588/prisma/schema.prisma
+// Imported from https://github.com/ghostfolio/ghostfolio/blob/22b859a62b75ffb24c73d79f72043a0e47c7d8a7/prisma/schema.prisma
 // (AGPL-3.0 license) by tools/import/import-schema.mjs, which dropped the original
 // generator blocks and the datasource's connection URLs and added the hekireki generators below.
 // The models, enums and `///` comments are the project's own, as they are at that commit.
@@ -294,6 +294,14 @@ model Property {
   value String
 }
 
+model Scratchpad {
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], onDelete: Cascade, references: [id])
+  userId    String   @id
+}
+
 model Settings {
   settings  Json?
   updatedAt DateTime @updatedAt
@@ -396,6 +404,7 @@ model User {
   id            String          @id @default(uuid())
   provider      Provider        @default(ANONYMOUS)
   role          Role            @default(USER)
+  scratchpad    Scratchpad?
   settings      Settings?
   subscriptions Subscription[]
   tags          Tag[]

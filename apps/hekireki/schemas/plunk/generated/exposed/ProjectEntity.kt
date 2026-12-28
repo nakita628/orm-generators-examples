@@ -14,7 +14,6 @@ class ProjectEntity(
 
     var name by ProjectTable.name
     var public by ProjectTable.public
-    var secret by ProjectTable.secret
     var disabled by ProjectTable.disabled
     var disabledReason by ProjectTable.disabledReason
     var customer by ProjectTable.customer
@@ -42,6 +41,8 @@ class ProjectEntity(
     val events by EventEntity referrersOn EventTable.projectId
     val domains by DomainEntity referrersOn DomainTable.projectId
     val apiRequests by ApiRequestEntity optionalReferrersOn ApiRequestTable.projectId
+    val apiKeys by ApiKeyEntity referrersOn ApiKeyTable.projectId
+    val mcpConnections by McpConnectionProjectEntity referrersOn McpConnectionProjectTable.projectId
     val idempotencyKeys by IdempotencyKeyEntity referrersOn IdempotencyKeyTable.projectId
     val throttleClaims by ThrottleClaimEntity referrersOn ThrottleClaimTable.projectId
     var createdAt by ProjectTable.createdAt

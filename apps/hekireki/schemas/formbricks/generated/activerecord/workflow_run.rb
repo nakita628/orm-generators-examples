@@ -1,5 +1,6 @@
 # triggerPayload:: [WorkflowTriggerRunPayload]
 # data:: [WorkflowRunData]
+# last_run_of_schedules:: The schedule whose last run this is, read to skip a firing while it is unfinished (ADR 0084).
 # callerIp:: The caller's IP for a run started by a Webhook Secret URL call; shown in run detail.
 # contentDeletedAt:: When the run retention job cleared the run's content (ADR 0044): payload contents, run data, step
 #   input, output and errors, the run error and the caller IP. Null while the content is kept.
@@ -17,7 +18,7 @@ class WorkflowRun < ApplicationRecord
   attribute :attempt, default: 0
   attribute :data, default: -> { JSON.parse("{}") }
 
-  enum :status, { queued: "queued", running: "running", completed: "completed", failed: "failed", canceled: "canceled" },
+  enum :status, { queued: "queued", running: "running", completed: "completed", failed: "failed", canceled: "canceled", skipped: "skipped" },
        default: :queued, validate: true
 
   validates :triggerType, presence: true
@@ -30,4 +31,6 @@ class WorkflowRun < ApplicationRecord
   belongs_to :workflow_version, foreign_key: "workflowVersionId", optional: true, inverse_of: :runs
   belongs_to :response, foreign_key: "responseId", optional: true, inverse_of: :workflow_runs
   has_many :logs, class_name: "WorkflowRunLog", foreign_key: "runId", inverse_of: :run, dependent: :destroy
+  has_many :last_run_of_schedules, class_name: "WorkflowSchedule", foreign_key: "lastRunId", inverse_of: :last_run,
+                                   dependent: :nullify
 end

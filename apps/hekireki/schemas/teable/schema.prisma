@@ -1,6 +1,6 @@
 // Teable: Teable no-code database: spaces, bases, tables, fields, views and records.
 //
-// Imported from https://github.com/teableio/teable/blob/92ad42be3627cbf559c01f93c6478d09354b549d/packages/db-main-prisma/prisma/postgres/schema.prisma
+// Imported from https://github.com/teableio/teable/blob/e2cc8d04b81e9b2a25b9148dd26f72b2d9b5ef02/packages/db-main-prisma/prisma/postgres/schema.prisma
 // (MIT license) by tools/import/import-schema.mjs, which dropped the original
 // generator blocks and the datasource's connection URLs and added the hekireki generators below.
 // The models, enums and `///` comments are the project's own, as they are at that commit.
@@ -381,6 +381,7 @@ model TableQueryObservationShard {
 model SchemaOperation {
   id               String    @id
   type             String
+  workerLane       String    @default("production") @map("worker_lane")
   status           String
   phase            String
   resourceType     String    @map("resource_type")
@@ -402,10 +403,29 @@ model SchemaOperation {
   lastModifiedBy   String?   @map("last_modified_by")
 
   @@index([status, nextRunAt])
+  @@index([workerLane, status, nextRunAt], map: "schema_operation_worker_lane_status_next_run_at_idx")
   @@index([resourceType, resourceId, status], map: "schema_operation_resource_status_idx")
   @@index([baseId, status],                   map: "schema_operation_base_status_idx")
   @@index([tableId, status],                  map: "schema_operation_table_status_idx")
   @@map("schema_operation")
+}
+
+/// Durable ownership evidence for one in-flight v1 provisioning attempt.
+/// A stale row is the only proof the reconciler accepts that the writer which
+/// left a resource `pending` is gone; a `pending` resource without one has an
+/// unknown owner and is never converged automatically.
+model ProvisionAttempt {
+  resourceType String   @map("resource_type")
+  resourceId   String   @map("resource_id")
+  baseId       String?  @map("base_id")
+  attemptId    String   @map("attempt_id")
+  owner        String
+  startedTime  DateTime @default(now()) @map("started_time") @db.Timestamptz(6)
+  heartbeatTime DateTime @default(now()) @map("heartbeat_time") @db.Timestamptz(6)
+
+  @@id([resourceType, resourceId])
+  @@index([startedTime])
+  @@map("provision_attempt")
 }
 
 model Field {
@@ -1124,6 +1144,7 @@ model Trash {
 }
 
 model TableTrash {
+  members      RecordTrashMember[]
   id           String   @id @default(cuid())
   tableId      String   @map("table_id")
   resourceType String   @map("resource_type")
@@ -1133,6 +1154,50 @@ model TableTrash {
 
   @@index([tableId])
   @@map("table_trash")
+}
+
+model RecordTrashMember {
+  operationId String     @map("operation_id")
+  recordId    String     @map("record_id")
+  tableId     String     @map("table_id")
+  createdTime DateTime   @default(now()) @map("created_time")
+  operation   TableTrash @relation(fields: [operationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([operationId, recordId])
+  @@index([tableId, recordId])
+  @@map("record_trash_member")
+}
+
+model RecordTrashAction {
+  tableId     String    @map("table_id")
+  id          String
+  sequence    BigInt    @default(autoincrement())
+  kind        String
+  actorId     String    @map("actor_id")
+  windowId    String?   @map("window_id")
+  state       String
+  fence       String?
+  leaseUntil  DateTime? @map("lease_until")
+  finishedAt  DateTime? @map("finished_at")
+  result      Json?
+
+  @@id([tableId, id])
+  @@index([tableId, state, sequence])
+  @@map("record_trash_action")
+}
+
+model RecordTrashReceipt {
+  tableId           String   @map("table_id")
+  actionId          String   @map("action_id")
+  deletionId        String   @map("deletion_id")
+  recordId          String   @map("record_id")
+  outcome           String
+  createdTime       DateTime @default(now()) @map("created_time")
+
+  // Preserve the client selector. The pending-only index lives in the SQL migration.
+  @@id([tableId, actionId, recordId, deletionId], name: "tableId_actionId_deletionId_recordId")
+  @@index([recordId], type: Hash)
+  @@map("record_trash_receipt")
 }
 
 model RecordTrash {

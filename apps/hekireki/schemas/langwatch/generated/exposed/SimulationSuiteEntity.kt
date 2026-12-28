@@ -24,6 +24,7 @@ class SimulationSuiteEntity(
     var judgeModel by SimulationSuiteTable.judgeModel
     var traceQuietPeriodMs by SimulationSuiteTable.traceQuietPeriodMs
     var traceWaitTimeoutMs by SimulationSuiteTable.traceWaitTimeoutMs
+    var maxParallel by SimulationSuiteTable.maxParallel
     var kind by SimulationSuiteTable.kind
     var scope by SimulationSuiteTable.scope
     var fields by SimulationSuiteTable.fields1

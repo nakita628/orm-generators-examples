@@ -21,6 +21,8 @@ class LiteLLMDailyGuardrailMetricsEntity(
     var flaggedCount by LiteLLMDailyGuardrailMetricsTable.flaggedCount
     var avgScore by LiteLLMDailyGuardrailMetricsTable.avgScore
     var avgLatencyMs by LiteLLMDailyGuardrailMetricsTable.avgLatencyMs
+    var totalLatencyMs by LiteLLMDailyGuardrailMetricsTable.totalLatencyMs
+    var latencyCount by LiteLLMDailyGuardrailMetricsTable.latencyCount
     var createdAt by LiteLLMDailyGuardrailMetricsTable.createdAt
     var updatedAt by LiteLLMDailyGuardrailMetricsTable.updatedAt
 

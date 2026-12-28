@@ -57,6 +57,12 @@ public enum ActivityAction
     [PgName("ASSET_UNARCHIVED")]
     AssetUnarchived,
 
+    [PgName("ASSET_OUT_OF_SERVICE")]
+    AssetOutOfService,
+
+    [PgName("ASSET_BACK_IN_SERVICE")]
+    AssetBackInService,
+
     [PgName("ASSET_DELETED")]
     AssetDeleted,
 
@@ -107,6 +113,9 @@ public enum ActivityAction
 
     [PgName("BOOKING_ARCHIVED")]
     BookingArchived,
+
+    [PgName("BOOKING_ASSET_SOURCES_CHANGED")]
+    BookingAssetSourcesChanged,
 
     [PgName("BOOKING_APPROVED")]
     BookingApproved,

@@ -13,7 +13,7 @@ pub struct Model {
     pub id: String,
     #[sea_orm(column_name = "organizationId", column_type = "Text")]
     pub organization_id: String,
-    /// seat_request | idp_refused
+    /// seat_request | idp_refused | team_access
     #[sea_orm(column_type = "Text")]
     pub kind: String,
     #[sea_orm(column_type = "Text")]
@@ -37,6 +37,18 @@ pub struct Model {
     /// Set once the notice was handed to the mailer; null if a send never started.
     #[sea_orm(column_name = "mailedAt", column_type = "custom(\"timestamp(3)\")")]
     pub mailed_at: Option<DateTime>,
+    /// Set once the mail reached its recipients; a set mailedAt without it is a send in flight.
+    #[sea_orm(column_name = "deliveredAt", column_type = "custom(\"timestamp(3)\")")]
+    pub delivered_at: Option<DateTime>,
+    /// The project link a team access ask named, null when it named none.
+    #[sea_orm(column_name = "projectSlug", column_type = "Text")]
+    pub project_slug: Option<String>,
+    /// Recipients this notice's mail already reached, so a retry mails only the rest.
+    #[sea_orm(
+        column_name = "mailedToUserIds",
+        column_type = "Array(RcOrArc::new(ColumnType::Text))"
+    )]
+    pub mailed_to_user_ids: Vec<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

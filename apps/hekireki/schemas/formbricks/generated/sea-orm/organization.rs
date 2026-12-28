@@ -43,6 +43,9 @@ pub struct Model {
     pub link_survey_branding: bool,
     #[sea_orm(column_name = "inAppSurveyBranding", default_value = true)]
     pub in_app_survey_branding: bool,
+    /// Respondent email branding; hiding it requires the remove-branding licence (ADR 0098).
+    #[sea_orm(column_name = "emailBranding", default_value = true)]
+    pub email_branding: bool,
     #[sea_orm(unique)]
     #[sea_orm(column_name = "defaultBrandKitId", column_type = "Text")]
     pub default_brand_kit_id: Option<String>,
@@ -63,6 +66,8 @@ pub enum Relation {
     Memberships,
     #[sea_orm(has_many = "super::workspace::Entity")]
     Workspaces,
+    #[sea_orm(has_many = "super::organization_setup_checkout::Entity")]
+    SetupCheckouts,
     #[sea_orm(has_many = "super::invite::Entity")]
     Invites,
     #[sea_orm(has_many = "super::team::Entity")]
@@ -71,6 +76,8 @@ pub enum Relation {
     ApiKeys,
     #[sea_orm(has_many = "super::feedback_directory::Entity")]
     FeedbackDirectories,
+    #[sea_orm(has_many = "super::knowledge_graph::Entity")]
+    KnowledgeGraphs,
     #[sea_orm(has_many = "super::contact_directory::Entity")]
     ContactDirectories,
     #[sea_orm(has_many = "super::retention_policy::Entity")]
@@ -113,6 +120,12 @@ impl Related<super::workspace::Entity> for Entity {
     }
 }
 
+impl Related<super::organization_setup_checkout::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::SetupCheckouts.def()
+    }
+}
+
 impl Related<super::invite::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Invites.def()
@@ -134,6 +147,12 @@ impl Related<super::api_key::Entity> for Entity {
 impl Related<super::feedback_directory::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::FeedbackDirectories.def()
+    }
+}
+
+impl Related<super::knowledge_graph::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::KnowledgeGraphs.def()
     }
 }
 

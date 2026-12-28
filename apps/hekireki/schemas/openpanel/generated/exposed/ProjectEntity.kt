@@ -46,6 +46,7 @@ class ProjectEntity(
     val cohorts by CohortEntity referrersOn CohortTable.projectId
     val exportWatermarks by ExportWatermarkEntity referrersOn ExportWatermarkTable.projectId
     val integrations by IntegrationEntity optionalReferrersOn IntegrationTable.projectId
+    val profileDeletions by ProfileDeletionEntity referrersOn ProfileDeletionTable.projectId
     var deleteAt by ProjectTable.deleteAt
     var createdAt by ProjectTable.createdAt
     var updatedAt by ProjectTable.updatedAt

@@ -1,5 +1,8 @@
 # rootApiKeyHiddenAt:: Non-null prevents the root API key from being returned to users.
 # rootKeyInjectionDisabledAt:: Non-null disables automatic root key injection into new deployed attempts.
+# publicJwtVerificationKey:: Public ES256 JWK that verifies the environment's server-signed public JWTs.
+# serverSigningSecrets:: The matching private key and the waitpoint callback secret, encrypted with the environment
+#   key. Created on first use together with `publicJwtVerificationKey`.
 # pkApiKey:: @deprecated was for v2
 # isBranchableEnvironment:: If true, this environment has branches and is treated differently in the dashboard/API
 #   NB: this flag is NOT used for Development branches, instead (type, parentEnvironmentId) = (DEVELOPMENT, NULL) is used
@@ -33,7 +36,7 @@ class RuntimeEnvironment < ApplicationRecord
 
   validates :slug, presence: true,
                    uniqueness: { scope: [ :projectId, :orgMemberId ], conditions: -> { where.not(orgMemberId: nil) } }
-  validates :apiKey, presence: true, uniqueness: true
+  validates :apiKey, uniqueness: { allow_nil: true }
   validates :pkApiKey, presence: true, uniqueness: true
   validates :shortcode, presence: true, uniqueness: { scope: :projectId }
 

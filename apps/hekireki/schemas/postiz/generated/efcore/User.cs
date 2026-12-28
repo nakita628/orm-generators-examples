@@ -81,6 +81,8 @@ public partial class User
 
     public bool SendStreakEmails { get; set; } = true;
 
+    public bool SendInfoEmails { get; set; } = true;
+
     public int ReviewAskCount { get; set; } = 0;
 
     public DateTime? ReviewAskedAt { get; set; }

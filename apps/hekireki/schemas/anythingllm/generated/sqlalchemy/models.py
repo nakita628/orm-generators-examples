@@ -42,6 +42,8 @@ class ApiKeys(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     name: Mapped[Optional[str]]
     secret: Mapped[Optional[str]]
+    scope: Mapped[Optional[str]]
+    scope_config: Mapped[Optional[str]] = mapped_column("scopeConfig")
     created_by: Mapped[Optional[int]] = mapped_column("createdBy")
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     last_updated_at: Mapped[datetime] = mapped_column("lastUpdatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
@@ -83,12 +85,28 @@ class Invites(Base):
     status: Mapped[str] = mapped_column(default="pending", server_default=text("'pending'"))
     claimed_by: Mapped[Optional[int]] = mapped_column("claimedBy")
     workspace_ids: Mapped[Optional[str]] = mapped_column("workspaceIds")
+    role: Mapped[Optional[str]]
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     created_by: Mapped[int] = mapped_column("createdBy")
     last_updated_at: Mapped[datetime] = mapped_column("lastUpdatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
 
     __table_args__ = (
         Index("invites_code_key", "code", unique=True),
+        {"sqlite_autoincrement": True},
+    )
+
+class Roles(Base):
+    __tablename__ = "roles"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    name: Mapped[str]
+    label: Mapped[str]
+    permissions: Mapped[str] = mapped_column(default="[]", server_default=text("'[]'"))
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    last_updated_at: Mapped[datetime] = mapped_column("lastUpdatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("roles_name_key", "name", unique=True),
         {"sqlite_autoincrement": True},
     )
 
@@ -143,6 +161,7 @@ class Users(Base):
     desktop_mobile_devices: Mapped[list["DesktopMobileDevices"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     workspace_parsed_files: Mapped[list["WorkspaceParsedFiles"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     memories: Mapped[list["Memories"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
+    workspace_chat_summaries: Mapped[list["WorkspaceChatSummaries"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
 
 class RecoveryCodes(Base):
     __tablename__ = "recovery_codes"
@@ -199,7 +218,7 @@ class Workspaces(Base):
     vector_tag: Mapped[Optional[str]] = mapped_column("vectorTag")
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     open_ai_temp: Mapped[Optional[float]] = mapped_column("openAiTemp")
-    open_ai_history: Mapped[int] = mapped_column("openAiHistory", default=20, server_default=text("20"))
+    message_history_overflow: Mapped[Optional[str]] = mapped_column("messageHistoryOverflow")
     last_updated_at: Mapped[datetime] = mapped_column("lastUpdatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     open_ai_prompt: Mapped[Optional[str]] = mapped_column("openAiPrompt")
     similarity_threshold: Mapped[Optional[float]] = mapped_column("similarityThreshold", default=0.25, server_default=text("0.25"))
@@ -228,6 +247,7 @@ class Workspaces(Base):
     prompt_history: Mapped[list["PromptHistory"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
     workspace_parsed_files: Mapped[list["WorkspaceParsedFiles"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
     memories: Mapped[list["Memories"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
+    workspace_chat_summaries: Mapped[list["WorkspaceChatSummaries"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
 
 class WorkspaceThreads(Base):
     __tablename__ = "workspace_threads"
@@ -250,6 +270,7 @@ class WorkspaceThreads(Base):
     workspace: Mapped["Workspaces"] = relationship(back_populates="threads")
     user: Mapped[Optional["Users"]] = relationship(back_populates="threads")
     workspace_parsed_files: Mapped[list["WorkspaceParsedFiles"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="thread")
+    workspace_chat_summaries: Mapped[list["WorkspaceChatSummaries"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="thread")
 
 class WorkspaceSuggestedMessages(Base):
     __tablename__ = "workspace_suggested_messages"
@@ -292,6 +313,30 @@ class WorkspaceChats(Base):
     )
 
     users: Mapped[Optional["Users"]] = relationship(back_populates="workspace_chats")
+
+class WorkspaceChatSummaries(Base):
+    __tablename__ = "workspace_chat_summaries"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE", onupdate="CASCADE", name="workspace_chat_summaries_workspace_id_fkey"))
+    thread_id: Mapped[Optional[int]] = mapped_column(ForeignKey("workspace_threads.id", ondelete="CASCADE", onupdate="CASCADE", name="workspace_chat_summaries_thread_id_fkey"))
+    user_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="CASCADE", onupdate="CASCADE", name="workspace_chat_summaries_user_id_fkey"))
+    summary: Mapped[str]
+    last_chat_id: Mapped[int]
+    marker_chat_id: Mapped[Optional[int]]
+    chat_count: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    original_tokens: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    summary_tokens: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("workspace_chat_summaries_workspace_id_thread_id_user_id_idx", "workspace_id", "thread_id", "user_id"),
+        {"sqlite_autoincrement": True},
+    )
+
+    workspace: Mapped["Workspaces"] = relationship(back_populates="workspace_chat_summaries")
+    thread: Mapped[Optional["WorkspaceThreads"]] = relationship(back_populates="workspace_chat_summaries")
+    user: Mapped[Optional["Users"]] = relationship(back_populates="workspace_chat_summaries")
 
 class WorkspaceAgentInvocations(Base):
     __tablename__ = "workspace_agent_invocations"
@@ -388,6 +433,7 @@ class EmbedChats(Base):
     connection_information: Mapped[Optional[str]]
     embed_id: Mapped[int] = mapped_column(ForeignKey("embed_configs.id", ondelete="CASCADE", onupdate="CASCADE", name="embed_chats_embed_id_fkey"))
     users_id: Mapped[Optional[int]] = mapped_column("usersId", ForeignKey("users.id", ondelete="SET NULL", onupdate="CASCADE", name="embed_chats_usersId_fkey"))
+    feedback_score: Mapped[Optional[bool]] = mapped_column("feedbackScore")
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
 
     __table_args__ = (

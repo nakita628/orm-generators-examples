@@ -25,6 +25,14 @@ public partial class Trigger
 
     public string? FilterQuery { get; set; }
 
+    public string? Query { get; set; }
+
+    public string? MatchPlan { get; set; }
+
+    public string? MonitorId { get; set; }
+
+    public string? QueryMigration { get; set; }
+
     public double LastRunAt { get; set; } = 0.0;
 
     public DateTime CreatedAt { get; set; }
@@ -36,6 +44,10 @@ public partial class Trigger
     public string? PausedReason { get; set; }
 
     public DateTime? PausedAt { get; set; }
+
+    public DateTime? QueryRefusedAt { get; set; }
+
+    public string? SavedById { get; set; }
 
     public string? Message { get; set; }
 

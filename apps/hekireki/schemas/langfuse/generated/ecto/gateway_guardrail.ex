@@ -10,6 +10,7 @@ defmodule Langfuse.GatewayGuardrail do
           type: atom(),
           action: atom(),
           scope: atom(),
+          targets: atom(),
           config: map() | list() | String.t() | number() | boolean(),
           encrypted_credential: String.t() | nil,
           external_id: String.t() | nil,
@@ -27,6 +28,7 @@ defmodule Langfuse.GatewayGuardrail do
     field(:type, Ecto.Enum, values: [:REGEX, :BEDROCK, :OPENAI_MODERATION, :LAKERA, :DECISION_MODEL], default: :REGEX)
     field(:action, Ecto.Enum, values: [:BLOCK, :LOG, :REDACT, :ENFORCE])
     field(:scope, Ecto.Enum, values: [:LAST_TURN, :ENTIRE_INPUT, :OUTPUT, :LAST_TURN_AND_OUTPUT, :ENTIRE_INPUT_AND_OUTPUT], default: :LAST_TURN)
+    field(:targets, {:array, Ecto.Enum}, values: [:LAST_TURN, :ENTIRE_INPUT, :OUTPUT, :TOOL_CALL_ARGUMENTS, :TOOL_CALL_RESULTS])
     field(:config, Langfuse.PrismaJson, default: %{})
     field(:encrypted_credential, :string, source: :encrypted_credentials)
     field(:external_id, :string)

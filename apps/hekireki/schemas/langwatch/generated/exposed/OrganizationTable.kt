@@ -155,6 +155,14 @@ object OrganizationTable : IdTable<String>("\"Organization\"") {
         )
 
     /**
+     * The seat a SCIM create or a first single sign-on lands on while one is
+     * free: `FULL` (default, a full member seat) or `LITE` (a Lite Member seat,
+     * an admin promotes later). A Developer joiner seat and a directory group
+     * asserting the admin role are unaffected.
+     */
+    val directorySeat = text("directorySeat").default("FULL")
+
+    /**
      * The domains an administrator NAMED when turning automatic joining on.
      * Empty means automatic joining admits nobody whatever `domainJoin` says -
      * which is what keeps a setting left on from admitting a domain nobody
@@ -239,6 +247,20 @@ object OrganizationTable : IdTable<String>("\"Organization\"") {
 
     /** The admin who accepted it, so the record names a person. */
     val piiRedactionModelAcceptedByUserId = text("piiRedactionModelAcceptedByUserId").nullable()
+
+    /**
+     * When an organization admin accepted the PII price for checks alone, or
+     * LangWatch staff set it: PII evaluators, guardrails and /v1/pii (ADR-201
+     * decision 15). Traces keep waiting for the acceptance above. Billing
+     * counts from the earlier one.
+     */
+    val piiChecksPriceAcceptedAt = pgTimestamp("piiChecksPriceAcceptedAt", 3).nullable()
+
+    /**
+     * The admin who accepted it. Null beside a date: LangWatch staff set the
+     * charge, and can take it away until an admin accepts.
+     */
+    val piiChecksPriceAcceptedByUserId = text("piiChecksPriceAcceptedByUserId").nullable()
 
     /** When the last license sync succeeded. */
     val connectLastSyncAt = pgTimestamp("connectLastSyncAt", 3).nullable()

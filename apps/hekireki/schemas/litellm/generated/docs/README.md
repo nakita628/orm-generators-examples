@@ -212,6 +212,7 @@ CREATE TABLE "LiteLLM_ProxyModelTable" (
 
 CREATE TABLE "LiteLLM_AgentsTable" (
     "agent_id" TEXT NOT NULL,
+    "version" INTEGER NOT NULL DEFAULT 0,
     "agent_name" TEXT NOT NULL,
     "litellm_params" JSONB,
     "agent_card_params" JSONB NOT NULL,
@@ -235,6 +236,27 @@ CREATE TABLE "LiteLLM_AgentsTable" (
     "updated_by" TEXT NOT NULL,
 
     CONSTRAINT "LiteLLM_AgentsTable_pkey" PRIMARY KEY ("agent_id")
+);
+
+CREATE TABLE "LiteLLM_AgentRevision" (
+    "id" TEXT NOT NULL,
+    "resource_type" TEXT NOT NULL DEFAULT 'agent',
+    "resource_id" TEXT NOT NULL,
+    "team_id" TEXT,
+    "team_created_at" TIMESTAMPTZ(3),
+    "kind" TEXT NOT NULL,
+    "made_from" INTEGER,
+    "version" INTEGER,
+    "restored_from" INTEGER,
+    "status" TEXT NOT NULL,
+    "created_by" TEXT NOT NULL,
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "decided_by" TEXT,
+    "decided_at" TIMESTAMPTZ(3),
+    "note" VARCHAR(2000),
+    "config" TEXT,
+
+    CONSTRAINT "LiteLLM_AgentRevision_pkey" PRIMARY KEY ("id")
 );
 
 CREATE TABLE "LiteLLM_AgentIdentity" (
@@ -447,6 +469,29 @@ CREATE TABLE "LiteLLM_UserTable" (
     CONSTRAINT "LiteLLM_UserTable_pkey" PRIMARY KEY ("user_id")
 );
 
+CREATE TABLE "LiteLLM_Role" (
+    "role_id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "description" TEXT NOT NULL DEFAULT '',
+    "permissions" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "version" INTEGER NOT NULL DEFAULT 1,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "created_by" TEXT NOT NULL,
+    "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_by" TEXT NOT NULL,
+
+    CONSTRAINT "LiteLLM_Role_pkey" PRIMARY KEY ("role_id")
+);
+
+CREATE TABLE "LiteLLM_RoleAssignment" (
+    "user_id" TEXT NOT NULL,
+    "role_id" TEXT NOT NULL,
+    "assigned_by" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "LiteLLM_RoleAssignment_pkey" PRIMARY KEY ("user_id","role_id")
+);
+
 CREATE TABLE "LiteLLM_ObjectPermissionTable" (
     "object_permission_id" TEXT NOT NULL,
     "mcp_servers" TEXT[] DEFAULT ARRAY[]::TEXT[],
@@ -628,6 +673,7 @@ CREATE TABLE "LiteLLM_VerificationToken" (
     "budget_reset_at" TIMESTAMP(3),
     "allowed_cache_controls" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "allowed_routes" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "allowed_ips" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "key_type" TEXT,
     "policies" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "access_group_ids" TEXT[] DEFAULT ARRAY[]::TEXT[],
@@ -708,6 +754,7 @@ CREATE TABLE "LiteLLM_DeletedVerificationToken" (
     "budget_reset_at" TIMESTAMP(3),
     "allowed_cache_controls" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "allowed_routes" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "allowed_ips" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "key_type" TEXT,
     "policies" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "access_group_ids" TEXT[] DEFAULT ARRAY[]::TEXT[],
@@ -787,24 +834,8 @@ CREATE TABLE "LiteLLM_Config" (
     CONSTRAINT "LiteLLM_Config_pkey" PRIMARY KEY ("param_name")
 );
 
-CREATE TABLE "LiteLLM_BudgetScope" (
-    "scope_id" TEXT NOT NULL,
-    "budget_id" TEXT NOT NULL,
-    "anchor_type" TEXT NOT NULL,
-    "anchor_id" TEXT NOT NULL,
-    "match" JSONB NOT NULL,
-    "group_by" TEXT[] DEFAULT ARRAY[]::TEXT[],
-    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "created_by" TEXT NOT NULL,
-    "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_by" TEXT NOT NULL,
-
-    CONSTRAINT "LiteLLM_BudgetScope_pkey" PRIMARY KEY ("scope_id")
-);
-
 CREATE TABLE "LiteLLM_SpendLogs" (
     "request_id" TEXT NOT NULL,
-    "ai_tool" TEXT,
     "call_type" TEXT NOT NULL,
     "api_key" TEXT NOT NULL DEFAULT '',
     "spend" DOUBLE PRECISION NOT NULL DEFAULT 0.0,
@@ -1148,8 +1179,6 @@ CREATE TABLE "LiteLLM_DailyAgentSpend" (
 CREATE TABLE "LiteLLM_DailyTeamSpend" (
     "id" TEXT NOT NULL,
     "team_id" TEXT,
-    "user_id" TEXT NOT NULL DEFAULT '',
-    "ai_tool" TEXT NOT NULL DEFAULT '',
     "date" TEXT NOT NULL,
     "api_key" TEXT NOT NULL,
     "model" TEXT,
@@ -1220,8 +1249,17 @@ CREATE TABLE "LiteLLM_ProxyWorkerHeartbeat" (
     "hostname" TEXT NOT NULL,
     "started_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "last_heartbeat_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "newest_migration" TEXT,
+    "newest_migration_stable_since" TIMESTAMP(3),
 
     CONSTRAINT "LiteLLM_ProxyWorkerHeartbeat_pkey" PRIMARY KEY ("worker_id")
+);
+
+CREATE TABLE "LiteLLM_DestructiveMigration" (
+    "migration_name" TEXT NOT NULL,
+    "applied_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "LiteLLM_DestructiveMigration_pkey" PRIMARY KEY ("migration_name")
 );
 
 CREATE TABLE "LiteLLM_CronJob" (
@@ -1333,6 +1371,7 @@ CREATE TABLE "LiteLLM_ManagedVectorStoresTable" (
 CREATE TABLE "LiteLLM_GuardrailsTable" (
     "guardrail_id" TEXT NOT NULL,
     "guardrail_name" TEXT NOT NULL,
+    "activated_mounted_class" TEXT,
     "litellm_params" JSONB NOT NULL,
     "guardrail_info" JSONB,
     "team_id" TEXT,
@@ -1354,6 +1393,8 @@ CREATE TABLE "LiteLLM_DailyGuardrailMetrics" (
     "flagged_count" BIGINT NOT NULL DEFAULT 0,
     "avg_score" DOUBLE PRECISION,
     "avg_latency_ms" DOUBLE PRECISION,
+    "total_latency_ms" DOUBLE PRECISION NOT NULL DEFAULT 0,
+    "latency_count" BIGINT NOT NULL DEFAULT 0,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
 
@@ -1743,6 +1784,11 @@ CREATE TABLE "LiteLLM_ClaudeCodePluginUpload" (
 );
 
 CREATE TABLE "LiteLLM_MemoryTable" (
+    "vector_key" TEXT,
+    "embedding_model" TEXT,
+    "embedding" DOUBLE PRECISION[] DEFAULT ARRAY[]::DOUBLE PRECISION[],
+    "scope" TEXT,
+    "scope_id" TEXT,
     "memory_id" TEXT NOT NULL,
     "key" TEXT NOT NULL,
     "value" TEXT NOT NULL,
@@ -1755,6 +1801,50 @@ CREATE TABLE "LiteLLM_MemoryTable" (
     "updated_by" TEXT,
 
     CONSTRAINT "LiteLLM_MemoryTable_pkey" PRIMARY KEY ("memory_id")
+);
+
+CREATE TABLE "LiteLLM_ArtifactTable" (
+    "artifact_id" TEXT NOT NULL,
+    "user_id" TEXT NOT NULL,
+    "team_id" TEXT,
+    "title" TEXT NOT NULL,
+    "visibility" TEXT NOT NULL DEFAULT 'private',
+    "format" TEXT NOT NULL DEFAULT 'html',
+    "storage_url" TEXT,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "LiteLLM_ArtifactTable_pkey" PRIMARY KEY ("artifact_id")
+);
+
+CREATE TABLE "LiteLLM_ArtifactPageTable" (
+    "artifact_id" TEXT NOT NULL,
+    "html" TEXT NOT NULL,
+
+    CONSTRAINT "LiteLLM_ArtifactPageTable_pkey" PRIMARY KEY ("artifact_id")
+);
+
+CREATE TABLE "LiteLLM_ArtifactShareTable" (
+    "artifact_id" TEXT NOT NULL,
+    "user_id" TEXT NOT NULL,
+
+    CONSTRAINT "LiteLLM_ArtifactShareTable_pkey" PRIMARY KEY ("artifact_id","user_id")
+);
+
+CREATE TABLE "LiteLLM_ArtifactCommentTable" (
+    "artifact_id" TEXT NOT NULL,
+    "comment_id" TEXT NOT NULL,
+    "user_id" TEXT,
+    "parent_id" TEXT,
+    "body" TEXT,
+    "content_hash" TEXT,
+    "quote_start" INTEGER,
+    "quote_end" INTEGER,
+    "quote" TEXT,
+    "resolved" BOOLEAN NOT NULL DEFAULT false,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "LiteLLM_ArtifactCommentTable_pkey" PRIMARY KEY ("artifact_id","comment_id")
 );
 
 CREATE TABLE "LiteLLM_AdaptiveRouterState" (
@@ -2144,6 +2234,20 @@ CREATE TABLE "LiteLLM_SpendLogDelivery" (
     CONSTRAINT "LiteLLM_SpendLogDelivery_pkey" PRIMARY KEY ("delivery_id")
 );
 
+CREATE TABLE "LiteLLM_OrganizationBudgetEmail" (
+    "organization_id" TEXT NOT NULL,
+    "period" TEXT NOT NULL,
+    "percentage" TEXT NOT NULL,
+    "budget_reset_at" TIMESTAMP(3),
+    "spend" DOUBLE PRECISION NOT NULL,
+    "max_budget" DOUBLE PRECISION NOT NULL,
+    "pending" TEXT[],
+    "next_attempt_at" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP,
+    "attempt" INTEGER NOT NULL DEFAULT 0,
+
+    CONSTRAINT "LiteLLM_OrganizationBudgetEmail_pkey" PRIMARY KEY ("organization_id","period","percentage")
+);
+
 CREATE TABLE "LiteLLM_SubscriptionAccountTable" (
     "subscription_account_id" TEXT NOT NULL,
     "custom_llm_provider" TEXT NOT NULL,
@@ -2197,6 +2301,80 @@ CREATE TABLE "LiteLLM_PerformanceAlertState" (
     CONSTRAINT "LiteLLM_PerformanceAlertState_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE "LiteLLM_ChatUIConversation" (
+    "id" TEXT NOT NULL,
+    "owner" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "default_model" TEXT,
+    "a2a_agent_id" TEXT,
+    "pinned" BOOLEAN NOT NULL DEFAULT false,
+    "archived" BOOLEAN NOT NULL DEFAULT false,
+    "revision" INTEGER NOT NULL DEFAULT 0,
+    "a2a_context_id" TEXT,
+    "a2a_task_id" TEXT,
+    "active" JSONB,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "LiteLLM_ChatUIConversation_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "LiteLLM_ChatUIMessage" (
+    "conversation_id" TEXT NOT NULL,
+    "seq" INTEGER NOT NULL,
+    "id" TEXT NOT NULL,
+    "role" TEXT NOT NULL,
+    "parts" JSONB NOT NULL,
+    "model" JSONB,
+    "a2a_agent_id" TEXT,
+    "status" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "LiteLLM_ChatUIMessage_pkey" PRIMARY KEY ("conversation_id","seq")
+);
+
+CREATE TABLE "LiteLLM_ResourceDiscoverySource" (
+    "source_id" UUID NOT NULL,
+    "name" TEXT NOT NULL,
+    "credential_name" TEXT NOT NULL,
+    "scope" TEXT NOT NULL,
+    "provider" TEXT NOT NULL,
+    "resource_type" TEXT NOT NULL,
+    "account" TEXT,
+    "project" TEXT,
+    "region" TEXT,
+    "project_number" TEXT,
+    "revision" BIGINT NOT NULL DEFAULT 1,
+    "inventory_revision" BIGINT NOT NULL DEFAULT 0,
+    "interval_seconds" INTEGER NOT NULL,
+    "crashes" INTEGER NOT NULL DEFAULT 0,
+    "failures" INTEGER NOT NULL DEFAULT 0,
+    "state" TEXT NOT NULL DEFAULT 'active',
+    "due" TIMESTAMPTZ(6) NOT NULL,
+    "retry_after" TIMESTAMPTZ(6),
+    "scan_id" UUID,
+    "expires" TIMESTAMPTZ(6),
+    "attempted" TIMESTAMPTZ(6),
+    "successful_finish" TIMESTAMPTZ(6),
+    "result" TEXT,
+    "error" TEXT,
+
+    CONSTRAINT "LiteLLM_ResourceDiscoverySource_pkey" PRIMARY KEY ("source_id")
+);
+
+CREATE TABLE "LiteLLM_ResourceDiscoveryInventory" (
+    "source_id" UUID NOT NULL,
+    "resource_type" TEXT NOT NULL,
+    "external_id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "version" TEXT,
+    "first_seen" TIMESTAMPTZ(6) NOT NULL,
+    "last_seen" TIMESTAMPTZ(6) NOT NULL,
+    "missing_since" TIMESTAMPTZ(6),
+
+    CONSTRAINT "discovery_inventory_pk" PRIMARY KEY ("source_id","resource_type","external_id")
+);
+
 CREATE UNIQUE INDEX "LiteLLM_AppGroupTable_name_key" ON "LiteLLM_AppGroupTable"("name");
 
 CREATE INDEX "LiteLLM_AppGroupCustomerOrgTable_customer_org_id_idx" ON "LiteLLM_AppGroupCustomerOrgTable"("customer_org_id");
@@ -2235,6 +2413,18 @@ CREATE UNIQUE INDEX "LiteLLM_CredentialsTable_credential_name_key" ON "LiteLLM_C
 
 CREATE UNIQUE INDEX "LiteLLM_AgentsTable_agent_name_key" ON "LiteLLM_AgentsTable"("agent_name");
 
+CREATE INDEX "LiteLLM_AgentRevision_kind_created_at_id_idx" ON "LiteLLM_AgentRevision"("kind", "created_at", "id");
+
+CREATE INDEX "LiteLLM_AgentRevision_kind_status_created_at_id_idx" ON "LiteLLM_AgentRevision"("kind", "status", "created_at", "id");
+
+CREATE INDEX "LiteLLM_AgentRevision_kind_created_by_created_at_id_idx" ON "LiteLLM_AgentRevision"("kind", "created_by", "created_at", "id");
+
+CREATE INDEX "LiteLLM_AgentRevision_kind_created_by_status_created_at_id_idx" ON "LiteLLM_AgentRevision"("kind", "created_by", "status", "created_at", "id");
+
+CREATE INDEX "LiteLLM_AgentRevision_kind_resource_id_created_at_id_idx" ON "LiteLLM_AgentRevision"("kind", "resource_id", "created_at", "id");
+
+CREATE UNIQUE INDEX "LiteLLM_AgentRevision_resource_type_resource_id_version_key" ON "LiteLLM_AgentRevision"("resource_type", "resource_id", "version");
+
 CREATE UNIQUE INDEX "LiteLLM_AgentIdentity_provider_tenant_id_client_id_key" ON "LiteLLM_AgentIdentity"("provider", "tenant_id", "client_id");
 
 CREATE UNIQUE INDEX "LiteLLM_AgentIdentity_provider_tenant_workload_principal_key" ON "LiteLLM_AgentIdentity"("provider", "tenant_id", "workload_principal_id");
@@ -2267,6 +2457,10 @@ CREATE INDEX "LiteLLM_DeletedTeamTable_created_at_idx" ON "LiteLLM_DeletedTeamTa
 
 CREATE UNIQUE INDEX "LiteLLM_UserTable_sso_user_id_key" ON "LiteLLM_UserTable"("sso_user_id");
 
+CREATE UNIQUE INDEX "LiteLLM_Role_name_key" ON "LiteLLM_Role"("name");
+
+CREATE INDEX "LiteLLM_RoleAssignment_role_id_idx" ON "LiteLLM_RoleAssignment"("role_id");
+
 CREATE INDEX "LiteLLM_MCPServerTable_approval_status_idx" ON "LiteLLM_MCPServerTable"("approval_status");
 
 CREATE UNIQUE INDEX "LiteLLM_MCPToolsetTable_toolset_name_key" ON "LiteLLM_MCPToolsetTable"("toolset_name");
@@ -2290,6 +2484,10 @@ CREATE INDEX "LiteLLM_VerificationToken_user_id_team_id_idx" ON "LiteLLM_Verific
 CREATE INDEX "LiteLLM_VerificationToken_team_id_idx" ON "LiteLLM_VerificationToken"("team_id");
 
 CREATE INDEX "LiteLLM_VerificationToken_budget_reset_at_expires_idx" ON "LiteLLM_VerificationToken"("budget_reset_at", "expires");
+
+CREATE INDEX "LiteLLM_VerificationToken_key_alias_idx" ON "LiteLLM_VerificationToken"("key_alias");
+
+CREATE INDEX "LiteLLM_VerificationToken_project_id_idx" ON "LiteLLM_VerificationToken"("project_id");
 
 CREATE INDEX "LiteLLM_JWTKeyMapping_jwt_issuer_jwt_claim_name_jwt_claim_v_idx" ON "LiteLLM_JWTKeyMapping"("jwt_issuer", "jwt_claim_name", "jwt_claim_value", "is_active");
 
@@ -2315,9 +2513,7 @@ CREATE INDEX "LiteLLM_DeletedVerificationToken_key_alias_idx" ON "LiteLLM_Delete
 
 CREATE INDEX "LiteLLM_DeletedVerificationToken_created_at_idx" ON "LiteLLM_DeletedVerificationToken"("created_at");
 
-CREATE INDEX "LiteLLM_BudgetScope_anchor_type_anchor_id_idx" ON "LiteLLM_BudgetScope"("anchor_type", "anchor_id");
-
-CREATE INDEX "LiteLLM_BudgetScope_budget_id_idx" ON "LiteLLM_BudgetScope"("budget_id");
+CREATE INDEX "LiteLLM_DeletedVerificationToken_project_id_idx" ON "LiteLLM_DeletedVerificationToken"("project_id");
 
 CREATE INDEX "LiteLLM_SpendLogs_startTime_idx" ON "LiteLLM_SpendLogs"("startTime");
 
@@ -2421,7 +2617,7 @@ CREATE INDEX "LiteLLM_DailyTeamSpend_mcp_namespaced_tool_name_idx" ON "LiteLLM_D
 
 CREATE INDEX "LiteLLM_DailyTeamSpend_endpoint_idx" ON "LiteLLM_DailyTeamSpend"("endpoint");
 
-CREATE UNIQUE INDEX "LiteLLM_DailyTeamSpend_dimensions_key" ON "LiteLLM_DailyTeamSpend"("team_id", "date", "api_key", "model", "custom_llm_provider", "mcp_namespaced_tool_name", "endpoint", "user_id", "ai_tool");
+CREATE UNIQUE INDEX "LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key" ON "LiteLLM_DailyTeamSpend"("team_id", "date", "api_key", "model", "custom_llm_provider", "mcp_namespaced_tool_name", "endpoint");
 
 CREATE INDEX "LiteLLM_DailyTagSpend_date_idx" ON "LiteLLM_DailyTagSpend"("date");
 
@@ -2553,9 +2749,21 @@ CREATE INDEX "LiteLLM_ClaudeCodePluginDownload_plugin_id_id_idx" ON "LiteLLM_Cla
 
 CREATE UNIQUE INDEX "LiteLLM_MemoryTable_key_key" ON "LiteLLM_MemoryTable"("key");
 
+CREATE INDEX "LiteLLM_MemoryTable_scope_scope_id_updated_at_idx" ON "LiteLLM_MemoryTable"("scope", "scope_id", "updated_at");
+
 CREATE INDEX "LiteLLM_MemoryTable_user_id_idx" ON "LiteLLM_MemoryTable"("user_id");
 
 CREATE INDEX "LiteLLM_MemoryTable_team_id_idx" ON "LiteLLM_MemoryTable"("team_id");
+
+CREATE INDEX "LiteLLM_ArtifactTable_user_id_idx" ON "LiteLLM_ArtifactTable"("user_id");
+
+CREATE INDEX "LiteLLM_ArtifactTable_team_id_idx" ON "LiteLLM_ArtifactTable"("team_id");
+
+CREATE INDEX "LiteLLM_ArtifactShareTable_user_id_idx" ON "LiteLLM_ArtifactShareTable"("user_id");
+
+CREATE INDEX "artifact_comment_thread_idx" ON "LiteLLM_ArtifactCommentTable"("artifact_id", "parent_id", "created_at");
+
+CREATE INDEX "LiteLLM_ArtifactCommentTable_user_id_idx" ON "LiteLLM_ArtifactCommentTable"("user_id");
 
 CREATE INDEX "idx_adaptive_router_session_activity" ON "LiteLLM_AdaptiveRouterSession"("last_activity_at");
 
@@ -2621,11 +2829,17 @@ CREATE INDEX "LiteLLM_SpendLogDelivery_state_applied_at_idx" ON "LiteLLM_SpendLo
 
 CREATE INDEX "LiteLLM_SpendLogDelivery_request_id_idx" ON "LiteLLM_SpendLogDelivery"("request_id");
 
+CREATE INDEX "organization_budget_email_due_idx" ON "LiteLLM_OrganizationBudgetEmail"("next_attempt_at", "budget_reset_at");
+
 CREATE UNIQUE INDEX "LiteLLM_SubscriptionAccountTable_provider_account_key" ON "LiteLLM_SubscriptionAccountTable"("custom_llm_provider", "account_id");
 
 CREATE UNIQUE INDEX "LiteLLM_Alert_detection_key_key" ON "LiteLLM_Alert"("detection_key");
 
 CREATE INDEX "LiteLLM_Alert_status_id_idx" ON "LiteLLM_Alert"("status", "id");
+
+CREATE INDEX "LiteLLM_ChatUIConversation_owner_id_idx" ON "LiteLLM_ChatUIConversation"("owner", "id");
+
+CREATE INDEX "discovery_missing" ON "LiteLLM_ResourceDiscoveryInventory"("source_id", "resource_type", "missing_since");
 
 ALTER TABLE "LiteLLM_AppGroupTable" ADD CONSTRAINT "LiteLLM_AppGroupTable_budget_id_fkey" FOREIGN KEY ("budget_id") REFERENCES "LiteLLM_BudgetTable"("budget_id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
@@ -2709,6 +2923,8 @@ ALTER TABLE "LiteLLM_UserTable" ADD CONSTRAINT "LiteLLM_UserTable_organization_i
 
 ALTER TABLE "LiteLLM_UserTable" ADD CONSTRAINT "LiteLLM_UserTable_object_permission_id_fkey" FOREIGN KEY ("object_permission_id") REFERENCES "LiteLLM_ObjectPermissionTable"("object_permission_id") ON DELETE SET NULL ON UPDATE CASCADE;
 
+ALTER TABLE "LiteLLM_RoleAssignment" ADD CONSTRAINT "LiteLLM_RoleAssignment_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "LiteLLM_UserTable"("user_id") ON DELETE CASCADE ON UPDATE CASCADE;
+
 ALTER TABLE "LiteLLM_VerificationToken" ADD CONSTRAINT "LiteLLM_VerificationToken_budget_id_fkey" FOREIGN KEY ("budget_id") REFERENCES "LiteLLM_BudgetTable"("budget_id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 ALTER TABLE "LiteLLM_VerificationToken" ADD CONSTRAINT "LiteLLM_VerificationToken_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "LiteLLM_OrganizationTable"("organization_id") ON DELETE SET NULL ON UPDATE CASCADE;
@@ -2726,8 +2942,6 @@ ALTER TABLE "LiteLLM_EndUserTable" ADD CONSTRAINT "LiteLLM_EndUserTable_object_p
 ALTER TABLE "LiteLLM_ModelAccessGroupBudgetTable" ADD CONSTRAINT "LiteLLM_ModelAccessGroupBudgetTable_budget_id_fkey" FOREIGN KEY ("budget_id") REFERENCES "LiteLLM_BudgetTable"("budget_id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 ALTER TABLE "LiteLLM_TagTable" ADD CONSTRAINT "LiteLLM_TagTable_budget_id_fkey" FOREIGN KEY ("budget_id") REFERENCES "LiteLLM_BudgetTable"("budget_id") ON DELETE SET NULL ON UPDATE CASCADE;
-
-ALTER TABLE "LiteLLM_BudgetScope" ADD CONSTRAINT "LiteLLM_BudgetScope_budget_id_fkey" FOREIGN KEY ("budget_id") REFERENCES "LiteLLM_BudgetTable"("budget_id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 ALTER TABLE "LiteLLM_TeamMembership" ADD CONSTRAINT "LiteLLM_TeamMembership_budget_id_fkey" FOREIGN KEY ("budget_id") REFERENCES "LiteLLM_BudgetTable"("budget_id") ON DELETE SET NULL ON UPDATE CASCADE;
 
@@ -2749,11 +2963,33 @@ ALTER TABLE "LiteLLM_ClaudeCodePluginDownload" ADD CONSTRAINT "LiteLLM_ClaudeCod
 
 ALTER TABLE "LiteLLM_ClaudeCodePluginUpload" ADD CONSTRAINT "LiteLLM_ClaudeCodePluginUpload_plugin_name_fkey" FOREIGN KEY ("plugin_name") REFERENCES "LiteLLM_ClaudeCodePluginTable"("name") ON DELETE CASCADE ON UPDATE CASCADE;
 
+ALTER TABLE "LiteLLM_ArtifactTable" ADD CONSTRAINT "LiteLLM_ArtifactTable_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "LiteLLM_UserTable"("user_id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "LiteLLM_ArtifactTable" ADD CONSTRAINT "LiteLLM_ArtifactTable_team_id_fkey" FOREIGN KEY ("team_id") REFERENCES "LiteLLM_TeamTable"("team_id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "LiteLLM_ArtifactPageTable" ADD CONSTRAINT "LiteLLM_ArtifactPageTable_artifact_id_fkey" FOREIGN KEY ("artifact_id") REFERENCES "LiteLLM_ArtifactTable"("artifact_id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "LiteLLM_ArtifactShareTable" ADD CONSTRAINT "LiteLLM_ArtifactShareTable_artifact_id_fkey" FOREIGN KEY ("artifact_id") REFERENCES "LiteLLM_ArtifactTable"("artifact_id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "LiteLLM_ArtifactShareTable" ADD CONSTRAINT "LiteLLM_ArtifactShareTable_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "LiteLLM_UserTable"("user_id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "LiteLLM_ArtifactCommentTable" ADD CONSTRAINT "LiteLLM_ArtifactCommentTable_artifact_id_fkey" FOREIGN KEY ("artifact_id") REFERENCES "LiteLLM_ArtifactTable"("artifact_id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "LiteLLM_ArtifactCommentTable" ADD CONSTRAINT "LiteLLM_ArtifactCommentTable_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "LiteLLM_UserTable"("user_id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "LiteLLM_ArtifactCommentTable" ADD CONSTRAINT "LiteLLM_ArtifactCommentTable_artifact_id_parent_id_fkey" FOREIGN KEY ("artifact_id", "parent_id") REFERENCES "LiteLLM_ArtifactCommentTable"("artifact_id", "comment_id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
 ALTER TABLE "LiteLLM_WorkflowEvent" ADD CONSTRAINT "LiteLLM_WorkflowEvent_run_id_fkey" FOREIGN KEY ("run_id") REFERENCES "LiteLLM_WorkflowRun"("run_id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 ALTER TABLE "LiteLLM_WorkflowMessage" ADD CONSTRAINT "LiteLLM_WorkflowMessage_run_id_fkey" FOREIGN KEY ("run_id") REFERENCES "LiteLLM_WorkflowRun"("run_id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 ALTER TABLE "LiteLLM_LensReview" ADD CONSTRAINT "LiteLLM_LensReview_lens_id_fkey" FOREIGN KEY ("lens_id") REFERENCES "LiteLLM_Lens"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "LiteLLM_OrganizationBudgetEmail" ADD CONSTRAINT "LiteLLM_OrganizationBudgetEmail_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "LiteLLM_OrganizationTable"("organization_id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "LiteLLM_ChatUIMessage" ADD CONSTRAINT "LiteLLM_ChatUIMessage_conversation_id_fkey" FOREIGN KEY ("conversation_id") REFERENCES "LiteLLM_ChatUIConversation"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "LiteLLM_ResourceDiscoveryInventory" ADD CONSTRAINT "LiteLLM_ResourceDiscoveryInventory_source_id_fkey" FOREIGN KEY ("source_id") REFERENCES "LiteLLM_ResourceDiscoverySource"("source_id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ```
 
 </details>
@@ -2775,6 +3011,7 @@ ALTER TABLE "LiteLLM_LensReview" ADD CONSTRAINT "LiteLLM_LensReview_lens_id_fkey
 | [LiteLLM_CredentialsTable](#model-LiteLLM_CredentialsTable)                               | `LiteLLM_CredentialsTable`                |             |
 | [LiteLLM_ProxyModelTable](#model-LiteLLM_ProxyModelTable)                                 | `LiteLLM_ProxyModelTable`                 |             |
 | [LiteLLM_AgentsTable](#model-LiteLLM_AgentsTable)                                         | `LiteLLM_AgentsTable`                     |             |
+| [LiteLLM_AgentRevision](#model-LiteLLM_AgentRevision)                                     | `LiteLLM_AgentRevision`                   |             |
 | [LiteLLM_AgentIdentity](#model-LiteLLM_AgentIdentity)                                     | `LiteLLM_AgentIdentity`                   |             |
 | [LiteLLM_RetiredAgentIdentity](#model-LiteLLM_RetiredAgentIdentity)                       | `LiteLLM_RetiredAgentIdentity`            |             |
 | [LiteLLM_RetiredAgent](#model-LiteLLM_RetiredAgent)                                       | `LiteLLM_RetiredAgent`                    |             |
@@ -2785,6 +3022,8 @@ ALTER TABLE "LiteLLM_LensReview" ADD CONSTRAINT "LiteLLM_LensReview_lens_id_fkey
 | [LiteLLM_ProjectTable](#model-LiteLLM_ProjectTable)                                       | `LiteLLM_ProjectTable`                    |             |
 | [LiteLLM_DeletedTeamTable](#model-LiteLLM_DeletedTeamTable)                               | `LiteLLM_DeletedTeamTable`                |             |
 | [LiteLLM_UserTable](#model-LiteLLM_UserTable)                                             | `LiteLLM_UserTable`                       |             |
+| [LiteLLM_Role](#model-LiteLLM_Role)                                                       | `LiteLLM_Role`                            |             |
+| [LiteLLM_RoleAssignment](#model-LiteLLM_RoleAssignment)                                   | `LiteLLM_RoleAssignment`                  |             |
 | [LiteLLM_ObjectPermissionTable](#model-LiteLLM_ObjectPermissionTable)                     | `LiteLLM_ObjectPermissionTable`           |             |
 | [LiteLLM_MCPServerTable](#model-LiteLLM_MCPServerTable)                                   | `LiteLLM_MCPServerTable`                  |             |
 | [LiteLLM_MCPToolsetTable](#model-LiteLLM_MCPToolsetTable)                                 | `LiteLLM_MCPToolsetTable`                 |             |
@@ -2801,7 +3040,6 @@ ALTER TABLE "LiteLLM_LensReview" ADD CONSTRAINT "LiteLLM_LensReview_lens_id_fkey
 | [LiteLLM_ModelAccessGroupBudgetTable](#model-LiteLLM_ModelAccessGroupBudgetTable)         | `LiteLLM_ModelAccessGroupBudgetTable`     |             |
 | [LiteLLM_TagTable](#model-LiteLLM_TagTable)                                               | `LiteLLM_TagTable`                        |             |
 | [LiteLLM_Config](#model-LiteLLM_Config)                                                   | `LiteLLM_Config`                          |             |
-| [LiteLLM_BudgetScope](#model-LiteLLM_BudgetScope)                                         | `LiteLLM_BudgetScope`                     |             |
 | [LiteLLM_SpendLogs](#model-LiteLLM_SpendLogs)                                             | `LiteLLM_SpendLogs`                       |             |
 | [LiteLLM_BudgetWindowSpend](#model-LiteLLM_BudgetWindowSpend)                             | `LiteLLM_BudgetWindowSpend`               |             |
 | [LiteLLM_ErrorLogs](#model-LiteLLM_ErrorLogs)                                             | `LiteLLM_ErrorLogs`                       |             |
@@ -2820,6 +3058,7 @@ ALTER TABLE "LiteLLM_LensReview" ADD CONSTRAINT "LiteLLM_LensReview_lens_id_fkey
 | [LiteLLM_DailyTeamSpend](#model-LiteLLM_DailyTeamSpend)                                   | `LiteLLM_DailyTeamSpend`                  |             |
 | [LiteLLM_DailyTagSpend](#model-LiteLLM_DailyTagSpend)                                     | `LiteLLM_DailyTagSpend`                   |             |
 | [LiteLLM_ProxyWorkerHeartbeat](#model-LiteLLM_ProxyWorkerHeartbeat)                       | `LiteLLM_ProxyWorkerHeartbeat`            |             |
+| [LiteLLM_DestructiveMigration](#model-LiteLLM_DestructiveMigration)                       | `LiteLLM_DestructiveMigration`            |             |
 | [LiteLLM_CronJob](#model-LiteLLM_CronJob)                                                 | `LiteLLM_CronJob`                         |             |
 | [LiteLLM_ScheduledJobRun](#model-LiteLLM_ScheduledJobRun)                                 | `LiteLLM_ScheduledJobRun`                 |             |
 | [LiteLLM_ManagedFileTable](#model-LiteLLM_ManagedFileTable)                               | `LiteLLM_ManagedFileTable`                |             |
@@ -2857,6 +3096,10 @@ ALTER TABLE "LiteLLM_LensReview" ADD CONSTRAINT "LiteLLM_LensReview_lens_id_fkey
 | [LiteLLM_ClaudeCodePluginDownload](#model-LiteLLM_ClaudeCodePluginDownload)               | `LiteLLM_ClaudeCodePluginDownload`        |             |
 | [LiteLLM_ClaudeCodePluginUpload](#model-LiteLLM_ClaudeCodePluginUpload)                   | `LiteLLM_ClaudeCodePluginUpload`          |             |
 | [LiteLLM_MemoryTable](#model-LiteLLM_MemoryTable)                                         | `LiteLLM_MemoryTable`                     |             |
+| [LiteLLM_ArtifactTable](#model-LiteLLM_ArtifactTable)                                     | `LiteLLM_ArtifactTable`                   |             |
+| [LiteLLM_ArtifactPageTable](#model-LiteLLM_ArtifactPageTable)                             | `LiteLLM_ArtifactPageTable`               |             |
+| [LiteLLM_ArtifactShareTable](#model-LiteLLM_ArtifactShareTable)                           | `LiteLLM_ArtifactShareTable`              |             |
+| [LiteLLM_ArtifactCommentTable](#model-LiteLLM_ArtifactCommentTable)                       | `LiteLLM_ArtifactCommentTable`            |             |
 | [LiteLLM_AdaptiveRouterState](#model-LiteLLM_AdaptiveRouterState)                         | `LiteLLM_AdaptiveRouterState`             |             |
 | [LiteLLM_AdaptiveRouterSession](#model-LiteLLM_AdaptiveRouterSession)                     | `LiteLLM_AdaptiveRouterSession`           |             |
 | [LiteLLM_AutoRouterBaselineComparison](#model-LiteLLM_AutoRouterBaselineComparison)       | `LiteLLM_AutoRouterBaselineComparison`    |             |
@@ -2883,9 +3126,14 @@ ALTER TABLE "LiteLLM_LensReview" ADD CONSTRAINT "LiteLLM_LensReview_lens_id_fkey
 | [LiteLLM_LensTraceSignal](#model-LiteLLM_LensTraceSignal)                                 | `LiteLLM_LensTraceSignal`                 |             |
 | [LiteLLM_TelemetryReport](#model-LiteLLM_TelemetryReport)                                 | `LiteLLM_TelemetryReport`                 |             |
 | [LiteLLM_SpendLogDelivery](#model-LiteLLM_SpendLogDelivery)                               | `LiteLLM_SpendLogDelivery`                |             |
+| [LiteLLM_OrganizationBudgetEmail](#model-LiteLLM_OrganizationBudgetEmail)                 | `LiteLLM_OrganizationBudgetEmail`         |             |
 | [LiteLLM_SubscriptionAccountTable](#model-LiteLLM_SubscriptionAccountTable)               | `LiteLLM_SubscriptionAccountTable`        |             |
 | [LiteLLM_Alert](#model-LiteLLM_Alert)                                                     | `LiteLLM_Alert`                           |             |
 | [LiteLLM_PerformanceAlertState](#model-LiteLLM_PerformanceAlertState)                     | `LiteLLM_PerformanceAlertState`           |             |
+| [LiteLLM_ChatUIConversation](#model-LiteLLM_ChatUIConversation)                           | `LiteLLM_ChatUIConversation`              |             |
+| [LiteLLM_ChatUIMessage](#model-LiteLLM_ChatUIMessage)                                     | `LiteLLM_ChatUIMessage`                   |             |
+| [LiteLLM_ResourceDiscoverySource](#model-LiteLLM_ResourceDiscoverySource)                 | `LiteLLM_ResourceDiscoverySource`         |             |
+| [LiteLLM_ResourceDiscoveryInventory](#model-LiteLLM_ResourceDiscoveryInventory)           | `LiteLLM_ResourceDiscoveryInventory`      |             |
 
 | Enum                                                     | Name in the database      | Description |
 | -------------------------------------------------------- | ------------------------- | ----------- |
@@ -2953,7 +3201,6 @@ ALTER TABLE "LiteLLM_LensReview" ADD CONSTRAINT "LiteLLM_LensReview_lens_id_fkey
 - `budget_id` ← [LiteLLM_EndUserTable.budget_id](#model-LiteLLM_EndUserTable) (one-to-many)
 - `budget_id` ← [LiteLLM_ModelAccessGroupBudgetTable.budget_id](#model-LiteLLM_ModelAccessGroupBudgetTable) (one-to-many)
 - `budget_id` ← [LiteLLM_TagTable.budget_id](#model-LiteLLM_TagTable) (one-to-many)
-- `budget_id` ← [LiteLLM_BudgetScope.budget_id](#model-LiteLLM_BudgetScope) (one-to-many)
 - `budget_id` ← [LiteLLM_TeamMembership.budget_id](#model-LiteLLM_TeamMembership) (one-to-many)
 - `budget_id` ← [LiteLLM_OrganizationMembership.budget_id](#model-LiteLLM_OrganizationMembership) (one-to-many)
 
@@ -3062,7 +3309,6 @@ FROM
 ```ts
 await prisma.liteLLM_BudgetTable.findMany({
   include: {
-    scopes: true,
     apps: true,
     app_groups: true,
     app_group_org_budgets: true,
@@ -3125,25 +3371,6 @@ WHERE
 OFFSET
   $1
 -- params: ["0"]
-
-SELECT
-  "public"."LiteLLM_BudgetScope"."scope_id",
-  "public"."LiteLLM_BudgetScope"."budget_id",
-  "public"."LiteLLM_BudgetScope"."anchor_type",
-  "public"."LiteLLM_BudgetScope"."anchor_id",
-  "public"."LiteLLM_BudgetScope"."match",
-  "public"."LiteLLM_BudgetScope"."group_by",
-  "public"."LiteLLM_BudgetScope"."created_at",
-  "public"."LiteLLM_BudgetScope"."created_by",
-  "public"."LiteLLM_BudgetScope"."updated_at",
-  "public"."LiteLLM_BudgetScope"."updated_by"
-FROM
-  "public"."LiteLLM_BudgetScope"
-WHERE
-  "public"."LiteLLM_BudgetScope"."budget_id" IN ($1)
-OFFSET
-  $2
--- params: ["<budget_id of the rows above>","0"]
 
 SELECT
   "public"."LiteLLM_AppTable"."app_id",
@@ -3558,6 +3785,7 @@ SELECT
   "public"."LiteLLM_VerificationToken"."budget_reset_at",
   "public"."LiteLLM_VerificationToken"."allowed_cache_controls",
   "public"."LiteLLM_VerificationToken"."allowed_routes",
+  "public"."LiteLLM_VerificationToken"."allowed_ips",
   "public"."LiteLLM_VerificationToken"."key_type",
   "public"."LiteLLM_VerificationToken"."policies",
   "public"."LiteLLM_VerificationToken"."access_group_ids",
@@ -7806,6 +8034,7 @@ RETURNING
 ```sql
 CREATE TABLE "LiteLLM_AgentsTable" (
     "agent_id" TEXT NOT NULL,
+    "version" INTEGER NOT NULL DEFAULT 0,
     "agent_name" TEXT NOT NULL,
     "litellm_params" JSONB,
     "agent_card_params" JSONB NOT NULL,
@@ -8204,6 +8433,286 @@ RETURNING
   "public"."LiteLLM_AgentsTable"."created_by",
   "public"."LiteLLM_AgentsTable"."updated_at",
   "public"."LiteLLM_AgentsTable"."updated_by"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-LiteLLM_AgentRevision"></a>
+
+### LiteLLM_AgentRevision
+
+| Field             | Type                            | Constraints | Default   | Description |
+| ----------------- | ------------------------------- | ----------- | --------- | ----------- |
+| `id`              | `String`                        | PK NOT NULL | `uuid(4)` |             |
+| `resource_type`   | `String`                        | NOT NULL    | `"agent"` |             |
+| `resource_id`     | `String`                        | NOT NULL    |           |             |
+| `team_id`         | `String`                        | NULL        |           |             |
+| `team_created_at` | `DateTime` `@db.Timestamptz(3)` | NULL        |           |             |
+| `kind`            | `String`                        | NOT NULL    |           |             |
+| `made_from`       | `Int`                           | NULL        |           |             |
+| `version`         | `Int`                           | NULL        |           |             |
+| `restored_from`   | `Int`                           | NULL        |           |             |
+| `status`          | `String`                        | NOT NULL    |           |             |
+| `created_by`      | `String`                        | NOT NULL    |           |             |
+| `created_at`      | `DateTime` `@db.Timestamptz(3)` | NOT NULL    | `now()`   |             |
+| `decided_by`      | `String`                        | NULL        |           |             |
+| `decided_at`      | `DateTime` `@db.Timestamptz(3)` | NULL        |           |             |
+| `note`            | `String` `@db.VarChar(2000)`    | NULL        |           |             |
+| `config`          | `String`                        | NULL        |           |             |
+
+#### Indexes
+
+- `@@index([kind, created_at, id])`
+- `@@index([kind, status, created_at, id])`
+- `@@index([kind, created_by, created_at, id])`
+- `@@index([kind, created_by, status, created_at, id])`
+- `@@index([kind, resource_id, created_at, id])`
+- `@@unique([resource_type, resource_id, version])`
+
+#### Definition
+
+```sql
+CREATE TABLE "LiteLLM_AgentRevision" (
+    "id" TEXT NOT NULL,
+    "resource_type" TEXT NOT NULL DEFAULT 'agent',
+    "resource_id" TEXT NOT NULL,
+    "team_id" TEXT,
+    "team_created_at" TIMESTAMPTZ(3),
+    "kind" TEXT NOT NULL,
+    "made_from" INTEGER,
+    "version" INTEGER,
+    "restored_from" INTEGER,
+    "status" TEXT NOT NULL,
+    "created_by" TEXT NOT NULL,
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "decided_by" TEXT,
+    "decided_at" TIMESTAMPTZ(3),
+    "note" VARCHAR(2000),
+    "config" TEXT,
+
+    CONSTRAINT "LiteLLM_AgentRevision_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "LiteLLM_AgentRevision_kind_created_at_id_idx" ON "LiteLLM_AgentRevision"("kind", "created_at", "id");
+
+CREATE INDEX "LiteLLM_AgentRevision_kind_status_created_at_id_idx" ON "LiteLLM_AgentRevision"("kind", "status", "created_at", "id");
+
+CREATE INDEX "LiteLLM_AgentRevision_kind_created_by_created_at_id_idx" ON "LiteLLM_AgentRevision"("kind", "created_by", "created_at", "id");
+
+CREATE INDEX "LiteLLM_AgentRevision_kind_created_by_status_created_at_id_idx" ON "LiteLLM_AgentRevision"("kind", "created_by", "status", "created_at", "id");
+
+CREATE INDEX "LiteLLM_AgentRevision_kind_resource_id_created_at_id_idx" ON "LiteLLM_AgentRevision"("kind", "resource_id", "created_at", "id");
+
+CREATE UNIQUE INDEX "LiteLLM_AgentRevision_resource_type_resource_id_version_key" ON "LiteLLM_AgentRevision"("resource_type", "resource_id", "version");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.liteLLM_AgentRevision.findMany();
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_AgentRevision"."id",
+  "public"."LiteLLM_AgentRevision"."resource_type",
+  "public"."LiteLLM_AgentRevision"."resource_id",
+  "public"."LiteLLM_AgentRevision"."team_id",
+  "public"."LiteLLM_AgentRevision"."team_created_at",
+  "public"."LiteLLM_AgentRevision"."kind",
+  "public"."LiteLLM_AgentRevision"."made_from",
+  "public"."LiteLLM_AgentRevision"."version",
+  "public"."LiteLLM_AgentRevision"."restored_from",
+  "public"."LiteLLM_AgentRevision"."status",
+  "public"."LiteLLM_AgentRevision"."created_by",
+  "public"."LiteLLM_AgentRevision"."created_at",
+  "public"."LiteLLM_AgentRevision"."decided_by",
+  "public"."LiteLLM_AgentRevision"."decided_at",
+  "public"."LiteLLM_AgentRevision"."note",
+  "public"."LiteLLM_AgentRevision"."config"
+FROM
+  "public"."LiteLLM_AgentRevision"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.liteLLM_AgentRevision.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."LiteLLM_AgentRevision"."id"
+    FROM
+      "public"."LiteLLM_AgentRevision"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.liteLLM_AgentRevision.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_AgentRevision"."id",
+  "public"."LiteLLM_AgentRevision"."resource_type",
+  "public"."LiteLLM_AgentRevision"."resource_id",
+  "public"."LiteLLM_AgentRevision"."team_id",
+  "public"."LiteLLM_AgentRevision"."team_created_at",
+  "public"."LiteLLM_AgentRevision"."kind",
+  "public"."LiteLLM_AgentRevision"."made_from",
+  "public"."LiteLLM_AgentRevision"."version",
+  "public"."LiteLLM_AgentRevision"."restored_from",
+  "public"."LiteLLM_AgentRevision"."status",
+  "public"."LiteLLM_AgentRevision"."created_by",
+  "public"."LiteLLM_AgentRevision"."created_at",
+  "public"."LiteLLM_AgentRevision"."decided_by",
+  "public"."LiteLLM_AgentRevision"."decided_at",
+  "public"."LiteLLM_AgentRevision"."note",
+  "public"."LiteLLM_AgentRevision"."config"
+FROM
+  "public"."LiteLLM_AgentRevision"
+WHERE
+  (
+    "public"."LiteLLM_AgentRevision"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.liteLLM_AgentRevision.create({
+  data: { resource_id: "example", kind: "example", status: "example", created_by: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."LiteLLM_AgentRevision" (
+    "id",
+    "resource_type",
+    "resource_id",
+    "kind",
+    "status",
+    "created_by",
+    "created_at"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7)
+RETURNING
+  "public"."LiteLLM_AgentRevision"."id",
+  "public"."LiteLLM_AgentRevision"."resource_type",
+  "public"."LiteLLM_AgentRevision"."resource_id",
+  "public"."LiteLLM_AgentRevision"."team_id",
+  "public"."LiteLLM_AgentRevision"."team_created_at",
+  "public"."LiteLLM_AgentRevision"."kind",
+  "public"."LiteLLM_AgentRevision"."made_from",
+  "public"."LiteLLM_AgentRevision"."version",
+  "public"."LiteLLM_AgentRevision"."restored_from",
+  "public"."LiteLLM_AgentRevision"."status",
+  "public"."LiteLLM_AgentRevision"."created_by",
+  "public"."LiteLLM_AgentRevision"."created_at",
+  "public"."LiteLLM_AgentRevision"."decided_by",
+  "public"."LiteLLM_AgentRevision"."decided_at",
+  "public"."LiteLLM_AgentRevision"."note",
+  "public"."LiteLLM_AgentRevision"."config"
+-- params: ["<uuid(4)>","agent","example","example","example","example","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.liteLLM_AgentRevision.update({
+  where: { id: "example" },
+  data: { resource_type: "example" },
+});
+```
+
+```sql
+UPDATE "public"."LiteLLM_AgentRevision"
+SET
+  "resource_type" = $1
+WHERE
+  (
+    "public"."LiteLLM_AgentRevision"."id" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_AgentRevision"."id",
+  "public"."LiteLLM_AgentRevision"."resource_type",
+  "public"."LiteLLM_AgentRevision"."resource_id",
+  "public"."LiteLLM_AgentRevision"."team_id",
+  "public"."LiteLLM_AgentRevision"."team_created_at",
+  "public"."LiteLLM_AgentRevision"."kind",
+  "public"."LiteLLM_AgentRevision"."made_from",
+  "public"."LiteLLM_AgentRevision"."version",
+  "public"."LiteLLM_AgentRevision"."restored_from",
+  "public"."LiteLLM_AgentRevision"."status",
+  "public"."LiteLLM_AgentRevision"."created_by",
+  "public"."LiteLLM_AgentRevision"."created_at",
+  "public"."LiteLLM_AgentRevision"."decided_by",
+  "public"."LiteLLM_AgentRevision"."decided_at",
+  "public"."LiteLLM_AgentRevision"."note",
+  "public"."LiteLLM_AgentRevision"."config"
+-- params: ["example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.liteLLM_AgentRevision.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."LiteLLM_AgentRevision"
+WHERE
+  (
+    "public"."LiteLLM_AgentRevision"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_AgentRevision"."id",
+  "public"."LiteLLM_AgentRevision"."resource_type",
+  "public"."LiteLLM_AgentRevision"."resource_id",
+  "public"."LiteLLM_AgentRevision"."team_id",
+  "public"."LiteLLM_AgentRevision"."team_created_at",
+  "public"."LiteLLM_AgentRevision"."kind",
+  "public"."LiteLLM_AgentRevision"."made_from",
+  "public"."LiteLLM_AgentRevision"."version",
+  "public"."LiteLLM_AgentRevision"."restored_from",
+  "public"."LiteLLM_AgentRevision"."status",
+  "public"."LiteLLM_AgentRevision"."created_by",
+  "public"."LiteLLM_AgentRevision"."created_at",
+  "public"."LiteLLM_AgentRevision"."decided_by",
+  "public"."LiteLLM_AgentRevision"."decided_at",
+  "public"."LiteLLM_AgentRevision"."note",
+  "public"."LiteLLM_AgentRevision"."config"
 -- params: ["example"]
 ```
 
@@ -9250,6 +9759,7 @@ RETURNING
 - `organization_id` ← [LiteLLM_UserTable.organization_id](#model-LiteLLM_UserTable) (one-to-many)
 - `organization_id` ← [LiteLLM_VerificationToken.organization_id](#model-LiteLLM_VerificationToken) (one-to-many)
 - `organization_id` ← [LiteLLM_OrganizationMembership.organization_id](#model-LiteLLM_OrganizationMembership) (one-to-many)
+- `organization_id` ← [LiteLLM_OrganizationBudgetEmail.organization_id](#model-LiteLLM_OrganizationBudgetEmail) (one-to-many, on delete Cascade)
 
 #### Definition
 
@@ -9336,6 +9846,7 @@ FROM
 ```ts
 await prisma.liteLLM_OrganizationTable.findMany({
   include: {
+    threshold_emails: true,
     litellm_budget_table: true,
     teams: true,
     users: true,
@@ -9367,6 +9878,24 @@ WHERE
 OFFSET
   $1
 -- params: ["0"]
+
+SELECT
+  "public"."LiteLLM_OrganizationBudgetEmail"."organization_id",
+  "public"."LiteLLM_OrganizationBudgetEmail"."period",
+  "public"."LiteLLM_OrganizationBudgetEmail"."percentage",
+  "public"."LiteLLM_OrganizationBudgetEmail"."budget_reset_at",
+  "public"."LiteLLM_OrganizationBudgetEmail"."spend",
+  "public"."LiteLLM_OrganizationBudgetEmail"."max_budget",
+  "public"."LiteLLM_OrganizationBudgetEmail"."pending",
+  "public"."LiteLLM_OrganizationBudgetEmail"."next_attempt_at",
+  "public"."LiteLLM_OrganizationBudgetEmail"."attempt"
+FROM
+  "public"."LiteLLM_OrganizationBudgetEmail"
+WHERE
+  "public"."LiteLLM_OrganizationBudgetEmail"."organization_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<organization_id of the rows above>","0"]
 
 SELECT
   "public"."LiteLLM_BudgetTable"."budget_id",
@@ -9509,6 +10038,7 @@ SELECT
   "public"."LiteLLM_VerificationToken"."budget_reset_at",
   "public"."LiteLLM_VerificationToken"."allowed_cache_controls",
   "public"."LiteLLM_VerificationToken"."allowed_routes",
+  "public"."LiteLLM_VerificationToken"."allowed_ips",
   "public"."LiteLLM_VerificationToken"."key_type",
   "public"."LiteLLM_VerificationToken"."policies",
   "public"."LiteLLM_VerificationToken"."access_group_ids",
@@ -10033,6 +10563,7 @@ RETURNING
 #### Referenced by
 
 - `team_id` ← [LiteLLM_ProjectTable.team_id](#model-LiteLLM_ProjectTable) (one-to-many)
+- `team_id` ← [LiteLLM_ArtifactTable.team_id](#model-LiteLLM_ArtifactTable) (one-to-many, on delete SetNull)
 
 #### Definition
 
@@ -10171,6 +10702,7 @@ await prisma.liteLLM_TeamTable.findMany({
     litellm_model_table: true,
     object_permission: true,
     projects: true,
+    artifacts: true,
   },
 });
 ```
@@ -10299,6 +10831,24 @@ FROM
   "public"."LiteLLM_ProjectTable"
 WHERE
   "public"."LiteLLM_ProjectTable"."team_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<team_id of the rows above>","0"]
+
+SELECT
+  "public"."LiteLLM_ArtifactTable"."artifact_id",
+  "public"."LiteLLM_ArtifactTable"."user_id",
+  "public"."LiteLLM_ArtifactTable"."team_id",
+  "public"."LiteLLM_ArtifactTable"."title",
+  "public"."LiteLLM_ArtifactTable"."visibility",
+  "public"."LiteLLM_ArtifactTable"."format",
+  "public"."LiteLLM_ArtifactTable"."storage_url",
+  "public"."LiteLLM_ArtifactTable"."created_at",
+  "public"."LiteLLM_ArtifactTable"."updated_at"
+FROM
+  "public"."LiteLLM_ArtifactTable"
+WHERE
+  "public"."LiteLLM_ArtifactTable"."team_id" IN ($1)
 OFFSET
   $2
 -- params: ["<team_id of the rows above>","0"]
@@ -10817,6 +11367,7 @@ SELECT
   "public"."LiteLLM_VerificationToken"."budget_reset_at",
   "public"."LiteLLM_VerificationToken"."allowed_cache_controls",
   "public"."LiteLLM_VerificationToken"."allowed_routes",
+  "public"."LiteLLM_VerificationToken"."allowed_ips",
   "public"."LiteLLM_VerificationToken"."key_type",
   "public"."LiteLLM_VerificationToken"."policies",
   "public"."LiteLLM_VerificationToken"."access_group_ids",
@@ -11512,10 +12063,14 @@ RETURNING
 #### Referenced by
 
 - `user_id` ← [LiteLLM_VerifiedSubject.user_id](#model-LiteLLM_VerifiedSubject) (one-to-many, on delete Cascade)
+- `user_id` ← [LiteLLM_RoleAssignment.user_id](#model-LiteLLM_RoleAssignment) (one-to-one, on delete Cascade)
 - `user_id` ← [LiteLLM_OrganizationMembership.user_id](#model-LiteLLM_OrganizationMembership) (one-to-many)
 - `user_id` ← [LiteLLM_InvitationLink.user_id](#model-LiteLLM_InvitationLink) (one-to-many)
 - `user_id` ← [LiteLLM_InvitationLink.created_by](#model-LiteLLM_InvitationLink) (one-to-many)
 - `user_id` ← [LiteLLM_InvitationLink.updated_by](#model-LiteLLM_InvitationLink) (one-to-many)
+- `user_id` ← [LiteLLM_ArtifactTable.user_id](#model-LiteLLM_ArtifactTable) (one-to-many, on delete Cascade)
+- `user_id` ← [LiteLLM_ArtifactShareTable.user_id](#model-LiteLLM_ArtifactShareTable) (one-to-many, on delete Cascade)
+- `user_id` ← [LiteLLM_ArtifactCommentTable.user_id](#model-LiteLLM_ArtifactCommentTable) (one-to-many, on delete SetNull)
 
 #### Definition
 
@@ -11648,6 +12203,9 @@ await prisma.liteLLM_UserTable.findMany({
     invitations_created: true,
     invitations_updated: true,
     invitations_user: true,
+    artifacts: true,
+    artifact_shares: true,
+    artifact_comments: true,
     object_permission: true,
   },
 });
@@ -11797,6 +12355,55 @@ FROM
   "public"."LiteLLM_InvitationLink"
 WHERE
   "public"."LiteLLM_InvitationLink"."user_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<user_id of the rows above>","0"]
+
+SELECT
+  "public"."LiteLLM_ArtifactTable"."artifact_id",
+  "public"."LiteLLM_ArtifactTable"."user_id",
+  "public"."LiteLLM_ArtifactTable"."team_id",
+  "public"."LiteLLM_ArtifactTable"."title",
+  "public"."LiteLLM_ArtifactTable"."visibility",
+  "public"."LiteLLM_ArtifactTable"."format",
+  "public"."LiteLLM_ArtifactTable"."storage_url",
+  "public"."LiteLLM_ArtifactTable"."created_at",
+  "public"."LiteLLM_ArtifactTable"."updated_at"
+FROM
+  "public"."LiteLLM_ArtifactTable"
+WHERE
+  "public"."LiteLLM_ArtifactTable"."user_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<user_id of the rows above>","0"]
+
+SELECT
+  "public"."LiteLLM_ArtifactShareTable"."artifact_id",
+  "public"."LiteLLM_ArtifactShareTable"."user_id"
+FROM
+  "public"."LiteLLM_ArtifactShareTable"
+WHERE
+  "public"."LiteLLM_ArtifactShareTable"."user_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<user_id of the rows above>","0"]
+
+SELECT
+  "public"."LiteLLM_ArtifactCommentTable"."artifact_id",
+  "public"."LiteLLM_ArtifactCommentTable"."comment_id",
+  "public"."LiteLLM_ArtifactCommentTable"."user_id",
+  "public"."LiteLLM_ArtifactCommentTable"."parent_id",
+  "public"."LiteLLM_ArtifactCommentTable"."body",
+  "public"."LiteLLM_ArtifactCommentTable"."content_hash",
+  "public"."LiteLLM_ArtifactCommentTable"."quote_start",
+  "public"."LiteLLM_ArtifactCommentTable"."quote_end",
+  "public"."LiteLLM_ArtifactCommentTable"."quote",
+  "public"."LiteLLM_ArtifactCommentTable"."resolved",
+  "public"."LiteLLM_ArtifactCommentTable"."created_at"
+FROM
+  "public"."LiteLLM_ArtifactCommentTable"
+WHERE
+  "public"."LiteLLM_ArtifactCommentTable"."user_id" IN ($1)
 OFFSET
   $2
 -- params: ["<user_id of the rows above>","0"]
@@ -12034,6 +12641,421 @@ RETURNING
   "public"."LiteLLM_UserTable"."created_at",
   "public"."LiteLLM_UserTable"."updated_at"
 -- params: ["example"]
+```
+
+</details>
+
+<a id="model-LiteLLM_Role"></a>
+
+### LiteLLM_Role
+
+| Field         | Type       | Constraints     | Default   | Description |
+| ------------- | ---------- | --------------- | --------- | ----------- |
+| `role_id`     | `String`   | PK NOT NULL     | `uuid(4)` |             |
+| `name`        | `String`   | UNIQUE NOT NULL |           |             |
+| `description` | `String`   | NOT NULL        | `""`      |             |
+| `permissions` | `String[]` | NOT NULL        | `[]`      |             |
+| `version`     | `Int`      | NOT NULL        | `1`       |             |
+| `created_at`  | `DateTime` | NOT NULL        | `now()`   |             |
+| `created_by`  | `String`   | NOT NULL        |           |             |
+| `updated_at`  | `DateTime` | NOT NULL        | `now()`   |             |
+| `updated_by`  | `String`   | NOT NULL        |           |             |
+
+#### Definition
+
+```sql
+CREATE TABLE "LiteLLM_Role" (
+    "role_id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "description" TEXT NOT NULL DEFAULT '',
+    "permissions" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "version" INTEGER NOT NULL DEFAULT 1,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "created_by" TEXT NOT NULL,
+    "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_by" TEXT NOT NULL,
+
+    CONSTRAINT "LiteLLM_Role_pkey" PRIMARY KEY ("role_id")
+);
+
+CREATE UNIQUE INDEX "LiteLLM_Role_name_key" ON "LiteLLM_Role"("name");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.liteLLM_Role.findMany();
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_Role"."role_id",
+  "public"."LiteLLM_Role"."name",
+  "public"."LiteLLM_Role"."description",
+  "public"."LiteLLM_Role"."permissions",
+  "public"."LiteLLM_Role"."version",
+  "public"."LiteLLM_Role"."created_at",
+  "public"."LiteLLM_Role"."created_by",
+  "public"."LiteLLM_Role"."updated_at",
+  "public"."LiteLLM_Role"."updated_by"
+FROM
+  "public"."LiteLLM_Role"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.liteLLM_Role.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."LiteLLM_Role"."role_id"
+    FROM
+      "public"."LiteLLM_Role"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.liteLLM_Role.findUnique({ where: { role_id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_Role"."role_id",
+  "public"."LiteLLM_Role"."name",
+  "public"."LiteLLM_Role"."description",
+  "public"."LiteLLM_Role"."permissions",
+  "public"."LiteLLM_Role"."version",
+  "public"."LiteLLM_Role"."created_at",
+  "public"."LiteLLM_Role"."created_by",
+  "public"."LiteLLM_Role"."updated_at",
+  "public"."LiteLLM_Role"."updated_by"
+FROM
+  "public"."LiteLLM_Role"
+WHERE
+  (
+    "public"."LiteLLM_Role"."role_id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.liteLLM_Role.create({
+  data: { name: "example", created_by: "example", updated_by: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."LiteLLM_Role" (
+    "role_id",
+    "name",
+    "description",
+    "permissions",
+    "version",
+    "created_at",
+    "created_by",
+    "updated_at",
+    "updated_by"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING
+  "public"."LiteLLM_Role"."role_id",
+  "public"."LiteLLM_Role"."name",
+  "public"."LiteLLM_Role"."description",
+  "public"."LiteLLM_Role"."permissions",
+  "public"."LiteLLM_Role"."version",
+  "public"."LiteLLM_Role"."created_at",
+  "public"."LiteLLM_Role"."created_by",
+  "public"."LiteLLM_Role"."updated_at",
+  "public"."LiteLLM_Role"."updated_by"
+-- params: ["<uuid(4)>","example","",[],"1","<now()>","example","<now()>","example"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.liteLLM_Role.update({ where: { role_id: "example" }, data: { name: "example" } });
+```
+
+```sql
+UPDATE "public"."LiteLLM_Role"
+SET
+  "name" = $1
+WHERE
+  (
+    "public"."LiteLLM_Role"."role_id" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_Role"."role_id",
+  "public"."LiteLLM_Role"."name",
+  "public"."LiteLLM_Role"."description",
+  "public"."LiteLLM_Role"."permissions",
+  "public"."LiteLLM_Role"."version",
+  "public"."LiteLLM_Role"."created_at",
+  "public"."LiteLLM_Role"."created_by",
+  "public"."LiteLLM_Role"."updated_at",
+  "public"."LiteLLM_Role"."updated_by"
+-- params: ["example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.liteLLM_Role.delete({ where: { role_id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."LiteLLM_Role"
+WHERE
+  (
+    "public"."LiteLLM_Role"."role_id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_Role"."role_id",
+  "public"."LiteLLM_Role"."name",
+  "public"."LiteLLM_Role"."description",
+  "public"."LiteLLM_Role"."permissions",
+  "public"."LiteLLM_Role"."version",
+  "public"."LiteLLM_Role"."created_at",
+  "public"."LiteLLM_Role"."created_by",
+  "public"."LiteLLM_Role"."updated_at",
+  "public"."LiteLLM_Role"."updated_by"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-LiteLLM_RoleAssignment"></a>
+
+### LiteLLM_RoleAssignment
+
+![LiteLLM_RoleAssignment and the models it relates to](tables/LiteLLM_RoleAssignment.svg)
+
+| Field         | Type       | Constraints                                                         | Default | Description |
+| ------------- | ---------- | ------------------------------------------------------------------- | ------- | ----------- |
+| `user_id`     | `String`   | PK NOT NULL → [LiteLLM_UserTable.user_id](#model-LiteLLM_UserTable) |         |             |
+| `role_id`     | `String`   | PK NOT NULL                                                         |         |             |
+| `assigned_by` | `String`   | NOT NULL                                                            |         |             |
+| `created_at`  | `DateTime` | NOT NULL                                                            | `now()` |             |
+
+#### Indexes
+
+- `@@id([user_id, role_id])`
+- `@@index([role_id])`
+
+#### References
+
+- `user_id` → [LiteLLM_UserTable.user_id](#model-LiteLLM_UserTable) (one-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "LiteLLM_RoleAssignment" (
+    "user_id" TEXT NOT NULL,
+    "role_id" TEXT NOT NULL,
+    "assigned_by" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "LiteLLM_RoleAssignment_pkey" PRIMARY KEY ("user_id","role_id")
+);
+
+CREATE INDEX "LiteLLM_RoleAssignment_role_id_idx" ON "LiteLLM_RoleAssignment"("role_id");
+
+ALTER TABLE "LiteLLM_RoleAssignment" ADD CONSTRAINT "LiteLLM_RoleAssignment_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "LiteLLM_UserTable"("user_id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.liteLLM_RoleAssignment.findMany();
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_RoleAssignment"."user_id",
+  "public"."LiteLLM_RoleAssignment"."role_id",
+  "public"."LiteLLM_RoleAssignment"."assigned_by",
+  "public"."LiteLLM_RoleAssignment"."created_at"
+FROM
+  "public"."LiteLLM_RoleAssignment"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.liteLLM_RoleAssignment.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."LiteLLM_RoleAssignment"."user_id",
+      "public"."LiteLLM_RoleAssignment"."role_id"
+    FROM
+      "public"."LiteLLM_RoleAssignment"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.liteLLM_RoleAssignment.findMany({ include: { user: true } });
+```
+
+> The query compiler refused it: Field 'user' not found in enclosing type 'LiteLLM_RoleAssignment'
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.liteLLM_RoleAssignment.findUnique({
+  where: { user_id_role_id: { user_id: "example", role_id: "example" } },
+});
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_RoleAssignment"."user_id",
+  "public"."LiteLLM_RoleAssignment"."role_id",
+  "public"."LiteLLM_RoleAssignment"."assigned_by",
+  "public"."LiteLLM_RoleAssignment"."created_at"
+FROM
+  "public"."LiteLLM_RoleAssignment"
+WHERE
+  (
+    (
+      "public"."LiteLLM_RoleAssignment"."user_id" = $1
+      AND "public"."LiteLLM_RoleAssignment"."role_id" = $2
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $3
+OFFSET
+  $4
+-- params: ["example","example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.liteLLM_RoleAssignment.create({
+  data: { user_id: "example", role_id: "example", assigned_by: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."LiteLLM_RoleAssignment" ("user_id", "role_id", "assigned_by", "created_at")
+VALUES
+  ($1, $2, $3, $4)
+RETURNING
+  "public"."LiteLLM_RoleAssignment"."user_id",
+  "public"."LiteLLM_RoleAssignment"."role_id",
+  "public"."LiteLLM_RoleAssignment"."assigned_by",
+  "public"."LiteLLM_RoleAssignment"."created_at"
+-- params: ["example","example","example","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.liteLLM_RoleAssignment.update({
+  where: { user_id_role_id: { user_id: "example", role_id: "example" } },
+  data: { assigned_by: "example" },
+});
+```
+
+```sql
+UPDATE "public"."LiteLLM_RoleAssignment"
+SET
+  "assigned_by" = $1
+WHERE
+  (
+    (
+      "public"."LiteLLM_RoleAssignment"."user_id" = $2
+      AND "public"."LiteLLM_RoleAssignment"."role_id" = $3
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_RoleAssignment"."user_id",
+  "public"."LiteLLM_RoleAssignment"."role_id",
+  "public"."LiteLLM_RoleAssignment"."assigned_by",
+  "public"."LiteLLM_RoleAssignment"."created_at"
+-- params: ["example","example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.liteLLM_RoleAssignment.delete({
+  where: { user_id_role_id: { user_id: "example", role_id: "example" } },
+});
+```
+
+```sql
+DELETE FROM "public"."LiteLLM_RoleAssignment"
+WHERE
+  (
+    (
+      "public"."LiteLLM_RoleAssignment"."user_id" = $1
+      AND "public"."LiteLLM_RoleAssignment"."role_id" = $2
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_RoleAssignment"."user_id",
+  "public"."LiteLLM_RoleAssignment"."role_id",
+  "public"."LiteLLM_RoleAssignment"."assigned_by",
+  "public"."LiteLLM_RoleAssignment"."created_at"
+-- params: ["example","example"]
 ```
 
 </details>
@@ -12295,6 +13317,7 @@ SELECT
   "public"."LiteLLM_VerificationToken"."budget_reset_at",
   "public"."LiteLLM_VerificationToken"."allowed_cache_controls",
   "public"."LiteLLM_VerificationToken"."allowed_routes",
+  "public"."LiteLLM_VerificationToken"."allowed_ips",
   "public"."LiteLLM_VerificationToken"."key_type",
   "public"."LiteLLM_VerificationToken"."policies",
   "public"."LiteLLM_VerificationToken"."access_group_ids",
@@ -14388,6 +15411,7 @@ RETURNING
 | `budget_reset_at`                             | `DateTime` | NULL                                                                                              |                      |             |
 | `allowed_cache_controls`                      | `String[]` | NOT NULL                                                                                          | `[]`                 |             |
 | `allowed_routes`                              | `String[]` | NOT NULL                                                                                          | `[]`                 |             |
+| `allowed_ips`                                 | `String[]` | NOT NULL                                                                                          | `[]`                 |             |
 | `key_type`                                    | `String`   | NULL                                                                                              |                      |             |
 | `policies`                                    | `String[]` | NOT NULL                                                                                          | `[]`                 |             |
 | `access_group_ids`                            | `String[]` | NOT NULL                                                                                          | `[]`                 |             |
@@ -14415,6 +15439,8 @@ RETURNING
 - `@@index([user_id, team_id])`
 - `@@index([team_id])`
 - `@@index([budget_reset_at, expires])`
+- `@@index([key_alias])`
+- `@@index([project_id])`
 
 #### References
 
@@ -14459,6 +15485,7 @@ CREATE TABLE "LiteLLM_VerificationToken" (
     "budget_reset_at" TIMESTAMP(3),
     "allowed_cache_controls" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "allowed_routes" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "allowed_ips" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "key_type" TEXT,
     "policies" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "access_group_ids" TEXT[] DEFAULT ARRAY[]::TEXT[],
@@ -14491,6 +15518,10 @@ CREATE INDEX "LiteLLM_VerificationToken_user_id_team_id_idx" ON "LiteLLM_Verific
 CREATE INDEX "LiteLLM_VerificationToken_team_id_idx" ON "LiteLLM_VerificationToken"("team_id");
 
 CREATE INDEX "LiteLLM_VerificationToken_budget_reset_at_expires_idx" ON "LiteLLM_VerificationToken"("budget_reset_at", "expires");
+
+CREATE INDEX "LiteLLM_VerificationToken_key_alias_idx" ON "LiteLLM_VerificationToken"("key_alias");
+
+CREATE INDEX "LiteLLM_VerificationToken_project_id_idx" ON "LiteLLM_VerificationToken"("project_id");
 
 ALTER TABLE "LiteLLM_VerificationToken" ADD CONSTRAINT "LiteLLM_VerificationToken_budget_id_fkey" FOREIGN KEY ("budget_id") REFERENCES "LiteLLM_BudgetTable"("budget_id") ON DELETE SET NULL ON UPDATE CASCADE;
 
@@ -14540,6 +15571,7 @@ SELECT
   "public"."LiteLLM_VerificationToken"."budget_reset_at",
   "public"."LiteLLM_VerificationToken"."allowed_cache_controls",
   "public"."LiteLLM_VerificationToken"."allowed_routes",
+  "public"."LiteLLM_VerificationToken"."allowed_ips",
   "public"."LiteLLM_VerificationToken"."key_type",
   "public"."LiteLLM_VerificationToken"."policies",
   "public"."LiteLLM_VerificationToken"."access_group_ids",
@@ -14637,6 +15669,7 @@ SELECT
   "public"."LiteLLM_VerificationToken"."budget_reset_at",
   "public"."LiteLLM_VerificationToken"."allowed_cache_controls",
   "public"."LiteLLM_VerificationToken"."allowed_routes",
+  "public"."LiteLLM_VerificationToken"."allowed_ips",
   "public"."LiteLLM_VerificationToken"."key_type",
   "public"."LiteLLM_VerificationToken"."policies",
   "public"."LiteLLM_VerificationToken"."access_group_ids",
@@ -14828,6 +15861,7 @@ SELECT
   "public"."LiteLLM_VerificationToken"."budget_reset_at",
   "public"."LiteLLM_VerificationToken"."allowed_cache_controls",
   "public"."LiteLLM_VerificationToken"."allowed_routes",
+  "public"."LiteLLM_VerificationToken"."allowed_ips",
   "public"."LiteLLM_VerificationToken"."key_type",
   "public"."LiteLLM_VerificationToken"."policies",
   "public"."LiteLLM_VerificationToken"."access_group_ids",
@@ -14885,6 +15919,7 @@ INSERT INTO
     "metadata",
     "allowed_cache_controls",
     "allowed_routes",
+    "allowed_ips",
     "policies",
     "access_group_ids",
     "model_spend",
@@ -14918,7 +15953,8 @@ VALUES
     $19,
     $20,
     $21,
-    $22
+    $22,
+    $23
   )
 RETURNING
   "public"."LiteLLM_VerificationToken"."token",
@@ -14949,6 +15985,7 @@ RETURNING
   "public"."LiteLLM_VerificationToken"."budget_reset_at",
   "public"."LiteLLM_VerificationToken"."allowed_cache_controls",
   "public"."LiteLLM_VerificationToken"."allowed_routes",
+  "public"."LiteLLM_VerificationToken"."allowed_ips",
   "public"."LiteLLM_VerificationToken"."key_type",
   "public"."LiteLLM_VerificationToken"."policies",
   "public"."LiteLLM_VerificationToken"."access_group_ids",
@@ -14970,7 +16007,7 @@ RETURNING
   "public"."LiteLLM_VerificationToken"."last_rotation_at",
   "public"."LiteLLM_VerificationToken"."key_rotation_at",
   "public"."LiteLLM_VerificationToken"."budget_limits"
--- params: ["<uuid(4)>","example",false,"0.0","0.0",["example"],"{}","{}","{}","{}","{}",[],[],[],[],"{}","{}","{}","<now()>","<now()>","0",false]
+-- params: ["<uuid(4)>","example",false,"0.0","0.0",["example"],"{}","{}","{}","{}","{}",[],[],[],[],[],"{}","{}","{}","<now()>","<now()>","0",false]
 ```
 
 **update**: Update a row
@@ -15021,6 +16058,7 @@ RETURNING
   "public"."LiteLLM_VerificationToken"."budget_reset_at",
   "public"."LiteLLM_VerificationToken"."allowed_cache_controls",
   "public"."LiteLLM_VerificationToken"."allowed_routes",
+  "public"."LiteLLM_VerificationToken"."allowed_ips",
   "public"."LiteLLM_VerificationToken"."key_type",
   "public"."LiteLLM_VerificationToken"."policies",
   "public"."LiteLLM_VerificationToken"."access_group_ids",
@@ -15087,6 +16125,7 @@ RETURNING
   "public"."LiteLLM_VerificationToken"."budget_reset_at",
   "public"."LiteLLM_VerificationToken"."allowed_cache_controls",
   "public"."LiteLLM_VerificationToken"."allowed_routes",
+  "public"."LiteLLM_VerificationToken"."allowed_ips",
   "public"."LiteLLM_VerificationToken"."key_type",
   "public"."LiteLLM_VerificationToken"."policies",
   "public"."LiteLLM_VerificationToken"."access_group_ids",
@@ -15278,6 +16317,7 @@ SELECT
   "public"."LiteLLM_VerificationToken"."budget_reset_at",
   "public"."LiteLLM_VerificationToken"."allowed_cache_controls",
   "public"."LiteLLM_VerificationToken"."allowed_routes",
+  "public"."LiteLLM_VerificationToken"."allowed_ips",
   "public"."LiteLLM_VerificationToken"."key_type",
   "public"."LiteLLM_VerificationToken"."policies",
   "public"."LiteLLM_VerificationToken"."access_group_ids",
@@ -15672,6 +16712,7 @@ RETURNING
 | `budget_reset_at`                           | `DateTime` | NULL        |           |             |
 | `allowed_cache_controls`                    | `String[]` | NOT NULL    | `[]`      |             |
 | `allowed_routes`                            | `String[]` | NOT NULL    | `[]`      |             |
+| `allowed_ips`                               | `String[]` | NOT NULL    | `[]`      |             |
 | `key_type`                                  | `String`   | NULL        |           |             |
 | `policies`                                  | `String[]` | NOT NULL    | `[]`      |             |
 | `access_group_ids`                          | `String[]` | NOT NULL    | `[]`      |             |
@@ -15707,6 +16748,7 @@ RETURNING
 - `@@index([organization_id])`
 - `@@index([key_alias])`
 - `@@index([created_at])`
+- `@@index([project_id])`
 
 #### Definition
 
@@ -15740,6 +16782,7 @@ CREATE TABLE "LiteLLM_DeletedVerificationToken" (
     "budget_reset_at" TIMESTAMP(3),
     "allowed_cache_controls" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "allowed_routes" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "allowed_ips" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "key_type" TEXT,
     "policies" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "access_group_ids" TEXT[] DEFAULT ARRAY[]::TEXT[],
@@ -15782,6 +16825,8 @@ CREATE INDEX "LiteLLM_DeletedVerificationToken_organization_id_idx" ON "LiteLLM_
 CREATE INDEX "LiteLLM_DeletedVerificationToken_key_alias_idx" ON "LiteLLM_DeletedVerificationToken"("key_alias");
 
 CREATE INDEX "LiteLLM_DeletedVerificationToken_created_at_idx" ON "LiteLLM_DeletedVerificationToken"("created_at");
+
+CREATE INDEX "LiteLLM_DeletedVerificationToken_project_id_idx" ON "LiteLLM_DeletedVerificationToken"("project_id");
 ```
 
 <details>
@@ -15823,6 +16868,7 @@ SELECT
   "public"."LiteLLM_DeletedVerificationToken"."budget_reset_at",
   "public"."LiteLLM_DeletedVerificationToken"."allowed_cache_controls",
   "public"."LiteLLM_DeletedVerificationToken"."allowed_routes",
+  "public"."LiteLLM_DeletedVerificationToken"."allowed_ips",
   "public"."LiteLLM_DeletedVerificationToken"."key_type",
   "public"."LiteLLM_DeletedVerificationToken"."policies",
   "public"."LiteLLM_DeletedVerificationToken"."access_group_ids",
@@ -15916,6 +16962,7 @@ SELECT
   "public"."LiteLLM_DeletedVerificationToken"."budget_reset_at",
   "public"."LiteLLM_DeletedVerificationToken"."allowed_cache_controls",
   "public"."LiteLLM_DeletedVerificationToken"."allowed_routes",
+  "public"."LiteLLM_DeletedVerificationToken"."allowed_ips",
   "public"."LiteLLM_DeletedVerificationToken"."key_type",
   "public"."LiteLLM_DeletedVerificationToken"."policies",
   "public"."LiteLLM_DeletedVerificationToken"."access_group_ids",
@@ -15978,6 +17025,7 @@ INSERT INTO
     "metadata",
     "allowed_cache_controls",
     "allowed_routes",
+    "allowed_ips",
     "policies",
     "access_group_ids",
     "model_spend",
@@ -16010,7 +17058,8 @@ VALUES
     $18,
     $19,
     $20,
-    $21
+    $21,
+    $22
   )
 RETURNING
   "public"."LiteLLM_DeletedVerificationToken"."id",
@@ -16041,6 +17090,7 @@ RETURNING
   "public"."LiteLLM_DeletedVerificationToken"."budget_reset_at",
   "public"."LiteLLM_DeletedVerificationToken"."allowed_cache_controls",
   "public"."LiteLLM_DeletedVerificationToken"."allowed_routes",
+  "public"."LiteLLM_DeletedVerificationToken"."allowed_ips",
   "public"."LiteLLM_DeletedVerificationToken"."key_type",
   "public"."LiteLLM_DeletedVerificationToken"."policies",
   "public"."LiteLLM_DeletedVerificationToken"."access_group_ids",
@@ -16066,7 +17116,7 @@ RETURNING
   "public"."LiteLLM_DeletedVerificationToken"."deleted_by",
   "public"."LiteLLM_DeletedVerificationToken"."deleted_by_api_key",
   "public"."LiteLLM_DeletedVerificationToken"."litellm_changed_by"
--- params: ["<uuid(4)>","example",false,"0.0","0.0",["example"],"{}","{}","{}","{}",[],[],[],[],"{}","{}","{}","{}","0",false,"<now()>"]
+-- params: ["<uuid(4)>","example",false,"0.0","0.0",["example"],"{}","{}","{}","{}",[],[],[],[],[],"{}","{}","{}","{}","0",false,"<now()>"]
 ```
 
 **update**: Update a row
@@ -16116,6 +17166,7 @@ RETURNING
   "public"."LiteLLM_DeletedVerificationToken"."budget_reset_at",
   "public"."LiteLLM_DeletedVerificationToken"."allowed_cache_controls",
   "public"."LiteLLM_DeletedVerificationToken"."allowed_routes",
+  "public"."LiteLLM_DeletedVerificationToken"."allowed_ips",
   "public"."LiteLLM_DeletedVerificationToken"."key_type",
   "public"."LiteLLM_DeletedVerificationToken"."policies",
   "public"."LiteLLM_DeletedVerificationToken"."access_group_ids",
@@ -16186,6 +17237,7 @@ RETURNING
   "public"."LiteLLM_DeletedVerificationToken"."budget_reset_at",
   "public"."LiteLLM_DeletedVerificationToken"."allowed_cache_controls",
   "public"."LiteLLM_DeletedVerificationToken"."allowed_routes",
+  "public"."LiteLLM_DeletedVerificationToken"."allowed_ips",
   "public"."LiteLLM_DeletedVerificationToken"."key_type",
   "public"."LiteLLM_DeletedVerificationToken"."policies",
   "public"."LiteLLM_DeletedVerificationToken"."access_group_ids",
@@ -17220,311 +18272,6 @@ RETURNING
 
 </details>
 
-<a id="model-LiteLLM_BudgetScope"></a>
-
-### LiteLLM_BudgetScope
-
-![LiteLLM_BudgetScope and the models it relates to](tables/LiteLLM_BudgetScope.svg)
-
-| Field         | Type       | Constraints                                                            | Default              | Description |
-| ------------- | ---------- | ---------------------------------------------------------------------- | -------------------- | ----------- |
-| `scope_id`    | `String`   | PK NOT NULL                                                            | `uuid(4)`            |             |
-| `budget_id`   | `String`   | NOT NULL → [LiteLLM_BudgetTable.budget_id](#model-LiteLLM_BudgetTable) |                      |             |
-| `anchor_type` | `String`   | NOT NULL                                                               |                      |             |
-| `anchor_id`   | `String`   | NOT NULL                                                               |                      |             |
-| `match`       | `Json`     | NOT NULL                                                               |                      |             |
-| `group_by`    | `String[]` | NOT NULL                                                               | `[]`                 |             |
-| `created_at`  | `DateTime` | NOT NULL                                                               | `now()`              |             |
-| `created_by`  | `String`   | NOT NULL                                                               |                      |             |
-| `updated_at`  | `DateTime` | NOT NULL                                                               | `now()` `@updatedAt` |             |
-| `updated_by`  | `String`   | NOT NULL                                                               |                      |             |
-
-#### Indexes
-
-- `@@index([anchor_type, anchor_id])`
-- `@@index([budget_id])`
-
-#### References
-
-- `budget_id` → [LiteLLM_BudgetTable.budget_id](#model-LiteLLM_BudgetTable) (many-to-one)
-
-#### Definition
-
-```sql
-CREATE TABLE "LiteLLM_BudgetScope" (
-    "scope_id" TEXT NOT NULL,
-    "budget_id" TEXT NOT NULL,
-    "anchor_type" TEXT NOT NULL,
-    "anchor_id" TEXT NOT NULL,
-    "match" JSONB NOT NULL,
-    "group_by" TEXT[] DEFAULT ARRAY[]::TEXT[],
-    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "created_by" TEXT NOT NULL,
-    "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_by" TEXT NOT NULL,
-
-    CONSTRAINT "LiteLLM_BudgetScope_pkey" PRIMARY KEY ("scope_id")
-);
-
-CREATE INDEX "LiteLLM_BudgetScope_anchor_type_anchor_id_idx" ON "LiteLLM_BudgetScope"("anchor_type", "anchor_id");
-
-CREATE INDEX "LiteLLM_BudgetScope_budget_id_idx" ON "LiteLLM_BudgetScope"("budget_id");
-
-ALTER TABLE "LiteLLM_BudgetScope" ADD CONSTRAINT "LiteLLM_BudgetScope_budget_id_fkey" FOREIGN KEY ("budget_id") REFERENCES "LiteLLM_BudgetTable"("budget_id") ON DELETE RESTRICT ON UPDATE CASCADE;
-```
-
-<details>
-<summary>Queries and their SQL</summary>
-
-**findMany**: Every row
-
-```ts
-await prisma.liteLLM_BudgetScope.findMany();
-```
-
-```sql
-SELECT
-  "public"."LiteLLM_BudgetScope"."scope_id",
-  "public"."LiteLLM_BudgetScope"."budget_id",
-  "public"."LiteLLM_BudgetScope"."anchor_type",
-  "public"."LiteLLM_BudgetScope"."anchor_id",
-  "public"."LiteLLM_BudgetScope"."match",
-  "public"."LiteLLM_BudgetScope"."group_by",
-  "public"."LiteLLM_BudgetScope"."created_at",
-  "public"."LiteLLM_BudgetScope"."created_by",
-  "public"."LiteLLM_BudgetScope"."updated_at",
-  "public"."LiteLLM_BudgetScope"."updated_by"
-FROM
-  "public"."LiteLLM_BudgetScope"
-WHERE
-  1 = 1
-OFFSET
-  $1
--- params: ["0"]
-```
-
-**count**: How many rows there are
-
-```ts
-await prisma.liteLLM_BudgetScope.count();
-```
-
-```sql
-SELECT
-  COUNT(*) AS "_count$_all"
-FROM
-  (
-    SELECT
-      "public"."LiteLLM_BudgetScope"."scope_id"
-    FROM
-      "public"."LiteLLM_BudgetScope"
-    WHERE
-      1 = 1
-    OFFSET
-      $1
-  ) AS "sub"
--- params: ["0"]
-```
-
-**findMany**: Every row with its relations
-
-```ts
-await prisma.liteLLM_BudgetScope.findMany({ include: { budget: true } });
-```
-
-```sql
-SELECT
-  "public"."LiteLLM_BudgetScope"."scope_id",
-  "public"."LiteLLM_BudgetScope"."budget_id",
-  "public"."LiteLLM_BudgetScope"."anchor_type",
-  "public"."LiteLLM_BudgetScope"."anchor_id",
-  "public"."LiteLLM_BudgetScope"."match",
-  "public"."LiteLLM_BudgetScope"."group_by",
-  "public"."LiteLLM_BudgetScope"."created_at",
-  "public"."LiteLLM_BudgetScope"."created_by",
-  "public"."LiteLLM_BudgetScope"."updated_at",
-  "public"."LiteLLM_BudgetScope"."updated_by"
-FROM
-  "public"."LiteLLM_BudgetScope"
-WHERE
-  1 = 1
-OFFSET
-  $1
--- params: ["0"]
-
-SELECT
-  "public"."LiteLLM_BudgetTable"."budget_id",
-  "public"."LiteLLM_BudgetTable"."rollover_max_budget",
-  "public"."LiteLLM_BudgetTable"."name",
-  "public"."LiteLLM_BudgetTable"."max_budget",
-  "public"."LiteLLM_BudgetTable"."soft_budget",
-  "public"."LiteLLM_BudgetTable"."max_parallel_requests",
-  "public"."LiteLLM_BudgetTable"."tpm_limit",
-  "public"."LiteLLM_BudgetTable"."rpm_limit",
-  "public"."LiteLLM_BudgetTable"."tpd_limit",
-  "public"."LiteLLM_BudgetTable"."model_max_budget",
-  "public"."LiteLLM_BudgetTable"."model_tpm_limit",
-  "public"."LiteLLM_BudgetTable"."model_rpm_limit",
-  "public"."LiteLLM_BudgetTable"."budget_duration",
-  "public"."LiteLLM_BudgetTable"."budget_limits",
-  "public"."LiteLLM_BudgetTable"."cap_policy",
-  "public"."LiteLLM_BudgetTable"."budget_reset_at",
-  "public"."LiteLLM_BudgetTable"."budget_reset_count",
-  "public"."LiteLLM_BudgetTable"."allowed_models",
-  "public"."LiteLLM_BudgetTable"."temp_budget_increase",
-  "public"."LiteLLM_BudgetTable"."temp_budget_expiry",
-  "public"."LiteLLM_BudgetTable"."created_at",
-  "public"."LiteLLM_BudgetTable"."created_by",
-  "public"."LiteLLM_BudgetTable"."updated_at",
-  "public"."LiteLLM_BudgetTable"."updated_by"
-FROM
-  "public"."LiteLLM_BudgetTable"
-WHERE
-  "public"."LiteLLM_BudgetTable"."budget_id" IN ($1)
-OFFSET
-  $2
--- params: ["<budget_id of the rows above>","0"]
-```
-
-**findUnique**: One row by what is unique to it
-
-```ts
-await prisma.liteLLM_BudgetScope.findUnique({ where: { scope_id: "example" } });
-```
-
-```sql
-SELECT
-  "public"."LiteLLM_BudgetScope"."scope_id",
-  "public"."LiteLLM_BudgetScope"."budget_id",
-  "public"."LiteLLM_BudgetScope"."anchor_type",
-  "public"."LiteLLM_BudgetScope"."anchor_id",
-  "public"."LiteLLM_BudgetScope"."match",
-  "public"."LiteLLM_BudgetScope"."group_by",
-  "public"."LiteLLM_BudgetScope"."created_at",
-  "public"."LiteLLM_BudgetScope"."created_by",
-  "public"."LiteLLM_BudgetScope"."updated_at",
-  "public"."LiteLLM_BudgetScope"."updated_by"
-FROM
-  "public"."LiteLLM_BudgetScope"
-WHERE
-  (
-    "public"."LiteLLM_BudgetScope"."scope_id" = $1
-    AND 1 = 1
-  )
-LIMIT
-  $2
-OFFSET
-  $3
--- params: ["example","1","0"]
-```
-
-**create**: Create a row
-
-```ts
-await prisma.liteLLM_BudgetScope.create({
-  data: {
-    budget_id: "example",
-    anchor_type: "example",
-    anchor_id: "example",
-    match: {},
-    created_by: "example",
-    updated_by: "example",
-  },
-});
-```
-
-```sql
-INSERT INTO
-  "public"."LiteLLM_BudgetScope" (
-    "scope_id",
-    "budget_id",
-    "anchor_type",
-    "anchor_id",
-    "match",
-    "group_by",
-    "created_at",
-    "created_by",
-    "updated_at",
-    "updated_by"
-  )
-VALUES
-  ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-RETURNING
-  "public"."LiteLLM_BudgetScope"."scope_id",
-  "public"."LiteLLM_BudgetScope"."budget_id",
-  "public"."LiteLLM_BudgetScope"."anchor_type",
-  "public"."LiteLLM_BudgetScope"."anchor_id",
-  "public"."LiteLLM_BudgetScope"."match",
-  "public"."LiteLLM_BudgetScope"."group_by",
-  "public"."LiteLLM_BudgetScope"."created_at",
-  "public"."LiteLLM_BudgetScope"."created_by",
-  "public"."LiteLLM_BudgetScope"."updated_at",
-  "public"."LiteLLM_BudgetScope"."updated_by"
--- params: ["<uuid(4)>","example","example","example","{}",[],"<now()>","example","<now()>","example"]
-```
-
-**update**: Update a row
-
-```ts
-await prisma.liteLLM_BudgetScope.update({
-  where: { scope_id: "example" },
-  data: { anchor_type: "example" },
-});
-```
-
-```sql
-UPDATE "public"."LiteLLM_BudgetScope"
-SET
-  "anchor_type" = $1,
-  "updated_at" = $2
-WHERE
-  (
-    "public"."LiteLLM_BudgetScope"."scope_id" = $3
-    AND 1 = 1
-  )
-RETURNING
-  "public"."LiteLLM_BudgetScope"."scope_id",
-  "public"."LiteLLM_BudgetScope"."budget_id",
-  "public"."LiteLLM_BudgetScope"."anchor_type",
-  "public"."LiteLLM_BudgetScope"."anchor_id",
-  "public"."LiteLLM_BudgetScope"."match",
-  "public"."LiteLLM_BudgetScope"."group_by",
-  "public"."LiteLLM_BudgetScope"."created_at",
-  "public"."LiteLLM_BudgetScope"."created_by",
-  "public"."LiteLLM_BudgetScope"."updated_at",
-  "public"."LiteLLM_BudgetScope"."updated_by"
--- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
-```
-
-**delete**: Delete a row
-
-```ts
-await prisma.liteLLM_BudgetScope.delete({ where: { scope_id: "example" } });
-```
-
-```sql
-DELETE FROM "public"."LiteLLM_BudgetScope"
-WHERE
-  (
-    "public"."LiteLLM_BudgetScope"."scope_id" = $1
-    AND 1 = 1
-  )
-RETURNING
-  "public"."LiteLLM_BudgetScope"."scope_id",
-  "public"."LiteLLM_BudgetScope"."budget_id",
-  "public"."LiteLLM_BudgetScope"."anchor_type",
-  "public"."LiteLLM_BudgetScope"."anchor_id",
-  "public"."LiteLLM_BudgetScope"."match",
-  "public"."LiteLLM_BudgetScope"."group_by",
-  "public"."LiteLLM_BudgetScope"."created_at",
-  "public"."LiteLLM_BudgetScope"."created_by",
-  "public"."LiteLLM_BudgetScope"."updated_at",
-  "public"."LiteLLM_BudgetScope"."updated_by"
--- params: ["example"]
-```
-
-</details>
-
 <a id="model-LiteLLM_SpendLogs"></a>
 
 ### LiteLLM_SpendLogs
@@ -17532,7 +18279,6 @@ RETURNING
 | Field                       | Type       | Constraints | Default              | Description |
 | --------------------------- | ---------- | ----------- | -------------------- | ----------- |
 | `request_id`                | `String`   | PK NOT NULL |                      |             |
-| `ai_tool`                   | `String`   | NULL        |                      |             |
 | `call_type`                 | `String`   | NOT NULL    |                      |             |
 | `api_key`                   | `String`   | NOT NULL    | `""`                 |             |
 | `spend`                     | `Float`    | NOT NULL    | `0`                  |             |
@@ -17583,7 +18329,6 @@ RETURNING
 ```sql
 CREATE TABLE "LiteLLM_SpendLogs" (
     "request_id" TEXT NOT NULL,
-    "ai_tool" TEXT,
     "call_type" TEXT NOT NULL,
     "api_key" TEXT NOT NULL DEFAULT '',
     "spend" DOUBLE PRECISION NOT NULL DEFAULT 0.0,
@@ -17648,7 +18393,6 @@ await prisma.liteLLM_SpendLogs.findMany();
 ```sql
 SELECT
   "public"."LiteLLM_SpendLogs"."request_id",
-  "public"."LiteLLM_SpendLogs"."ai_tool",
   "public"."LiteLLM_SpendLogs"."call_type",
   "public"."LiteLLM_SpendLogs"."api_key",
   "public"."LiteLLM_SpendLogs"."spend",
@@ -17725,7 +18469,6 @@ await prisma.liteLLM_SpendLogs.findUnique({ where: { request_id: "example" } });
 ```sql
 SELECT
   "public"."LiteLLM_SpendLogs"."request_id",
-  "public"."LiteLLM_SpendLogs"."ai_tool",
   "public"."LiteLLM_SpendLogs"."call_type",
   "public"."LiteLLM_SpendLogs"."api_key",
   "public"."LiteLLM_SpendLogs"."spend",
@@ -17845,7 +18588,6 @@ VALUES
   )
 RETURNING
   "public"."LiteLLM_SpendLogs"."request_id",
-  "public"."LiteLLM_SpendLogs"."ai_tool",
   "public"."LiteLLM_SpendLogs"."call_type",
   "public"."LiteLLM_SpendLogs"."api_key",
   "public"."LiteLLM_SpendLogs"."spend",
@@ -17889,14 +18631,14 @@ RETURNING
 ```ts
 await prisma.liteLLM_SpendLogs.update({
   where: { request_id: "example" },
-  data: { ai_tool: "example" },
+  data: { call_type: "example" },
 });
 ```
 
 ```sql
 UPDATE "public"."LiteLLM_SpendLogs"
 SET
-  "ai_tool" = $1,
+  "call_type" = $1,
   "updated_at" = $2
 WHERE
   (
@@ -17905,7 +18647,6 @@ WHERE
   )
 RETURNING
   "public"."LiteLLM_SpendLogs"."request_id",
-  "public"."LiteLLM_SpendLogs"."ai_tool",
   "public"."LiteLLM_SpendLogs"."call_type",
   "public"."LiteLLM_SpendLogs"."api_key",
   "public"."LiteLLM_SpendLogs"."spend",
@@ -17959,7 +18700,6 @@ WHERE
   )
 RETURNING
   "public"."LiteLLM_SpendLogs"."request_id",
-  "public"."LiteLLM_SpendLogs"."ai_tool",
   "public"."LiteLLM_SpendLogs"."call_type",
   "public"."LiteLLM_SpendLogs"."api_key",
   "public"."LiteLLM_SpendLogs"."spend",
@@ -22532,8 +23272,6 @@ RETURNING
 | ---------------------------------------- | ---------- | ----------- | ------------ | ----------- |
 | `id`                                     | `String`   | PK NOT NULL | `uuid(4)`    |             |
 | `team_id`                                | `String`   | NULL        |              |             |
-| `user_id`                                | `String`   | NOT NULL    | `""`         |             |
-| `ai_tool`                                | `String`   | NOT NULL    | `""`         |             |
 | `date`                                   | `String`   | NOT NULL    |              |             |
 | `api_key`                                | `String`   | NOT NULL    |              |             |
 | `model`                                  | `String`   | NULL        |              |             |
@@ -22570,7 +23308,7 @@ RETURNING
 - `@@index([model])`
 - `@@index([mcp_namespaced_tool_name])`
 - `@@index([endpoint])`
-- `@@unique([team_id, date, api_key, model, custom_llm_provider, mcp_namespaced_tool_name, endpoint, user_id, ai_tool], map: "LiteLLM_DailyTeamSpend_dimensions_key")`
+- `@@unique([team_id, date, api_key, model, custom_llm_provider, mcp_namespaced_tool_name, endpoint])`
 
 #### Definition
 
@@ -22578,8 +23316,6 @@ RETURNING
 CREATE TABLE "LiteLLM_DailyTeamSpend" (
     "id" TEXT NOT NULL,
     "team_id" TEXT,
-    "user_id" TEXT NOT NULL DEFAULT '',
-    "ai_tool" TEXT NOT NULL DEFAULT '',
     "date" TEXT NOT NULL,
     "api_key" TEXT NOT NULL,
     "model" TEXT,
@@ -22623,7 +23359,7 @@ CREATE INDEX "LiteLLM_DailyTeamSpend_mcp_namespaced_tool_name_idx" ON "LiteLLM_D
 
 CREATE INDEX "LiteLLM_DailyTeamSpend_endpoint_idx" ON "LiteLLM_DailyTeamSpend"("endpoint");
 
-CREATE UNIQUE INDEX "LiteLLM_DailyTeamSpend_dimensions_key" ON "LiteLLM_DailyTeamSpend"("team_id", "date", "api_key", "model", "custom_llm_provider", "mcp_namespaced_tool_name", "endpoint", "user_id", "ai_tool");
+CREATE UNIQUE INDEX "LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key" ON "LiteLLM_DailyTeamSpend"("team_id", "date", "api_key", "model", "custom_llm_provider", "mcp_namespaced_tool_name", "endpoint");
 ```
 
 <details>
@@ -22639,8 +23375,6 @@ await prisma.liteLLM_DailyTeamSpend.findMany();
 SELECT
   "public"."LiteLLM_DailyTeamSpend"."id",
   "public"."LiteLLM_DailyTeamSpend"."team_id",
-  "public"."LiteLLM_DailyTeamSpend"."user_id",
-  "public"."LiteLLM_DailyTeamSpend"."ai_tool",
   "public"."LiteLLM_DailyTeamSpend"."date",
   "public"."LiteLLM_DailyTeamSpend"."api_key",
   "public"."LiteLLM_DailyTeamSpend"."model",
@@ -22710,8 +23444,6 @@ await prisma.liteLLM_DailyTeamSpend.findUnique({ where: { id: "example" } });
 SELECT
   "public"."LiteLLM_DailyTeamSpend"."id",
   "public"."LiteLLM_DailyTeamSpend"."team_id",
-  "public"."LiteLLM_DailyTeamSpend"."user_id",
-  "public"."LiteLLM_DailyTeamSpend"."ai_tool",
   "public"."LiteLLM_DailyTeamSpend"."date",
   "public"."LiteLLM_DailyTeamSpend"."api_key",
   "public"."LiteLLM_DailyTeamSpend"."model",
@@ -22763,8 +23495,6 @@ await prisma.liteLLM_DailyTeamSpend.create({ data: { date: "example", api_key: "
 INSERT INTO
   "public"."LiteLLM_DailyTeamSpend" (
     "id",
-    "user_id",
-    "ai_tool",
     "date",
     "api_key",
     "prompt_tokens",
@@ -22812,15 +23542,11 @@ VALUES
     $20,
     $21,
     $22,
-    $23,
-    $24,
-    $25
+    $23
   )
 RETURNING
   "public"."LiteLLM_DailyTeamSpend"."id",
   "public"."LiteLLM_DailyTeamSpend"."team_id",
-  "public"."LiteLLM_DailyTeamSpend"."user_id",
-  "public"."LiteLLM_DailyTeamSpend"."ai_tool",
   "public"."LiteLLM_DailyTeamSpend"."date",
   "public"."LiteLLM_DailyTeamSpend"."api_key",
   "public"."LiteLLM_DailyTeamSpend"."model",
@@ -22848,7 +23574,7 @@ RETURNING
   "public"."LiteLLM_DailyTeamSpend"."ptu_flat_cost",
   "public"."LiteLLM_DailyTeamSpend"."created_at",
   "public"."LiteLLM_DailyTeamSpend"."updated_at"
--- params: ["<uuid(4)>","","","example","example","0","0","0","0","0","0.0","0.0","0.0","0.0","0.0","0.0","0.0","0","0","0","0","0","0.0","<now()>","<now()>"]
+-- params: ["<uuid(4)>","example","example","0","0","0","0","0","0.0","0.0","0.0","0.0","0.0","0.0","0.0","0","0","0","0","0","0.0","<now()>","<now()>"]
 ```
 
 **update**: Update a row
@@ -22873,8 +23599,6 @@ WHERE
 RETURNING
   "public"."LiteLLM_DailyTeamSpend"."id",
   "public"."LiteLLM_DailyTeamSpend"."team_id",
-  "public"."LiteLLM_DailyTeamSpend"."user_id",
-  "public"."LiteLLM_DailyTeamSpend"."ai_tool",
   "public"."LiteLLM_DailyTeamSpend"."date",
   "public"."LiteLLM_DailyTeamSpend"."api_key",
   "public"."LiteLLM_DailyTeamSpend"."model",
@@ -22921,8 +23645,6 @@ WHERE
 RETURNING
   "public"."LiteLLM_DailyTeamSpend"."id",
   "public"."LiteLLM_DailyTeamSpend"."team_id",
-  "public"."LiteLLM_DailyTeamSpend"."user_id",
-  "public"."LiteLLM_DailyTeamSpend"."ai_tool",
   "public"."LiteLLM_DailyTeamSpend"."date",
   "public"."LiteLLM_DailyTeamSpend"."api_key",
   "public"."LiteLLM_DailyTeamSpend"."model",
@@ -23370,12 +24092,14 @@ RETURNING
 
 ### LiteLLM_ProxyWorkerHeartbeat
 
-| Field               | Type       | Constraints | Default | Description |
-| ------------------- | ---------- | ----------- | ------- | ----------- |
-| `worker_id`         | `String`   | PK NOT NULL |         |             |
-| `hostname`          | `String`   | NOT NULL    |         |             |
-| `started_at`        | `DateTime` | NOT NULL    | `now()` |             |
-| `last_heartbeat_at` | `DateTime` | NOT NULL    | `now()` |             |
+| Field                           | Type       | Constraints | Default | Description |
+| ------------------------------- | ---------- | ----------- | ------- | ----------- |
+| `worker_id`                     | `String`   | PK NOT NULL |         |             |
+| `hostname`                      | `String`   | NOT NULL    |         |             |
+| `started_at`                    | `DateTime` | NOT NULL    | `now()` |             |
+| `last_heartbeat_at`             | `DateTime` | NOT NULL    | `now()` |             |
+| `newest_migration`              | `String`   | NULL        |         |             |
+| `newest_migration_stable_since` | `DateTime` | NULL        |         |             |
 
 #### Definition
 
@@ -23385,6 +24109,8 @@ CREATE TABLE "LiteLLM_ProxyWorkerHeartbeat" (
     "hostname" TEXT NOT NULL,
     "started_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "last_heartbeat_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "newest_migration" TEXT,
+    "newest_migration_stable_since" TIMESTAMP(3),
 
     CONSTRAINT "LiteLLM_ProxyWorkerHeartbeat_pkey" PRIMARY KEY ("worker_id")
 );
@@ -23404,7 +24130,9 @@ SELECT
   "public"."LiteLLM_ProxyWorkerHeartbeat"."worker_id",
   "public"."LiteLLM_ProxyWorkerHeartbeat"."hostname",
   "public"."LiteLLM_ProxyWorkerHeartbeat"."started_at",
-  "public"."LiteLLM_ProxyWorkerHeartbeat"."last_heartbeat_at"
+  "public"."LiteLLM_ProxyWorkerHeartbeat"."last_heartbeat_at",
+  "public"."LiteLLM_ProxyWorkerHeartbeat"."newest_migration",
+  "public"."LiteLLM_ProxyWorkerHeartbeat"."newest_migration_stable_since"
 FROM
   "public"."LiteLLM_ProxyWorkerHeartbeat"
 WHERE
@@ -23448,7 +24176,9 @@ SELECT
   "public"."LiteLLM_ProxyWorkerHeartbeat"."worker_id",
   "public"."LiteLLM_ProxyWorkerHeartbeat"."hostname",
   "public"."LiteLLM_ProxyWorkerHeartbeat"."started_at",
-  "public"."LiteLLM_ProxyWorkerHeartbeat"."last_heartbeat_at"
+  "public"."LiteLLM_ProxyWorkerHeartbeat"."last_heartbeat_at",
+  "public"."LiteLLM_ProxyWorkerHeartbeat"."newest_migration",
+  "public"."LiteLLM_ProxyWorkerHeartbeat"."newest_migration_stable_since"
 FROM
   "public"."LiteLLM_ProxyWorkerHeartbeat"
 WHERE
@@ -23485,7 +24215,9 @@ RETURNING
   "public"."LiteLLM_ProxyWorkerHeartbeat"."worker_id",
   "public"."LiteLLM_ProxyWorkerHeartbeat"."hostname",
   "public"."LiteLLM_ProxyWorkerHeartbeat"."started_at",
-  "public"."LiteLLM_ProxyWorkerHeartbeat"."last_heartbeat_at"
+  "public"."LiteLLM_ProxyWorkerHeartbeat"."last_heartbeat_at",
+  "public"."LiteLLM_ProxyWorkerHeartbeat"."newest_migration",
+  "public"."LiteLLM_ProxyWorkerHeartbeat"."newest_migration_stable_since"
 -- params: ["example","example","<now()>","<now()>"]
 ```
 
@@ -23511,7 +24243,9 @@ RETURNING
   "public"."LiteLLM_ProxyWorkerHeartbeat"."worker_id",
   "public"."LiteLLM_ProxyWorkerHeartbeat"."hostname",
   "public"."LiteLLM_ProxyWorkerHeartbeat"."started_at",
-  "public"."LiteLLM_ProxyWorkerHeartbeat"."last_heartbeat_at"
+  "public"."LiteLLM_ProxyWorkerHeartbeat"."last_heartbeat_at",
+  "public"."LiteLLM_ProxyWorkerHeartbeat"."newest_migration",
+  "public"."LiteLLM_ProxyWorkerHeartbeat"."newest_migration_stable_since"
 -- params: ["example","example"]
 ```
 
@@ -23532,7 +24266,160 @@ RETURNING
   "public"."LiteLLM_ProxyWorkerHeartbeat"."worker_id",
   "public"."LiteLLM_ProxyWorkerHeartbeat"."hostname",
   "public"."LiteLLM_ProxyWorkerHeartbeat"."started_at",
-  "public"."LiteLLM_ProxyWorkerHeartbeat"."last_heartbeat_at"
+  "public"."LiteLLM_ProxyWorkerHeartbeat"."last_heartbeat_at",
+  "public"."LiteLLM_ProxyWorkerHeartbeat"."newest_migration",
+  "public"."LiteLLM_ProxyWorkerHeartbeat"."newest_migration_stable_since"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-LiteLLM_DestructiveMigration"></a>
+
+### LiteLLM_DestructiveMigration
+
+| Field            | Type       | Constraints | Default | Description |
+| ---------------- | ---------- | ----------- | ------- | ----------- |
+| `migration_name` | `String`   | PK NOT NULL |         |             |
+| `applied_at`     | `DateTime` | NOT NULL    | `now()` |             |
+
+#### Definition
+
+```sql
+CREATE TABLE "LiteLLM_DestructiveMigration" (
+    "migration_name" TEXT NOT NULL,
+    "applied_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "LiteLLM_DestructiveMigration_pkey" PRIMARY KEY ("migration_name")
+);
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.liteLLM_DestructiveMigration.findMany();
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_DestructiveMigration"."migration_name",
+  "public"."LiteLLM_DestructiveMigration"."applied_at"
+FROM
+  "public"."LiteLLM_DestructiveMigration"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.liteLLM_DestructiveMigration.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."LiteLLM_DestructiveMigration"."migration_name"
+    FROM
+      "public"."LiteLLM_DestructiveMigration"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.liteLLM_DestructiveMigration.findUnique({ where: { migration_name: "example" } });
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_DestructiveMigration"."migration_name",
+  "public"."LiteLLM_DestructiveMigration"."applied_at"
+FROM
+  "public"."LiteLLM_DestructiveMigration"
+WHERE
+  (
+    "public"."LiteLLM_DestructiveMigration"."migration_name" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.liteLLM_DestructiveMigration.create({ data: { migration_name: "example" } });
+```
+
+```sql
+INSERT INTO
+  "public"."LiteLLM_DestructiveMigration" ("migration_name", "applied_at")
+VALUES
+  ($1, $2)
+RETURNING
+  "public"."LiteLLM_DestructiveMigration"."migration_name",
+  "public"."LiteLLM_DestructiveMigration"."applied_at"
+-- params: ["example","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.liteLLM_DestructiveMigration.update({
+  where: { migration_name: "example" },
+  data: { applied_at: new Date("2026-01-01T00:00:00.000Z") },
+});
+```
+
+```sql
+UPDATE "public"."LiteLLM_DestructiveMigration"
+SET
+  "applied_at" = $1
+WHERE
+  (
+    "public"."LiteLLM_DestructiveMigration"."migration_name" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_DestructiveMigration"."migration_name",
+  "public"."LiteLLM_DestructiveMigration"."applied_at"
+-- params: ["2026-01-01T00:00:00.000Z","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.liteLLM_DestructiveMigration.delete({ where: { migration_name: "example" } });
+```
+
+```sql
+DELETE FROM "public"."LiteLLM_DestructiveMigration"
+WHERE
+  (
+    "public"."LiteLLM_DestructiveMigration"."migration_name" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_DestructiveMigration"."migration_name",
+  "public"."LiteLLM_DestructiveMigration"."applied_at"
 -- params: ["example"]
 ```
 
@@ -25145,18 +26032,19 @@ RETURNING
 
 ### LiteLLM_GuardrailsTable
 
-| Field            | Type       | Constraints     | Default      | Description |
-| ---------------- | ---------- | --------------- | ------------ | ----------- |
-| `guardrail_id`   | `String`   | PK NOT NULL     | `uuid(4)`    |             |
-| `guardrail_name` | `String`   | UNIQUE NOT NULL |              |             |
-| `litellm_params` | `Json`     | NOT NULL        |              |             |
-| `guardrail_info` | `Json`     | NULL            |              |             |
-| `team_id`        | `String`   | NULL            |              |             |
-| `created_at`     | `DateTime` | NOT NULL        | `now()`      |             |
-| `updated_at`     | `DateTime` | NOT NULL        | `@updatedAt` |             |
-| `status`         | `String`   | NOT NULL        | `"active"`   |             |
-| `submitted_at`   | `DateTime` | NULL            |              |             |
-| `reviewed_at`    | `DateTime` | NULL            |              |             |
+| Field                     | Type       | Constraints     | Default      | Description |
+| ------------------------- | ---------- | --------------- | ------------ | ----------- |
+| `guardrail_id`            | `String`   | PK NOT NULL     | `uuid(4)`    |             |
+| `guardrail_name`          | `String`   | UNIQUE NOT NULL |              |             |
+| `activated_mounted_class` | `String`   | NULL            |              |             |
+| `litellm_params`          | `Json`     | NOT NULL        |              |             |
+| `guardrail_info`          | `Json`     | NULL            |              |             |
+| `team_id`                 | `String`   | NULL            |              |             |
+| `created_at`              | `DateTime` | NOT NULL        | `now()`      |             |
+| `updated_at`              | `DateTime` | NOT NULL        | `@updatedAt` |             |
+| `status`                  | `String`   | NOT NULL        | `"active"`   |             |
+| `submitted_at`            | `DateTime` | NULL            |              |             |
+| `reviewed_at`             | `DateTime` | NULL            |              |             |
 
 #### Indexes
 
@@ -25168,6 +26056,7 @@ RETURNING
 CREATE TABLE "LiteLLM_GuardrailsTable" (
     "guardrail_id" TEXT NOT NULL,
     "guardrail_name" TEXT NOT NULL,
+    "activated_mounted_class" TEXT,
     "litellm_params" JSONB NOT NULL,
     "guardrail_info" JSONB,
     "team_id" TEXT,
@@ -25198,6 +26087,7 @@ await prisma.liteLLM_GuardrailsTable.findMany();
 SELECT
   "public"."LiteLLM_GuardrailsTable"."guardrail_id",
   "public"."LiteLLM_GuardrailsTable"."guardrail_name",
+  "public"."LiteLLM_GuardrailsTable"."activated_mounted_class",
   "public"."LiteLLM_GuardrailsTable"."litellm_params",
   "public"."LiteLLM_GuardrailsTable"."guardrail_info",
   "public"."LiteLLM_GuardrailsTable"."team_id",
@@ -25248,6 +26138,7 @@ await prisma.liteLLM_GuardrailsTable.findUnique({ where: { guardrail_id: "exampl
 SELECT
   "public"."LiteLLM_GuardrailsTable"."guardrail_id",
   "public"."LiteLLM_GuardrailsTable"."guardrail_name",
+  "public"."LiteLLM_GuardrailsTable"."activated_mounted_class",
   "public"."LiteLLM_GuardrailsTable"."litellm_params",
   "public"."LiteLLM_GuardrailsTable"."guardrail_info",
   "public"."LiteLLM_GuardrailsTable"."team_id",
@@ -25293,6 +26184,7 @@ VALUES
 RETURNING
   "public"."LiteLLM_GuardrailsTable"."guardrail_id",
   "public"."LiteLLM_GuardrailsTable"."guardrail_name",
+  "public"."LiteLLM_GuardrailsTable"."activated_mounted_class",
   "public"."LiteLLM_GuardrailsTable"."litellm_params",
   "public"."LiteLLM_GuardrailsTable"."guardrail_info",
   "public"."LiteLLM_GuardrailsTable"."team_id",
@@ -25326,6 +26218,7 @@ WHERE
 RETURNING
   "public"."LiteLLM_GuardrailsTable"."guardrail_id",
   "public"."LiteLLM_GuardrailsTable"."guardrail_name",
+  "public"."LiteLLM_GuardrailsTable"."activated_mounted_class",
   "public"."LiteLLM_GuardrailsTable"."litellm_params",
   "public"."LiteLLM_GuardrailsTable"."guardrail_info",
   "public"."LiteLLM_GuardrailsTable"."team_id",
@@ -25353,6 +26246,7 @@ WHERE
 RETURNING
   "public"."LiteLLM_GuardrailsTable"."guardrail_id",
   "public"."LiteLLM_GuardrailsTable"."guardrail_name",
+  "public"."LiteLLM_GuardrailsTable"."activated_mounted_class",
   "public"."LiteLLM_GuardrailsTable"."litellm_params",
   "public"."LiteLLM_GuardrailsTable"."guardrail_info",
   "public"."LiteLLM_GuardrailsTable"."team_id",
@@ -25380,6 +26274,8 @@ RETURNING
 | `flagged_count`      | `BigInt`   | NOT NULL    | `"0"`        |             |
 | `avg_score`          | `Float`    | NULL        |              |             |
 | `avg_latency_ms`     | `Float`    | NULL        |              |             |
+| `total_latency_ms`   | `Float`    | NOT NULL    | `0`          |             |
+| `latency_count`      | `BigInt`   | NOT NULL    | `"0"`        |             |
 | `created_at`         | `DateTime` | NOT NULL    | `now()`      |             |
 | `updated_at`         | `DateTime` | NOT NULL    | `@updatedAt` |             |
 
@@ -25401,6 +26297,8 @@ CREATE TABLE "LiteLLM_DailyGuardrailMetrics" (
     "flagged_count" BIGINT NOT NULL DEFAULT 0,
     "avg_score" DOUBLE PRECISION,
     "avg_latency_ms" DOUBLE PRECISION,
+    "total_latency_ms" DOUBLE PRECISION NOT NULL DEFAULT 0,
+    "latency_count" BIGINT NOT NULL DEFAULT 0,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
 
@@ -25431,6 +26329,8 @@ SELECT
   "public"."LiteLLM_DailyGuardrailMetrics"."flagged_count",
   "public"."LiteLLM_DailyGuardrailMetrics"."avg_score",
   "public"."LiteLLM_DailyGuardrailMetrics"."avg_latency_ms",
+  "public"."LiteLLM_DailyGuardrailMetrics"."total_latency_ms",
+  "public"."LiteLLM_DailyGuardrailMetrics"."latency_count",
   "public"."LiteLLM_DailyGuardrailMetrics"."created_at",
   "public"."LiteLLM_DailyGuardrailMetrics"."updated_at"
 FROM
@@ -25484,6 +26384,8 @@ SELECT
   "public"."LiteLLM_DailyGuardrailMetrics"."flagged_count",
   "public"."LiteLLM_DailyGuardrailMetrics"."avg_score",
   "public"."LiteLLM_DailyGuardrailMetrics"."avg_latency_ms",
+  "public"."LiteLLM_DailyGuardrailMetrics"."total_latency_ms",
+  "public"."LiteLLM_DailyGuardrailMetrics"."latency_count",
   "public"."LiteLLM_DailyGuardrailMetrics"."created_at",
   "public"."LiteLLM_DailyGuardrailMetrics"."updated_at"
 FROM
@@ -25520,11 +26422,13 @@ INSERT INTO
     "passed_count",
     "blocked_count",
     "flagged_count",
+    "total_latency_ms",
+    "latency_count",
     "created_at",
     "updated_at"
   )
 VALUES
-  ($1, $2, $3, $4, $5, $6, $7, $8)
+  ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 RETURNING
   "public"."LiteLLM_DailyGuardrailMetrics"."guardrail_id",
   "public"."LiteLLM_DailyGuardrailMetrics"."date",
@@ -25534,9 +26438,11 @@ RETURNING
   "public"."LiteLLM_DailyGuardrailMetrics"."flagged_count",
   "public"."LiteLLM_DailyGuardrailMetrics"."avg_score",
   "public"."LiteLLM_DailyGuardrailMetrics"."avg_latency_ms",
+  "public"."LiteLLM_DailyGuardrailMetrics"."total_latency_ms",
+  "public"."LiteLLM_DailyGuardrailMetrics"."latency_count",
   "public"."LiteLLM_DailyGuardrailMetrics"."created_at",
   "public"."LiteLLM_DailyGuardrailMetrics"."updated_at"
--- params: ["example","example","0","0","0","0","<now()>","<now()>"]
+-- params: ["example","example","0","0","0","0","0","0","<now()>","<now()>"]
 ```
 
 **update**: Update a row
@@ -25570,6 +26476,8 @@ RETURNING
   "public"."LiteLLM_DailyGuardrailMetrics"."flagged_count",
   "public"."LiteLLM_DailyGuardrailMetrics"."avg_score",
   "public"."LiteLLM_DailyGuardrailMetrics"."avg_latency_ms",
+  "public"."LiteLLM_DailyGuardrailMetrics"."total_latency_ms",
+  "public"."LiteLLM_DailyGuardrailMetrics"."latency_count",
   "public"."LiteLLM_DailyGuardrailMetrics"."created_at",
   "public"."LiteLLM_DailyGuardrailMetrics"."updated_at"
 -- params: ["1",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example","example"]
@@ -25602,6 +26510,8 @@ RETURNING
   "public"."LiteLLM_DailyGuardrailMetrics"."flagged_count",
   "public"."LiteLLM_DailyGuardrailMetrics"."avg_score",
   "public"."LiteLLM_DailyGuardrailMetrics"."avg_latency_ms",
+  "public"."LiteLLM_DailyGuardrailMetrics"."total_latency_ms",
+  "public"."LiteLLM_DailyGuardrailMetrics"."latency_count",
   "public"."LiteLLM_DailyGuardrailMetrics"."created_at",
   "public"."LiteLLM_DailyGuardrailMetrics"."updated_at"
 -- params: ["example","example"]
@@ -31977,21 +32887,27 @@ RETURNING
 
 ### LiteLLM_MemoryTable
 
-| Field        | Type       | Constraints     | Default              | Description |
-| ------------ | ---------- | --------------- | -------------------- | ----------- |
-| `memory_id`  | `String`   | PK NOT NULL     | `uuid(4)`            |             |
-| `key`        | `String`   | UNIQUE NOT NULL |                      |             |
-| `value`      | `String`   | NOT NULL        |                      |             |
-| `metadata`   | `Json`     | NULL            |                      |             |
-| `user_id`    | `String`   | NULL            |                      |             |
-| `team_id`    | `String`   | NULL            |                      |             |
-| `created_at` | `DateTime` | NOT NULL        | `now()`              |             |
-| `created_by` | `String`   | NULL            |                      |             |
-| `updated_at` | `DateTime` | NOT NULL        | `now()` `@updatedAt` |             |
-| `updated_by` | `String`   | NULL            |                      |             |
+| Field             | Type       | Constraints     | Default              | Description |
+| ----------------- | ---------- | --------------- | -------------------- | ----------- |
+| `vector_key`      | `String`   | NULL            |                      |             |
+| `embedding_model` | `String`   | NULL            |                      |             |
+| `embedding`       | `Float[]`  | NOT NULL        | `[]`                 |             |
+| `scope`           | `String`   | NULL            |                      |             |
+| `scope_id`        | `String`   | NULL            |                      |             |
+| `memory_id`       | `String`   | PK NOT NULL     | `uuid(4)`            |             |
+| `key`             | `String`   | UNIQUE NOT NULL |                      |             |
+| `value`           | `String`   | NOT NULL        |                      |             |
+| `metadata`        | `Json`     | NULL            |                      |             |
+| `user_id`         | `String`   | NULL            |                      |             |
+| `team_id`         | `String`   | NULL            |                      |             |
+| `created_at`      | `DateTime` | NOT NULL        | `now()`              |             |
+| `created_by`      | `String`   | NULL            |                      |             |
+| `updated_at`      | `DateTime` | NOT NULL        | `now()` `@updatedAt` |             |
+| `updated_by`      | `String`   | NULL            |                      |             |
 
 #### Indexes
 
+- `@@index([scope, scope_id, updated_at])`
 - `@@index([user_id])`
 - `@@index([team_id])`
 
@@ -31999,6 +32915,11 @@ RETURNING
 
 ```sql
 CREATE TABLE "LiteLLM_MemoryTable" (
+    "vector_key" TEXT,
+    "embedding_model" TEXT,
+    "embedding" DOUBLE PRECISION[] DEFAULT ARRAY[]::DOUBLE PRECISION[],
+    "scope" TEXT,
+    "scope_id" TEXT,
     "memory_id" TEXT NOT NULL,
     "key" TEXT NOT NULL,
     "value" TEXT NOT NULL,
@@ -32014,6 +32935,8 @@ CREATE TABLE "LiteLLM_MemoryTable" (
 );
 
 CREATE UNIQUE INDEX "LiteLLM_MemoryTable_key_key" ON "LiteLLM_MemoryTable"("key");
+
+CREATE INDEX "LiteLLM_MemoryTable_scope_scope_id_updated_at_idx" ON "LiteLLM_MemoryTable"("scope", "scope_id", "updated_at");
 
 CREATE INDEX "LiteLLM_MemoryTable_user_id_idx" ON "LiteLLM_MemoryTable"("user_id");
 
@@ -32032,6 +32955,11 @@ await prisma.liteLLM_MemoryTable.findMany();
 ```sql
 SELECT
   "public"."LiteLLM_MemoryTable"."memory_id",
+  "public"."LiteLLM_MemoryTable"."vector_key",
+  "public"."LiteLLM_MemoryTable"."embedding_model",
+  "public"."LiteLLM_MemoryTable"."embedding",
+  "public"."LiteLLM_MemoryTable"."scope",
+  "public"."LiteLLM_MemoryTable"."scope_id",
   "public"."LiteLLM_MemoryTable"."key",
   "public"."LiteLLM_MemoryTable"."value",
   "public"."LiteLLM_MemoryTable"."metadata",
@@ -32082,6 +33010,11 @@ await prisma.liteLLM_MemoryTable.findUnique({ where: { memory_id: "example" } })
 ```sql
 SELECT
   "public"."LiteLLM_MemoryTable"."memory_id",
+  "public"."LiteLLM_MemoryTable"."vector_key",
+  "public"."LiteLLM_MemoryTable"."embedding_model",
+  "public"."LiteLLM_MemoryTable"."embedding",
+  "public"."LiteLLM_MemoryTable"."scope",
+  "public"."LiteLLM_MemoryTable"."scope_id",
   "public"."LiteLLM_MemoryTable"."key",
   "public"."LiteLLM_MemoryTable"."value",
   "public"."LiteLLM_MemoryTable"."metadata",
@@ -32114,6 +33047,7 @@ await prisma.liteLLM_MemoryTable.create({ data: { key: "example", value: "exampl
 ```sql
 INSERT INTO
   "public"."LiteLLM_MemoryTable" (
+    "embedding",
     "memory_id",
     "key",
     "value",
@@ -32121,9 +33055,14 @@ INSERT INTO
     "updated_at"
   )
 VALUES
-  ($1, $2, $3, $4, $5)
+  ($1, $2, $3, $4, $5, $6)
 RETURNING
   "public"."LiteLLM_MemoryTable"."memory_id",
+  "public"."LiteLLM_MemoryTable"."vector_key",
+  "public"."LiteLLM_MemoryTable"."embedding_model",
+  "public"."LiteLLM_MemoryTable"."embedding",
+  "public"."LiteLLM_MemoryTable"."scope",
+  "public"."LiteLLM_MemoryTable"."scope_id",
   "public"."LiteLLM_MemoryTable"."key",
   "public"."LiteLLM_MemoryTable"."value",
   "public"."LiteLLM_MemoryTable"."metadata",
@@ -32133,7 +33072,7 @@ RETURNING
   "public"."LiteLLM_MemoryTable"."created_by",
   "public"."LiteLLM_MemoryTable"."updated_at",
   "public"."LiteLLM_MemoryTable"."updated_by"
--- params: ["<uuid(4)>","example","example","<now()>","<now()>"]
+-- params: [[],"<uuid(4)>","example","example","<now()>","<now()>"]
 ```
 
 **update**: Update a row
@@ -32141,14 +33080,14 @@ RETURNING
 ```ts
 await prisma.liteLLM_MemoryTable.update({
   where: { memory_id: "example" },
-  data: { key: "example" },
+  data: { vector_key: "example" },
 });
 ```
 
 ```sql
 UPDATE "public"."LiteLLM_MemoryTable"
 SET
-  "key" = $1,
+  "vector_key" = $1,
   "updated_at" = $2
 WHERE
   (
@@ -32157,6 +33096,11 @@ WHERE
   )
 RETURNING
   "public"."LiteLLM_MemoryTable"."memory_id",
+  "public"."LiteLLM_MemoryTable"."vector_key",
+  "public"."LiteLLM_MemoryTable"."embedding_model",
+  "public"."LiteLLM_MemoryTable"."embedding",
+  "public"."LiteLLM_MemoryTable"."scope",
+  "public"."LiteLLM_MemoryTable"."scope_id",
   "public"."LiteLLM_MemoryTable"."key",
   "public"."LiteLLM_MemoryTable"."value",
   "public"."LiteLLM_MemoryTable"."metadata",
@@ -32184,6 +33128,11 @@ WHERE
   )
 RETURNING
   "public"."LiteLLM_MemoryTable"."memory_id",
+  "public"."LiteLLM_MemoryTable"."vector_key",
+  "public"."LiteLLM_MemoryTable"."embedding_model",
+  "public"."LiteLLM_MemoryTable"."embedding",
+  "public"."LiteLLM_MemoryTable"."scope",
+  "public"."LiteLLM_MemoryTable"."scope_id",
   "public"."LiteLLM_MemoryTable"."key",
   "public"."LiteLLM_MemoryTable"."value",
   "public"."LiteLLM_MemoryTable"."metadata",
@@ -32194,6 +33143,1216 @@ RETURNING
   "public"."LiteLLM_MemoryTable"."updated_at",
   "public"."LiteLLM_MemoryTable"."updated_by"
 -- params: ["example"]
+```
+
+</details>
+
+<a id="model-LiteLLM_ArtifactTable"></a>
+
+### LiteLLM_ArtifactTable
+
+![LiteLLM_ArtifactTable and the models it relates to](tables/LiteLLM_ArtifactTable.svg)
+
+| Field         | Type       | Constraints                                                      | Default              | Description |
+| ------------- | ---------- | ---------------------------------------------------------------- | -------------------- | ----------- |
+| `artifact_id` | `String`   | PK NOT NULL                                                      | `uuid(4)`            |             |
+| `user_id`     | `String`   | NOT NULL → [LiteLLM_UserTable.user_id](#model-LiteLLM_UserTable) |                      |             |
+| `team_id`     | `String`   | NULL → [LiteLLM_TeamTable.team_id](#model-LiteLLM_TeamTable)     |                      |             |
+| `title`       | `String`   | NOT NULL                                                         |                      |             |
+| `visibility`  | `String`   | NOT NULL                                                         | `"private"`          |             |
+| `format`      | `String`   | NOT NULL                                                         | `"html"`             |             |
+| `storage_url` | `String`   | NULL                                                             |                      |             |
+| `created_at`  | `DateTime` | NOT NULL                                                         | `now()`              |             |
+| `updated_at`  | `DateTime` | NOT NULL                                                         | `now()` `@updatedAt` |             |
+
+#### Indexes
+
+- `@@index([user_id])`
+- `@@index([team_id])`
+
+#### References
+
+- `user_id` → [LiteLLM_UserTable.user_id](#model-LiteLLM_UserTable) (many-to-one, on delete Cascade)
+- `team_id` → [LiteLLM_TeamTable.team_id](#model-LiteLLM_TeamTable) (many-to-one, on delete SetNull)
+
+#### Referenced by
+
+- `artifact_id` ← [LiteLLM_ArtifactPageTable.artifact_id](#model-LiteLLM_ArtifactPageTable) (one-to-many, on delete Cascade)
+- `artifact_id` ← [LiteLLM_ArtifactShareTable.artifact_id](#model-LiteLLM_ArtifactShareTable) (one-to-many, on delete Cascade)
+- `artifact_id` ← [LiteLLM_ArtifactCommentTable.artifact_id](#model-LiteLLM_ArtifactCommentTable) (one-to-many, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "LiteLLM_ArtifactTable" (
+    "artifact_id" TEXT NOT NULL,
+    "user_id" TEXT NOT NULL,
+    "team_id" TEXT,
+    "title" TEXT NOT NULL,
+    "visibility" TEXT NOT NULL DEFAULT 'private',
+    "format" TEXT NOT NULL DEFAULT 'html',
+    "storage_url" TEXT,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "LiteLLM_ArtifactTable_pkey" PRIMARY KEY ("artifact_id")
+);
+
+CREATE INDEX "LiteLLM_ArtifactTable_user_id_idx" ON "LiteLLM_ArtifactTable"("user_id");
+
+CREATE INDEX "LiteLLM_ArtifactTable_team_id_idx" ON "LiteLLM_ArtifactTable"("team_id");
+
+ALTER TABLE "LiteLLM_ArtifactTable" ADD CONSTRAINT "LiteLLM_ArtifactTable_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "LiteLLM_UserTable"("user_id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "LiteLLM_ArtifactTable" ADD CONSTRAINT "LiteLLM_ArtifactTable_team_id_fkey" FOREIGN KEY ("team_id") REFERENCES "LiteLLM_TeamTable"("team_id") ON DELETE SET NULL ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.liteLLM_ArtifactTable.findMany();
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ArtifactTable"."artifact_id",
+  "public"."LiteLLM_ArtifactTable"."user_id",
+  "public"."LiteLLM_ArtifactTable"."team_id",
+  "public"."LiteLLM_ArtifactTable"."title",
+  "public"."LiteLLM_ArtifactTable"."visibility",
+  "public"."LiteLLM_ArtifactTable"."format",
+  "public"."LiteLLM_ArtifactTable"."storage_url",
+  "public"."LiteLLM_ArtifactTable"."created_at",
+  "public"."LiteLLM_ArtifactTable"."updated_at"
+FROM
+  "public"."LiteLLM_ArtifactTable"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.liteLLM_ArtifactTable.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."LiteLLM_ArtifactTable"."artifact_id"
+    FROM
+      "public"."LiteLLM_ArtifactTable"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.liteLLM_ArtifactTable.findMany({
+  include: { owner: true, team: true, shares: true, pages: true, comments: true },
+});
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ArtifactTable"."artifact_id",
+  "public"."LiteLLM_ArtifactTable"."user_id",
+  "public"."LiteLLM_ArtifactTable"."team_id",
+  "public"."LiteLLM_ArtifactTable"."title",
+  "public"."LiteLLM_ArtifactTable"."visibility",
+  "public"."LiteLLM_ArtifactTable"."format",
+  "public"."LiteLLM_ArtifactTable"."storage_url",
+  "public"."LiteLLM_ArtifactTable"."created_at",
+  "public"."LiteLLM_ArtifactTable"."updated_at"
+FROM
+  "public"."LiteLLM_ArtifactTable"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."LiteLLM_UserTable"."user_id",
+  "public"."LiteLLM_UserTable"."rollover_max_budget",
+  "public"."LiteLLM_UserTable"."rollover_credit",
+  "public"."LiteLLM_UserTable"."budget_limits",
+  "public"."LiteLLM_UserTable"."user_alias",
+  "public"."LiteLLM_UserTable"."team_id",
+  "public"."LiteLLM_UserTable"."sso_user_id",
+  "public"."LiteLLM_UserTable"."organization_id",
+  "public"."LiteLLM_UserTable"."object_permission_id",
+  "public"."LiteLLM_UserTable"."password",
+  "public"."LiteLLM_UserTable"."password_reset_required",
+  "public"."LiteLLM_UserTable"."last_breach_check_at",
+  "public"."LiteLLM_UserTable"."teams",
+  "public"."LiteLLM_UserTable"."user_role",
+  "public"."LiteLLM_UserTable"."max_budget",
+  "public"."LiteLLM_UserTable"."spend",
+  "public"."LiteLLM_UserTable"."user_email",
+  "public"."LiteLLM_UserTable"."models",
+  "public"."LiteLLM_UserTable"."metadata",
+  "public"."LiteLLM_UserTable"."max_parallel_requests",
+  "public"."LiteLLM_UserTable"."tpm_limit",
+  "public"."LiteLLM_UserTable"."rpm_limit",
+  "public"."LiteLLM_UserTable"."budget_duration",
+  "public"."LiteLLM_UserTable"."budget_reset_at",
+  "public"."LiteLLM_UserTable"."allowed_cache_controls",
+  "public"."LiteLLM_UserTable"."policies",
+  "public"."LiteLLM_UserTable"."model_spend",
+  "public"."LiteLLM_UserTable"."model_max_budget",
+  "public"."LiteLLM_UserTable"."created_at",
+  "public"."LiteLLM_UserTable"."updated_at"
+FROM
+  "public"."LiteLLM_UserTable"
+WHERE
+  "public"."LiteLLM_UserTable"."user_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<user_id of the rows above>","0"]
+
+SELECT
+  "public"."LiteLLM_TeamTable"."team_id",
+  "public"."LiteLLM_TeamTable"."team_alias",
+  "public"."LiteLLM_TeamTable"."organization_id",
+  "public"."LiteLLM_TeamTable"."object_permission_id",
+  "public"."LiteLLM_TeamTable"."admins",
+  "public"."LiteLLM_TeamTable"."members",
+  "public"."LiteLLM_TeamTable"."members_with_roles",
+  "public"."LiteLLM_TeamTable"."metadata",
+  "public"."LiteLLM_TeamTable"."max_budget",
+  "public"."LiteLLM_TeamTable"."soft_budget",
+  "public"."LiteLLM_TeamTable"."spend",
+  "public"."LiteLLM_TeamTable"."models",
+  "public"."LiteLLM_TeamTable"."max_parallel_requests",
+  "public"."LiteLLM_TeamTable"."tpm_limit",
+  "public"."LiteLLM_TeamTable"."rpm_limit",
+  "public"."LiteLLM_TeamTable"."tpd_limit",
+  "public"."LiteLLM_TeamTable"."budget_duration",
+  "public"."LiteLLM_TeamTable"."budget_reset_at",
+  "public"."LiteLLM_TeamTable"."blocked",
+  "public"."LiteLLM_TeamTable"."created_at",
+  "public"."LiteLLM_TeamTable"."updated_at",
+  "public"."LiteLLM_TeamTable"."model_spend",
+  "public"."LiteLLM_TeamTable"."model_max_budget",
+  "public"."LiteLLM_TeamTable"."router_settings",
+  "public"."LiteLLM_TeamTable"."team_member_permissions",
+  "public"."LiteLLM_TeamTable"."access_group_ids",
+  "public"."LiteLLM_TeamTable"."policies",
+  "public"."LiteLLM_TeamTable"."default_team_member_models",
+  "public"."LiteLLM_TeamTable"."budget_limits",
+  "public"."LiteLLM_TeamTable"."model_id",
+  "public"."LiteLLM_TeamTable"."allow_team_guardrail_config"
+FROM
+  "public"."LiteLLM_TeamTable"
+WHERE
+  "public"."LiteLLM_TeamTable"."team_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<team_id of the rows above>","0"]
+
+SELECT
+  "public"."LiteLLM_ArtifactShareTable"."artifact_id",
+  "public"."LiteLLM_ArtifactShareTable"."user_id"
+FROM
+  "public"."LiteLLM_ArtifactShareTable"
+WHERE
+  "public"."LiteLLM_ArtifactShareTable"."artifact_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<artifact_id of the rows above>","0"]
+
+SELECT
+  "public"."LiteLLM_ArtifactPageTable"."artifact_id",
+  "public"."LiteLLM_ArtifactPageTable"."html"
+FROM
+  "public"."LiteLLM_ArtifactPageTable"
+WHERE
+  "public"."LiteLLM_ArtifactPageTable"."artifact_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<artifact_id of the rows above>","0"]
+
+SELECT
+  "public"."LiteLLM_ArtifactCommentTable"."artifact_id",
+  "public"."LiteLLM_ArtifactCommentTable"."comment_id",
+  "public"."LiteLLM_ArtifactCommentTable"."user_id",
+  "public"."LiteLLM_ArtifactCommentTable"."parent_id",
+  "public"."LiteLLM_ArtifactCommentTable"."body",
+  "public"."LiteLLM_ArtifactCommentTable"."content_hash",
+  "public"."LiteLLM_ArtifactCommentTable"."quote_start",
+  "public"."LiteLLM_ArtifactCommentTable"."quote_end",
+  "public"."LiteLLM_ArtifactCommentTable"."quote",
+  "public"."LiteLLM_ArtifactCommentTable"."resolved",
+  "public"."LiteLLM_ArtifactCommentTable"."created_at"
+FROM
+  "public"."LiteLLM_ArtifactCommentTable"
+WHERE
+  "public"."LiteLLM_ArtifactCommentTable"."artifact_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<artifact_id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.liteLLM_ArtifactTable.findUnique({ where: { artifact_id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ArtifactTable"."artifact_id",
+  "public"."LiteLLM_ArtifactTable"."user_id",
+  "public"."LiteLLM_ArtifactTable"."team_id",
+  "public"."LiteLLM_ArtifactTable"."title",
+  "public"."LiteLLM_ArtifactTable"."visibility",
+  "public"."LiteLLM_ArtifactTable"."format",
+  "public"."LiteLLM_ArtifactTable"."storage_url",
+  "public"."LiteLLM_ArtifactTable"."created_at",
+  "public"."LiteLLM_ArtifactTable"."updated_at"
+FROM
+  "public"."LiteLLM_ArtifactTable"
+WHERE
+  (
+    "public"."LiteLLM_ArtifactTable"."artifact_id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.liteLLM_ArtifactTable.create({ data: { user_id: "example", title: "example" } });
+```
+
+```sql
+INSERT INTO
+  "public"."LiteLLM_ArtifactTable" (
+    "artifact_id",
+    "user_id",
+    "title",
+    "visibility",
+    "format",
+    "created_at",
+    "updated_at"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7)
+RETURNING
+  "public"."LiteLLM_ArtifactTable"."artifact_id",
+  "public"."LiteLLM_ArtifactTable"."user_id",
+  "public"."LiteLLM_ArtifactTable"."team_id",
+  "public"."LiteLLM_ArtifactTable"."title",
+  "public"."LiteLLM_ArtifactTable"."visibility",
+  "public"."LiteLLM_ArtifactTable"."format",
+  "public"."LiteLLM_ArtifactTable"."storage_url",
+  "public"."LiteLLM_ArtifactTable"."created_at",
+  "public"."LiteLLM_ArtifactTable"."updated_at"
+-- params: ["<uuid(4)>","example","example","private","html","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.liteLLM_ArtifactTable.update({
+  where: { artifact_id: "example" },
+  data: { title: "example" },
+});
+```
+
+```sql
+UPDATE "public"."LiteLLM_ArtifactTable"
+SET
+  "title" = $1,
+  "updated_at" = $2
+WHERE
+  (
+    "public"."LiteLLM_ArtifactTable"."artifact_id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_ArtifactTable"."artifact_id",
+  "public"."LiteLLM_ArtifactTable"."user_id",
+  "public"."LiteLLM_ArtifactTable"."team_id",
+  "public"."LiteLLM_ArtifactTable"."title",
+  "public"."LiteLLM_ArtifactTable"."visibility",
+  "public"."LiteLLM_ArtifactTable"."format",
+  "public"."LiteLLM_ArtifactTable"."storage_url",
+  "public"."LiteLLM_ArtifactTable"."created_at",
+  "public"."LiteLLM_ArtifactTable"."updated_at"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.liteLLM_ArtifactTable.delete({ where: { artifact_id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."LiteLLM_ArtifactTable"
+WHERE
+  (
+    "public"."LiteLLM_ArtifactTable"."artifact_id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_ArtifactTable"."artifact_id",
+  "public"."LiteLLM_ArtifactTable"."user_id",
+  "public"."LiteLLM_ArtifactTable"."team_id",
+  "public"."LiteLLM_ArtifactTable"."title",
+  "public"."LiteLLM_ArtifactTable"."visibility",
+  "public"."LiteLLM_ArtifactTable"."format",
+  "public"."LiteLLM_ArtifactTable"."storage_url",
+  "public"."LiteLLM_ArtifactTable"."created_at",
+  "public"."LiteLLM_ArtifactTable"."updated_at"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-LiteLLM_ArtifactPageTable"></a>
+
+### LiteLLM_ArtifactPageTable
+
+![LiteLLM_ArtifactPageTable and the models it relates to](tables/LiteLLM_ArtifactPageTable.svg)
+
+| Field              | Type     | Constraints                                                                     | Default | Description |
+| ------------------ | -------- | ------------------------------------------------------------------------------- | ------- | ----------- |
+| `artifact_id`      | `String` | PK NOT NULL → [LiteLLM_ArtifactTable.artifact_id](#model-LiteLLM_ArtifactTable) |         |             |
+| `content` (`html`) | `String` | NOT NULL                                                                        |         |             |
+
+#### References
+
+- `artifact_id` → [LiteLLM_ArtifactTable.artifact_id](#model-LiteLLM_ArtifactTable) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "LiteLLM_ArtifactPageTable" (
+    "artifact_id" TEXT NOT NULL,
+    "html" TEXT NOT NULL,
+
+    CONSTRAINT "LiteLLM_ArtifactPageTable_pkey" PRIMARY KEY ("artifact_id")
+);
+
+ALTER TABLE "LiteLLM_ArtifactPageTable" ADD CONSTRAINT "LiteLLM_ArtifactPageTable_artifact_id_fkey" FOREIGN KEY ("artifact_id") REFERENCES "LiteLLM_ArtifactTable"("artifact_id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.liteLLM_ArtifactPageTable.findMany();
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ArtifactPageTable"."artifact_id",
+  "public"."LiteLLM_ArtifactPageTable"."html"
+FROM
+  "public"."LiteLLM_ArtifactPageTable"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.liteLLM_ArtifactPageTable.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."LiteLLM_ArtifactPageTable"."artifact_id"
+    FROM
+      "public"."LiteLLM_ArtifactPageTable"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.liteLLM_ArtifactPageTable.findMany({ include: { artifact: true } });
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ArtifactPageTable"."artifact_id",
+  "public"."LiteLLM_ArtifactPageTable"."html"
+FROM
+  "public"."LiteLLM_ArtifactPageTable"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."LiteLLM_ArtifactTable"."artifact_id",
+  "public"."LiteLLM_ArtifactTable"."user_id",
+  "public"."LiteLLM_ArtifactTable"."team_id",
+  "public"."LiteLLM_ArtifactTable"."title",
+  "public"."LiteLLM_ArtifactTable"."visibility",
+  "public"."LiteLLM_ArtifactTable"."format",
+  "public"."LiteLLM_ArtifactTable"."storage_url",
+  "public"."LiteLLM_ArtifactTable"."created_at",
+  "public"."LiteLLM_ArtifactTable"."updated_at"
+FROM
+  "public"."LiteLLM_ArtifactTable"
+WHERE
+  "public"."LiteLLM_ArtifactTable"."artifact_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<artifact_id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.liteLLM_ArtifactPageTable.findUnique({ where: { artifact_id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ArtifactPageTable"."artifact_id",
+  "public"."LiteLLM_ArtifactPageTable"."html"
+FROM
+  "public"."LiteLLM_ArtifactPageTable"
+WHERE
+  (
+    "public"."LiteLLM_ArtifactPageTable"."artifact_id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.liteLLM_ArtifactPageTable.create({
+  data: { artifact_id: "example", content: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."LiteLLM_ArtifactPageTable" ("artifact_id", "html")
+VALUES
+  ($1, $2)
+RETURNING
+  "public"."LiteLLM_ArtifactPageTable"."artifact_id",
+  "public"."LiteLLM_ArtifactPageTable"."html"
+-- params: ["example","example"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.liteLLM_ArtifactPageTable.update({
+  where: { artifact_id: "example" },
+  data: { content: "example" },
+});
+```
+
+```sql
+UPDATE "public"."LiteLLM_ArtifactPageTable"
+SET
+  "html" = $1
+WHERE
+  (
+    "public"."LiteLLM_ArtifactPageTable"."artifact_id" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_ArtifactPageTable"."artifact_id",
+  "public"."LiteLLM_ArtifactPageTable"."html"
+-- params: ["example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.liteLLM_ArtifactPageTable.delete({ where: { artifact_id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."LiteLLM_ArtifactPageTable"
+WHERE
+  (
+    "public"."LiteLLM_ArtifactPageTable"."artifact_id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_ArtifactPageTable"."artifact_id",
+  "public"."LiteLLM_ArtifactPageTable"."html"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-LiteLLM_ArtifactShareTable"></a>
+
+### LiteLLM_ArtifactShareTable
+
+![LiteLLM_ArtifactShareTable and the models it relates to](tables/LiteLLM_ArtifactShareTable.svg)
+
+| Field         | Type     | Constraints                                                                     | Default | Description |
+| ------------- | -------- | ------------------------------------------------------------------------------- | ------- | ----------- |
+| `artifact_id` | `String` | PK NOT NULL → [LiteLLM_ArtifactTable.artifact_id](#model-LiteLLM_ArtifactTable) |         |             |
+| `user_id`     | `String` | PK NOT NULL → [LiteLLM_UserTable.user_id](#model-LiteLLM_UserTable)             |         |             |
+
+#### Indexes
+
+- `@@id([artifact_id, user_id])`
+- `@@index([user_id])`
+
+#### References
+
+- `artifact_id` → [LiteLLM_ArtifactTable.artifact_id](#model-LiteLLM_ArtifactTable) (many-to-one, on delete Cascade)
+- `user_id` → [LiteLLM_UserTable.user_id](#model-LiteLLM_UserTable) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "LiteLLM_ArtifactShareTable" (
+    "artifact_id" TEXT NOT NULL,
+    "user_id" TEXT NOT NULL,
+
+    CONSTRAINT "LiteLLM_ArtifactShareTable_pkey" PRIMARY KEY ("artifact_id","user_id")
+);
+
+CREATE INDEX "LiteLLM_ArtifactShareTable_user_id_idx" ON "LiteLLM_ArtifactShareTable"("user_id");
+
+ALTER TABLE "LiteLLM_ArtifactShareTable" ADD CONSTRAINT "LiteLLM_ArtifactShareTable_artifact_id_fkey" FOREIGN KEY ("artifact_id") REFERENCES "LiteLLM_ArtifactTable"("artifact_id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "LiteLLM_ArtifactShareTable" ADD CONSTRAINT "LiteLLM_ArtifactShareTable_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "LiteLLM_UserTable"("user_id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.liteLLM_ArtifactShareTable.findMany();
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ArtifactShareTable"."artifact_id",
+  "public"."LiteLLM_ArtifactShareTable"."user_id"
+FROM
+  "public"."LiteLLM_ArtifactShareTable"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.liteLLM_ArtifactShareTable.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."LiteLLM_ArtifactShareTable"."artifact_id",
+      "public"."LiteLLM_ArtifactShareTable"."user_id"
+    FROM
+      "public"."LiteLLM_ArtifactShareTable"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.liteLLM_ArtifactShareTable.findMany({ include: { artifact: true, user: true } });
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ArtifactShareTable"."artifact_id",
+  "public"."LiteLLM_ArtifactShareTable"."user_id"
+FROM
+  "public"."LiteLLM_ArtifactShareTable"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."LiteLLM_ArtifactTable"."artifact_id",
+  "public"."LiteLLM_ArtifactTable"."user_id",
+  "public"."LiteLLM_ArtifactTable"."team_id",
+  "public"."LiteLLM_ArtifactTable"."title",
+  "public"."LiteLLM_ArtifactTable"."visibility",
+  "public"."LiteLLM_ArtifactTable"."format",
+  "public"."LiteLLM_ArtifactTable"."storage_url",
+  "public"."LiteLLM_ArtifactTable"."created_at",
+  "public"."LiteLLM_ArtifactTable"."updated_at"
+FROM
+  "public"."LiteLLM_ArtifactTable"
+WHERE
+  "public"."LiteLLM_ArtifactTable"."artifact_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<artifact_id of the rows above>","0"]
+
+SELECT
+  "public"."LiteLLM_UserTable"."user_id",
+  "public"."LiteLLM_UserTable"."rollover_max_budget",
+  "public"."LiteLLM_UserTable"."rollover_credit",
+  "public"."LiteLLM_UserTable"."budget_limits",
+  "public"."LiteLLM_UserTable"."user_alias",
+  "public"."LiteLLM_UserTable"."team_id",
+  "public"."LiteLLM_UserTable"."sso_user_id",
+  "public"."LiteLLM_UserTable"."organization_id",
+  "public"."LiteLLM_UserTable"."object_permission_id",
+  "public"."LiteLLM_UserTable"."password",
+  "public"."LiteLLM_UserTable"."password_reset_required",
+  "public"."LiteLLM_UserTable"."last_breach_check_at",
+  "public"."LiteLLM_UserTable"."teams",
+  "public"."LiteLLM_UserTable"."user_role",
+  "public"."LiteLLM_UserTable"."max_budget",
+  "public"."LiteLLM_UserTable"."spend",
+  "public"."LiteLLM_UserTable"."user_email",
+  "public"."LiteLLM_UserTable"."models",
+  "public"."LiteLLM_UserTable"."metadata",
+  "public"."LiteLLM_UserTable"."max_parallel_requests",
+  "public"."LiteLLM_UserTable"."tpm_limit",
+  "public"."LiteLLM_UserTable"."rpm_limit",
+  "public"."LiteLLM_UserTable"."budget_duration",
+  "public"."LiteLLM_UserTable"."budget_reset_at",
+  "public"."LiteLLM_UserTable"."allowed_cache_controls",
+  "public"."LiteLLM_UserTable"."policies",
+  "public"."LiteLLM_UserTable"."model_spend",
+  "public"."LiteLLM_UserTable"."model_max_budget",
+  "public"."LiteLLM_UserTable"."created_at",
+  "public"."LiteLLM_UserTable"."updated_at"
+FROM
+  "public"."LiteLLM_UserTable"
+WHERE
+  "public"."LiteLLM_UserTable"."user_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<user_id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.liteLLM_ArtifactShareTable.findUnique({
+  where: { artifact_id_user_id: { artifact_id: "example", user_id: "example" } },
+});
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ArtifactShareTable"."artifact_id",
+  "public"."LiteLLM_ArtifactShareTable"."user_id"
+FROM
+  "public"."LiteLLM_ArtifactShareTable"
+WHERE
+  (
+    (
+      "public"."LiteLLM_ArtifactShareTable"."artifact_id" = $1
+      AND "public"."LiteLLM_ArtifactShareTable"."user_id" = $2
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $3
+OFFSET
+  $4
+-- params: ["example","example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.liteLLM_ArtifactShareTable.create({
+  data: { artifact_id: "example", user_id: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."LiteLLM_ArtifactShareTable" ("artifact_id", "user_id")
+VALUES
+  ($1, $2)
+RETURNING
+  "public"."LiteLLM_ArtifactShareTable"."artifact_id",
+  "public"."LiteLLM_ArtifactShareTable"."user_id"
+-- params: ["example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.liteLLM_ArtifactShareTable.delete({
+  where: { artifact_id_user_id: { artifact_id: "example", user_id: "example" } },
+});
+```
+
+```sql
+DELETE FROM "public"."LiteLLM_ArtifactShareTable"
+WHERE
+  (
+    (
+      "public"."LiteLLM_ArtifactShareTable"."artifact_id" = $1
+      AND "public"."LiteLLM_ArtifactShareTable"."user_id" = $2
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_ArtifactShareTable"."artifact_id",
+  "public"."LiteLLM_ArtifactShareTable"."user_id"
+-- params: ["example","example"]
+```
+
+</details>
+
+<a id="model-LiteLLM_ArtifactCommentTable"></a>
+
+### LiteLLM_ArtifactCommentTable
+
+![LiteLLM_ArtifactCommentTable and the models it relates to](tables/LiteLLM_ArtifactCommentTable.svg)
+
+| Field          | Type       | Constraints                                                                           | Default   | Description |
+| -------------- | ---------- | ------------------------------------------------------------------------------------- | --------- | ----------- |
+| `artifact_id`  | `String`   | PK NOT NULL → [LiteLLM_ArtifactTable.artifact_id](#model-LiteLLM_ArtifactTable)       |           |             |
+| `comment_id`   | `String`   | PK NOT NULL                                                                           | `uuid(4)` |             |
+| `user_id`      | `String`   | NULL → [LiteLLM_UserTable.user_id](#model-LiteLLM_UserTable)                          |           |             |
+| `parent_id`    | `String`   | NULL → [LiteLLM_ArtifactCommentTable.comment_id](#model-LiteLLM_ArtifactCommentTable) |           |             |
+| `body`         | `String`   | NULL                                                                                  |           |             |
+| `content_hash` | `String`   | NULL                                                                                  |           |             |
+| `quote_start`  | `Int`      | NULL                                                                                  |           |             |
+| `quote_end`    | `Int`      | NULL                                                                                  |           |             |
+| `quote`        | `String`   | NULL                                                                                  |           |             |
+| `resolved`     | `Boolean`  | NOT NULL                                                                              | `false`   |             |
+| `created_at`   | `DateTime` | NOT NULL                                                                              | `now()`   |             |
+
+#### Indexes
+
+- `@@id([artifact_id, comment_id])`
+- `@@index([artifact_id, parent_id, created_at], map: "artifact_comment_thread_idx")`
+- `@@index([user_id])`
+
+#### References
+
+- `artifact_id` → [LiteLLM_ArtifactTable.artifact_id](#model-LiteLLM_ArtifactTable) (many-to-one, on delete Cascade)
+- `user_id` → [LiteLLM_UserTable.user_id](#model-LiteLLM_UserTable) (many-to-one, on delete SetNull)
+- `artifact_id` → [LiteLLM_ArtifactCommentTable.artifact_id](#model-LiteLLM_ArtifactCommentTable) (many-to-one, on delete NoAction, on update NoAction)
+
+#### Referenced by
+
+- `artifact_id` ← [LiteLLM_ArtifactCommentTable.artifact_id](#model-LiteLLM_ArtifactCommentTable) (one-to-many, on delete NoAction, on update NoAction)
+
+#### Definition
+
+```sql
+CREATE TABLE "LiteLLM_ArtifactCommentTable" (
+    "artifact_id" TEXT NOT NULL,
+    "comment_id" TEXT NOT NULL,
+    "user_id" TEXT,
+    "parent_id" TEXT,
+    "body" TEXT,
+    "content_hash" TEXT,
+    "quote_start" INTEGER,
+    "quote_end" INTEGER,
+    "quote" TEXT,
+    "resolved" BOOLEAN NOT NULL DEFAULT false,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "LiteLLM_ArtifactCommentTable_pkey" PRIMARY KEY ("artifact_id","comment_id")
+);
+
+CREATE INDEX "artifact_comment_thread_idx" ON "LiteLLM_ArtifactCommentTable"("artifact_id", "parent_id", "created_at");
+
+CREATE INDEX "LiteLLM_ArtifactCommentTable_user_id_idx" ON "LiteLLM_ArtifactCommentTable"("user_id");
+
+ALTER TABLE "LiteLLM_ArtifactCommentTable" ADD CONSTRAINT "LiteLLM_ArtifactCommentTable_artifact_id_fkey" FOREIGN KEY ("artifact_id") REFERENCES "LiteLLM_ArtifactTable"("artifact_id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "LiteLLM_ArtifactCommentTable" ADD CONSTRAINT "LiteLLM_ArtifactCommentTable_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "LiteLLM_UserTable"("user_id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "LiteLLM_ArtifactCommentTable" ADD CONSTRAINT "LiteLLM_ArtifactCommentTable_artifact_id_parent_id_fkey" FOREIGN KEY ("artifact_id", "parent_id") REFERENCES "LiteLLM_ArtifactCommentTable"("artifact_id", "comment_id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.liteLLM_ArtifactCommentTable.findMany();
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ArtifactCommentTable"."artifact_id",
+  "public"."LiteLLM_ArtifactCommentTable"."comment_id",
+  "public"."LiteLLM_ArtifactCommentTable"."user_id",
+  "public"."LiteLLM_ArtifactCommentTable"."parent_id",
+  "public"."LiteLLM_ArtifactCommentTable"."body",
+  "public"."LiteLLM_ArtifactCommentTable"."content_hash",
+  "public"."LiteLLM_ArtifactCommentTable"."quote_start",
+  "public"."LiteLLM_ArtifactCommentTable"."quote_end",
+  "public"."LiteLLM_ArtifactCommentTable"."quote",
+  "public"."LiteLLM_ArtifactCommentTable"."resolved",
+  "public"."LiteLLM_ArtifactCommentTable"."created_at"
+FROM
+  "public"."LiteLLM_ArtifactCommentTable"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.liteLLM_ArtifactCommentTable.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."LiteLLM_ArtifactCommentTable"."artifact_id",
+      "public"."LiteLLM_ArtifactCommentTable"."comment_id"
+    FROM
+      "public"."LiteLLM_ArtifactCommentTable"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.liteLLM_ArtifactCommentTable.findMany({
+  include: { artifact: true, author: true, parent: true, replies: true },
+});
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ArtifactCommentTable"."artifact_id",
+  "public"."LiteLLM_ArtifactCommentTable"."comment_id",
+  "public"."LiteLLM_ArtifactCommentTable"."user_id",
+  "public"."LiteLLM_ArtifactCommentTable"."parent_id",
+  "public"."LiteLLM_ArtifactCommentTable"."body",
+  "public"."LiteLLM_ArtifactCommentTable"."content_hash",
+  "public"."LiteLLM_ArtifactCommentTable"."quote_start",
+  "public"."LiteLLM_ArtifactCommentTable"."quote_end",
+  "public"."LiteLLM_ArtifactCommentTable"."quote",
+  "public"."LiteLLM_ArtifactCommentTable"."resolved",
+  "public"."LiteLLM_ArtifactCommentTable"."created_at"
+FROM
+  "public"."LiteLLM_ArtifactCommentTable"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."LiteLLM_ArtifactTable"."artifact_id",
+  "public"."LiteLLM_ArtifactTable"."user_id",
+  "public"."LiteLLM_ArtifactTable"."team_id",
+  "public"."LiteLLM_ArtifactTable"."title",
+  "public"."LiteLLM_ArtifactTable"."visibility",
+  "public"."LiteLLM_ArtifactTable"."format",
+  "public"."LiteLLM_ArtifactTable"."storage_url",
+  "public"."LiteLLM_ArtifactTable"."created_at",
+  "public"."LiteLLM_ArtifactTable"."updated_at"
+FROM
+  "public"."LiteLLM_ArtifactTable"
+WHERE
+  "public"."LiteLLM_ArtifactTable"."artifact_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<artifact_id of the rows above>","0"]
+
+SELECT
+  "public"."LiteLLM_UserTable"."user_id",
+  "public"."LiteLLM_UserTable"."rollover_max_budget",
+  "public"."LiteLLM_UserTable"."rollover_credit",
+  "public"."LiteLLM_UserTable"."budget_limits",
+  "public"."LiteLLM_UserTable"."user_alias",
+  "public"."LiteLLM_UserTable"."team_id",
+  "public"."LiteLLM_UserTable"."sso_user_id",
+  "public"."LiteLLM_UserTable"."organization_id",
+  "public"."LiteLLM_UserTable"."object_permission_id",
+  "public"."LiteLLM_UserTable"."password",
+  "public"."LiteLLM_UserTable"."password_reset_required",
+  "public"."LiteLLM_UserTable"."last_breach_check_at",
+  "public"."LiteLLM_UserTable"."teams",
+  "public"."LiteLLM_UserTable"."user_role",
+  "public"."LiteLLM_UserTable"."max_budget",
+  "public"."LiteLLM_UserTable"."spend",
+  "public"."LiteLLM_UserTable"."user_email",
+  "public"."LiteLLM_UserTable"."models",
+  "public"."LiteLLM_UserTable"."metadata",
+  "public"."LiteLLM_UserTable"."max_parallel_requests",
+  "public"."LiteLLM_UserTable"."tpm_limit",
+  "public"."LiteLLM_UserTable"."rpm_limit",
+  "public"."LiteLLM_UserTable"."budget_duration",
+  "public"."LiteLLM_UserTable"."budget_reset_at",
+  "public"."LiteLLM_UserTable"."allowed_cache_controls",
+  "public"."LiteLLM_UserTable"."policies",
+  "public"."LiteLLM_UserTable"."model_spend",
+  "public"."LiteLLM_UserTable"."model_max_budget",
+  "public"."LiteLLM_UserTable"."created_at",
+  "public"."LiteLLM_UserTable"."updated_at"
+FROM
+  "public"."LiteLLM_UserTable"
+WHERE
+  "public"."LiteLLM_UserTable"."user_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<user_id of the rows above>","0"]
+
+SELECT
+  "public"."LiteLLM_ArtifactCommentTable"."artifact_id",
+  "public"."LiteLLM_ArtifactCommentTable"."comment_id",
+  "public"."LiteLLM_ArtifactCommentTable"."user_id",
+  "public"."LiteLLM_ArtifactCommentTable"."parent_id",
+  "public"."LiteLLM_ArtifactCommentTable"."body",
+  "public"."LiteLLM_ArtifactCommentTable"."content_hash",
+  "public"."LiteLLM_ArtifactCommentTable"."quote_start",
+  "public"."LiteLLM_ArtifactCommentTable"."quote_end",
+  "public"."LiteLLM_ArtifactCommentTable"."quote",
+  "public"."LiteLLM_ArtifactCommentTable"."resolved",
+  "public"."LiteLLM_ArtifactCommentTable"."created_at"
+FROM
+  "public"."LiteLLM_ArtifactCommentTable"
+WHERE
+  (
+    "public"."LiteLLM_ArtifactCommentTable"."artifact_id" IN ($1)
+    AND "public"."LiteLLM_ArtifactCommentTable"."comment_id" IN ($2)
+  )
+OFFSET
+  $3
+-- params: ["<artifact_id of the rows above>","<parent_id of the rows above>","0"]
+
+SELECT
+  "public"."LiteLLM_ArtifactCommentTable"."artifact_id",
+  "public"."LiteLLM_ArtifactCommentTable"."comment_id",
+  "public"."LiteLLM_ArtifactCommentTable"."user_id",
+  "public"."LiteLLM_ArtifactCommentTable"."parent_id",
+  "public"."LiteLLM_ArtifactCommentTable"."body",
+  "public"."LiteLLM_ArtifactCommentTable"."content_hash",
+  "public"."LiteLLM_ArtifactCommentTable"."quote_start",
+  "public"."LiteLLM_ArtifactCommentTable"."quote_end",
+  "public"."LiteLLM_ArtifactCommentTable"."quote",
+  "public"."LiteLLM_ArtifactCommentTable"."resolved",
+  "public"."LiteLLM_ArtifactCommentTable"."created_at"
+FROM
+  "public"."LiteLLM_ArtifactCommentTable"
+WHERE
+  (
+    "public"."LiteLLM_ArtifactCommentTable"."artifact_id" IN ($1)
+    AND "public"."LiteLLM_ArtifactCommentTable"."parent_id" IN ($2)
+  )
+OFFSET
+  $3
+-- params: ["<artifact_id of the rows above>","<comment_id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.liteLLM_ArtifactCommentTable.findUnique({
+  where: { artifact_id_comment_id: { artifact_id: "example", comment_id: "example" } },
+});
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ArtifactCommentTable"."artifact_id",
+  "public"."LiteLLM_ArtifactCommentTable"."comment_id",
+  "public"."LiteLLM_ArtifactCommentTable"."user_id",
+  "public"."LiteLLM_ArtifactCommentTable"."parent_id",
+  "public"."LiteLLM_ArtifactCommentTable"."body",
+  "public"."LiteLLM_ArtifactCommentTable"."content_hash",
+  "public"."LiteLLM_ArtifactCommentTable"."quote_start",
+  "public"."LiteLLM_ArtifactCommentTable"."quote_end",
+  "public"."LiteLLM_ArtifactCommentTable"."quote",
+  "public"."LiteLLM_ArtifactCommentTable"."resolved",
+  "public"."LiteLLM_ArtifactCommentTable"."created_at"
+FROM
+  "public"."LiteLLM_ArtifactCommentTable"
+WHERE
+  (
+    (
+      "public"."LiteLLM_ArtifactCommentTable"."artifact_id" = $1
+      AND "public"."LiteLLM_ArtifactCommentTable"."comment_id" = $2
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $3
+OFFSET
+  $4
+-- params: ["example","example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.liteLLM_ArtifactCommentTable.create({ data: { artifact_id: "example" } });
+```
+
+```sql
+INSERT INTO
+  "public"."LiteLLM_ArtifactCommentTable" (
+    "artifact_id",
+    "comment_id",
+    "resolved",
+    "created_at"
+  )
+VALUES
+  ($1, $2, $3, $4)
+RETURNING
+  "public"."LiteLLM_ArtifactCommentTable"."artifact_id",
+  "public"."LiteLLM_ArtifactCommentTable"."comment_id",
+  "public"."LiteLLM_ArtifactCommentTable"."user_id",
+  "public"."LiteLLM_ArtifactCommentTable"."parent_id",
+  "public"."LiteLLM_ArtifactCommentTable"."body",
+  "public"."LiteLLM_ArtifactCommentTable"."content_hash",
+  "public"."LiteLLM_ArtifactCommentTable"."quote_start",
+  "public"."LiteLLM_ArtifactCommentTable"."quote_end",
+  "public"."LiteLLM_ArtifactCommentTable"."quote",
+  "public"."LiteLLM_ArtifactCommentTable"."resolved",
+  "public"."LiteLLM_ArtifactCommentTable"."created_at"
+-- params: ["example","<uuid(4)>",false,"<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.liteLLM_ArtifactCommentTable.update({
+  where: { artifact_id_comment_id: { artifact_id: "example", comment_id: "example" } },
+  data: { body: "example" },
+});
+```
+
+```sql
+UPDATE "public"."LiteLLM_ArtifactCommentTable"
+SET
+  "body" = $1
+WHERE
+  (
+    (
+      "public"."LiteLLM_ArtifactCommentTable"."artifact_id" = $2
+      AND "public"."LiteLLM_ArtifactCommentTable"."comment_id" = $3
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_ArtifactCommentTable"."artifact_id",
+  "public"."LiteLLM_ArtifactCommentTable"."comment_id",
+  "public"."LiteLLM_ArtifactCommentTable"."user_id",
+  "public"."LiteLLM_ArtifactCommentTable"."parent_id",
+  "public"."LiteLLM_ArtifactCommentTable"."body",
+  "public"."LiteLLM_ArtifactCommentTable"."content_hash",
+  "public"."LiteLLM_ArtifactCommentTable"."quote_start",
+  "public"."LiteLLM_ArtifactCommentTable"."quote_end",
+  "public"."LiteLLM_ArtifactCommentTable"."quote",
+  "public"."LiteLLM_ArtifactCommentTable"."resolved",
+  "public"."LiteLLM_ArtifactCommentTable"."created_at"
+-- params: ["example","example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.liteLLM_ArtifactCommentTable.delete({
+  where: { artifact_id_comment_id: { artifact_id: "example", comment_id: "example" } },
+});
+```
+
+```sql
+DELETE FROM "public"."LiteLLM_ArtifactCommentTable"
+WHERE
+  (
+    (
+      "public"."LiteLLM_ArtifactCommentTable"."artifact_id" = $1
+      AND "public"."LiteLLM_ArtifactCommentTable"."comment_id" = $2
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_ArtifactCommentTable"."artifact_id",
+  "public"."LiteLLM_ArtifactCommentTable"."comment_id",
+  "public"."LiteLLM_ArtifactCommentTable"."user_id",
+  "public"."LiteLLM_ArtifactCommentTable"."parent_id",
+  "public"."LiteLLM_ArtifactCommentTable"."body",
+  "public"."LiteLLM_ArtifactCommentTable"."content_hash",
+  "public"."LiteLLM_ArtifactCommentTable"."quote_start",
+  "public"."LiteLLM_ArtifactCommentTable"."quote_end",
+  "public"."LiteLLM_ArtifactCommentTable"."quote",
+  "public"."LiteLLM_ArtifactCommentTable"."resolved",
+  "public"."LiteLLM_ArtifactCommentTable"."created_at"
+-- params: ["example","example"]
 ```
 
 </details>
@@ -38665,6 +40824,322 @@ RETURNING
 
 </details>
 
+<a id="model-LiteLLM_OrganizationBudgetEmail"></a>
+
+### LiteLLM_OrganizationBudgetEmail
+
+![LiteLLM_OrganizationBudgetEmail and the models it relates to](tables/LiteLLM_OrganizationBudgetEmail.svg)
+
+| Field             | Type       | Constraints                                                                                 | Default | Description |
+| ----------------- | ---------- | ------------------------------------------------------------------------------------------- | ------- | ----------- |
+| `organization_id` | `String`   | PK NOT NULL → [LiteLLM_OrganizationTable.organization_id](#model-LiteLLM_OrganizationTable) |         |             |
+| `period`          | `String`   | PK NOT NULL                                                                                 |         |             |
+| `percentage`      | `String`   | PK NOT NULL                                                                                 |         |             |
+| `budget_reset_at` | `DateTime` | NULL                                                                                        |         |             |
+| `spend`           | `Float`    | NOT NULL                                                                                    |         |             |
+| `max_budget`      | `Float`    | NOT NULL                                                                                    |         |             |
+| `pending`         | `String[]` | NOT NULL                                                                                    |         |             |
+| `next_attempt_at` | `DateTime` | NULL                                                                                        | `now()` |             |
+| `attempt`         | `Int`      | NOT NULL                                                                                    | `0`     |             |
+
+#### Indexes
+
+- `@@id([organization_id, period, percentage])`
+- `@@index([next_attempt_at, budget_reset_at], map: "organization_budget_email_due_idx")`
+
+#### References
+
+- `organization_id` → [LiteLLM_OrganizationTable.organization_id](#model-LiteLLM_OrganizationTable) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "LiteLLM_OrganizationBudgetEmail" (
+    "organization_id" TEXT NOT NULL,
+    "period" TEXT NOT NULL,
+    "percentage" TEXT NOT NULL,
+    "budget_reset_at" TIMESTAMP(3),
+    "spend" DOUBLE PRECISION NOT NULL,
+    "max_budget" DOUBLE PRECISION NOT NULL,
+    "pending" TEXT[],
+    "next_attempt_at" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP,
+    "attempt" INTEGER NOT NULL DEFAULT 0,
+
+    CONSTRAINT "LiteLLM_OrganizationBudgetEmail_pkey" PRIMARY KEY ("organization_id","period","percentage")
+);
+
+CREATE INDEX "organization_budget_email_due_idx" ON "LiteLLM_OrganizationBudgetEmail"("next_attempt_at", "budget_reset_at");
+
+ALTER TABLE "LiteLLM_OrganizationBudgetEmail" ADD CONSTRAINT "LiteLLM_OrganizationBudgetEmail_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "LiteLLM_OrganizationTable"("organization_id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.liteLLM_OrganizationBudgetEmail.findMany();
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_OrganizationBudgetEmail"."organization_id",
+  "public"."LiteLLM_OrganizationBudgetEmail"."period",
+  "public"."LiteLLM_OrganizationBudgetEmail"."percentage",
+  "public"."LiteLLM_OrganizationBudgetEmail"."budget_reset_at",
+  "public"."LiteLLM_OrganizationBudgetEmail"."spend",
+  "public"."LiteLLM_OrganizationBudgetEmail"."max_budget",
+  "public"."LiteLLM_OrganizationBudgetEmail"."pending",
+  "public"."LiteLLM_OrganizationBudgetEmail"."next_attempt_at",
+  "public"."LiteLLM_OrganizationBudgetEmail"."attempt"
+FROM
+  "public"."LiteLLM_OrganizationBudgetEmail"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.liteLLM_OrganizationBudgetEmail.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."LiteLLM_OrganizationBudgetEmail"."organization_id",
+      "public"."LiteLLM_OrganizationBudgetEmail"."period",
+      "public"."LiteLLM_OrganizationBudgetEmail"."percentage"
+    FROM
+      "public"."LiteLLM_OrganizationBudgetEmail"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.liteLLM_OrganizationBudgetEmail.findMany({ include: { organization: true } });
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_OrganizationBudgetEmail"."organization_id",
+  "public"."LiteLLM_OrganizationBudgetEmail"."period",
+  "public"."LiteLLM_OrganizationBudgetEmail"."percentage",
+  "public"."LiteLLM_OrganizationBudgetEmail"."budget_reset_at",
+  "public"."LiteLLM_OrganizationBudgetEmail"."spend",
+  "public"."LiteLLM_OrganizationBudgetEmail"."max_budget",
+  "public"."LiteLLM_OrganizationBudgetEmail"."pending",
+  "public"."LiteLLM_OrganizationBudgetEmail"."next_attempt_at",
+  "public"."LiteLLM_OrganizationBudgetEmail"."attempt"
+FROM
+  "public"."LiteLLM_OrganizationBudgetEmail"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."LiteLLM_OrganizationTable"."organization_id",
+  "public"."LiteLLM_OrganizationTable"."organization_alias",
+  "public"."LiteLLM_OrganizationTable"."budget_id",
+  "public"."LiteLLM_OrganizationTable"."metadata",
+  "public"."LiteLLM_OrganizationTable"."models",
+  "public"."LiteLLM_OrganizationTable"."spend",
+  "public"."LiteLLM_OrganizationTable"."model_spend",
+  "public"."LiteLLM_OrganizationTable"."object_permission_id",
+  "public"."LiteLLM_OrganizationTable"."created_at",
+  "public"."LiteLLM_OrganizationTable"."created_by",
+  "public"."LiteLLM_OrganizationTable"."updated_at",
+  "public"."LiteLLM_OrganizationTable"."updated_by"
+FROM
+  "public"."LiteLLM_OrganizationTable"
+WHERE
+  "public"."LiteLLM_OrganizationTable"."organization_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<organization_id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.liteLLM_OrganizationBudgetEmail.findUnique({
+  where: {
+    organization_id_period_percentage: {
+      organization_id: "example",
+      period: "example",
+      percentage: "example",
+    },
+  },
+});
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_OrganizationBudgetEmail"."organization_id",
+  "public"."LiteLLM_OrganizationBudgetEmail"."period",
+  "public"."LiteLLM_OrganizationBudgetEmail"."percentage",
+  "public"."LiteLLM_OrganizationBudgetEmail"."budget_reset_at",
+  "public"."LiteLLM_OrganizationBudgetEmail"."spend",
+  "public"."LiteLLM_OrganizationBudgetEmail"."max_budget",
+  "public"."LiteLLM_OrganizationBudgetEmail"."pending",
+  "public"."LiteLLM_OrganizationBudgetEmail"."next_attempt_at",
+  "public"."LiteLLM_OrganizationBudgetEmail"."attempt"
+FROM
+  "public"."LiteLLM_OrganizationBudgetEmail"
+WHERE
+  (
+    (
+      "public"."LiteLLM_OrganizationBudgetEmail"."organization_id" = $1
+      AND "public"."LiteLLM_OrganizationBudgetEmail"."period" = $2
+      AND "public"."LiteLLM_OrganizationBudgetEmail"."percentage" = $3
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $4
+OFFSET
+  $5
+-- params: ["example","example","example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.liteLLM_OrganizationBudgetEmail.create({
+  data: {
+    organization_id: "example",
+    period: "example",
+    percentage: "example",
+    spend: 1.5,
+    max_budget: 1.5,
+    pending: ["example"],
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."LiteLLM_OrganizationBudgetEmail" (
+    "organization_id",
+    "period",
+    "percentage",
+    "spend",
+    "max_budget",
+    "pending",
+    "next_attempt_at",
+    "attempt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING
+  "public"."LiteLLM_OrganizationBudgetEmail"."organization_id",
+  "public"."LiteLLM_OrganizationBudgetEmail"."period",
+  "public"."LiteLLM_OrganizationBudgetEmail"."percentage",
+  "public"."LiteLLM_OrganizationBudgetEmail"."budget_reset_at",
+  "public"."LiteLLM_OrganizationBudgetEmail"."spend",
+  "public"."LiteLLM_OrganizationBudgetEmail"."max_budget",
+  "public"."LiteLLM_OrganizationBudgetEmail"."pending",
+  "public"."LiteLLM_OrganizationBudgetEmail"."next_attempt_at",
+  "public"."LiteLLM_OrganizationBudgetEmail"."attempt"
+-- params: ["example","example","example","1.5","1.5",["example"],"<now()>","0"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.liteLLM_OrganizationBudgetEmail.update({
+  where: {
+    organization_id_period_percentage: {
+      organization_id: "example",
+      period: "example",
+      percentage: "example",
+    },
+  },
+  data: { budget_reset_at: new Date("2026-01-01T00:00:00.000Z") },
+});
+```
+
+```sql
+UPDATE "public"."LiteLLM_OrganizationBudgetEmail"
+SET
+  "budget_reset_at" = $1
+WHERE
+  (
+    (
+      "public"."LiteLLM_OrganizationBudgetEmail"."organization_id" = $2
+      AND "public"."LiteLLM_OrganizationBudgetEmail"."period" = $3
+      AND "public"."LiteLLM_OrganizationBudgetEmail"."percentage" = $4
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_OrganizationBudgetEmail"."organization_id",
+  "public"."LiteLLM_OrganizationBudgetEmail"."period",
+  "public"."LiteLLM_OrganizationBudgetEmail"."percentage",
+  "public"."LiteLLM_OrganizationBudgetEmail"."budget_reset_at",
+  "public"."LiteLLM_OrganizationBudgetEmail"."spend",
+  "public"."LiteLLM_OrganizationBudgetEmail"."max_budget",
+  "public"."LiteLLM_OrganizationBudgetEmail"."pending",
+  "public"."LiteLLM_OrganizationBudgetEmail"."next_attempt_at",
+  "public"."LiteLLM_OrganizationBudgetEmail"."attempt"
+-- params: ["2026-01-01T00:00:00.000Z","example","example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.liteLLM_OrganizationBudgetEmail.delete({
+  where: {
+    organization_id_period_percentage: {
+      organization_id: "example",
+      period: "example",
+      percentage: "example",
+    },
+  },
+});
+```
+
+```sql
+DELETE FROM "public"."LiteLLM_OrganizationBudgetEmail"
+WHERE
+  (
+    (
+      "public"."LiteLLM_OrganizationBudgetEmail"."organization_id" = $1
+      AND "public"."LiteLLM_OrganizationBudgetEmail"."period" = $2
+      AND "public"."LiteLLM_OrganizationBudgetEmail"."percentage" = $3
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_OrganizationBudgetEmail"."organization_id",
+  "public"."LiteLLM_OrganizationBudgetEmail"."period",
+  "public"."LiteLLM_OrganizationBudgetEmail"."percentage",
+  "public"."LiteLLM_OrganizationBudgetEmail"."budget_reset_at",
+  "public"."LiteLLM_OrganizationBudgetEmail"."spend",
+  "public"."LiteLLM_OrganizationBudgetEmail"."max_budget",
+  "public"."LiteLLM_OrganizationBudgetEmail"."pending",
+  "public"."LiteLLM_OrganizationBudgetEmail"."next_attempt_at",
+  "public"."LiteLLM_OrganizationBudgetEmail"."attempt"
+-- params: ["example","example","example"]
+```
+
+</details>
+
 <a id="model-LiteLLM_SubscriptionAccountTable"></a>
 
 ### LiteLLM_SubscriptionAccountTable
@@ -39408,6 +41883,1323 @@ RETURNING
   "public"."LiteLLM_PerformanceAlertState"."completed_at",
   "public"."LiteLLM_PerformanceAlertState"."updated_at"
 -- params: ["1"]
+```
+
+</details>
+
+<a id="model-LiteLLM_ChatUIConversation"></a>
+
+### LiteLLM_ChatUIConversation
+
+![LiteLLM_ChatUIConversation and the models it relates to](tables/LiteLLM_ChatUIConversation.svg)
+
+| Field            | Type       | Constraints | Default              | Description |
+| ---------------- | ---------- | ----------- | -------------------- | ----------- |
+| `id`             | `String`   | PK NOT NULL |                      |             |
+| `owner`          | `String`   | NOT NULL    |                      |             |
+| `title`          | `String`   | NOT NULL    |                      |             |
+| `default_model`  | `String`   | NULL        |                      |             |
+| `a2a_agent_id`   | `String`   | NULL        |                      |             |
+| `pinned`         | `Boolean`  | NOT NULL    | `false`              |             |
+| `archived`       | `Boolean`  | NOT NULL    | `false`              |             |
+| `revision`       | `Int`      | NOT NULL    | `0`                  |             |
+| `a2a_context_id` | `String`   | NULL        |                      |             |
+| `a2a_task_id`    | `String`   | NULL        |                      |             |
+| `active`         | `Json`     | NULL        |                      |             |
+| `created_at`     | `DateTime` | NOT NULL    | `now()`              |             |
+| `updated_at`     | `DateTime` | NOT NULL    | `now()` `@updatedAt` |             |
+
+#### Indexes
+
+- `@@index([owner, id])`
+
+#### Referenced by
+
+- `id` ← [LiteLLM_ChatUIMessage.conversation_id](#model-LiteLLM_ChatUIMessage) (one-to-many, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "LiteLLM_ChatUIConversation" (
+    "id" TEXT NOT NULL,
+    "owner" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "default_model" TEXT,
+    "a2a_agent_id" TEXT,
+    "pinned" BOOLEAN NOT NULL DEFAULT false,
+    "archived" BOOLEAN NOT NULL DEFAULT false,
+    "revision" INTEGER NOT NULL DEFAULT 0,
+    "a2a_context_id" TEXT,
+    "a2a_task_id" TEXT,
+    "active" JSONB,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "LiteLLM_ChatUIConversation_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "LiteLLM_ChatUIConversation_owner_id_idx" ON "LiteLLM_ChatUIConversation"("owner", "id");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.liteLLM_ChatUIConversation.findMany();
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ChatUIConversation"."id",
+  "public"."LiteLLM_ChatUIConversation"."owner",
+  "public"."LiteLLM_ChatUIConversation"."title",
+  "public"."LiteLLM_ChatUIConversation"."default_model",
+  "public"."LiteLLM_ChatUIConversation"."a2a_agent_id",
+  "public"."LiteLLM_ChatUIConversation"."pinned",
+  "public"."LiteLLM_ChatUIConversation"."archived",
+  "public"."LiteLLM_ChatUIConversation"."revision",
+  "public"."LiteLLM_ChatUIConversation"."a2a_context_id",
+  "public"."LiteLLM_ChatUIConversation"."a2a_task_id",
+  "public"."LiteLLM_ChatUIConversation"."active",
+  "public"."LiteLLM_ChatUIConversation"."created_at",
+  "public"."LiteLLM_ChatUIConversation"."updated_at"
+FROM
+  "public"."LiteLLM_ChatUIConversation"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.liteLLM_ChatUIConversation.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."LiteLLM_ChatUIConversation"."id"
+    FROM
+      "public"."LiteLLM_ChatUIConversation"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.liteLLM_ChatUIConversation.findMany({ include: { messages: true } });
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ChatUIConversation"."id",
+  "public"."LiteLLM_ChatUIConversation"."owner",
+  "public"."LiteLLM_ChatUIConversation"."title",
+  "public"."LiteLLM_ChatUIConversation"."default_model",
+  "public"."LiteLLM_ChatUIConversation"."a2a_agent_id",
+  "public"."LiteLLM_ChatUIConversation"."pinned",
+  "public"."LiteLLM_ChatUIConversation"."archived",
+  "public"."LiteLLM_ChatUIConversation"."revision",
+  "public"."LiteLLM_ChatUIConversation"."a2a_context_id",
+  "public"."LiteLLM_ChatUIConversation"."a2a_task_id",
+  "public"."LiteLLM_ChatUIConversation"."active",
+  "public"."LiteLLM_ChatUIConversation"."created_at",
+  "public"."LiteLLM_ChatUIConversation"."updated_at"
+FROM
+  "public"."LiteLLM_ChatUIConversation"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."LiteLLM_ChatUIMessage"."conversation_id",
+  "public"."LiteLLM_ChatUIMessage"."seq",
+  "public"."LiteLLM_ChatUIMessage"."id",
+  "public"."LiteLLM_ChatUIMessage"."role",
+  "public"."LiteLLM_ChatUIMessage"."parts",
+  "public"."LiteLLM_ChatUIMessage"."model",
+  "public"."LiteLLM_ChatUIMessage"."a2a_agent_id",
+  "public"."LiteLLM_ChatUIMessage"."status",
+  "public"."LiteLLM_ChatUIMessage"."created_at"
+FROM
+  "public"."LiteLLM_ChatUIMessage"
+WHERE
+  "public"."LiteLLM_ChatUIMessage"."conversation_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.liteLLM_ChatUIConversation.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ChatUIConversation"."id",
+  "public"."LiteLLM_ChatUIConversation"."owner",
+  "public"."LiteLLM_ChatUIConversation"."title",
+  "public"."LiteLLM_ChatUIConversation"."default_model",
+  "public"."LiteLLM_ChatUIConversation"."a2a_agent_id",
+  "public"."LiteLLM_ChatUIConversation"."pinned",
+  "public"."LiteLLM_ChatUIConversation"."archived",
+  "public"."LiteLLM_ChatUIConversation"."revision",
+  "public"."LiteLLM_ChatUIConversation"."a2a_context_id",
+  "public"."LiteLLM_ChatUIConversation"."a2a_task_id",
+  "public"."LiteLLM_ChatUIConversation"."active",
+  "public"."LiteLLM_ChatUIConversation"."created_at",
+  "public"."LiteLLM_ChatUIConversation"."updated_at"
+FROM
+  "public"."LiteLLM_ChatUIConversation"
+WHERE
+  (
+    "public"."LiteLLM_ChatUIConversation"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.liteLLM_ChatUIConversation.create({
+  data: { id: "example", owner: "example", title: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."LiteLLM_ChatUIConversation" (
+    "id",
+    "owner",
+    "title",
+    "pinned",
+    "archived",
+    "revision",
+    "created_at",
+    "updated_at"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING
+  "public"."LiteLLM_ChatUIConversation"."id",
+  "public"."LiteLLM_ChatUIConversation"."owner",
+  "public"."LiteLLM_ChatUIConversation"."title",
+  "public"."LiteLLM_ChatUIConversation"."default_model",
+  "public"."LiteLLM_ChatUIConversation"."a2a_agent_id",
+  "public"."LiteLLM_ChatUIConversation"."pinned",
+  "public"."LiteLLM_ChatUIConversation"."archived",
+  "public"."LiteLLM_ChatUIConversation"."revision",
+  "public"."LiteLLM_ChatUIConversation"."a2a_context_id",
+  "public"."LiteLLM_ChatUIConversation"."a2a_task_id",
+  "public"."LiteLLM_ChatUIConversation"."active",
+  "public"."LiteLLM_ChatUIConversation"."created_at",
+  "public"."LiteLLM_ChatUIConversation"."updated_at"
+-- params: ["example","example","example",false,false,"0","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.liteLLM_ChatUIConversation.update({
+  where: { id: "example" },
+  data: { owner: "example" },
+});
+```
+
+```sql
+UPDATE "public"."LiteLLM_ChatUIConversation"
+SET
+  "owner" = $1,
+  "updated_at" = $2
+WHERE
+  (
+    "public"."LiteLLM_ChatUIConversation"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_ChatUIConversation"."id",
+  "public"."LiteLLM_ChatUIConversation"."owner",
+  "public"."LiteLLM_ChatUIConversation"."title",
+  "public"."LiteLLM_ChatUIConversation"."default_model",
+  "public"."LiteLLM_ChatUIConversation"."a2a_agent_id",
+  "public"."LiteLLM_ChatUIConversation"."pinned",
+  "public"."LiteLLM_ChatUIConversation"."archived",
+  "public"."LiteLLM_ChatUIConversation"."revision",
+  "public"."LiteLLM_ChatUIConversation"."a2a_context_id",
+  "public"."LiteLLM_ChatUIConversation"."a2a_task_id",
+  "public"."LiteLLM_ChatUIConversation"."active",
+  "public"."LiteLLM_ChatUIConversation"."created_at",
+  "public"."LiteLLM_ChatUIConversation"."updated_at"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.liteLLM_ChatUIConversation.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."LiteLLM_ChatUIConversation"
+WHERE
+  (
+    "public"."LiteLLM_ChatUIConversation"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_ChatUIConversation"."id",
+  "public"."LiteLLM_ChatUIConversation"."owner",
+  "public"."LiteLLM_ChatUIConversation"."title",
+  "public"."LiteLLM_ChatUIConversation"."default_model",
+  "public"."LiteLLM_ChatUIConversation"."a2a_agent_id",
+  "public"."LiteLLM_ChatUIConversation"."pinned",
+  "public"."LiteLLM_ChatUIConversation"."archived",
+  "public"."LiteLLM_ChatUIConversation"."revision",
+  "public"."LiteLLM_ChatUIConversation"."a2a_context_id",
+  "public"."LiteLLM_ChatUIConversation"."a2a_task_id",
+  "public"."LiteLLM_ChatUIConversation"."active",
+  "public"."LiteLLM_ChatUIConversation"."created_at",
+  "public"."LiteLLM_ChatUIConversation"."updated_at"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-LiteLLM_ChatUIMessage"></a>
+
+### LiteLLM_ChatUIMessage
+
+![LiteLLM_ChatUIMessage and the models it relates to](tables/LiteLLM_ChatUIMessage.svg)
+
+| Field             | Type       | Constraints                                                                      | Default | Description |
+| ----------------- | ---------- | -------------------------------------------------------------------------------- | ------- | ----------- |
+| `conversation_id` | `String`   | PK NOT NULL → [LiteLLM_ChatUIConversation.id](#model-LiteLLM_ChatUIConversation) |         |             |
+| `seq`             | `Int`      | PK NOT NULL                                                                      |         |             |
+| `id`              | `String`   | NOT NULL                                                                         |         |             |
+| `role`            | `String`   | NOT NULL                                                                         |         |             |
+| `parts`           | `Json`     | NOT NULL                                                                         |         |             |
+| `model`           | `Json`     | NULL                                                                             |         |             |
+| `a2a_agent_id`    | `String`   | NULL                                                                             |         |             |
+| `status`          | `String`   | NOT NULL                                                                         |         |             |
+| `created_at`      | `DateTime` | NOT NULL                                                                         | `now()` |             |
+
+#### Indexes
+
+- `@@id([conversation_id, seq])`
+
+#### References
+
+- `conversation_id` → [LiteLLM_ChatUIConversation.id](#model-LiteLLM_ChatUIConversation) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "LiteLLM_ChatUIMessage" (
+    "conversation_id" TEXT NOT NULL,
+    "seq" INTEGER NOT NULL,
+    "id" TEXT NOT NULL,
+    "role" TEXT NOT NULL,
+    "parts" JSONB NOT NULL,
+    "model" JSONB,
+    "a2a_agent_id" TEXT,
+    "status" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "LiteLLM_ChatUIMessage_pkey" PRIMARY KEY ("conversation_id","seq")
+);
+
+ALTER TABLE "LiteLLM_ChatUIMessage" ADD CONSTRAINT "LiteLLM_ChatUIMessage_conversation_id_fkey" FOREIGN KEY ("conversation_id") REFERENCES "LiteLLM_ChatUIConversation"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.liteLLM_ChatUIMessage.findMany();
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ChatUIMessage"."conversation_id",
+  "public"."LiteLLM_ChatUIMessage"."seq",
+  "public"."LiteLLM_ChatUIMessage"."id",
+  "public"."LiteLLM_ChatUIMessage"."role",
+  "public"."LiteLLM_ChatUIMessage"."parts",
+  "public"."LiteLLM_ChatUIMessage"."model",
+  "public"."LiteLLM_ChatUIMessage"."a2a_agent_id",
+  "public"."LiteLLM_ChatUIMessage"."status",
+  "public"."LiteLLM_ChatUIMessage"."created_at"
+FROM
+  "public"."LiteLLM_ChatUIMessage"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.liteLLM_ChatUIMessage.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."LiteLLM_ChatUIMessage"."conversation_id",
+      "public"."LiteLLM_ChatUIMessage"."seq"
+    FROM
+      "public"."LiteLLM_ChatUIMessage"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.liteLLM_ChatUIMessage.findMany({ include: { conversation: true } });
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ChatUIMessage"."conversation_id",
+  "public"."LiteLLM_ChatUIMessage"."seq",
+  "public"."LiteLLM_ChatUIMessage"."id",
+  "public"."LiteLLM_ChatUIMessage"."role",
+  "public"."LiteLLM_ChatUIMessage"."parts",
+  "public"."LiteLLM_ChatUIMessage"."model",
+  "public"."LiteLLM_ChatUIMessage"."a2a_agent_id",
+  "public"."LiteLLM_ChatUIMessage"."status",
+  "public"."LiteLLM_ChatUIMessage"."created_at"
+FROM
+  "public"."LiteLLM_ChatUIMessage"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."LiteLLM_ChatUIConversation"."id",
+  "public"."LiteLLM_ChatUIConversation"."owner",
+  "public"."LiteLLM_ChatUIConversation"."title",
+  "public"."LiteLLM_ChatUIConversation"."default_model",
+  "public"."LiteLLM_ChatUIConversation"."a2a_agent_id",
+  "public"."LiteLLM_ChatUIConversation"."pinned",
+  "public"."LiteLLM_ChatUIConversation"."archived",
+  "public"."LiteLLM_ChatUIConversation"."revision",
+  "public"."LiteLLM_ChatUIConversation"."a2a_context_id",
+  "public"."LiteLLM_ChatUIConversation"."a2a_task_id",
+  "public"."LiteLLM_ChatUIConversation"."active",
+  "public"."LiteLLM_ChatUIConversation"."created_at",
+  "public"."LiteLLM_ChatUIConversation"."updated_at"
+FROM
+  "public"."LiteLLM_ChatUIConversation"
+WHERE
+  "public"."LiteLLM_ChatUIConversation"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<conversation_id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.liteLLM_ChatUIMessage.findUnique({
+  where: { conversation_id_seq: { conversation_id: "example", seq: 1 } },
+});
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ChatUIMessage"."conversation_id",
+  "public"."LiteLLM_ChatUIMessage"."seq",
+  "public"."LiteLLM_ChatUIMessage"."id",
+  "public"."LiteLLM_ChatUIMessage"."role",
+  "public"."LiteLLM_ChatUIMessage"."parts",
+  "public"."LiteLLM_ChatUIMessage"."model",
+  "public"."LiteLLM_ChatUIMessage"."a2a_agent_id",
+  "public"."LiteLLM_ChatUIMessage"."status",
+  "public"."LiteLLM_ChatUIMessage"."created_at"
+FROM
+  "public"."LiteLLM_ChatUIMessage"
+WHERE
+  (
+    (
+      "public"."LiteLLM_ChatUIMessage"."conversation_id" = $1
+      AND "public"."LiteLLM_ChatUIMessage"."seq" = $2
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $3
+OFFSET
+  $4
+-- params: ["example","1","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.liteLLM_ChatUIMessage.create({
+  data: {
+    conversation_id: "example",
+    seq: 1,
+    id: "example",
+    role: "example",
+    parts: {},
+    status: "example",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."LiteLLM_ChatUIMessage" (
+    "conversation_id",
+    "seq",
+    "id",
+    "role",
+    "parts",
+    "status",
+    "created_at"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7)
+RETURNING
+  "public"."LiteLLM_ChatUIMessage"."conversation_id",
+  "public"."LiteLLM_ChatUIMessage"."seq",
+  "public"."LiteLLM_ChatUIMessage"."id",
+  "public"."LiteLLM_ChatUIMessage"."role",
+  "public"."LiteLLM_ChatUIMessage"."parts",
+  "public"."LiteLLM_ChatUIMessage"."model",
+  "public"."LiteLLM_ChatUIMessage"."a2a_agent_id",
+  "public"."LiteLLM_ChatUIMessage"."status",
+  "public"."LiteLLM_ChatUIMessage"."created_at"
+-- params: ["example","1","example","example","{}","example","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.liteLLM_ChatUIMessage.update({
+  where: { conversation_id_seq: { conversation_id: "example", seq: 1 } },
+  data: { id: "example" },
+});
+```
+
+```sql
+UPDATE "public"."LiteLLM_ChatUIMessage"
+SET
+  "id" = $1
+WHERE
+  (
+    (
+      "public"."LiteLLM_ChatUIMessage"."conversation_id" = $2
+      AND "public"."LiteLLM_ChatUIMessage"."seq" = $3
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_ChatUIMessage"."conversation_id",
+  "public"."LiteLLM_ChatUIMessage"."seq",
+  "public"."LiteLLM_ChatUIMessage"."id",
+  "public"."LiteLLM_ChatUIMessage"."role",
+  "public"."LiteLLM_ChatUIMessage"."parts",
+  "public"."LiteLLM_ChatUIMessage"."model",
+  "public"."LiteLLM_ChatUIMessage"."a2a_agent_id",
+  "public"."LiteLLM_ChatUIMessage"."status",
+  "public"."LiteLLM_ChatUIMessage"."created_at"
+-- params: ["example","example","1"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.liteLLM_ChatUIMessage.delete({
+  where: { conversation_id_seq: { conversation_id: "example", seq: 1 } },
+});
+```
+
+```sql
+DELETE FROM "public"."LiteLLM_ChatUIMessage"
+WHERE
+  (
+    (
+      "public"."LiteLLM_ChatUIMessage"."conversation_id" = $1
+      AND "public"."LiteLLM_ChatUIMessage"."seq" = $2
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_ChatUIMessage"."conversation_id",
+  "public"."LiteLLM_ChatUIMessage"."seq",
+  "public"."LiteLLM_ChatUIMessage"."id",
+  "public"."LiteLLM_ChatUIMessage"."role",
+  "public"."LiteLLM_ChatUIMessage"."parts",
+  "public"."LiteLLM_ChatUIMessage"."model",
+  "public"."LiteLLM_ChatUIMessage"."a2a_agent_id",
+  "public"."LiteLLM_ChatUIMessage"."status",
+  "public"."LiteLLM_ChatUIMessage"."created_at"
+-- params: ["example","1"]
+```
+
+</details>
+
+<a id="model-LiteLLM_ResourceDiscoverySource"></a>
+
+### LiteLLM_ResourceDiscoverySource
+
+![LiteLLM_ResourceDiscoverySource and the models it relates to](tables/LiteLLM_ResourceDiscoverySource.svg)
+
+| Field                | Type                            | Constraints | Default    | Description |
+| -------------------- | ------------------------------- | ----------- | ---------- | ----------- |
+| `source_id`          | `String` `@db.Uuid`             | PK NOT NULL |            |             |
+| `name`               | `String`                        | NOT NULL    |            |             |
+| `credential_name`    | `String`                        | NOT NULL    |            |             |
+| `scope`              | `String`                        | NOT NULL    |            |             |
+| `provider`           | `String`                        | NOT NULL    |            |             |
+| `resource_type`      | `String`                        | NOT NULL    |            |             |
+| `account`            | `String`                        | NULL        |            |             |
+| `project`            | `String`                        | NULL        |            |             |
+| `region`             | `String`                        | NULL        |            |             |
+| `project_number`     | `String`                        | NULL        |            |             |
+| `revision`           | `BigInt`                        | NOT NULL    | `"1"`      |             |
+| `inventory_revision` | `BigInt`                        | NOT NULL    | `"0"`      |             |
+| `interval_seconds`   | `Int`                           | NOT NULL    |            |             |
+| `crashes`            | `Int`                           | NOT NULL    | `0`        |             |
+| `failures`           | `Int`                           | NOT NULL    | `0`        |             |
+| `state`              | `String`                        | NOT NULL    | `"active"` |             |
+| `due`                | `DateTime` `@db.Timestamptz(6)` | NOT NULL    |            |             |
+| `retry_after`        | `DateTime` `@db.Timestamptz(6)` | NULL        |            |             |
+| `scan_id`            | `String` `@db.Uuid`             | NULL        |            |             |
+| `expires`            | `DateTime` `@db.Timestamptz(6)` | NULL        |            |             |
+| `attempted`          | `DateTime` `@db.Timestamptz(6)` | NULL        |            |             |
+| `successful_finish`  | `DateTime` `@db.Timestamptz(6)` | NULL        |            |             |
+| `result`             | `String`                        | NULL        |            |             |
+| `error`              | `String`                        | NULL        |            |             |
+
+#### Referenced by
+
+- `source_id` ← [LiteLLM_ResourceDiscoveryInventory.source_id](#model-LiteLLM_ResourceDiscoveryInventory) (one-to-many, on delete Restrict)
+
+#### Definition
+
+```sql
+CREATE TABLE "LiteLLM_ResourceDiscoverySource" (
+    "source_id" UUID NOT NULL,
+    "name" TEXT NOT NULL,
+    "credential_name" TEXT NOT NULL,
+    "scope" TEXT NOT NULL,
+    "provider" TEXT NOT NULL,
+    "resource_type" TEXT NOT NULL,
+    "account" TEXT,
+    "project" TEXT,
+    "region" TEXT,
+    "project_number" TEXT,
+    "revision" BIGINT NOT NULL DEFAULT 1,
+    "inventory_revision" BIGINT NOT NULL DEFAULT 0,
+    "interval_seconds" INTEGER NOT NULL,
+    "crashes" INTEGER NOT NULL DEFAULT 0,
+    "failures" INTEGER NOT NULL DEFAULT 0,
+    "state" TEXT NOT NULL DEFAULT 'active',
+    "due" TIMESTAMPTZ(6) NOT NULL,
+    "retry_after" TIMESTAMPTZ(6),
+    "scan_id" UUID,
+    "expires" TIMESTAMPTZ(6),
+    "attempted" TIMESTAMPTZ(6),
+    "successful_finish" TIMESTAMPTZ(6),
+    "result" TEXT,
+    "error" TEXT,
+
+    CONSTRAINT "LiteLLM_ResourceDiscoverySource_pkey" PRIMARY KEY ("source_id")
+);
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.liteLLM_ResourceDiscoverySource.findMany();
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ResourceDiscoverySource"."source_id",
+  "public"."LiteLLM_ResourceDiscoverySource"."name",
+  "public"."LiteLLM_ResourceDiscoverySource"."credential_name",
+  "public"."LiteLLM_ResourceDiscoverySource"."scope",
+  "public"."LiteLLM_ResourceDiscoverySource"."provider",
+  "public"."LiteLLM_ResourceDiscoverySource"."resource_type",
+  "public"."LiteLLM_ResourceDiscoverySource"."account",
+  "public"."LiteLLM_ResourceDiscoverySource"."project",
+  "public"."LiteLLM_ResourceDiscoverySource"."region",
+  "public"."LiteLLM_ResourceDiscoverySource"."project_number",
+  "public"."LiteLLM_ResourceDiscoverySource"."revision",
+  "public"."LiteLLM_ResourceDiscoverySource"."inventory_revision",
+  "public"."LiteLLM_ResourceDiscoverySource"."interval_seconds",
+  "public"."LiteLLM_ResourceDiscoverySource"."crashes",
+  "public"."LiteLLM_ResourceDiscoverySource"."failures",
+  "public"."LiteLLM_ResourceDiscoverySource"."state",
+  "public"."LiteLLM_ResourceDiscoverySource"."due",
+  "public"."LiteLLM_ResourceDiscoverySource"."retry_after",
+  "public"."LiteLLM_ResourceDiscoverySource"."scan_id",
+  "public"."LiteLLM_ResourceDiscoverySource"."expires",
+  "public"."LiteLLM_ResourceDiscoverySource"."attempted",
+  "public"."LiteLLM_ResourceDiscoverySource"."successful_finish",
+  "public"."LiteLLM_ResourceDiscoverySource"."result",
+  "public"."LiteLLM_ResourceDiscoverySource"."error"
+FROM
+  "public"."LiteLLM_ResourceDiscoverySource"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.liteLLM_ResourceDiscoverySource.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."LiteLLM_ResourceDiscoverySource"."source_id"
+    FROM
+      "public"."LiteLLM_ResourceDiscoverySource"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.liteLLM_ResourceDiscoverySource.findMany({ include: { inventory: true } });
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ResourceDiscoverySource"."source_id",
+  "public"."LiteLLM_ResourceDiscoverySource"."name",
+  "public"."LiteLLM_ResourceDiscoverySource"."credential_name",
+  "public"."LiteLLM_ResourceDiscoverySource"."scope",
+  "public"."LiteLLM_ResourceDiscoverySource"."provider",
+  "public"."LiteLLM_ResourceDiscoverySource"."resource_type",
+  "public"."LiteLLM_ResourceDiscoverySource"."account",
+  "public"."LiteLLM_ResourceDiscoverySource"."project",
+  "public"."LiteLLM_ResourceDiscoverySource"."region",
+  "public"."LiteLLM_ResourceDiscoverySource"."project_number",
+  "public"."LiteLLM_ResourceDiscoverySource"."revision",
+  "public"."LiteLLM_ResourceDiscoverySource"."inventory_revision",
+  "public"."LiteLLM_ResourceDiscoverySource"."interval_seconds",
+  "public"."LiteLLM_ResourceDiscoverySource"."crashes",
+  "public"."LiteLLM_ResourceDiscoverySource"."failures",
+  "public"."LiteLLM_ResourceDiscoverySource"."state",
+  "public"."LiteLLM_ResourceDiscoverySource"."due",
+  "public"."LiteLLM_ResourceDiscoverySource"."retry_after",
+  "public"."LiteLLM_ResourceDiscoverySource"."scan_id",
+  "public"."LiteLLM_ResourceDiscoverySource"."expires",
+  "public"."LiteLLM_ResourceDiscoverySource"."attempted",
+  "public"."LiteLLM_ResourceDiscoverySource"."successful_finish",
+  "public"."LiteLLM_ResourceDiscoverySource"."result",
+  "public"."LiteLLM_ResourceDiscoverySource"."error"
+FROM
+  "public"."LiteLLM_ResourceDiscoverySource"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."LiteLLM_ResourceDiscoveryInventory"."source_id",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."resource_type",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."external_id",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."name",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."version",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."first_seen",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."last_seen",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."missing_since"
+FROM
+  "public"."LiteLLM_ResourceDiscoveryInventory"
+WHERE
+  "public"."LiteLLM_ResourceDiscoveryInventory"."source_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<source_id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.liteLLM_ResourceDiscoverySource.findUnique({ where: { source_id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ResourceDiscoverySource"."source_id",
+  "public"."LiteLLM_ResourceDiscoverySource"."name",
+  "public"."LiteLLM_ResourceDiscoverySource"."credential_name",
+  "public"."LiteLLM_ResourceDiscoverySource"."scope",
+  "public"."LiteLLM_ResourceDiscoverySource"."provider",
+  "public"."LiteLLM_ResourceDiscoverySource"."resource_type",
+  "public"."LiteLLM_ResourceDiscoverySource"."account",
+  "public"."LiteLLM_ResourceDiscoverySource"."project",
+  "public"."LiteLLM_ResourceDiscoverySource"."region",
+  "public"."LiteLLM_ResourceDiscoverySource"."project_number",
+  "public"."LiteLLM_ResourceDiscoverySource"."revision",
+  "public"."LiteLLM_ResourceDiscoverySource"."inventory_revision",
+  "public"."LiteLLM_ResourceDiscoverySource"."interval_seconds",
+  "public"."LiteLLM_ResourceDiscoverySource"."crashes",
+  "public"."LiteLLM_ResourceDiscoverySource"."failures",
+  "public"."LiteLLM_ResourceDiscoverySource"."state",
+  "public"."LiteLLM_ResourceDiscoverySource"."due",
+  "public"."LiteLLM_ResourceDiscoverySource"."retry_after",
+  "public"."LiteLLM_ResourceDiscoverySource"."scan_id",
+  "public"."LiteLLM_ResourceDiscoverySource"."expires",
+  "public"."LiteLLM_ResourceDiscoverySource"."attempted",
+  "public"."LiteLLM_ResourceDiscoverySource"."successful_finish",
+  "public"."LiteLLM_ResourceDiscoverySource"."result",
+  "public"."LiteLLM_ResourceDiscoverySource"."error"
+FROM
+  "public"."LiteLLM_ResourceDiscoverySource"
+WHERE
+  (
+    "public"."LiteLLM_ResourceDiscoverySource"."source_id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.liteLLM_ResourceDiscoverySource.create({
+  data: {
+    source_id: "example",
+    name: "example",
+    credential_name: "example",
+    scope: "example",
+    provider: "example",
+    resource_type: "example",
+    interval_seconds: 1,
+    due: new Date("2026-01-01T00:00:00.000Z"),
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."LiteLLM_ResourceDiscoverySource" (
+    "source_id",
+    "name",
+    "credential_name",
+    "scope",
+    "provider",
+    "resource_type",
+    "revision",
+    "inventory_revision",
+    "interval_seconds",
+    "crashes",
+    "failures",
+    "state",
+    "due"
+  )
+VALUES
+  (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7,
+    $8,
+    $9,
+    $10,
+    $11,
+    $12,
+    $13
+  )
+RETURNING
+  "public"."LiteLLM_ResourceDiscoverySource"."source_id",
+  "public"."LiteLLM_ResourceDiscoverySource"."name",
+  "public"."LiteLLM_ResourceDiscoverySource"."credential_name",
+  "public"."LiteLLM_ResourceDiscoverySource"."scope",
+  "public"."LiteLLM_ResourceDiscoverySource"."provider",
+  "public"."LiteLLM_ResourceDiscoverySource"."resource_type",
+  "public"."LiteLLM_ResourceDiscoverySource"."account",
+  "public"."LiteLLM_ResourceDiscoverySource"."project",
+  "public"."LiteLLM_ResourceDiscoverySource"."region",
+  "public"."LiteLLM_ResourceDiscoverySource"."project_number",
+  "public"."LiteLLM_ResourceDiscoverySource"."revision",
+  "public"."LiteLLM_ResourceDiscoverySource"."inventory_revision",
+  "public"."LiteLLM_ResourceDiscoverySource"."interval_seconds",
+  "public"."LiteLLM_ResourceDiscoverySource"."crashes",
+  "public"."LiteLLM_ResourceDiscoverySource"."failures",
+  "public"."LiteLLM_ResourceDiscoverySource"."state",
+  "public"."LiteLLM_ResourceDiscoverySource"."due",
+  "public"."LiteLLM_ResourceDiscoverySource"."retry_after",
+  "public"."LiteLLM_ResourceDiscoverySource"."scan_id",
+  "public"."LiteLLM_ResourceDiscoverySource"."expires",
+  "public"."LiteLLM_ResourceDiscoverySource"."attempted",
+  "public"."LiteLLM_ResourceDiscoverySource"."successful_finish",
+  "public"."LiteLLM_ResourceDiscoverySource"."result",
+  "public"."LiteLLM_ResourceDiscoverySource"."error"
+-- params: ["example","example","example","example","example","example","1","0","1","0","0","active","2026-01-01T00:00:00.000Z"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.liteLLM_ResourceDiscoverySource.update({
+  where: { source_id: "example" },
+  data: { name: "example" },
+});
+```
+
+```sql
+UPDATE "public"."LiteLLM_ResourceDiscoverySource"
+SET
+  "name" = $1
+WHERE
+  (
+    "public"."LiteLLM_ResourceDiscoverySource"."source_id" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_ResourceDiscoverySource"."source_id",
+  "public"."LiteLLM_ResourceDiscoverySource"."name",
+  "public"."LiteLLM_ResourceDiscoverySource"."credential_name",
+  "public"."LiteLLM_ResourceDiscoverySource"."scope",
+  "public"."LiteLLM_ResourceDiscoverySource"."provider",
+  "public"."LiteLLM_ResourceDiscoverySource"."resource_type",
+  "public"."LiteLLM_ResourceDiscoverySource"."account",
+  "public"."LiteLLM_ResourceDiscoverySource"."project",
+  "public"."LiteLLM_ResourceDiscoverySource"."region",
+  "public"."LiteLLM_ResourceDiscoverySource"."project_number",
+  "public"."LiteLLM_ResourceDiscoverySource"."revision",
+  "public"."LiteLLM_ResourceDiscoverySource"."inventory_revision",
+  "public"."LiteLLM_ResourceDiscoverySource"."interval_seconds",
+  "public"."LiteLLM_ResourceDiscoverySource"."crashes",
+  "public"."LiteLLM_ResourceDiscoverySource"."failures",
+  "public"."LiteLLM_ResourceDiscoverySource"."state",
+  "public"."LiteLLM_ResourceDiscoverySource"."due",
+  "public"."LiteLLM_ResourceDiscoverySource"."retry_after",
+  "public"."LiteLLM_ResourceDiscoverySource"."scan_id",
+  "public"."LiteLLM_ResourceDiscoverySource"."expires",
+  "public"."LiteLLM_ResourceDiscoverySource"."attempted",
+  "public"."LiteLLM_ResourceDiscoverySource"."successful_finish",
+  "public"."LiteLLM_ResourceDiscoverySource"."result",
+  "public"."LiteLLM_ResourceDiscoverySource"."error"
+-- params: ["example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.liteLLM_ResourceDiscoverySource.delete({ where: { source_id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."LiteLLM_ResourceDiscoverySource"
+WHERE
+  (
+    "public"."LiteLLM_ResourceDiscoverySource"."source_id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_ResourceDiscoverySource"."source_id",
+  "public"."LiteLLM_ResourceDiscoverySource"."name",
+  "public"."LiteLLM_ResourceDiscoverySource"."credential_name",
+  "public"."LiteLLM_ResourceDiscoverySource"."scope",
+  "public"."LiteLLM_ResourceDiscoverySource"."provider",
+  "public"."LiteLLM_ResourceDiscoverySource"."resource_type",
+  "public"."LiteLLM_ResourceDiscoverySource"."account",
+  "public"."LiteLLM_ResourceDiscoverySource"."project",
+  "public"."LiteLLM_ResourceDiscoverySource"."region",
+  "public"."LiteLLM_ResourceDiscoverySource"."project_number",
+  "public"."LiteLLM_ResourceDiscoverySource"."revision",
+  "public"."LiteLLM_ResourceDiscoverySource"."inventory_revision",
+  "public"."LiteLLM_ResourceDiscoverySource"."interval_seconds",
+  "public"."LiteLLM_ResourceDiscoverySource"."crashes",
+  "public"."LiteLLM_ResourceDiscoverySource"."failures",
+  "public"."LiteLLM_ResourceDiscoverySource"."state",
+  "public"."LiteLLM_ResourceDiscoverySource"."due",
+  "public"."LiteLLM_ResourceDiscoverySource"."retry_after",
+  "public"."LiteLLM_ResourceDiscoverySource"."scan_id",
+  "public"."LiteLLM_ResourceDiscoverySource"."expires",
+  "public"."LiteLLM_ResourceDiscoverySource"."attempted",
+  "public"."LiteLLM_ResourceDiscoverySource"."successful_finish",
+  "public"."LiteLLM_ResourceDiscoverySource"."result",
+  "public"."LiteLLM_ResourceDiscoverySource"."error"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-LiteLLM_ResourceDiscoveryInventory"></a>
+
+### LiteLLM_ResourceDiscoveryInventory
+
+![LiteLLM_ResourceDiscoveryInventory and the models it relates to](tables/LiteLLM_ResourceDiscoveryInventory.svg)
+
+| Field           | Type                            | Constraints                                                                                       | Default | Description |
+| --------------- | ------------------------------- | ------------------------------------------------------------------------------------------------- | ------- | ----------- |
+| `source_id`     | `String` `@db.Uuid`             | PK NOT NULL → [LiteLLM_ResourceDiscoverySource.source_id](#model-LiteLLM_ResourceDiscoverySource) |         |             |
+| `resource_type` | `String`                        | PK NOT NULL                                                                                       |         |             |
+| `external_id`   | `String`                        | PK NOT NULL                                                                                       |         |             |
+| `name`          | `String`                        | NOT NULL                                                                                          |         |             |
+| `version`       | `String`                        | NULL                                                                                              |         |             |
+| `first_seen`    | `DateTime` `@db.Timestamptz(6)` | NOT NULL                                                                                          |         |             |
+| `last_seen`     | `DateTime` `@db.Timestamptz(6)` | NOT NULL                                                                                          |         |             |
+| `missing_since` | `DateTime` `@db.Timestamptz(6)` | NULL                                                                                              |         |             |
+
+#### Indexes
+
+- `@@id([source_id, resource_type, external_id], map: "discovery_inventory_pk")`
+- `@@index([source_id, resource_type, missing_since], map: "discovery_missing")`
+
+#### References
+
+- `source_id` → [LiteLLM_ResourceDiscoverySource.source_id](#model-LiteLLM_ResourceDiscoverySource) (many-to-one, on delete Restrict)
+
+#### Definition
+
+```sql
+CREATE TABLE "LiteLLM_ResourceDiscoveryInventory" (
+    "source_id" UUID NOT NULL,
+    "resource_type" TEXT NOT NULL,
+    "external_id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "version" TEXT,
+    "first_seen" TIMESTAMPTZ(6) NOT NULL,
+    "last_seen" TIMESTAMPTZ(6) NOT NULL,
+    "missing_since" TIMESTAMPTZ(6),
+
+    CONSTRAINT "discovery_inventory_pk" PRIMARY KEY ("source_id","resource_type","external_id")
+);
+
+CREATE INDEX "discovery_missing" ON "LiteLLM_ResourceDiscoveryInventory"("source_id", "resource_type", "missing_since");
+
+ALTER TABLE "LiteLLM_ResourceDiscoveryInventory" ADD CONSTRAINT "LiteLLM_ResourceDiscoveryInventory_source_id_fkey" FOREIGN KEY ("source_id") REFERENCES "LiteLLM_ResourceDiscoverySource"("source_id") ON DELETE RESTRICT ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.liteLLM_ResourceDiscoveryInventory.findMany();
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ResourceDiscoveryInventory"."source_id",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."resource_type",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."external_id",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."name",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."version",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."first_seen",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."last_seen",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."missing_since"
+FROM
+  "public"."LiteLLM_ResourceDiscoveryInventory"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.liteLLM_ResourceDiscoveryInventory.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."LiteLLM_ResourceDiscoveryInventory"."source_id",
+      "public"."LiteLLM_ResourceDiscoveryInventory"."resource_type",
+      "public"."LiteLLM_ResourceDiscoveryInventory"."external_id"
+    FROM
+      "public"."LiteLLM_ResourceDiscoveryInventory"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.liteLLM_ResourceDiscoveryInventory.findMany({ include: { source: true } });
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ResourceDiscoveryInventory"."source_id",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."resource_type",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."external_id",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."name",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."version",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."first_seen",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."last_seen",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."missing_since"
+FROM
+  "public"."LiteLLM_ResourceDiscoveryInventory"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."LiteLLM_ResourceDiscoverySource"."source_id",
+  "public"."LiteLLM_ResourceDiscoverySource"."name",
+  "public"."LiteLLM_ResourceDiscoverySource"."credential_name",
+  "public"."LiteLLM_ResourceDiscoverySource"."scope",
+  "public"."LiteLLM_ResourceDiscoverySource"."provider",
+  "public"."LiteLLM_ResourceDiscoverySource"."resource_type",
+  "public"."LiteLLM_ResourceDiscoverySource"."account",
+  "public"."LiteLLM_ResourceDiscoverySource"."project",
+  "public"."LiteLLM_ResourceDiscoverySource"."region",
+  "public"."LiteLLM_ResourceDiscoverySource"."project_number",
+  "public"."LiteLLM_ResourceDiscoverySource"."revision",
+  "public"."LiteLLM_ResourceDiscoverySource"."inventory_revision",
+  "public"."LiteLLM_ResourceDiscoverySource"."interval_seconds",
+  "public"."LiteLLM_ResourceDiscoverySource"."crashes",
+  "public"."LiteLLM_ResourceDiscoverySource"."failures",
+  "public"."LiteLLM_ResourceDiscoverySource"."state",
+  "public"."LiteLLM_ResourceDiscoverySource"."due",
+  "public"."LiteLLM_ResourceDiscoverySource"."retry_after",
+  "public"."LiteLLM_ResourceDiscoverySource"."scan_id",
+  "public"."LiteLLM_ResourceDiscoverySource"."expires",
+  "public"."LiteLLM_ResourceDiscoverySource"."attempted",
+  "public"."LiteLLM_ResourceDiscoverySource"."successful_finish",
+  "public"."LiteLLM_ResourceDiscoverySource"."result",
+  "public"."LiteLLM_ResourceDiscoverySource"."error"
+FROM
+  "public"."LiteLLM_ResourceDiscoverySource"
+WHERE
+  "public"."LiteLLM_ResourceDiscoverySource"."source_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<source_id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.liteLLM_ResourceDiscoveryInventory.findUnique({
+  where: {
+    source_id_resource_type_external_id: {
+      source_id: "example",
+      resource_type: "example",
+      external_id: "example",
+    },
+  },
+});
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ResourceDiscoveryInventory"."source_id",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."resource_type",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."external_id",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."name",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."version",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."first_seen",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."last_seen",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."missing_since"
+FROM
+  "public"."LiteLLM_ResourceDiscoveryInventory"
+WHERE
+  (
+    (
+      "public"."LiteLLM_ResourceDiscoveryInventory"."source_id" = $1
+      AND "public"."LiteLLM_ResourceDiscoveryInventory"."resource_type" = $2
+      AND "public"."LiteLLM_ResourceDiscoveryInventory"."external_id" = $3
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $4
+OFFSET
+  $5
+-- params: ["example","example","example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.liteLLM_ResourceDiscoveryInventory.create({
+  data: {
+    source_id: "example",
+    resource_type: "example",
+    external_id: "example",
+    name: "example",
+    first_seen: new Date("2026-01-01T00:00:00.000Z"),
+    last_seen: new Date("2026-01-01T00:00:00.000Z"),
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."LiteLLM_ResourceDiscoveryInventory" (
+    "source_id",
+    "resource_type",
+    "external_id",
+    "name",
+    "first_seen",
+    "last_seen"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6)
+RETURNING
+  "public"."LiteLLM_ResourceDiscoveryInventory"."source_id",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."resource_type",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."external_id",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."name",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."version",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."first_seen",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."last_seen",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."missing_since"
+-- params: ["example","example","example","example","2026-01-01T00:00:00.000Z","2026-01-01T00:00:00.000Z"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.liteLLM_ResourceDiscoveryInventory.update({
+  where: {
+    source_id_resource_type_external_id: {
+      source_id: "example",
+      resource_type: "example",
+      external_id: "example",
+    },
+  },
+  data: { name: "example" },
+});
+```
+
+```sql
+UPDATE "public"."LiteLLM_ResourceDiscoveryInventory"
+SET
+  "name" = $1
+WHERE
+  (
+    (
+      "public"."LiteLLM_ResourceDiscoveryInventory"."source_id" = $2
+      AND "public"."LiteLLM_ResourceDiscoveryInventory"."resource_type" = $3
+      AND "public"."LiteLLM_ResourceDiscoveryInventory"."external_id" = $4
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_ResourceDiscoveryInventory"."source_id",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."resource_type",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."external_id",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."name",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."version",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."first_seen",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."last_seen",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."missing_since"
+-- params: ["example","example","example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.liteLLM_ResourceDiscoveryInventory.delete({
+  where: {
+    source_id_resource_type_external_id: {
+      source_id: "example",
+      resource_type: "example",
+      external_id: "example",
+    },
+  },
+});
+```
+
+```sql
+DELETE FROM "public"."LiteLLM_ResourceDiscoveryInventory"
+WHERE
+  (
+    (
+      "public"."LiteLLM_ResourceDiscoveryInventory"."source_id" = $1
+      AND "public"."LiteLLM_ResourceDiscoveryInventory"."resource_type" = $2
+      AND "public"."LiteLLM_ResourceDiscoveryInventory"."external_id" = $3
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_ResourceDiscoveryInventory"."source_id",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."resource_type",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."external_id",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."name",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."version",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."first_seen",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."last_seen",
+  "public"."LiteLLM_ResourceDiscoveryInventory"."missing_since"
+-- params: ["example","example","example"]
 ```
 
 </details>

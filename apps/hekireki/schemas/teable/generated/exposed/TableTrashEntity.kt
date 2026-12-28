@@ -9,6 +9,7 @@ class TableTrashEntity(
 ) : Entity<String>(id) {
     companion object : EntityClass<String, TableTrashEntity>(TableTrashTable)
 
+    val members by RecordTrashMemberEntity referrersOn RecordTrashMemberTable.operationId
     var tableId by TableTrashTable.tableId
     var resourceType by TableTrashTable.resourceType
     var snapshot by TableTrashTable.snapshot

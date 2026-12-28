@@ -73,6 +73,12 @@ object OrganizationUserTable : CompositeIdTable("\"OrganizationUser\"") {
      * is waiting for one. Cleared when the membership is enabled.
      */
     val seatPendingSince = pgTimestamp("seatPendingSince", 3).nullable()
+
+    /**
+     * Set with seatPendingSince for a directory arrival the organization lands on a Lite Member
+     * seat: they wait for a Lite seat, so a freed full seat never admits them.
+     */
+    val seatPendingLite = bool("seatPendingLite").default(false)
     override val primaryKey = PrimaryKey(userId, organizationId, name = "\"OrganizationUser_pkey\"")
 
     init {

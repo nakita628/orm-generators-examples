@@ -399,6 +399,8 @@ erDiagram
         string apiKey UK
         datetime rootApiKeyHiddenAt "Non-null prevents the root API key from being returned to users."
         datetime rootKeyInjectionDisabledAt "Non-null disables automatic root key injection into new deployed attempts."
+        json publicJwtVerificationKey "Public ES256 JWK that verifies the environment's server-signed public JWTs."
+        json serverSigningSecrets "The matching private key and the waitpoint callback secret, encrypted with the environment key. Created on first use together with `publicJwtVerificationKey`."
         string pkApiKey UK "@deprecated was for v2"
         runtimeenvironmenttype type
         boolean isBranchableEnvironment "If true, this environment has branches and is treated differently in the dashboard/API NB: this flag is NOT used for Development branches, instead (type, parentEnvironmentId) = (DEVELOPMENT, NULL) is used"
@@ -927,6 +929,7 @@ erDiagram
     Waitpoint {
         string id PK
         string friendlyId UK
+        string ownerRunId "Only this run may wait on the token. Null for standalone and internal waitpoints."
         waitpointtype type
         waitpointstatus status
         datetime completedAt
@@ -1208,6 +1211,8 @@ erDiagram
         boolean isSecret "If true, the value is secret and cannot be revealed"
         boolean isProxyOnly
         json proxyConfig
+        boolean availableInRuns "Read through `effectiveAvailability`, which applies Agent Vault and Development."
+        boolean availableInBuilds
         datetime createdAt
         datetime updatedAt
         int version
@@ -1269,6 +1274,7 @@ erDiagram
         json externalBuildData
         json buildServerMetadata
         json buildEnvVars "Encrypted build-time env vars for pre-bundled (fromBundle) deploys, as an EncryptedSecretValue envelope. Kept for the redeploy window, then cleared by a sweep."
+        string[] syncSkippedEnvVars "Names a variable sync in this deploy did not write, because builds cannot read them"
         workerdeploymentstatus status
         workerdeploymenttype type
         string projectId FK, UK
@@ -1746,6 +1752,16 @@ erDiagram
         string[] organizationIds "Organization IDs that use this data store"
         datastorekind kind
         json config "Versioned config JSON. Structure is discriminated by the top-level `version` field."
+        datetime createdAt
+        datetime updatedAt
+    }
+    RunQueuePlacement {
+        string environmentId PK
+        string organizationId
+        int partition
+        int epoch
+        runqueueplacementstate state
+        runqueueplacementreason reason
         datetime createdAt
         datetime updatedAt
     }

@@ -63,6 +63,8 @@ public partial class LiteLLMDeletedVerificationToken
 
     public List<string>? AllowedRoutes { get; set; } = new List<string>();
 
+    public List<string>? AllowedIps { get; set; } = new List<string>();
+
     public string? KeyType { get; set; }
 
     public List<string>? Policies { get; set; } = new List<string>();

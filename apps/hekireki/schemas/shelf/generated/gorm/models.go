@@ -105,6 +105,7 @@ type User struct {
 	Bookings                   []Booking                `gorm:"foreignKey:CreatorID;constraint:Booking_creatorId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Custodies                  []Booking                `gorm:"foreignKey:CustodianUserID;constraint:Booking_custodianUserId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	ApprovedBookings           []Booking                `gorm:"foreignKey:ApprovedByID;constraint:Booking_approvedById_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	OutOfServiceAssets         []Asset                  `gorm:"foreignKey:OutOfServiceByID;constraint:Asset_outOfServiceById_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	CreatedKits                []Kit                    `gorm:"foreignKey:CreatedByID;constraint:Kit_createdById_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 	AssetReminders             []AssetReminder          `gorm:"foreignKey:CreatedByID;constraint:AssetReminder_createdById_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 	AuditsCreated              []AuditSession           `gorm:"foreignKey:CreatedByID;constraint:AuditSession_createdById_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
@@ -264,6 +265,10 @@ type Asset struct {
 	AvailableToBook      *bool                   `gorm:"column:availableToBook;index:Asset_organizationId_compound_idx,priority:4;default:true;not null" json:"availableToBook"`
 	SequentialID         *string                 `gorm:"column:sequentialId;uniqueIndex:Asset_organizationId_sequentialId_key,priority:2;index:Asset_sequentialId_trgm_idx,type:gin,expression:\"sequentialId\" gin_trgm_ops;index:Asset_sequentialId_idx" json:"sequentialId"`
 	ArchivedAt           *DateTime               `gorm:"column:archivedAt;index:Asset_organizationId_archivedAt_idx,priority:2;type:timestamptz(3)" json:"archivedAt"`
+	OutOfServiceAt       *DateTime               `gorm:"column:outOfServiceAt;index:Asset_organizationId_outOfServiceAt_idx,priority:2;type:timestamptz(3)" json:"outOfServiceAt"`
+	OutOfServiceReason   *string                 `gorm:"column:outOfServiceReason" json:"outOfServiceReason"`
+	OutOfServiceUntil    *Date                   `gorm:"column:outOfServiceUntil;type:date" json:"outOfServiceUntil"`
+	OutOfServiceByID     *string                 `gorm:"column:outOfServiceById;index:Asset_outOfServiceById_idx" json:"outOfServiceById"`
 	Type                 string                  `gorm:"column:type;default:'INDIVIDUAL';not null" json:"type"`
 	AssetModelID         *string                 `gorm:"column:assetModelId;index:Asset_assetModelId_organizationId_idx,priority:1" json:"assetModelId"`
 	Quantity             *int                    `gorm:"column:quantity;size:32" json:"quantity"`
@@ -275,11 +280,12 @@ type Asset struct {
 	CreatedAt            DateTime                `gorm:"column:createdAt;index:Asset_createdAt_organizationId_idx,priority:1;index:Asset_organizationId_createdAt_id_idx,priority:2,sort:desc;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
 	UpdatedAt            DateTime                `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
 	UserID               string                  `gorm:"column:userId;index:Asset_userId_idx;not null" json:"userId"`
-	OrganizationID       string                  `gorm:"column:organizationId;uniqueIndex:Asset_organizationId_sequentialId_key,priority:1;index:Asset_organizationId_compound_idx,priority:1;index:Asset_status_organizationId_idx,priority:2;index:Asset_organizationId_archivedAt_idx,priority:1;index:Asset_createdAt_organizationId_idx,priority:2;index:Asset_organizationId_createdAt_id_idx,priority:1;index:Asset_valuation_organizationId_idx,priority:2;index:Asset_categoryId_organizationId_idx,priority:2;index:Asset_assetModelId_organizationId_idx,priority:2;not null" json:"organizationId"`
+	OrganizationID       string                  `gorm:"column:organizationId;uniqueIndex:Asset_organizationId_sequentialId_key,priority:1;index:Asset_organizationId_compound_idx,priority:1;index:Asset_status_organizationId_idx,priority:2;index:Asset_organizationId_archivedAt_idx,priority:1;index:Asset_organizationId_outOfServiceAt_idx,priority:1;index:Asset_createdAt_organizationId_idx,priority:2;index:Asset_organizationId_createdAt_id_idx,priority:1;index:Asset_valuation_organizationId_idx,priority:2;index:Asset_categoryId_organizationId_idx,priority:2;index:Asset_assetModelId_organizationId_idx,priority:2;not null" json:"organizationId"`
 	CategoryID           *string                 `gorm:"column:categoryId;index:Asset_categoryId_organizationId_idx,priority:1" json:"categoryId"`
 	PreferredBarcodeID   *string                 `gorm:"column:preferredBarcodeId;uniqueIndex:Asset_preferredBarcodeId_key" json:"preferredBarcodeId"`
+	OutOfServiceBy       *User                   `gorm:"foreignKey:OutOfServiceByID;belongsTo"`
 	AssetModel           *AssetModel             `gorm:"belongsTo"`
-	User                 *User                   `gorm:"belongsTo"`
+	User                 *User                   `gorm:"foreignKey:UserID;belongsTo"`
 	Organization         *Organization           `gorm:"belongsTo"`
 	Category             *Category               `gorm:"belongsTo"`
 	PreferredBarcode     *Barcode                `gorm:"foreignKey:PreferredBarcodeID;belongsTo"`
@@ -1796,23 +1802,24 @@ func (*Announcement) BeforeUpdate(tx *gorm.DB) error {
 // * which booking it relates to, and the category of change.
 // * Quantity is always positive — direction is determined by category.
 type ConsumptionLog struct {
-	ID             string      `gorm:"column:id;primaryKey" json:"id"`
-	AssetID        string      `gorm:"column:assetId;index:ConsumptionLog_assetId_createdAt_idx,priority:1;not null" json:"assetId"`
-	Category       string      `gorm:"column:category;not null" json:"category"`
-	Quantity       int         `gorm:"column:quantity;size:32;not null" json:"quantity"`
-	Note           *string     `gorm:"column:note" json:"note"`
-	UserID         string      `gorm:"column:userId;index:ConsumptionLog_userId_idx;not null" json:"userId"`
-	BookingID      *string     `gorm:"column:bookingId;index:ConsumptionLog_bookingId_idx" json:"bookingId"`
-	CustodianID    *string     `gorm:"column:custodianId;index:ConsumptionLog_custodianId_idx" json:"custodianId"`
-	BookingAssetID *string     `gorm:"column:bookingAssetId;index:ConsumptionLog_bookingAssetId_idx" json:"bookingAssetId"`
-	LocationID     *string     `gorm:"column:locationId;index:ConsumptionLog_locationId_idx" json:"locationId"`
-	StockChange    *int        `gorm:"column:stockChange;size:32" json:"stockChange"`
-	CreatedAt      DateTime    `gorm:"column:createdAt;index:ConsumptionLog_assetId_createdAt_idx,priority:2;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	Asset          *Asset      `gorm:"belongsTo"`
-	PerformedBy    *User       `gorm:"foreignKey:UserID;belongsTo"`
-	Booking        *Booking    `gorm:"belongsTo"`
-	Custodian      *TeamMember `gorm:"foreignKey:CustodianID;belongsTo"`
-	Location       *Location   `gorm:"belongsTo"`
+	ID                   string      `gorm:"column:id;primaryKey" json:"id"`
+	AssetID              string      `gorm:"column:assetId;index:ConsumptionLog_assetId_createdAt_idx,priority:1;not null" json:"assetId"`
+	Category             string      `gorm:"column:category;not null" json:"category"`
+	Quantity             int         `gorm:"column:quantity;size:32;not null" json:"quantity"`
+	Note                 *string     `gorm:"column:note" json:"note"`
+	UserID               string      `gorm:"column:userId;index:ConsumptionLog_userId_idx;not null" json:"userId"`
+	BookingID            *string     `gorm:"column:bookingId;index:ConsumptionLog_bookingId_idx" json:"bookingId"`
+	CustodianID          *string     `gorm:"column:custodianId;index:ConsumptionLog_custodianId_idx" json:"custodianId"`
+	BookingAssetID       *string     `gorm:"column:bookingAssetId;index:ConsumptionLog_bookingAssetId_idx" json:"bookingAssetId"`
+	RemovedFromBookingAt *DateTime   `gorm:"column:removedFromBookingAt;type:timestamp(3)" json:"removedFromBookingAt"`
+	LocationID           *string     `gorm:"column:locationId;index:ConsumptionLog_locationId_idx" json:"locationId"`
+	StockChange          *int        `gorm:"column:stockChange;size:32" json:"stockChange"`
+	CreatedAt            DateTime    `gorm:"column:createdAt;index:ConsumptionLog_assetId_createdAt_idx,priority:2;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	Asset                *Asset      `gorm:"belongsTo"`
+	PerformedBy          *User       `gorm:"foreignKey:UserID;belongsTo"`
+	Booking              *Booking    `gorm:"belongsTo"`
+	Custodian            *TeamMember `gorm:"foreignKey:CustodianID;belongsTo"`
+	Location             *Location   `gorm:"belongsTo"`
 }
 
 func (ConsumptionLog) TableName() string {
@@ -1847,6 +1854,8 @@ type BookingAsset struct {
 	CheckedInByID         *string   `gorm:"column:checkedInById" json:"checkedInById"`
 	CheckedOutQuantity    int       `gorm:"column:checkedOutQuantity;size:32;default:0;not null" json:"checkedOutQuantity"`
 	SourceLocationID      *string   `gorm:"column:sourceLocationId;index:BookingAsset_sourceLocationId_idx" json:"sourceLocationId"`
+	SourceAllocation      string    `gorm:"column:sourceAllocation;default:'LEGACY';not null" json:"sourceAllocation"`
+	SourcesConvertedAt    *DateTime `gorm:"column:sourcesConvertedAt;type:timestamptz(3)" json:"sourcesConvertedAt"`
 	Booking               *Booking  `gorm:"belongsTo"`
 	Asset                 *Asset    `gorm:"belongsTo"`
 }
@@ -1858,6 +1867,117 @@ func (BookingAsset) TableName() string {
 func (m *BookingAsset) BeforeCreate(_ *gorm.DB) error {
 	if m.ID == "" {
 		m.ID = cuid.New()
+	}
+	return nil
+}
+
+// *
+// * One source of a converted booking slice: how many of the slice's units are
+// * planned from, out from and released from one source (a location, the
+// * unplaced units, an unknown origin, no source yet, or the slice's kit).
+// * Kind rules: `locationId` is set if and only if `kind` is LOCATION. Counters
+// * are never negative and `outQuantity + releasedQuantity <= quantity`.
+// * Derived values: pending = `quantity - releasedQuantity - outQuantity`,
+// * history = `dispatchedTotal - outQuantity` = the shares on this row.
+// * Every column is a plain scalar with no Prisma `@relation`, because one more
+// * relation on `BookingAsset` (its grandparent `Booking` is a hub) or a
+// * back-relation on `Location` / `Organization` pushes the extended client's
+// * generics past TypeScript's recursion limit (TS2321). The migration SQL
+// * creates the foreign keys (`bookingAssetId` CASCADE, `locationId` NO ACTION,
+// * `organizationId` CASCADE), the CHECK constraints and the unique key
+// * `BookingAssetSource_slice_kind_location_key` on
+// * `(bookingAssetId, kind, locationId) NULLS NOT DISTINCT`, which Prisma
+// * cannot express. The foreign keys and the unique key are registered in
+// * `src/protected-indexes.ts`. Prisma does not model CHECK constraints and
+// * its schema diffs leave them alone, so they are not registered.
+// *
+// * Deferred constraint triggers, in raw SQL only (migration
+// * `20261112100100_booking_source_contract`), check the source contract at
+// * commit for every writer of `BookingAsset`, `BookingAssetSource`,
+// * `BookingDispositionShare` and `ConsumptionLog` (checks 1 to 10, listed at
+// * the top of that migration): for example a converted slice's rows sum to
+// * its quantity and its dispatches, and every disposition log of a converted
+// * group is fully shared. A write that breaks one fails the whole
+// * transaction. Read that migration before changing how any of those four
+// * tables is written.
+type BookingAssetSource struct {
+	ID               string   `gorm:"column:id;primaryKey" json:"id"`
+	OrganizationID   string   `gorm:"column:organizationId;index:BookingAssetSource_organizationId_locationId_idx,priority:1;not null" json:"organizationId"`
+	BookingAssetID   string   `gorm:"column:bookingAssetId;not null" json:"bookingAssetId"`
+	Kind             string   `gorm:"column:kind;not null" json:"kind"`
+	LocationID       *string  `gorm:"column:locationId;index:BookingAssetSource_locationId_idx;index:BookingAssetSource_organizationId_locationId_idx,priority:2" json:"locationId"`
+	Quantity         int      `gorm:"column:quantity;size:32;not null" json:"quantity"`
+	OutQuantity      int      `gorm:"column:outQuantity;size:32;default:0;not null" json:"outQuantity"`
+	ReleasedQuantity int      `gorm:"column:releasedQuantity;size:32;default:0;not null" json:"releasedQuantity"`
+	DispatchedTotal  int      `gorm:"column:dispatchedTotal;size:32;default:0;not null" json:"dispatchedTotal"`
+	CreatedAt        DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt        DateTime `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+}
+
+func (BookingAssetSource) TableName() string {
+	return "BookingAssetSource"
+}
+
+func (m *BookingAssetSource) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*BookingAssetSource) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// *
+// * Quantity-level attribution of a disposition log in a converted
+// * (booking, asset) group: `quantity` units of `consumptionLogId` count against
+// * slice `bookingAssetId` and its source row `bookingAssetSourceId`.
+// * Every disposition log of a converted group is fully shared (the shares sum
+// * to the log's quantity). `bookingAssetId` NULL is an orphaned share: its
+// * slice was removed, or at conversion the quantity fitted no slice. It counts
+// * against nobody and is never redistributed. Several rows may carry the same
+// * (log, slice, source) tuple, so there is deliberately no uniqueness on it.
+// * Plain scalar columns with no Prisma `@relation`, for the same TS2321 reason
+// * as `BookingAssetSource`. The migration SQL creates the foreign keys
+// * (`consumptionLogId`, `bookingId`, `assetId`, `organizationId` CASCADE;
+// * `bookingAssetId`, `bookingAssetSourceId` SET NULL) and the `quantity > 0`
+// * CHECK; the foreign keys are registered in `src/protected-indexes.ts`.
+type BookingDispositionShare struct {
+	ID                   string   `gorm:"column:id;primaryKey" json:"id"`
+	OrganizationID       string   `gorm:"column:organizationId;index:BookingDispositionShare_organizationId_idx;not null" json:"organizationId"`
+	ConsumptionLogID     string   `gorm:"column:consumptionLogId;index:BookingDispositionShare_consumptionLogId_idx;not null" json:"consumptionLogId"`
+	BookingID            string   `gorm:"column:bookingId;index:BookingDispositionShare_bookingId_assetId_idx,priority:1;not null" json:"bookingId"`
+	AssetID              string   `gorm:"column:assetId;index:BookingDispositionShare_bookingId_assetId_idx,priority:2;index:BookingDispositionShare_assetId_idx;not null" json:"assetId"`
+	BookingAssetID       *string  `gorm:"column:bookingAssetId;index:BookingDispositionShare_bookingAssetId_idx" json:"bookingAssetId"`
+	BookingAssetSourceID *string  `gorm:"column:bookingAssetSourceId;index:BookingDispositionShare_bookingAssetSourceId_idx" json:"bookingAssetSourceId"`
+	Quantity             int      `gorm:"column:quantity;size:32;not null" json:"quantity"`
+	Origin               string   `gorm:"column:origin;not null" json:"origin"`
+	CreatedAt            DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+}
+
+func (BookingDispositionShare) TableName() string {
+	return "BookingDispositionShare"
+}
+
+func (m *BookingDispositionShare) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
 	}
 	return nil
 }

@@ -31,6 +31,20 @@ class DisplayEntity(
     val response by ResponseEntity optionalBackReferencedOn ResponseTable.displayId
     var creativeId by DisplayTable.creativeId
 
+    /**
+     * The distribution whose link showed the survey (ADR 0113): its opens. Cleared when the distribution
+     * is deleted. Omitted from reads without a `select` (PRISMA_GLOBAL_OMIT).
+     */
+    var distribution by DistributionEntity optionalReferencedOn DisplayTable.distributionId
+    var distributionId by DisplayTable.distributionId
+
+    /**
+     * The `source` link parameter of the link that showed the survey, kept only with a distribution: a
+     * Social post's network, so its opens split by network like its responses (`meta.source`). Null on
+     * opens from before it was kept. Omitted from reads without a `select` (PRISMA_GLOBAL_OMIT).
+     */
+    var source by DisplayTable.source1
+
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {
             if (!isWritten(DisplayTable.updatedAt)) {

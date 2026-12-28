@@ -47,6 +47,7 @@ class User extends Model
         'sendSuccessEmails',
         'sendFailureEmails',
         'sendStreakEmails',
+        'sendInfoEmails',
         'reviewAskCount',
         'reviewAskedAt',
         'reviewClickedAt',
@@ -63,6 +64,7 @@ class User extends Model
         'sendSuccessEmails' => true,
         'sendFailureEmails' => true,
         'sendStreakEmails' => true,
+        'sendInfoEmails' => true,
         'reviewAskCount' => 0,
     ];
 
@@ -79,6 +81,7 @@ class User extends Model
         'sendSuccessEmails' => 'boolean',
         'sendFailureEmails' => 'boolean',
         'sendStreakEmails' => 'boolean',
+        'sendInfoEmails' => 'boolean',
         'reviewAskCount' => 'integer',
         'reviewAskedAt' => 'datetime',
         'reviewClickedAt' => 'datetime',

@@ -7,7 +7,7 @@ import org.jetbrains.exposed.v1.dao.EntityClass
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
-/** The digest's one settings row. `armed` is the weekly send's master switch; it starts off. */
+/** The digest's one settings row. `armed` is unread, kept until a later drop (digest ADR-006). */
 class DigestSettingsEntity(
     id: EntityID<String>,
 ) : Entity<String>(id) {

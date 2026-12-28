@@ -19,7 +19,7 @@ class Workspaces extends Model
         'slug',
         'vectorTag',
         'openAiTemp',
-        'openAiHistory',
+        'messageHistoryOverflow',
         'lastUpdatedAt',
         'openAiPrompt',
         'similarityThreshold',
@@ -36,7 +36,6 @@ class Workspaces extends Model
     ];
 
     protected $attributes = [
-        'openAiHistory' => 20,
         'similarityThreshold' => 0.25,
         'topN' => 4,
         'chatMode' => 'chat',
@@ -45,7 +44,6 @@ class Workspaces extends Model
 
     protected $casts = [
         'openAiTemp' => 'float',
-        'openAiHistory' => 'integer',
         'lastUpdatedAt' => 'datetime',
         'similarityThreshold' => 'float',
         'topN' => 'integer',
@@ -106,5 +104,10 @@ class Workspaces extends Model
     public function memories(): HasMany
     {
         return $this->hasMany(Memories::class, 'workspace_id');
+    }
+
+    public function workspace_chat_summaries(): HasMany
+    {
+        return $this->hasMany(WorkspaceChatSummaries::class, 'workspace_id');
     }
 }

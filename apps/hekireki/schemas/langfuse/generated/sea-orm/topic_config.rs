@@ -4,7 +4,7 @@ use sea_orm::entity::prelude::*;
 use sea_orm::Set;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "topic_configs")]
 pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
@@ -26,7 +26,11 @@ pub struct Model {
     pub updated_by: Option<String>,
     #[sea_orm(unique)]
     #[sea_orm(column_type = "Text")]
-    pub project_id: String,
+    pub project_id: Option<String>,
+    #[sea_orm(unique)]
+    #[sea_orm(column_type = "Text")]
+    pub organization_id: Option<String>,
+    pub max_sampling_rate: Option<f64>,
     #[sea_orm(default_value = false)]
     pub enabled: bool,
     #[sea_orm(column_type = "custom(\"timestamp(3)\")")]
@@ -38,6 +42,8 @@ pub struct Model {
     pub summary_llm_api_key_id: Option<String>,
     #[sea_orm(column_type = "Text")]
     pub summary_model: Option<String>,
+    #[sea_orm(column_type = "JsonBinary")]
+    pub summary_model_params: Option<Json>,
     #[sea_orm(column_type = "Text")]
     pub embedding_llm_api_key_id: Option<String>,
     #[sea_orm(column_type = "Text")]
@@ -48,6 +54,8 @@ pub struct Model {
     pub clustering_llm_api_key_id: Option<String>,
     #[sea_orm(column_type = "Text")]
     pub clustering_model: Option<String>,
+    #[sea_orm(column_type = "JsonBinary")]
+    pub clustering_model_params: Option<Json>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -79,6 +87,15 @@ pub enum Relation {
         fk_name = "topic_configs_project_id_fkey"
     )]
     Project,
+    #[sea_orm(
+        belongs_to = "super::organization::Entity",
+        from = "Column::OrganizationId",
+        to = "super::organization::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Cascade",
+        fk_name = "topic_configs_organization_id_fkey"
+    )]
+    Organization,
     #[sea_orm(
         belongs_to = "super::llm_api_keys::Entity",
         from = "Column::SummaryLlmApiKeyId",
@@ -117,6 +134,12 @@ impl Related<super::user::Entity> for Entity {
 impl Related<super::project::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Project.def()
+    }
+}
+
+impl Related<super::organization::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Organization.def()
     }
 }
 

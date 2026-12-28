@@ -10,6 +10,7 @@
 # @property recontactDays - Default recontact delay for surveys
 # @property placement - Default widget placement for in-app surveys
 #
+# knowledgeGraphId:: The insert trigger supplies the organization's default for old and new writers.
 # config:: [WorkspaceConfig]
 # overlayColor:: Custom overlay colour (hex, no alpha) and opacity (10-100%). null = the preset for `overlay`.
 # default_brand_kit:: The Workspace default kit (GLOSSARY): new surveys start with it. Required. An insert that leaves it out
@@ -33,6 +34,8 @@ class Workspace < ApplicationRecord
   validates :legacyEnvironmentId, uniqueness: { allow_nil: true }
 
   belongs_to :organization, foreign_key: "organizationId", inverse_of: :workspaces
+  belongs_to :knowledge_graph, foreign_key: [ :knowledgeGraphId, :organizationId ],
+                               primary_key: [ :id, :organizationId ], inverse_of: :workspaces
   belongs_to :contact_directory, foreign_key: "contactDirectoryId", optional: true, inverse_of: :workspaces
   belongs_to :default_brand_kit, class_name: "BrandKit", foreign_key: "defaultBrandKitId",
                                  inverse_of: :default_for_workspaces
@@ -45,6 +48,7 @@ class Workspace < ApplicationRecord
   has_many :dashboards, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
   has_many :embedded_field_labels, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
   has_many :creatives, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
+  has_many :distributions, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
   has_many :attachment_exports, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
   has_many :brand_kits, class_name: "BrandKitWorkspace", foreign_key: "workspaceId", inverse_of: :workspace,
                         dependent: :destroy
@@ -59,7 +63,9 @@ class Workspace < ApplicationRecord
   has_many :api_key_workspaces, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
   has_many :feedback_sources, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
   has_many :workflows, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
+  has_many :survey_invites, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
   has_many :workflow_runs, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
+  has_many :workflow_schedules, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
   has_many :mcp_grants, class_name: "McpGrantWorkspace", foreign_key: "workspaceId", inverse_of: :workspace,
                         dependent: :destroy
 end

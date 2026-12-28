@@ -16,7 +16,7 @@ defmodule Langfuse.Group do
           role_assignments: [Langfuse.RoleAssignment.t()],
           gateway_spend_limits: [Langfuse.GatewaySpendLimit.t()],
           gateway_guardrail_assignments: [Langfuse.GatewayGuardrailAssignment.t()],
-          gateway_model_access_policy_assignments: [Langfuse.GatewayModelAccessPolicyAssignment.t()]
+          gateway_policy_assignments: [Langfuse.GatewayPolicyAssignment.t()]
         }
 
   schema "groups" do
@@ -29,7 +29,7 @@ defmodule Langfuse.Group do
     has_many(:role_assignments, Langfuse.RoleAssignment, foreign_key: :group_id, references: :id)
     has_many(:gateway_spend_limits, Langfuse.GatewaySpendLimit, foreign_key: :group_id, references: :id)
     has_many(:gateway_guardrail_assignments, Langfuse.GatewayGuardrailAssignment, foreign_key: :group_id, references: :id)
-    has_many(:gateway_model_access_policy_assignments, Langfuse.GatewayModelAccessPolicyAssignment, foreign_key: :group_id, references: :id)
+    has_many(:gateway_policy_assignments, Langfuse.GatewayPolicyAssignment, foreign_key: :group_id, references: :id)
     timestamps(inserted_at_source: :created_at)
   end
 end

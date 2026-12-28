@@ -21,6 +21,9 @@ pub struct Model {
     pub deleted_at: Option<DateTime>,
     #[sea_orm(column_type = "Text")]
     pub name: Option<String>,
+    #[sea_orm(unique)]
+    #[sea_orm(column_name = "teamsThreadId", column_type = "Text")]
+    pub teams_thread_id: Option<String>,
     #[sea_orm(column_name = "compactionCount", default_value = 0)]
     pub compaction_count: i32,
     #[sea_orm(column_name = "lastSeenRulesRevision")]

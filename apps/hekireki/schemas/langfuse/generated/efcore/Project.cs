@@ -29,6 +29,8 @@ public partial class Project
 
     public virtual Dashboard? HomeDashboard { get; set; }
 
+    public virtual ICollection<Report> Reports { get; set; } = new List<Report>();
+
     public virtual ICollection<ProjectMembership> ProjectMembers { get; set; } = new List<ProjectMembership>();
 
     public virtual Organization Organization { get; set; } = null!;
@@ -64,6 +66,8 @@ public partial class Project
     public virtual ICollection<EvaluationRule> EvaluationRule { get; set; } = new List<EvaluationRule>();
 
     public virtual ICollection<EvaluationRuleEvaluatorAssignment> EvaluationRuleEvaluatorAssignment { get; set; } = new List<EvaluationRuleEvaluatorAssignment>();
+
+    public virtual ICollection<FacetEvaluatorOutputConfig> FacetEvaluatorOutputConfigs { get; set; } = new List<FacetEvaluatorOutputConfig>();
 
     public virtual TracingReadinessSettings? TracingReadinessSettings { get; set; }
 
@@ -144,6 +148,8 @@ public partial class Project
     public virtual ICollection<InAppAgentEvent> InAppAgentEvent { get; set; } = new List<InAppAgentEvent>();
 
     public virtual ICollection<InAppAgentRun> InAppAgentRun { get; set; } = new List<InAppAgentRun>();
+
+    public virtual ICollection<HaloAutomation> HaloAutomations { get; set; } = new List<HaloAutomation>();
 
     public virtual ICollection<InAppAgentPendingToolApproval> InAppAgentPendingToolApproval { get; set; } = new List<InAppAgentPendingToolApproval>();
 

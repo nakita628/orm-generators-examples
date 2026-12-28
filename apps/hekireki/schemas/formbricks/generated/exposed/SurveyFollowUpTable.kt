@@ -37,4 +37,8 @@ object SurveyFollowUpTable : IdTable<String>("\"SurveyFollowUp\"") {
     /** [SurveyFollowUpAction] */
     val action = jsonb<String>("action", { it }, { it })
     override val primaryKey = PrimaryKey(id, name = "\"SurveyFollowUp_pkey\"")
+
+    init {
+        index("\"SurveyFollowUp_surveyId_idx\"", false, surveyId)
+    }
 }

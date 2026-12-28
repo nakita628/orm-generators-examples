@@ -20,9 +20,15 @@ public partial class TopicConfig
 
     public virtual User? UpdatedByUser { get; set; }
 
-    public string ProjectId { get; set; } = null!;
+    public string? ProjectId { get; set; }
 
-    public virtual Project Project { get; set; } = null!;
+    public virtual Project? Project { get; set; }
+
+    public string? OrganizationId { get; set; }
+
+    public virtual Organization? Organization { get; set; }
+
+    public double? MaxSamplingRate { get; set; }
 
     public bool Enabled { get; set; } = false;
 
@@ -38,6 +44,8 @@ public partial class TopicConfig
 
     public string? SummaryModel { get; set; }
 
+    public string? SummaryModelParams { get; set; }
+
     public string? EmbeddingLlmApiKeyId { get; set; }
 
     public virtual LlmApiKeys? EmbeddingLlmApiKey { get; set; }
@@ -51,4 +59,6 @@ public partial class TopicConfig
     public virtual LlmApiKeys? ClusteringLlmApiKey { get; set; }
 
     public string? ClusteringModel { get; set; }
+
+    public string? ClusteringModelParams { get; set; }
 }

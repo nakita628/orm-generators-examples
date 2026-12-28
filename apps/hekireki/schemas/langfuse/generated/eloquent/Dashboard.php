@@ -24,6 +24,7 @@ class Dashboard extends \Illuminate\Database\Eloquent\Model
         'description',
         'definition',
         'filters',
+        'default_date_range',
     ];
 
     protected $attributes = [

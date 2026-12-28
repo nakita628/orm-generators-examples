@@ -494,6 +494,33 @@ class BookingStatus(models.TextChoices):
     CANCELLED = "CANCELLED"
 
 
+class BookingSourceAllocation(models.TextChoices):
+    """How a booking slice's units are attributed to source locations."""
+
+    LEGACY = "LEGACY"
+    KIT = "KIT"
+    AUTO = "AUTO"
+    MANUAL = "MANUAL"
+
+
+class BookingSourceKind(models.TextChoices):
+    """Where a `BookingAssetSource` row's units come from."""
+
+    LOCATION = "LOCATION"
+    UNPLACED = "UNPLACED"
+    UNKNOWN = "UNKNOWN"
+    UNASSIGNED = "UNASSIGNED"
+    KIT = "KIT"
+
+
+class DispositionShareOrigin(models.TextChoices):
+    """How a `BookingDispositionShare` row was made. Audit only."""
+
+    SEEDED = "SEEDED"
+    RECORDED = "RECORDED"
+    OVERFLOW = "OVERFLOW"
+
+
 class DevicePlatform(models.TextChoices):
     """The operating system a companion-app push token was issued for."""
 
@@ -619,6 +646,8 @@ class ActivityAction(models.TextChoices):
     ASSET_AVAILABLE_TO_BOOK_CHANGED = "ASSET_AVAILABLE_TO_BOOK_CHANGED"
     ASSET_ARCHIVED = "ASSET_ARCHIVED"
     ASSET_UNARCHIVED = "ASSET_UNARCHIVED"
+    ASSET_OUT_OF_SERVICE = "ASSET_OUT_OF_SERVICE"
+    ASSET_BACK_IN_SERVICE = "ASSET_BACK_IN_SERVICE"
     ASSET_DELETED = "ASSET_DELETED"
     ASSET_PROBLEM_REPORTED = "ASSET_PROBLEM_REPORTED"
     ASSET_PROBLEM_RESOLVED = "ASSET_PROBLEM_RESOLVED"
@@ -636,6 +665,7 @@ class ActivityAction(models.TextChoices):
     BOOKING_PARTIAL_CHECKOUT = "BOOKING_PARTIAL_CHECKOUT"
     BOOKING_CANCELLED = "BOOKING_CANCELLED"
     BOOKING_ARCHIVED = "BOOKING_ARCHIVED"
+    BOOKING_ASSET_SOURCES_CHANGED = "BOOKING_ASSET_SOURCES_CHANGED"
     BOOKING_APPROVED = "BOOKING_APPROVED"
     BOOKING_MODEL_REQUESTED = "BOOKING_MODEL_REQUESTED"
     BOOKING_MODEL_REQUEST_CHANGED = "BOOKING_MODEL_REQUEST_CHANGED"
@@ -791,6 +821,10 @@ class Asset(models.Model):
     available_to_book = models.BooleanField(db_column="availableToBook", default=True, db_default=True)
     sequential_id = models.TextField(null=True, db_column="sequentialId")
     archived_at = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="archivedAt")
+    out_of_service_at = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="outOfServiceAt")
+    out_of_service_reason = models.TextField(null=True, db_column="outOfServiceReason")
+    out_of_service_until = models.DateField(null=True, db_column="outOfServiceUntil")
+    out_of_service_by = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="out_of_service_assets", db_column="outOfServiceById", null=True, db_index=False)
     type = models.TextField(choices=AssetType.choices, default=AssetType.INDIVIDUAL, db_default=AssetType.INDIVIDUAL)
     asset_model = models.ForeignKey("AssetModel", on_delete=models.SET_NULL, related_name="assets", db_column="assetModelId", null=True, db_index=False)
     quantity = models.IntegerField(null=True)
@@ -819,6 +853,7 @@ class Asset(models.Model):
             models.Index(fields=["organization", "title", "status", "available_to_book"]),
             models.Index(fields=["status", "organization"]),
             models.Index(fields=["organization", "archived_at"]),
+            models.Index(fields=["organization", "out_of_service_at"]),
             models.Index(fields=["created_at", "organization"]),
             models.Index(fields=["organization", "-created_at", "id"]),
             models.Index(fields=["valuation", "organization"]),
@@ -826,6 +861,7 @@ class Asset(models.Model):
             models.Index(fields=["asset_model", "organization"]),
             models.Index(fields=["sequential_id"], name="Asset_sequentialId_idx"),
             models.Index(fields=["user"]),
+            models.Index(fields=["out_of_service_by"]),
         ]
 
 
@@ -1624,6 +1660,7 @@ class ConsumptionLog(models.Model):
     booking = models.ForeignKey("Booking", on_delete=models.SET_NULL, related_name="consumption_logs", db_column="bookingId", null=True, db_index=False)
     custodian = models.ForeignKey("TeamMember", on_delete=models.SET_NULL, related_name="consumption_logs", db_column="custodianId", null=True, db_index=False)
     booking_asset_id = models.TextField(null=True, db_column="bookingAssetId")
+    removed_from_booking_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="removedFromBookingAt")
     location = models.ForeignKey("Location", on_delete=models.SET_NULL, related_name="consumption_logs", db_column="locationId", null=True, db_index=False)
     stock_change = models.IntegerField(null=True, db_column="stockChange")
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
@@ -1659,6 +1696,8 @@ class BookingAsset(models.Model):
     checked_in_by_id = models.TextField(null=True, db_column="checkedInById")
     checked_out_quantity = models.IntegerField(db_column="checkedOutQuantity", default=0, db_default=0)
     source_location_id = models.TextField(null=True, db_column="sourceLocationId")
+    source_allocation = models.TextField(choices=BookingSourceAllocation.choices, db_column="sourceAllocation", default=BookingSourceAllocation.LEGACY, db_default=BookingSourceAllocation.LEGACY)
+    sources_converted_at = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="sourcesConvertedAt")
 
     class Meta:
         db_table = "BookingAsset"
@@ -1667,6 +1706,99 @@ class BookingAsset(models.Model):
             models.Index(fields=["asset_kit_id"]),
             models.Index(fields=["source_kit_id"]),
             models.Index(fields=["source_location_id"]),
+        ]
+
+
+class BookingAssetSource(models.Model):
+    """*
+    * One source of a converted booking slice: how many of the slice's units are
+    * planned from, out from and released from one source (a location, the
+    * unplaced units, an unknown origin, no source yet, or the slice's kit).
+    * Kind rules: `locationId` is set if and only if `kind` is LOCATION. Counters
+    * are never negative and `outQuantity + releasedQuantity <= quantity`.
+    * Derived values: pending = `quantity - releasedQuantity - outQuantity`,
+    * history = `dispatchedTotal - outQuantity` = the shares on this row.
+    * Every column is a plain scalar with no Prisma `@relation`, because one more
+    * relation on `BookingAsset` (its grandparent `Booking` is a hub) or a
+    * back-relation on `Location` / `Organization` pushes the extended client's
+    * generics past TypeScript's recursion limit (TS2321). The migration SQL
+    * creates the foreign keys (`bookingAssetId` CASCADE, `locationId` NO ACTION,
+    * `organizationId` CASCADE), the CHECK constraints and the unique key
+    * `BookingAssetSource_slice_kind_location_key` on
+    * `(bookingAssetId, kind, locationId) NULLS NOT DISTINCT`, which Prisma
+    * cannot express. The foreign keys and the unique key are registered in
+    * `src/protected-indexes.ts`. Prisma does not model CHECK constraints and
+    * its schema diffs leave them alone, so they are not registered.
+    *
+    * Deferred constraint triggers, in raw SQL only (migration
+    * `20261112100100_booking_source_contract`), check the source contract at
+    * commit for every writer of `BookingAsset`, `BookingAssetSource`,
+    * `BookingDispositionShare` and `ConsumptionLog` (checks 1 to 10, listed at
+    * the top of that migration): for example a converted slice's rows sum to
+    * its quantity and its dispatches, and every disposition log of a converted
+    * group is fully shared. A write that breaks one fails the whole
+    * transaction. Read that migration before changing how any of those four
+    * tables is written.
+    """
+
+    id = models.TextField(primary_key=True, default=cuid_str)
+    organization_id = models.TextField(db_column="organizationId")
+    booking_asset_id = models.TextField(db_column="bookingAssetId")
+    kind = models.TextField(choices=BookingSourceKind.choices)
+    location_id = models.TextField(null=True, db_column="locationId")
+    quantity = models.IntegerField()
+    out_quantity = models.IntegerField(db_column="outQuantity", default=0, db_default=0)
+    released_quantity = models.IntegerField(db_column="releasedQuantity", default=0, db_default=0)
+    dispatched_total = models.IntegerField(db_column="dispatchedTotal", default=0, db_default=0)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "BookingAssetSource"
+        indexes = [
+            models.Index(fields=["location_id"]),
+            models.Index(fields=["organization_id", "location_id"]),
+        ]
+
+
+class BookingDispositionShare(models.Model):
+    """*
+    * Quantity-level attribution of a disposition log in a converted
+    * (booking, asset) group: `quantity` units of `consumptionLogId` count against
+    * slice `bookingAssetId` and its source row `bookingAssetSourceId`.
+    * Every disposition log of a converted group is fully shared (the shares sum
+    * to the log's quantity). `bookingAssetId` NULL is an orphaned share: its
+    * slice was removed, or at conversion the quantity fitted no slice. It counts
+    * against nobody and is never redistributed. Several rows may carry the same
+    * (log, slice, source) tuple, so there is deliberately no uniqueness on it.
+    * Plain scalar columns with no Prisma `@relation`, for the same TS2321 reason
+    * as `BookingAssetSource`. The migration SQL creates the foreign keys
+    * (`consumptionLogId`, `bookingId`, `assetId`, `organizationId` CASCADE;
+    * `bookingAssetId`, `bookingAssetSourceId` SET NULL) and the `quantity > 0`
+    * CHECK; the foreign keys are registered in `src/protected-indexes.ts`.
+    """
+
+    id = models.TextField(primary_key=True, default=cuid_str)
+    organization_id = models.TextField(db_column="organizationId")
+    consumption_log_id = models.TextField(db_column="consumptionLogId")
+    booking_id = models.TextField(db_column="bookingId")
+    asset_id = models.TextField(db_column="assetId")
+    booking_asset_id = models.TextField(null=True, db_column="bookingAssetId")
+    booking_asset_source_id = models.TextField(null=True, db_column="bookingAssetSourceId")
+    quantity = models.IntegerField()
+    origin = models.TextField(choices=DispositionShareOrigin.choices)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+
+    class Meta:
+        db_table = "BookingDispositionShare"
+        indexes = [
+            models.Index(fields=["consumption_log_id"]),
+            models.Index(fields=["booking_asset_source_id"]),
+            models.Index(fields=["booking_asset_id"]),
+            models.Index(fields=["booking_id", "asset_id"]),
+            models.Index(fields=["asset_id"]),
+            models.Index(fields=["organization_id"]),
         ]
 
 

@@ -34,6 +34,9 @@ class ScheduledEventEntity(
     var sequence by ScheduledEventTable.sequence
     var uid by ScheduledEventTable.uid
     var hideAttendees by ScheduledEventTable.hideAttendees
+
+    /** Whether anyone with the link can register. Closed unless a host opens it, so an event made by finalizing a poll never opens to strangers */
+    var registrationOpen by ScheduledEventTable.registrationOpen
     var user by UserEntity referencedOn ScheduledEventTable.userId
     var space by SpaceEntity referencedOn ScheduledEventTable.spaceId
     var eventType by EventTypeEntity optionalReferencedOn ScheduledEventTable.eventTypeId
@@ -41,6 +44,7 @@ class ScheduledEventEntity(
     val rescheduledDates by RescheduledEventDateEntity referrersOn RescheduledEventDateTable.scheduledEventId
     val invites by ScheduledEventInviteEntity referrersOn ScheduledEventInviteTable.scheduledEventId
     val polls by PollEntity optionalReferrersOn PollTable.scheduledEventId
+    val calendarEntry by CalendarEntryEntity optionalBackReferencedOn CalendarEntryTable.scheduledEventId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

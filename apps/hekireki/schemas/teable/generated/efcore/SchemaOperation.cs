@@ -10,6 +10,8 @@ public partial class SchemaOperation
 
     public string Type { get; set; } = null!;
 
+    public string WorkerLane { get; set; } = "production";
+
     public string Status { get; set; } = null!;
 
     public string Phase { get; set; } = null!;

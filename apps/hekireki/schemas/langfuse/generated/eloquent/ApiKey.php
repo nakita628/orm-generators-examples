@@ -93,9 +93,9 @@ class ApiKey extends \Illuminate\Database\Eloquent\Model
         return $this->hasMany(GatewayGuardrailAssignment::class, 'api_key_id');
     }
 
-    public function gatewayModelAccessPolicyAssignments(): HasMany
+    public function gatewayPolicyAssignments(): HasMany
     {
-        return $this->hasMany(GatewayModelAccessPolicyAssignment::class, 'api_key_id');
+        return $this->hasMany(GatewayPolicyAssignment::class, 'api_key_id');
     }
 
     public function roleAssignments(): HasMany

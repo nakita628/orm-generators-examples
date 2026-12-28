@@ -79,6 +79,8 @@ pub enum Relation {
     TriggeredByUser,
     #[sea_orm(has_many = "super::in_app_agent_event::Entity")]
     Events,
+    #[sea_orm(has_one = "super::halo_automation_run::Entity")]
+    HaloAutomationRun,
 }
 
 impl Related<super::project::Entity> for Entity {
@@ -102,6 +104,12 @@ impl Related<super::user::Entity> for Entity {
 impl Related<super::in_app_agent_event::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Events.def()
+    }
+}
+
+impl Related<super::halo_automation_run::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::HaloAutomationRun.def()
     }
 }
 

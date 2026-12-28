@@ -16,6 +16,7 @@ object TemplateTable : IdTable<String>("templates") {
     val fromName = text("fromName").nullable()
     val replyTo = text("replyTo").nullable()
     val type = pgEnum("type", "\"TemplateType\"", TemplateType.entries, TemplateType::dbName).default(TemplateType.MARKETING)
+    val tracking = bool("tracking").nullable()
     val projectId =
         reference(
             "projectId",

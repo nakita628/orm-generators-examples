@@ -1,6 +1,7 @@
 package langwatch.models
 
 import org.jetbrains.exposed.v1.core.dao.id.IdTable
+import org.jetbrains.exposed.v1.json.jsonb
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -10,6 +11,15 @@ object GatewayGuardrailTable : IdTable<String>("\"GatewayGuardrail\"") {
     val name = text("name")
     val description = text("description").nullable()
     val evaluatorId = text("evaluatorId")
+
+    /** The deploy label the evaluator runs at; null runs its latest version (ADR-285). */
+    val evaluatorLabel = text("evaluatorLabel").nullable()
+
+    /** Which part of the call each evaluator variable reads: { name: "input" | "output" }. */
+    val variables = jsonb<String>("variables", { it }, { it }).nullable()
+
+    /** Whether the evaluator's AS_GUARDRAIL monitor says what runs, as for every row before ADR-285. */
+    val usesMonitor = bool("usesMonitor").default(true)
     val direction =
         pgEnum("direction", "\"GatewayGuardrailDirection\"", GatewayGuardrailDirection.entries, GatewayGuardrailDirection::dbName)
     val failureMode =

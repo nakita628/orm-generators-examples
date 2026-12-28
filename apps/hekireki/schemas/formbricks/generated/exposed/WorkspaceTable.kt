@@ -35,6 +35,9 @@ object WorkspaceTable : IdTable<String>("\"Workspace\"") {
             fkName = "\"Workspace_organizationId_fkey\"",
         )
 
+    /** The insert trigger supplies the organization's default for old and new writers. */
+    val knowledgeGraphId = text("knowledgeGraphId").databaseGenerated()
+
     /** [WorkspaceConfig] */
     val config = jsonb<String>("config", { it }, { it }).default("{}")
     val recontactDays = integer("recontactDays").default(7)
@@ -67,8 +70,16 @@ object WorkspaceTable : IdTable<String>("\"Workspace\"") {
     override val primaryKey = PrimaryKey(id, name = "\"Workspace_pkey\"")
 
     init {
+        index("\"Workspace_knowledgeGraphId_organizationId_idx\"", false, knowledgeGraphId, organizationId)
         index("\"Workspace_contactDirectoryId_idx\"", false, contactDirectoryId)
         index("\"Workspace_defaultBrandKitId_idx\"", false, defaultBrandKitId)
         uniqueIndex("\"Workspace_organizationId_name_key\"", organizationId, name)
+        foreignKey(
+            knowledgeGraphId to KnowledgeGraphTable.id,
+            organizationId to KnowledgeGraphTable.organizationId,
+            onDelete = ReferenceOption.NO_ACTION,
+            onUpdate = ReferenceOption.CASCADE,
+            name = "\"Workspace_knowledgeGraphId_organizationId_fkey\"",
+        )
     }
 }

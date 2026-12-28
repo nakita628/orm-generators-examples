@@ -9,4 +9,5 @@ enum class CreativeShowOn(
 ) {
     PAGE_VIEW("pageView"),
     ACTION("action"),
+    CREATIVE("creative"),
 }

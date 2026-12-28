@@ -8,4 +8,5 @@ enum class WorkflowRunStatus(
     COMPLETED("completed"),
     FAILED("failed"),
     CANCELED("canceled"),
+    SKIPPED("skipped"),
 }

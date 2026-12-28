@@ -58,6 +58,12 @@ Enum IntegrationType {
   custom
 }
 
+Enum ProfileDeletionStatus {
+  pending
+  hidden
+  done
+}
+
 Enum ImportStatus {
   pending
   processing
@@ -492,6 +498,21 @@ Table export_watermarks {
   }
 }
 
+Table profile_deletions {
+  id String [pk]
+  projectId String [not null]
+  profileId String
+  status ProfileDeletionStatus [default: 'pending', not null]
+  requestedAt DateTime [default: `now()`, not null]
+  sessionIds String[] [not null]
+  attempts Int [default: 0, not null]
+  nextAttemptAt DateTime
+  hiddenAt DateTime
+  completedAt DateTime
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [default: `now()`, not null]
+}
+
 Table reset_password {
   id String [pk]
   accountId String [not null]
@@ -691,6 +712,8 @@ Ref integrations_projectId_fk: integrations.projectId > projects.id [delete: cas
 Ref export_watermarks_projectId_fk: export_watermarks.projectId > projects.id [delete: cascade]
 
 Ref export_watermarks_integrationId_fk: export_watermarks.integrationId > integrations.id [delete: cascade]
+
+Ref profile_deletions_projectId_fk: profile_deletions.projectId > projects.id [delete: cascade]
 
 Ref reset_password_accountId_fk: reset_password.accountId > accounts.id [delete: cascade]
 

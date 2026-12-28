@@ -1,6 +1,5 @@
 class Workspaces < ApplicationRecord
   attribute :createdAt, PrismaDateTime.new, default: -> { Time.current }
-  attribute :openAiHistory, default: 20
   attribute :lastUpdatedAt, PrismaDateTime.new, default: -> { Time.current }
   attribute :similarityThreshold, default: 0.25
   attribute :topN, default: 4
@@ -27,4 +26,6 @@ class Workspaces < ApplicationRecord
   has_many :workspace_parsed_files, class_name: "WorkspaceParsedFiles", foreign_key: "workspaceId",
                                     inverse_of: :workspace, dependent: :destroy
   has_many :memories, class_name: "Memories", foreign_key: "workspace_id", inverse_of: :workspace, dependent: :destroy
+  has_many :workspace_chat_summaries, class_name: "WorkspaceChatSummaries", foreign_key: "workspace_id",
+                                      inverse_of: :workspace, dependent: :destroy
 end

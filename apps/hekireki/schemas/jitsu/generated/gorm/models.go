@@ -1174,6 +1174,46 @@ func (m *ReprocessingWorkers) BeforeCreate(tx *gorm.DB) error {
 	return nil
 }
 
+type DomainClaim struct {
+	ID            string    `gorm:"column:id;primaryKey" json:"id"`
+	WorkspaceID   string    `gorm:"column:workspaceId;uniqueIndex:DomainClaim_workspaceId_domain_key,priority:1;not null" json:"workspaceId"`
+	Domain        string    `gorm:"column:domain;uniqueIndex:DomainClaim_workspaceId_domain_key,priority:2;index:DomainClaim_domain_idx;not null" json:"domain"`
+	Status        *string   `gorm:"column:status;default:'pending';not null" json:"status"`
+	VerifiedAt    *DateTime `gorm:"column:verifiedAt;type:timestamptz(3)" json:"verifiedAt"`
+	VerifiedVia   *string   `gorm:"column:verifiedVia" json:"verifiedVia"`
+	VerifiedValue *string   `gorm:"column:verifiedValue" json:"verifiedValue"`
+	LastCheckedAt *DateTime `gorm:"column:lastCheckedAt;type:timestamptz(3)" json:"lastCheckedAt"`
+	LastError     *string   `gorm:"column:lastError" json:"lastError"`
+	CreatedAt     DateTime  `gorm:"column:createdAt;type:timestamptz(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt     DateTime  `gorm:"column:updatedAt;type:timestamptz(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
+}
+
+func (DomainClaim) TableName() string {
+	return "DomainClaim"
+}
+
+func (m *DomainClaim) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*DomainClaim) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
 type FunctionsServer struct {
 	WorkspaceID      string             `gorm:"column:workspaceId;primaryKey" json:"workspaceId"`
 	Class            string             `gorm:"column:class;primaryKey" json:"class"`

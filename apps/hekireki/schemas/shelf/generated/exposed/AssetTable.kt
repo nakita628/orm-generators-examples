@@ -18,6 +18,17 @@ object AssetTable : IdTable<String>("\"Asset\"") {
     val availableToBook = bool("availableToBook").default(true)
     val sequentialId = text("sequentialId").nullable()
     val archivedAt = pgTimestamptz("archivedAt", 3).nullable()
+    val outOfServiceAt = pgTimestamptz("outOfServiceAt", 3).nullable()
+    val outOfServiceReason = text("outOfServiceReason").nullable()
+    val outOfServiceUntil = pgDate("outOfServiceUntil").nullable()
+    val outOfServiceById =
+        optReference(
+            "outOfServiceById",
+            UserTable,
+            onDelete = ReferenceOption.SET_NULL,
+            onUpdate = ReferenceOption.CASCADE,
+            fkName = "\"Asset_outOfServiceById_fkey\"",
+        )
     val type = pgEnum("type", "\"AssetType\"", AssetType.entries, AssetType::dbName).default(AssetType.INDIVIDUAL)
     val assetModelId =
         optReference(
@@ -85,6 +96,7 @@ object AssetTable : IdTable<String>("\"Asset\"") {
         index("\"Asset_organizationId_compound_idx\"", false, organizationId, title, status, availableToBook)
         index("\"Asset_status_organizationId_idx\"", false, status, organizationId)
         index("\"Asset_organizationId_archivedAt_idx\"", false, organizationId, archivedAt)
+        index("\"Asset_organizationId_outOfServiceAt_idx\"", false, organizationId, outOfServiceAt)
         index("\"Asset_createdAt_organizationId_idx\"", false, createdAt, organizationId)
         index(
             "\"Asset_organizationId_createdAt_id_idx\"",
@@ -96,6 +108,7 @@ object AssetTable : IdTable<String>("\"Asset\"") {
         index("\"Asset_assetModelId_organizationId_idx\"", false, assetModelId, organizationId)
         index("\"Asset_sequentialId_idx\"", false, sequentialId)
         index("\"Asset_userId_idx\"", false, userId)
+        index("\"Asset_outOfServiceById_idx\"", false, outOfServiceById)
         uniqueIndex("\"Asset_organizationId_sequentialId_key\"", organizationId, sequentialId)
     }
 }

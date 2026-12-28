@@ -51,6 +51,8 @@ public partial class FeedbackSource
 
     public virtual ICollection<FeedbackSourceFormbricksMapping> FormbricksMappings { get; set; } = new List<FeedbackSourceFormbricksMapping>();
 
+    public virtual ICollection<FeedbackSourceSurveyScope> SurveyScopes { get; set; } = new List<FeedbackSourceSurveyScope>();
+
     public virtual ICollection<FeedbackSourceFieldMapping> FieldMappings { get; set; } = new List<FeedbackSourceFieldMapping>();
 
     public DateTime? LastSyncAt { get; set; }
