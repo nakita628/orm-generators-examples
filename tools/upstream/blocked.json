@@ -4,7 +4,7 @@
     "name": "hyprnote",
     "target": "*",
     "issue": null,
-    "reason": "fastrepl/hyprnote dropped Drizzle: packages/db is gone at HEAD b8cddcc0 and no drizzle file remains (the database is Rust crates under crates/db-*), so the example stays at its last Drizzle schema (9c1cbe28)"
+    "reason": "fastrepl/hyprnote dropped Drizzle: packages/db is gone at HEAD 450252b2 and no drizzle file remains (the database is Rust crates under crates/db-*), so the example stays at its last Drizzle schema (9c1cbe28)"
   },
   {
     "app": "drizzler",
@@ -25,7 +25,7 @@
     "name": "chibisafe",
     "target": "*",
     "issue": null,
-    "reason": "chibisafe/chibisafe dropped Prisma: packages/backend/src/prisma is gone and no .prisma file remains at HEAD 29b14970 (the database is now Drizzle, apps/api/src/db/schema), so the example stays at its last Prisma schema (ce46719e)"
+    "reason": "chibisafe/chibisafe dropped Prisma: packages/backend/src/prisma is gone and no .prisma file remains at HEAD 49725b94 (the database is now Drizzle, apps/api/src/db/schema), so the example stays at its last Prisma schema (ce46719e)"
   },
   {
     "app": "drizzler",
@@ -88,7 +88,7 @@
     "name": "react-starter-kit",
     "target": "*",
     "issue": "https://github.com/nakita628/drizzler/issues/82",
-    "reason": "following it rewrites docs/er.png and er-dark.png, which drizzler 0.4.10 and later write 3 to 6 times larger (tests pass); held at its last pin until #82 is closed"
+    "reason": "following it rewrites docs/er.png and er-dark.png, which drizzler 0.4.10 and later write 3 to 6 times larger (tests pass); held at its last pin until #82 is closed; the schema moved from db/schema/ to packages/db/schema/ (HEAD 4e92ac4e), so follow it there"
   },
   {
     "app": "drizzler",
