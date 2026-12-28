@@ -4,16 +4,19 @@ Each project's tables as Django created them (`<project>/source.sql`), written u
 
 | Schema | Models | hekireki | drizzle | kysely | sqlalchemy | django | gorm | sea-orm | ecto | activerecord | eloquent | efcore | exposed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [django-avatar](django-avatar.md) | 10 | 0.65.0 | ✅ 68/68 · tables ✅ | ✅ 46/46 · no tables | ✅ 68/68 · tables ✅ | ✅ 68/68 · tables ≠ | ✅ 68/68 · tables ✅ | ✅ 68/68 · tables ≠ | ✅ 68/68 · no tables | ✅ 68/68 · no tables | ✅ 68/68 · no tables | ✅ 68/68 · tables ✅ | ✅ 68/68 · tables ✅ |
 | [django-cas-server](django-cas-server.md) | 24 | 0.52.20 | ✅ 158/158 · tables ≠ | ✅ 116/116 · no tables | ✅ 158/158 · tables ≠ | ✅ 158/158 · tables ≠ | ✅ 158/158 · tables ≠ | ✅ 158/158 · tables ≠ | ✅ 158/158 · no tables | ✅ 158/158 · no tables | ✅ 158/158 · no tables | ✅ 158/158 · tables ≠ | ✅ 158/158 · tables ✅ |
 | [django-categories](django-categories.md) | 11 | 0.52.2 | ✅ 75/75 · tables ≠ | ⚠️ 49/51 · no tables | ✅ 75/75 · tables ≠ | ✅ 75/75 · tables ❌ | ✅ 75/75 · tables ≠ | ⚠️ 63/66 · tables ≠ | ✅ 75/75 · no tables | ✅ 75/75 · no tables | ✅ 75/75 · no tables | ✅ 75/75 · tables ≠ | ✅ 75/75 · tables ✅ |
 | [django-esi](django-esi.md) | 13 | 0.59.12 | ✅ 86/86 · tables ✅ | ✅ 60/60 · no tables | ✅ 86/86 · tables ✅ | ✅ 86/86 · tables ≠ | ✅ 86/86 · tables ✅ | ✅ 86/86 · tables ≠ | ✅ 86/86 · no tables | ✅ 86/86 · no tables | ✅ 86/86 · no tables | ✅ 86/86 · tables ✅ | ✅ 86/86 · tables ✅ |
 | [django-eventstream](django-eventstream.md) | 11 | 0.59.12 | ✅ 68/68 · tables ✅ | ✅ 50/50 · no tables | ✅ 68/68 · tables ✅ | ✅ 68/68 · tables ≠ | ✅ 68/68 · tables ✅ | ✅ 68/68 · tables ≠ | ✅ 68/68 · no tables | ✅ 68/68 · no tables | ✅ 68/68 · no tables | ✅ 68/68 · tables ✅ | ✅ 68/68 · tables ✅ |
+| [django-flatblocks](django-flatblocks.md) | 10 | 0.65.0 | ✅ 64/64 · tables ✅ | ✅ 46/46 · no tables | ✅ 64/64 · tables ✅ | ✅ 64/64 · tables ≠ | ✅ 64/64 · tables ✅ | ✅ 64/64 · tables ≠ | ✅ 64/64 · no tables | ✅ 64/64 · no tables | ✅ 64/64 · no tables | ✅ 64/64 · tables ✅ | ✅ 64/64 · tables ✅ |
 | [django-guardian](django-guardian.md) | 11 | 0.61.0 | ✅ 81/81 · tables ✅ | ✅ 51/51 · no tables | ✅ 81/81 · tables ✅ | ✅ 81/81 · tables ≠ | ✅ 81/81 · tables ✅ | ✅ 81/81 · tables ≠ | ✅ 81/81 · no tables | ✅ 81/81 · no tables | ✅ 81/81 · no tables | ✅ 81/81 · tables ✅ | ✅ 81/81 · tables ✅ |
 | [django-huey-monitor](django-huey-monitor.md) | 11 | 0.59.1 | ✅ 75/75 · tables ✅ | ✅ 51/51 · no tables | ✅ 75/75 · tables ✅ | ✅ 75/75 · tables ≠ | ✅ 75/75 · tables ❌ | ✅ 73/73 · tables ❌ | ✅ 75/75 · no tables | ✅ 75/75 · no tables | ✅ 75/75 · no tables | ✅ 75/75 · tables ✅ | ✅ 75/75 · tables ✅ |
 | [django-ninja-jwt](django-ninja-jwt.md) | 11 | 0.59.12 | ✅ 72/72 · tables ✅ | ✅ 50/50 · no tables | ✅ 72/72 · tables ✅ | ✅ 72/72 · tables ≠ | ✅ 72/72 · tables ✅ | ✅ 72/72 · tables ≠ | ✅ 72/72 · no tables | ✅ 72/72 · no tables | ✅ 72/72 · no tables | ✅ 72/72 · tables ✅ | ✅ 72/72 · tables ✅ |
 | [django-oidc-provider](django-oidc-provider.md) | 16 | 0.52.2 | ✅ 111/111 · tables ≠ | ⚠️ 68/75 · no tables | ✅ 111/111 · tables ≠ | ✅ 111/111 · tables ❌ | ⚠️ 107/111 · tables ❌ | ⚠️ 101/104 · tables ≠ | ✅ 111/111 · no tables | ✅ 111/111 · no tables | ✅ 111/111 · no tables | ✅ 111/111 · tables ≠ | ✅ 111/111 · tables ✅ |
 | [django-plans](django-plans.md) | 20 | 0.61.0 | ✅ 147/147 · tables ✅ | ✅ 95/95 · no tables | ✅ 147/147 · tables ✅ | ✅ 147/147 · tables ≠ | ✅ 147/147 · tables ✅ | ✅ 145/145 · tables ≠ | ✅ 147/147 · no tables | ✅ 147/147 · no tables | ✅ 147/147 · no tables | ✅ 147/147 · tables ✅ | ✅ 147/147 · tables ✅ |
 | [django-simple-captcha](django-simple-captcha.md) | 10 | 0.52.2 | ✅ 64/64 · tables ≠ | ✅ 46/46 · no tables | ✅ 64/64 · tables ≠ | ✅ 64/64 · tables ❌ | ✅ 64/64 · tables ≠ | ⚠️ 54/57 · tables ≠ | ✅ 64/64 · no tables | ✅ 64/64 · no tables | ✅ 64/64 · no tables | ✅ 64/64 · tables ≠ | ✅ 64/64 · tables ✅ |
+| [django-summernote](django-summernote.md) | 10 | 0.65.0 | ✅ 64/64 · tables ✅ | ✅ 46/46 · no tables | ✅ 64/64 · tables ✅ | ✅ 64/64 · tables ≠ | ✅ 64/64 · tables ✅ | ✅ 64/64 · tables ≠ | ✅ 64/64 · no tables | ✅ 64/64 · no tables | ✅ 64/64 · no tables | ✅ 64/64 · tables ✅ | ✅ 64/64 · tables ✅ |
 | [django-user-accounts](django-user-accounts.md) | 18 | 0.52.20 | ✅ 120/120 · tables ≠ | ✅ 84/84 · no tables | ✅ 120/120 · tables ≠ | ✅ 120/120 · tables ≠ | ✅ 120/120 · tables ✅ | ✅ 120/120 · tables ≠ | ✅ 120/120 · no tables | ✅ 120/120 · no tables | ✅ 120/120 · no tables | ✅ 120/120 · tables ≠ | ✅ 120/120 · tables ✅ |
 | [djangocms-stories](djangocms-stories.md) | 54 | 0.59.1 | ✅ 427/427 · tables ✅ | ✅ 255/255 · no tables | ✅ 427/427 · tables ✅ | ✅ 427/427 · tables ≠ | ✅ 427/427 · tables ✅ | ✅ 419/419 · tables ≠ | ✅ 427/427 · no tables | ✅ 427/427 · no tables | ✅ 427/427 · no tables | ✅ 427/427 · tables ✅ | ❌ did not run |
 | [wagtail](wagtail.md) | 55 | 0.52.2 | ✅ 430/430 · tables ≠ | ⚠️ 251/252 · no tables | ✅ 430/430 · tables ≠ | ✅ 430/430 · tables ❌ | ✅ 430/430 · tables ❌ | ⚠️ 293/311 · tables ❌ | ⚠️ 302/321 · no tables | ⚠️ 426/427 · no tables | ✅ 430/430 · no tables | ⚠️ 429/430 · tables ≠ | ✅ 430/430 · tables ≠ |
@@ -29,16 +32,19 @@ Each project's tables as Django created them (`<project>/source.sql`), written u
 
 | Project | prisma | drizzle | sqlalchemy | django | gorm | sea-orm | efcore | exposed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [django-avatar](../django-avatar/README.md) | ≠ 10 | ≠ 10 | ≠ 10 | ≠ 2 | ≠ 10 | ≠ 10 | ≠ 10 | ≠ 10 |
 | [django-cas-server](../django-cas-server/README.md) | ≠ 24 | ≠ 24 | ≠ 24 | ≠ 2 | ≠ 24 | ≠ 24 | ≠ 24 | ≠ 24 |
 | [django-categories](../django-categories/README.md) | ≠ 11 | ≠ 11 | ≠ 11 | ❌ | ≠ 11 | ≠ 11 | ≠ 11 | ≠ 11 |
 | [django-esi](../django-esi/README.md) | ≠ 13 | ≠ 13 | ≠ 13 | ≠ 2 | ≠ 13 | ≠ 13 | ≠ 13 | ≠ 13 |
 | [django-eventstream](../django-eventstream/README.md) | ≠ 11 | ≠ 11 | ≠ 11 | ≠ 2 | ≠ 11 | ≠ 11 | ≠ 11 | ≠ 11 |
+| [django-flatblocks](../django-flatblocks/README.md) | ≠ 10 | ≠ 10 | ≠ 10 | ≠ 1 | ≠ 10 | ≠ 10 | ≠ 10 | ≠ 10 |
 | [django-guardian](../django-guardian/README.md) | ≠ 11 | ≠ 11 | ≠ 11 | ≠ 1 | ≠ 11 | ≠ 11 | ≠ 11 | ≠ 11 |
 | [django-huey-monitor](../django-huey-monitor/README.md) | ≠ 11 | ≠ 11 | ≠ 11 | ≠ 3 | ❌ | ❌ | ≠ 11 | ≠ 11 |
 | [django-ninja-jwt](../django-ninja-jwt/README.md) | ≠ 11 | ≠ 11 | ≠ 11 | ≠ 1 | ≠ 11 | ≠ 11 | ≠ 11 | ≠ 11 |
 | [django-oidc-provider](../django-oidc-provider/README.md) | ≠ 16 | ≠ 16 | ≠ 16 | ❌ | ❌ | ≠ 16 | ≠ 16 | ≠ 16 |
 | [django-plans](../django-plans/README.md) | ≠ 20 | ≠ 20 | ≠ 20 | ≠ 5 | ≠ 20 | ≠ 20 | ≠ 20 | ≠ 20 |
 | [django-simple-captcha](../django-simple-captcha/README.md) | ≠ 10 | ≠ 10 | ≠ 10 | ❌ | ≠ 10 | ≠ 10 | ≠ 10 | ≠ 10 |
+| [django-summernote](../django-summernote/README.md) | ≠ 10 | ≠ 10 | ≠ 10 | ≠ 1 | ≠ 10 | ≠ 10 | ≠ 10 | ≠ 10 |
 | [django-user-accounts](../django-user-accounts/README.md) | ≠ 18 | ≠ 18 | ≠ 18 | ≠ 3 | ≠ 18 | ≠ 18 | ≠ 18 | ≠ 18 |
 | [djangocms-stories](../djangocms-stories/README.md) | ≠ 54 | ≠ 54 | ≠ 54 | ≠ 13 | ≠ 54 | ≠ 54 | ≠ 54 | ❌ |
 | [wagtail](../wagtail/README.md) | ≠ 55 | ≠ 55 | ≠ 55 | ❌ | ❌ | ❌ | ≠ 55 | ≠ 55 |
@@ -52,16 +58,19 @@ What the write-up cannot say (Django's identity columns become serial ones, chec
 
 | Project | drizzle | sqlalchemy | django | gorm | sea-orm | efcore | exposed |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [django-avatar](../django-avatar/README.md) | = | = | ≠ 10 | = | ≠ 10 | = | ≈ |
 | [django-cas-server](../django-cas-server/README.md) | ≈ | ≈ | ≠ 24 | ≠ 1 | ≠ 23 | ≈ | ≈ |
 | [django-categories](../django-categories/README.md) | ≈ | ≈ | ❌ | ≠ 10 | ≠ 11 | ≈ | ≈ |
 | [django-esi](../django-esi/README.md) | = | = | ≠ 13 | = | ≠ 13 | = | ≈ |
 | [django-eventstream](../django-eventstream/README.md) | = | = | ≠ 11 | = | ≠ 11 | = | ≈ |
+| [django-flatblocks](../django-flatblocks/README.md) | = | = | ≠ 10 | = | ≠ 10 | = | ≈ |
 | [django-guardian](../django-guardian/README.md) | = | = | ≠ 11 | = | ≠ 11 | = | ≈ |
 | [django-huey-monitor](../django-huey-monitor/README.md) | = | = | ≠ 11 | ❌ | ❌ | ≈ | ≈ |
 | [django-ninja-jwt](../django-ninja-jwt/README.md) | = | = | ≠ 11 | = | ≠ 10 | = | ≈ |
 | [django-oidc-provider](../django-oidc-provider/README.md) | ≈ | ≈ | ❌ | ❌ | ≠ 16 | ≈ | ≈ |
 | [django-plans](../django-plans/README.md) | = | = | ≠ 20 | = | ≠ 20 | = | ≈ |
 | [django-simple-captcha](../django-simple-captcha/README.md) | ≈ | ≈ | ❌ | ≠ 9 | ≠ 10 | ≈ | ≈ |
+| [django-summernote](../django-summernote/README.md) | = | = | ≠ 10 | = | ≠ 9 | = | ≈ |
 | [django-user-accounts](../django-user-accounts/README.md) | ≈ | ≈ | ≠ 18 | = | ≠ 16 | ≈ | ≈ |
 | [djangocms-stories](../djangocms-stories/README.md) | = | = | ≠ 54 | = | ≠ 47 | ≈ | ❌ |
 | [wagtail](../wagtail/README.md) | ≠ 4 | ≠ 4 | ❌ | ❌ | ❌ | ≠ 2 | ≠ 1 |
