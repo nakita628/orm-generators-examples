@@ -4,27 +4,111 @@
     "name": "hyprnote",
     "target": "*",
     "issue": null,
-    "reason": "fastrepl/hyprnote dropped Drizzle: packages/db is gone at HEAD 84877d8c and no drizzle file remains (the database is Rust crates under crates/db-*), so the example stays at its last Drizzle schema (9c1cbe28)"
+    "reason": "fastrepl/hyprnote dropped Drizzle: packages/db is gone at HEAD b8cddcc0 and no drizzle file remains (the database is Rust crates under crates/db-*), so the example stays at its last Drizzle schema (9c1cbe28)"
   },
   {
     "app": "drizzler",
     "name": "onlook",
     "target": "*",
     "issue": null,
-    "reason": "onlook-dev/onlook rewrote the project as a local-first desktop app (apps/studio); packages/db, packages/models and packages/stripe, and every Drizzle/Supabase schema file, are gone at HEAD 071265a3, so the example stays at its last Drizzle schema (993068a8)"
+    "reason": "onlook-dev/onlook rewrote the project as a local-first desktop app (apps/studio); packages/db, packages/models and packages/stripe, and every Drizzle/Supabase schema file, are gone at HEAD 82402817, so the example stays at its last Drizzle schema (993068a8)"
   },
   {
     "app": "djangoer",
     "name": "django-simple-sso",
     "target": "django-simple-sso v1.3.0 -> v1.4.1",
     "issue": "https://github.com/nakita628/djangoer/issues/46",
-    "reason": "a callable object as default (ConsumerSecretKeyGenerator, TokenSecretKeyGenerator) prints its memory address, so the generate test cannot pass; the committed output is also an earlier run's"
+    "reason": "djangoer 0.5.0, still the latest release, prints a callable object as default (ConsumerSecretKeyGenerator, TokenSecretKeyGenerator) with its memory address, so the generate test cannot pass; #46 is closed (fixed on main in #49) but not released yet"
   },
   {
     "app": "hekireki",
     "name": "chibisafe",
     "target": "*",
     "issue": null,
-    "reason": "chibisafe/chibisafe dropped Prisma: packages/backend/src/prisma is gone and no .prisma file remains at HEAD 3aafb388 (the database is now Drizzle, apps/api/src/db/schema), so the example stays at its last Prisma schema (ce46719e)"
+    "reason": "chibisafe/chibisafe dropped Prisma: packages/backend/src/prisma is gone and no .prisma file remains at HEAD 29b14970 (the database is now Drizzle, apps/api/src/db/schema), so the example stays at its last Prisma schema (ce46719e)"
+  },
+  {
+    "app": "drizzler",
+    "name": "cap",
+    "target": "*",
+    "issue": "https://github.com/nakita628/drizzler/issues/82",
+    "reason": "following it rewrites docs/er.png and er-dark.png, which drizzler 0.4.10 and later write 3 to 6 times larger (tests pass); held at its last pin until #82 is closed"
+  },
+  {
+    "app": "drizzler",
+    "name": "dokploy",
+    "target": "*",
+    "issue": "https://github.com/nakita628/drizzler/issues/82",
+    "reason": "following it rewrites docs/er.png and er-dark.png, which drizzler 0.4.10 and later write 3 to 6 times larger (tests pass); held at its last pin until #82 is closed"
+  },
+  {
+    "app": "drizzler",
+    "name": "dyad",
+    "target": "*",
+    "issue": "https://github.com/nakita628/drizzler/issues/82",
+    "reason": "following it rewrites docs/er.png and er-dark.png, which drizzler 0.4.10 and later write 3 to 6 times larger (tests pass); held at its last pin until #82 is closed"
+  },
+  {
+    "app": "drizzler",
+    "name": "karakeep",
+    "target": "*",
+    "issue": "https://github.com/nakita628/drizzler/issues/82",
+    "reason": "following it rewrites docs/er.png and er-dark.png, which drizzler 0.4.10 and later write 3 to 6 times larger (tests pass); held at its last pin until #82 is closed"
+  },
+  {
+    "app": "drizzler",
+    "name": "mylists",
+    "target": "*",
+    "issue": "https://github.com/nakita628/drizzler/issues/82",
+    "reason": "following it rewrites docs/er.png and er-dark.png, which drizzler 0.4.10 and later write 3 to 6 times larger (tests pass); held at its last pin until #82 is closed"
+  },
+  {
+    "app": "drizzler",
+    "name": "nelsonlai-dev",
+    "target": "*",
+    "issue": "https://github.com/nakita628/drizzler/issues/82",
+    "reason": "following it rewrites docs/er.png and er-dark.png, which drizzler 0.4.10 and later write 3 to 6 times larger (tests pass); held at its last pin until #82 is closed"
+  },
+  {
+    "app": "drizzler",
+    "name": "openstatus",
+    "target": "*",
+    "issue": "https://github.com/nakita628/drizzler/issues/82",
+    "reason": "following it rewrites docs/er.png and er-dark.png, which drizzler 0.4.10 and later write 3 to 6 times larger (tests pass); held at its last pin until #82 is closed"
+  },
+  {
+    "app": "drizzler",
+    "name": "pages-cms",
+    "target": "*",
+    "issue": "https://github.com/nakita628/drizzler/issues/82",
+    "reason": "following it rewrites docs/er.png and er-dark.png, which drizzler 0.4.10 and later write 3 to 6 times larger (tests pass); held at its last pin until #82 is closed"
+  },
+  {
+    "app": "drizzler",
+    "name": "react-starter-kit",
+    "target": "*",
+    "issue": "https://github.com/nakita628/drizzler/issues/82",
+    "reason": "following it rewrites docs/er.png and er-dark.png, which drizzler 0.4.10 and later write 3 to 6 times larger (tests pass); held at its last pin until #82 is closed"
+  },
+  {
+    "app": "drizzler",
+    "name": "refref",
+    "target": "*",
+    "issue": "https://github.com/nakita628/drizzler/issues/82",
+    "reason": "following it rewrites docs/er.png and er-dark.png, which drizzler 0.4.10 and later write 3 to 6 times larger (tests pass); held at its last pin until #82 is closed"
+  },
+  {
+    "app": "drizzler",
+    "name": "sim-studio",
+    "target": "*",
+    "issue": "https://github.com/nakita628/drizzler/issues/82",
+    "reason": "following it rewrites docs/er.png and er-dark.png, which drizzler 0.4.10 and later write 3 to 6 times larger (tests pass); held at its last pin until #82 is closed"
+  },
+  {
+    "app": "drizzler",
+    "name": "skateshop",
+    "target": "*",
+    "issue": "https://github.com/nakita628/drizzler/issues/82",
+    "reason": "following it rewrites docs/er.png and er-dark.png, which drizzler 0.4.10 and later write 3 to 6 times larger (tests pass); held at its last pin until #82 is closed"
   }
 ]
