@@ -1,6 +1,6 @@
 import math
-from collections.abc import Callable
-from datetime import datetime, timedelta
+from collections.abc import Callable, Iterable
+from datetime import UTC, datetime, timedelta
 from typing import Any, Optional, overload
 
 import croniter
@@ -20,9 +20,11 @@ from django.utils.translation import gettext_lazy as _
 from scheduler import settings
 from scheduler.helpers.callback import Callback
 from scheduler.helpers.queues import Queue, get_queue
+from scheduler.helpers.retry import Retry
 from scheduler.redis_models import JobModel
-from scheduler.settings import get_queue_names, logger
-from scheduler.types import TASK_TYPES, ConnectionType
+from scheduler.redis_models.job import generate_job_name
+from scheduler.settings import QueueNotFoundError, get_queue_names, logger
+from scheduler.types import TASK_TYPES, ConnectionErrorTypes, ConnectionType
 
 from ..helpers import utils
 from .args import TaskArg, TaskKwarg
@@ -36,6 +38,22 @@ _SCHEDULING_FIELDS = ("job_name", "scheduled_time", "repeat")
 # are never edited through a form and a save may re-read them instead of writing back what the instance holds -
 # which, for an instance read before a run finished, is a stale job name and stale counters.
 _RUN_STATE_FIELDS = ("job_name", "successful_runs", "last_successful_run", "failed_runs", "last_failed_run")
+
+# Fields a job is created from: when an edit changes one of them, the task's pending job is out of date.
+_JOB_FIELDS = (
+    "enabled",
+    "task_type",
+    "queue",
+    "at_front",
+    "timeout",
+    "result_ttl",
+    "scheduled_time",
+    "cron_string",
+    "interval",
+    "interval_unit",
+    "max_retries",
+    "retry_intervals",
+)
 
 
 def _get_task_for_job(job: JobModel) -> Optional["Task"]:
@@ -161,6 +179,21 @@ class Task(models.Model):
                 >0: Result expires after n seconds."""
         ),
     )
+    max_retries = models.PositiveIntegerField(
+        _("max retries"),
+        default=0,
+        help_text=_("How many times to run the job again if it fails, before the run counts as failed"),
+    )
+    retry_intervals = models.CharField(
+        _("retry intervals"),
+        max_length=255,
+        blank=True,
+        default="",
+        help_text=_(
+            "Seconds to wait before each retry, separated by commas, such as 10,60,300. The last one repeats. "
+            "Blank retries right away."
+        ),
+    )
     failed_runs = models.PositiveIntegerField(
         _("failed runs"),
         default=0,
@@ -211,7 +244,7 @@ class Task(models.Model):
         null=True,
         help_text=mark_safe(
             """Define the schedule in a crontab like syntax.
-            Times are in UTC. Use <a href="https://crontab.guru/">crontab.guru</a> to create a cron string."""
+            Times are in the TIME_ZONE of your Django settings. Use <a href="https://crontab.guru/">crontab.guru</a> to create a cron string."""
         ),
     )
 
@@ -244,10 +277,6 @@ class Task(models.Model):
         kwargs = self.callable_kwargs.all()
         return dict([kwarg.value() for kwarg in kwargs])
 
-    def _next_job_id(self) -> str:
-        addition = timezone.now().strftime("%Y%m%d%H%M%S%f")
-        return f"{self.queue}:{self.id}:{addition}"
-
     def _enqueue_args(self) -> dict[str, Any]:
         """Args for Queue.enqueue_call.
         Set all arguments for Queue.enqueue. Particularly:
@@ -262,7 +291,7 @@ class Task(models.Model):
             "scheduled_task_id": self.id,
             "on_success": Callback(success_callback),
             "on_failure": Callback(failure_callback),
-            "name": self._next_job_id(),
+            "name": generate_job_name(self.queue, self.id),
         }
         if self.at_front:
             res["at_front"] = self.at_front
@@ -270,10 +299,19 @@ class Task(models.Model):
             res["timeout"] = self.timeout
         if self.result_ttl is not None:
             res["result_ttl"] = self.result_ttl
+        if self.max_retries:
+            res["retry"] = Retry(self.max_retries, self._parse_retry_intervals())
         if self.task_type == TaskType.REPEATABLE:
             res["meta"]["interval"] = self.interval_seconds()
             res["meta"]["repeat"] = self.repeat
         return res
+
+    def _parse_retry_intervals(self) -> list[int]:
+        """:raises ValueError: If they are not all whole numbers of at least 0"""
+        intervals = [int(value) for value in self.retry_intervals.split(",")] if self.retry_intervals.strip() else [0]
+        if min(intervals) < 0:
+            raise ValueError("Retry intervals cannot be negative")
+        return intervals
 
     @property
     def rqueue(self) -> Queue:
@@ -334,6 +372,8 @@ class Task(models.Model):
             "at_front": self.at_front,
             "timeout": self.timeout,
             "result_ttl": self.result_ttl,
+            "max_retries": self.max_retries,
+            "retry_intervals": self.retry_intervals,
             "cron_string": getattr(self, "cron_string", None),
             "scheduled_time": schedule_time.isoformat() if schedule_time is not None else None,
             "interval": getattr(self, "interval", None),
@@ -381,34 +421,75 @@ class Task(models.Model):
         self.job_name = job.name
         return True
 
-    def _refresh_run_state(self) -> bool:
+    def _refresh_run_state(self) -> dict[str, Any] | None:
         """Re-read the fields the run machinery owns, so saving a stale instance cannot undo a finished run.
 
-        :returns: False if the task has no database row - it is unsaved, or was deleted underneath us.
+        :returns: The saved values of `_JOB_FIELDS`, read along with them. None if the task has no database row - it is
+            unsaved, or was deleted underneath us.
         """
         if self.pk is None:
-            return False
-        current = Task.objects.filter(pk=self.pk).values(*_RUN_STATE_FIELDS).first()
+            return None
+        current = Task.objects.filter(pk=self.pk).values(*_RUN_STATE_FIELDS, *_JOB_FIELDS).first()
         if current is None:
-            return False
-        for field_name, value in current.items():
-            setattr(self, field_name, value)
-        return True
+            return None
+        for field_name in _RUN_STATE_FIELDS:
+            setattr(self, field_name, current[field_name])
+        return {field_name: current[field_name] for field_name in _JOB_FIELDS}
+
+    def _outdated_job(
+        self, saved: dict[str, Any] | None, update_fields: Iterable[str] | None
+    ) -> tuple[str, str] | None:
+        """Returns the queue and name of the pending job, if the save about to happen makes it out of date.
+
+        Only a job still waiting for its time counts. One that is queued or running is due already: replacing it would
+        lose that run, and the next one is scheduled from the saved row anyway.
+
+        :param saved: The current values of `_JOB_FIELDS` in the database, None if the task has no row.
+        :param update_fields: The fields about to be written, None for all.
+        """
+        if saved is None or self.job_name is None:
+            return None
+        written = _JOB_FIELDS if update_fields is None else set(_JOB_FIELDS).intersection(update_fields)
+        if self.task_type == TaskType.CRON:  # its scheduled time is derived from the cron string
+            written = set(written) - {"scheduled_time"}
+        if all(_comparable(getattr(self, field)) == _comparable(saved[field]) for field in written):
+            return None
+        try:
+            queue = get_queue(saved["queue"])
+            if not queue.scheduled_job_registry.exists(queue.connection, self.job_name):
+                return None
+        except (QueueNotFoundError, *ConnectionErrorTypes) as e:
+            # The task may be moving off a queue that was removed or is down, which must not prevent the move.
+            logger.warning(f"Could not check job {self.job_name} on queue {saved['queue']}: {e}")
+            return None
+        return saved["queue"], self.job_name
 
     def save(self, **kwargs: Any) -> None:
         should_clean = kwargs.pop("clean", True)
         schedule_job = kwargs.pop("schedule_job", True)
         if should_clean:
             self.clean()
+        outdated_job = None
         if schedule_job:
-            self._refresh_run_state()
+            outdated_job = self._outdated_job(self._refresh_run_state(), kwargs.get("update_fields"))
         if update_fields := kwargs.get("update_fields"):
             kwargs["update_fields"] = set(update_fields).union({"updated_at"})
         super().save(**kwargs)
         # Schedule only once the row is written: a new task needs its id for the job, and a write that fails must not
         # leave a job behind. The scheduling fields get their own write, since `update_fields` may not include them;
         # a task that is already scheduled - the usual case - needs no second write.
-        if schedule_job and self._schedule():
+        if not schedule_job:
+            return
+        outdated_job_name = outdated_job[1] if outdated_job is not None else None
+        scheduled = self._schedule(exclude_job_name=outdated_job_name)
+        # Without a successor, only disabling the task removes its job: a schedule that has just come due must still run.
+        unscheduled = outdated_job is not None and not scheduled and not self.enabled
+        if unscheduled:
+            self.job_name = None
+        if outdated_job is not None and (scheduled or unscheduled):
+            queue_name, job_name = outdated_job
+            get_queue(queue_name).delete_job(job_name)
+        if scheduled or unscheduled:
             super().save(update_fields=(*_SCHEDULING_FIELDS, "updated_at"))
 
     def reschedule_if_needed(self) -> bool:
@@ -419,7 +500,7 @@ class Task(models.Model):
 
         :returns: True if a job was scheduled, False otherwise.
         """
-        if not self._refresh_run_state():  # deleted since it was read
+        if self._refresh_run_state() is None:  # deleted since it was read
             return False
         scheduled = self._schedule()
         if scheduled:
@@ -475,6 +556,18 @@ class Task(models.Model):
                 params={"interval": self.interval_seconds()},
             )
 
+    def clean_retry_intervals(self) -> None:
+        try:
+            self._parse_retry_intervals()
+        except ValueError:
+            raise ValidationError(
+                {
+                    "retry_intervals": ValidationError(
+                        _("Must be whole numbers of seconds separated by commas, such as 10,60,300"), code="invalid"
+                    )
+                }
+            )
+
     def clean_cron_string(self) -> None:
         if self.cron_string is None:
             raise ValidationError({"cron_string": ValidationError(_("Cron string is required"), code="invalid")})
@@ -490,6 +583,7 @@ class Task(models.Model):
             )
         self.clean_queue()
         self.clean_callable()
+        self.clean_retry_intervals()
         if self.task_type == TaskType.CRON:
             self.clean_cron_string()
         if self.task_type == TaskType.REPEATABLE:
@@ -508,6 +602,11 @@ class Task(models.Model):
                 )
 
 
+def _comparable(value: Any) -> Any:
+    """Drops a time's microseconds, which the admin form does not keep, so posting it back unchanged is no change."""
+    return value.replace(microsecond=0) if isinstance(value, datetime) else value
+
+
 @overload
 def _as_schedule_time(value: datetime) -> datetime: ...
 
@@ -523,13 +622,22 @@ def _as_schedule_time(value: datetime | None) -> datetime | None:
 
 
 def get_next_cron_time(cron_string: str | None) -> datetime | None:
-    """Calculate the next scheduled time by creating a crontab object with a cron string"""
+    """Returns when a cron string is due next, reading it in Django's `TIME_ZONE`.
+
+    When the clocks go back, an hour is repeated. Only a cron string that runs every hour, or every few hours, runs in both.
+
+    :returns: The time in UTC, or a naive local time if `USE_TZ` is False
+    """
     if cron_string is None:
         return None
-    now = timezone.now()
-    itr = croniter.croniter(cron_string, now)
-    next_itr = itr.get_next(datetime)
-    return next_itr
+    # Not the current timezone, which `timezone.activate()` changes.
+    itr = croniter.croniter(cron_string, utils.utcnow().astimezone(timezone.get_default_timezone()))
+    runs_hourly = itr.expressions[1].startswith("*")
+    next_time: datetime = itr.get_next(datetime)
+    while next_time.fold == 1 and not runs_hourly:
+        next_time = itr.get_next(datetime)
+    # A naive time keeps its `fold`, so it still tells the two passes of the repeated hour apart.
+    return next_time.astimezone(UTC) if django_settings.USE_TZ else next_time.replace(tzinfo=None)
 
 
 def get_scheduled_task(task_type_str: str, task_id: int) -> Task:

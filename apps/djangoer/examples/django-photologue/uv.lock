@@ -91,7 +91,7 @@ wheels = [
 
 [[package]]
 name = "django-photologue"
-version = "3.21.1"
+version = "3.22"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "django", version = "5.2.20", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -99,9 +99,9 @@ dependencies = [
     { name = "django-sortedm2m" },
     { name = "pillow" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/31/00/a32c76d04d47ee471410df2c787976b405caf88d43063deb097dac520950/django_photologue-3.21.1.tar.gz", hash = "sha256:a02a412ce5ea49949b84615a654f872716541b9eaa2adb0130de7d260f5f8f98", size = 207245, upload-time = "2026-12-27T16:58:21.078Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a1/5a/d701ebc22469a0c9918b9d6bab97185e77bc53bd8b5c561b1a8fcf67f1c5/django_photologue-3.22.tar.gz", hash = "sha256:59f0d684319a45b02a46a7fc9beb9488d164c44ffaef01b857681af63f00e90a", size = 207472, upload-time = "2026-12-28T16:51:12.941Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6d/2e/e35f9c8a972de9e848c67f4a15b2701459a099a286a00a277a82ca071ee1/django_photologue-3.21.1-py3-none-any.whl", hash = "sha256:3a61ef6c760dc3d15260626c6f380ce4603e5fab79e2653af1fe3f2a566c4922", size = 316068, upload-time = "2026-12-27T16:58:19.712Z" },
+    { url = "https://files.pythonhosted.org/packages/1d/8f/f6c3499b05fb54484edcf4dfbf955b2d3e8c6794ad092d93de5b6050c309/django_photologue-3.22-py3-none-any.whl", hash = "sha256:d9855ab8271689de60a22c41189678fb8a37b4e0375b95cf60f7d1426700e79c", size = 316215, upload-time = "2026-12-28T16:51:11.624Z" },
 ]
 
 [[package]]
@@ -148,7 +148,7 @@ requires-dist = [
 
 [[package]]
 name = "fastapi"
-version = "0.169.1"
+version = "0.170.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "annotated-doc" },
@@ -159,9 +159,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "typing-inspection" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/de/0b/2233c6688697f55de2e1f2db264b63b2e04b0f7674e58a0712681f1f307f/fastapi-0.169.1.tar.gz", hash = "sha256:2c3bdf812f96a5c4da374312e888acf53616422f1bd37245ad012d8fd8fb1538", size = 579435, upload-time = "2026-12-27T20:44:35.324Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/35/89/33e23bac180967ee06c8e160149ca753f8850057a3b1a3b49f5bd7962ffc/fastapi-0.170.1.tar.gz", hash = "sha256:b193cbcdd04fb9ceaab462039042ac651277c4bd9d03f9ad60b909f9c56607c9", size = 582134, upload-time = "2026-12-28T18:23:03.978Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4d/44/56f322228e3be06180d3576bb4fed44d6c0568aab628181b5cf58c209a5e/fastapi-0.169.1-py3-none-any.whl", hash = "sha256:36fc8b54417050d6f22dda732c604764e0a433130430019cca8b9ade5ebca995", size = 169905, upload-time = "2026-12-27T20:44:33.678Z" },
+    { url = "https://files.pythonhosted.org/packages/c0/ae/d3f3187ab0729655d8a0bff579a3f7fd390689c8e1107b5d685f8e030b15/fastapi-0.170.1-py3-none-any.whl", hash = "sha256:25253ed7e676f31d5d5b3992e106407feae8b679667a54630b7fee7c476b80d0", size = 170460, upload-time = "2026-12-28T18:23:02.631Z" },
 ]
 
 [[package]]

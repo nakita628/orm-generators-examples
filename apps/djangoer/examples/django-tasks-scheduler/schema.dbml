@@ -218,6 +218,8 @@ Table scheduler_task {
                -1: Result never expires, you should delete jobs manually. <br/>
                 0: Result gets deleted immediately. <br/>
                 >0: Result expires after n seconds.''']
+  max_retries "integer unsigned" [default: 0, not null, note: 'How many times to run the job again if it fails, before the run counts as failed']
+  retry_intervals varchar(255) [default: '', not null, note: 'Seconds to wait before each retry, separated by commas, such as 10,60,300. The last one repeats. Blank retries right away.']
   failed_runs "integer unsigned" [default: 0, not null, note: 'Number of times the task has failed']
   successful_runs "integer unsigned" [default: 0, not null, note: 'Number of times the task has succeeded']
   last_successful_run datetime [note: 'Last time the task has succeeded']
@@ -227,7 +229,7 @@ Table scheduler_task {
   repeat "integer unsigned" [note: 'Number of times to run the job. Leaving this blank means it will run forever.']
   scheduled_time datetime
   cron_string varchar(64) [note: '''Define the schedule in a crontab like syntax.
-            Times are in UTC. Use <a href="https://crontab.guru/">crontab.guru</a> to create a cron string.''']
+            Times are in the TIME_ZONE of your Django settings. Use <a href="https://crontab.guru/">crontab.guru</a> to create a cron string.''']
 }
 
 Table scheduler_queue {

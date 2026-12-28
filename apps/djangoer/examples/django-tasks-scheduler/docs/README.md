@@ -30,7 +30,7 @@ CREATE TABLE "scheduler_taskarg" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMEN
 
 CREATE TABLE "scheduler_taskkwarg" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "arg_type" varchar(12) NOT NULL, "val" varchar(2048) NOT NULL, "content_type_id" integer NOT NULL REFERENCES "django_content_type" ("id") DEFERRABLE INITIALLY DEFERRED, "object_id" integer unsigned NOT NULL CHECK ("object_id" >= 0), "key" varchar(255) NOT NULL);
 
-CREATE TABLE "scheduler_task" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "name" varchar(128) NOT NULL UNIQUE, "task_type" varchar(32) NOT NULL, "callable" varchar(2048) NOT NULL, "enabled" bool NOT NULL, "queue" varchar(255) NOT NULL, "job_name" varchar(128) NULL, "at_front" bool NOT NULL, "timeout" integer NULL, "result_ttl" integer NULL, "failed_runs" integer unsigned NOT NULL CHECK ("failed_runs" >= 0), "successful_runs" integer unsigned NOT NULL CHECK ("successful_runs" >= 0), "last_successful_run" datetime NULL, "last_failed_run" datetime NULL, "interval" integer unsigned NULL CHECK ("interval" >= 0), "interval_unit" varchar(12) NULL, "repeat" integer unsigned NULL CHECK ("repeat" >= 0), "scheduled_time" datetime NULL, "cron_string" varchar(64) NULL);
+CREATE TABLE "scheduler_task" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "name" varchar(128) NOT NULL UNIQUE, "task_type" varchar(32) NOT NULL, "callable" varchar(2048) NOT NULL, "enabled" bool NOT NULL, "queue" varchar(255) NOT NULL, "job_name" varchar(128) NULL, "at_front" bool NOT NULL, "timeout" integer NULL, "result_ttl" integer NULL, "max_retries" integer unsigned NOT NULL CHECK ("max_retries" >= 0), "retry_intervals" varchar(255) NOT NULL, "failed_runs" integer unsigned NOT NULL CHECK ("failed_runs" >= 0), "successful_runs" integer unsigned NOT NULL CHECK ("successful_runs" >= 0), "last_successful_run" datetime NULL, "last_failed_run" datetime NULL, "interval" integer unsigned NULL CHECK ("interval" >= 0), "interval_unit" varchar(12) NULL, "repeat" integer unsigned NULL CHECK ("repeat" >= 0), "scheduled_time" datetime NULL, "cron_string" varchar(64) NULL);
 
 CREATE INDEX "django_admin_log_user_id_c564eba6" ON "django_admin_log" ("user_id");
 
@@ -336,6 +336,8 @@ Table `scheduler_task`, app `scheduler`.
 | `at_front` | `BooleanField` | `bool` |  |  | `False` | When queuing the job, add it in the front of the queue |
 | `timeout` | `IntegerField` | `integer` | yes |  |  | Timeout specifies the maximum runtime, in seconds, for the job before it'll be considered 'lost'. Blank uses the default timeout. |
 | `result_ttl` | `IntegerField` | `integer` | yes |  |  | The TTL value (in seconds) of the job result.<br/>                -1: Result never expires, you should delete jobs manually. <br/>                 0: Result gets deleted immediately. <br/>                 >0: Result expires after n seconds. |
+| `max_retries` | `PositiveIntegerField` | `integer unsigned` |  |  | `0` | How many times to run the job again if it fails, before the run counts as failed |
+| `retry_intervals` | `CharField` | `varchar(255)` |  |  | `''` | Seconds to wait before each retry, separated by commas, such as 10,60,300. The last one repeats. Blank retries right away. |
 | `failed_runs` | `PositiveIntegerField` | `integer unsigned` |  |  | `0` | Number of times the task has failed |
 | `successful_runs` | `PositiveIntegerField` | `integer unsigned` |  |  | `0` | Number of times the task has succeeded |
 | `last_successful_run` | `DateTimeField` | `datetime` | yes |  |  | Last time the task has succeeded |
@@ -344,7 +346,7 @@ Table `scheduler_task`, app `scheduler`.
 | `interval_unit` | `TaskTimeUnits` | `varchar(12)` | yes |  | `'hours'` |  |
 | `repeat` | `PositiveIntegerField` | `integer unsigned` | yes |  |  | Number of times to run the job. Leaving this blank means it will run forever. |
 | `scheduled_time` | `DateTimeField` | `datetime` | yes |  |  |  |
-| `cron_string` | `CharField` | `varchar(64)` | yes |  |  | Define the schedule in a crontab like syntax.             Times are in UTC. Use <a href="https://crontab.guru/">crontab.guru</a> to create a cron string. |
+| `cron_string` | `CharField` | `varchar(64)` | yes |  |  | Define the schedule in a crontab like syntax.             Times are in the TIME_ZONE of your Django settings. Use <a href="https://crontab.guru/">crontab.guru</a> to create a cron string. |
 
 Relations:
 

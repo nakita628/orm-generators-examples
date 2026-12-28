@@ -81,6 +81,8 @@ erDiagram
         BooleanField at_front "When queuing the job, add it in the front of the queue"
         IntegerField timeout "Timeout specifies the maximum runtime, in seconds, for the job before it'll be considered 'lost'. Blank uses the default timeout."
         IntegerField result_ttl "The TTL value (in seconds) of the job result.<br/>                -1: Result never expires, you should delete jobs manually. <br/>                 0: Result gets deleted immediately. <br/>                 >0: Result expires after n seconds."
+        PositiveIntegerField max_retries "How many times to run the job again if it fails, before the run counts as failed"
+        CharField retry_intervals "Seconds to wait before each retry, separated by commas, such as 10,60,300. The last one repeats. Blank retries right away."
         PositiveIntegerField failed_runs "Number of times the task has failed"
         PositiveIntegerField successful_runs "Number of times the task has succeeded"
         DateTimeField last_successful_run "Last time the task has succeeded"
@@ -89,7 +91,7 @@ erDiagram
         TaskTimeUnits interval_unit
         PositiveIntegerField repeat "Number of times to run the job. Leaving this blank means it will run forever."
         DateTimeField scheduled_time
-        CharField cron_string "Define the schedule in a crontab like syntax.             Times are in UTC. Use <a href='https://crontab.guru/'>crontab.guru</a> to create a cron string."
+        CharField cron_string "Define the schedule in a crontab like syntax.             Times are in the TIME_ZONE of your Django settings. Use <a href='https://crontab.guru/'>crontab.guru</a> to create a cron string."
     }
     scheduler_queue {
         AutoField id PK
