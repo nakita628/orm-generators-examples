@@ -1187,6 +1187,7 @@ class User(models.Model):
         indexes = [
             models.Index(fields=["deleted_at"]),
             models.Index(fields=["is_anonymous", "last_seen_at"]),
+            models.Index(fields=["default_destination_calendar"]),
         ]
 
 

@@ -82,7 +82,7 @@
   "rallly": {
     "repo": "lukevella/rallly",
     "path": "packages/database/prisma/",
-    "commit": "13ae24fcf9b49fd3766bc12d8d17a18e084c7ed8",
+    "commit": "9eeb8a96bdbd59403362e78384f2749a16bffd12",
     "license": "AGPL-3.0",
     "app": "Rallly",
     "description": "Rallly scheduling polls: users, spaces, polls, options, participants and votes."

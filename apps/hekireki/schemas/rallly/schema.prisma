@@ -1,6 +1,6 @@
 // Rallly: Rallly scheduling polls: users, spaces, polls, options, participants and votes.
 //
-// Imported from https://github.com/lukevella/rallly/tree/13ae24fcf9b49fd3766bc12d8d17a18e084c7ed8/packages/database/prisma/
+// Imported from https://github.com/lukevella/rallly/tree/9eeb8a96bdbd59403362e78384f2749a16bffd12/packages/database/prisma/
 // (AGPL-3.0 license) by tools/import/import-schema.mjs, which dropped the original
 // generator blocks and the datasource's connection URLs and added the hekireki generators below.
 // The project keeps its schema in 16 files (prismaSchemaFolder), joined here in name order.
@@ -1240,6 +1240,8 @@ model User {
   // Supports the orphaned-anonymous-guest cleanup: filters anonymous users by
   // last-seen time before checking they own no resources.
   @@index([isAnonymous, lastSeenAt])
+  // Deleting a provider calendar looks up the users who have it as default.
+  @@index([defaultDestinationCalendarId])
   @@map("users")
 }
 

@@ -1634,7 +1634,7 @@ type User struct {
 	DeletedAt                    *DateTime                    `gorm:"column:deleted_at;index:users_deleted_at_idx;type:timestamp(3)" json:"deleted_at"`
 	JobTitle                     *string                      `gorm:"column:job_title" json:"job_title"`
 	ReviewRequestedAt            *DateTime                    `gorm:"column:review_requested_at;type:timestamp(3)" json:"review_requested_at"`
-	DefaultDestinationCalendarID *string                      `gorm:"column:default_destination_calendar_id" json:"default_destination_calendar_id"`
+	DefaultDestinationCalendarID *string                      `gorm:"column:default_destination_calendar_id;index:users_default_destination_calendar_id_idx" json:"default_destination_calendar_id"`
 	DefaultDestinationCalendar   *ProviderCalendar            `gorm:"foreignKey:DefaultDestinationCalendarID;belongsTo"`
 	Comments                     []Comment                    `gorm:"foreignKey:UserID;constraint:comments_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Polls                        []Poll                       `gorm:"foreignKey:UserID;constraint:polls_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`

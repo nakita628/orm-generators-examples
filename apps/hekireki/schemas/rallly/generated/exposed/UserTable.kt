@@ -43,5 +43,6 @@ object UserTable : IdTable<String>("users") {
     init {
         index("users_deleted_at_idx", false, deletedAt)
         index("users_anonymous_last_seen_at_idx", false, isAnonymous, lastSeenAt)
+        index("users_default_destination_calendar_id_idx", false, defaultDestinationCalendarId)
     }
 }

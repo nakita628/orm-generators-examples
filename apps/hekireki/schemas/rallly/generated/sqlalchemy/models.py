@@ -1034,6 +1034,7 @@ class User(Base):
         Index("users_email_key", "email", unique=True),
         Index("users_deleted_at_idx", "deleted_at"),
         Index("users_anonymous_last_seen_at_idx", "anonymous", "last_seen_at"),
+        Index("users_default_destination_calendar_id_idx", "default_destination_calendar_id"),
     )
 
     default_destination_calendar: Mapped[Optional["ProviderCalendar"]] = relationship(back_populates="user_default_destination")

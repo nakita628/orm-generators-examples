@@ -2053,6 +2053,8 @@ public partial class RalllyContext : DbContext
 
             entity.HasIndex(e => new { e.IsAnonymous, e.LastSeenAt }, "users_anonymous_last_seen_at_idx");
 
+            entity.HasIndex(e => e.DefaultDestinationCalendarId, "users_default_destination_calendar_id_idx");
+
             entity.Property(e => e.Id)
                 .HasValueGenerator<CuidGenerator>()
                 .HasColumnName("id");

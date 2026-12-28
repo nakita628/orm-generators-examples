@@ -1693,6 +1693,7 @@ export const users = pgTable(
     uniqueIndex('users_email_key').on(table.email),
     index('users_deleted_at_idx').on(table.deletedAt),
     index('users_anonymous_last_seen_at_idx').on(table.isAnonymous, table.lastSeenAt),
+    index('users_default_destination_calendar_id_idx').on(table.defaultDestinationCalendarId),
     foreignKey({
       name: 'users_default_destination_calendar_id_fkey',
       columns: [table.defaultDestinationCalendarId],

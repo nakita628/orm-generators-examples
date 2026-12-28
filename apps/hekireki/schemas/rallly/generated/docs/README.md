@@ -885,6 +885,8 @@ CREATE INDEX "users_deleted_at_idx" ON "users"("deleted_at");
 
 CREATE INDEX "users_anonymous_last_seen_at_idx" ON "users"("anonymous", "last_seen_at");
 
+CREATE INDEX "users_default_destination_calendar_id_idx" ON "users"("default_destination_calendar_id");
+
 CREATE UNIQUE INDEX "sessions_token_key" ON "sessions"("token");
 
 CREATE UNIQUE INDEX "verifications_identifier_key" ON "verifications"("identifier");
@@ -14281,6 +14283,7 @@ Table `users`.
 
 - `@@index([deletedAt])`
 - `@@index([isAnonymous, lastSeenAt])`
+- `@@index([defaultDestinationCalendarId])`
 
 #### References
 
@@ -14349,6 +14352,8 @@ CREATE UNIQUE INDEX "users_email_key" ON "users"("email");
 CREATE INDEX "users_deleted_at_idx" ON "users"("deleted_at");
 
 CREATE INDEX "users_anonymous_last_seen_at_idx" ON "users"("anonymous", "last_seen_at");
+
+CREATE INDEX "users_default_destination_calendar_id_idx" ON "users"("default_destination_calendar_id");
 
 ALTER TABLE "users" ADD CONSTRAINT "users_default_destination_calendar_id_fkey" FOREIGN KEY ("default_destination_calendar_id") REFERENCES "provider_calendars"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 ```
